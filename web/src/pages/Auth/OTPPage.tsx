@@ -5,10 +5,8 @@ import { OTPInput } from '../../components/ui/OTPInput';
 import { Button } from '../../components/ui/Button';
 import { toast } from '../../lib/toast';
 import { useCountdown } from '../../hooks/useCountdown';
-import { useAuth } from '../../hooks/useAuth';
 import { verifyOTP, requestOTP } from '../../lib/api';
 import { useState } from 'react';
-import MLdriftLogo from '../../assets/icons/MLdrift.png';
 
 interface LocationState {
   email: string;
@@ -19,7 +17,6 @@ export default function OTPPage() {
   const location = useLocation();
   const { email } = (location.state as LocationState) || { email: '' };
 
-  const { saveAuthTokens } = useAuth();
   const { seconds, isRunning, reset: resetCountdown } = useCountdown(60);
 
   const [loading, setLoading] = useState(false);
@@ -35,8 +32,9 @@ export default function OTPPage() {
     try {
       const response = await verifyOTP({ email, otp_code: code });
       toast.success('Email verified successfully!');
-      saveAuthTokens(response.token, '', '/signup/complete-profile');
-      navigate('/signup/complete-profile', { state: { token: response.token, email } });
+      navigate('/signup/complete-profile', {
+        state: { registrationToken: response.registration_token, email },
+      });
     } catch {
       toast.error('Invalid or expired OTP. Please try again.');
     } finally {
@@ -69,14 +67,9 @@ export default function OTPPage() {
       <Cover />
 
       <div className="w-full lg:w-1/3 flex flex-col justify-center px-8 sm:px-12 lg:px-10 xl:px-14">
-        <div className="lg:hidden flex items-center gap-3 mb-8">
-          <img src={MLdriftLogo} alt="MLdrift" className="w-10 h-10" />
-          <span className="text-2xl font-bold text-gray-800">MLdrift</span>
-        </div>
-
         <div className="max-w-sm w-full mx-auto text-center">
-          <div className="w-16 h-16 mx-auto mb-6 rounded-2xl bg-blue-50 flex items-center justify-center">
-            <Mail className="w-8 h-8 text-blue-600" />
+          <div className="mx-auto mb-4 rounded-2xl flex items-center justify-center">
+            <Mail className="w-8 h-8 text-black" />
           </div>
 
           <h2 className="text-2xl font-bold text-gray-800 mb-2">Verify your email</h2>
@@ -103,12 +96,12 @@ export default function OTPPage() {
             Didn't receive the code?{' '}
             {isRunning ? (
               <span className="text-gray-400 font-semibold">
-                Resend in <span className="text-blue-500">{seconds}s</span>
+                Resend in <span className="text-black">{seconds}s</span>
               </span>
             ) : (
               <button
                 onClick={handleResend}
-                className="text-blue-600 hover:text-blue-700 font-semibold cursor-pointer"
+                className="text-black hover:opacity-60 font-semibold cursor-pointer"
               >
                 Resend code
               </button>
