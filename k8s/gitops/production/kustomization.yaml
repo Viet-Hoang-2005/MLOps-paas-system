@@ -4,5 +4,4 @@ kind: Kustomization
 resources:
   - projects
   - repositories
-  - cluster
   - applications
