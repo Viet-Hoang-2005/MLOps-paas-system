@@ -279,12 +279,17 @@
       name: '{{ item }}'
       namespace: gpu-operator
       kubeconfig: '{{ k3s_remote_kubeconfig }}'
-      wait: true
-      wait_timeout: 300
+    register: gpu_daemonset
+    until:
+    - gpu_daemonset.resources | length == 1
+    - gpu_daemonset.resources[0].status.desiredNumberScheduled | default(0) | int > 0
+    - >-
+      gpu_daemonset.resources[0].status.numberReady | default(0) | int ==
+      gpu_daemonset.resources[0].status.desiredNumberScheduled | int
+    retries: 30
+    delay: 10
     loop:
     - nfd-worker
-    - nvidia-driver-daemonset
-    - nvidia-container-toolkit-daemonset
     - nvidia-device-plugin-daemonset
     - nvidia-dcgm-exporter
     when: training_gpu_smoke_enabled | bool

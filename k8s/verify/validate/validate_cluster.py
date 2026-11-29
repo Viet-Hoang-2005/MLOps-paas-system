@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 import pytest
@@ -55,6 +56,18 @@ def check_nodeclass(nodeclass: dict[str, Any], name: str) -> list[str]:
         )
     if 'K3S_TOKEN="K10' in user_data or "K3S_TOKEN='K10" in user_data:
         errors.append(f"EC2NodeClass {name} must not embed a K3s token in Git")
+    if name == "training-gpu":
+        selectors = spec.get("amiSelectorTerms") or []
+        if (
+            len(selectors) != 1
+            or set(selectors[0]) != {"id"}
+            or not re.fullmatch(r"ami-[0-9a-f]{17}", str(selectors[0]["id"]))
+        ):
+            errors.append("EC2NodeClass training-gpu must pin one AMI by ID")
+        if "--default-runtime=nvidia" not in user_data:
+            errors.append("EC2NodeClass training-gpu must set the NVIDIA runtime")
+    elif "--default-runtime" in user_data:
+        errors.append(f"EC2NodeClass {name} must retain the default K3s runtime")
     mappings = spec.get("blockDeviceMappings") or []
     if not mappings or mappings[0].get("deviceName") != "/dev/sda1" or (mappings[0].get("ebs") or {}).get("encrypted") is not True:
         errors.append(f"EC2NodeClass {name} must use /dev/sda1 root device with encrypted: true")

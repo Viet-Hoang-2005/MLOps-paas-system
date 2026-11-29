@@ -287,6 +287,19 @@ ansible-playbook -i inventory/terraform.py site.yml --tags platform-training \
   -e enable_karpenter=true
 ```
 
+GPU NodePool ở `ap-southeast-1` dùng AWS Deep Learning Base AMI (Ubuntu 24.04, x86_64) đã pin trong `EC2NodeClass` `training-gpu`. AMI cung cấp NVIDIA driver và Container Toolkit. K3s chọn NVIDIA runtime trên GPU node và GPU Operator triển khai Device Plugin. Khi đổi AMI, kiểm tra kiến trúc, root device và khả năng hỗ trợ các loại EC2 của GPU NodePool.
+
+Để kiểm thử cold start khi chưa có GPU node, chạy lại phase training và bật GPU smoke test. Playbook kiểm tra CPU và GPU TrainJob, chạy `nvidia-smi` trong GPU Pod và chờ node được thu hồi sau test.
+
+```bash
+ansible-playbook -i inventory/terraform.py site.yml --tags platform-training \
+  -e deploy_training_platform=true \
+  -e enable_karpenter=true \
+  -e training_gpu_smoke_enabled=true
+```
+
+Ghi thời điểm TrainJob chờ GPU, NodeClaim được tạo, node `Ready`, `nvidia.com/gpu` xuất hiện trong `allocatable` và container training bắt đầu. Khi so sánh với cấu hình Ubuntu 22.04 trước đó, dùng cùng loại EC2, training image và điều kiện cache. Nếu smoke test lỗi, xem Pod events, NodeClaim, log Device Plugin và `/var/log/mlops-k3s-agent-bootstrap.log` trên GPU node. Khi hoàn nguyên, đổi AMI, cờ runtime và cấu hình GPU Operator cùng nhau.
+
 > [!NOTE]
 > Ngay sau khi phase `platform-core` hoàn tất, **Argo CD** sẽ tự động đồng bộ toàn bộ tài nguyên từ repository Git theo đúng thứ tự 5 Sync Waves (`cluster` $\rightarrow$ `addons` $\rightarrow$ `platform` $\rightarrow$ `execution` $\rightarrow$ `workloads`). Bạn không cần chạy lệnh `kubectl apply` thủ công!
 
@@ -356,16 +369,23 @@ Tất cả các targets phải hiển thị trạng thái `healthy`.
 ## 3. Gỡ cài đặt & Dọn dẹp Hạ tầng (Teardown & Cleanup)
 
 > [!CAUTION]
-> **Cảnh báo mất dữ liệu:** Thao tác này sẽ xóa vĩnh viễn dữ liệu trên cụm Kubernetes và toàn bộ tài nguyên đám mây AWS. Hãy sao lưu các artifact quan trọng trên S3 và cơ sở dữ liệu trước khi tiếp tục.
+> **Cảnh báo mất dữ liệu:** Tháo dỡ cụm sẽ xóa dữ liệu trên các tài nguyên thuộc phạm vi tiêu hủy. Hãy sao lưu các artifact trên S3 và cơ sở dữ liệu cần giữ trước khi tiếp tục.
 
-#### Bước 3.1: Dọn dẹp tài nguyên Kubernetes và Dynamic EBS Volumes
-Truy cập vào Master Node để xóa Root Application và các PersistentVolumeClaims (để giải phóng các ổ cứng EBS do Kubernetes CSI tạo ra):
+#### Bước 3.1: Ghi nhận EBS volume và dọn tài nguyên Kubernetes
+Trên Master Node, lưu danh sách PersistentVolume (PV), PVC tương ứng và ID volume EBS trước khi gỡ workload.
+
 ```bash
-# Xóa root application để Argo CD prune các workloads
-sudo k3s kubectl delete -f k8s/argocd/application.yaml --ignore-not-found
+sudo k3s kubectl get pv \
+  -o 'custom-columns=PV:.metadata.name,STORAGECLASS:.spec.storageClassName,NAMESPACE:.spec.claimRef.namespace,PVC:.spec.claimRef.name,DRIVER:.spec.csi.driver,VOLUME_ID:.spec.csi.volumeHandle' \
+  | tee cluster-pvs.txt
+```
 
-# Xóa toàn bộ PVCs để giải phóng volume EBS trên AWS
-sudo k3s kubectl delete pvc --all -A
+Chép `cluster-pvs.txt` về máy điều khiển trước khi hủy EC2. Lưu các dòng có driver `ebs.csi.aws.com`, kể cả PV đã ở trạng thái `Released`. StorageClass `ebs-gp3` dùng `reclaimPolicy: Retain`, nên xóa PVC sẽ để lại volume trên AWS.
+
+Nếu cụm đang chạy, tạm dừng tự động sync ở Root Application và các Application quản lý workload hoặc NodePool cần gỡ để Argo CD không tạo lại chúng. Gỡ các workload để volume được tách khỏi node. Gỡ các NodePool của cụm khi Karpenter còn hoạt động và chờ các NodeClaim tương ứng biến mất trước khi gỡ Root Application.
+
+```bash
+sudo k3s kubectl delete application mlops-paas-system -n argocd --ignore-not-found
 ```
 
 #### Bước 3.2: Tiêu hủy hạ tầng Cloudflare & AWS qua Terraform
@@ -380,4 +400,60 @@ cd ../aws/
 terraform plan -destroy -out=destroy.tfplan
 terraform apply destroy.tfplan
 ```
-Terraform sẽ tự động dọn dẹp EC2 instances, VPC, ALB, Secrets Manager và các S3 buckets nhờ cấu hình `force_destroy = true`.
+Terraform dọn các tài nguyên thuộc state của cấu hình đang chạy. Các bucket S3 trong state có `force_destroy = true` sẽ bị xóa cùng dữ liệu.
+
+#### Bước 3.3: Dọn tài nguyên do cụm tạo bằng AWS CLI
+
+Chạy trên máy điều khiển với AWS CLI đã đăng nhập. Nếu đã hủy cụm, bắt đầu từ bước này. Kiểm tra tài khoản AWS và dùng đúng vùng của cụm.
+
+```bash
+aws sts get-caller-identity
+region=ap-southeast-1
+
+aws ec2 describe-volumes --region "$region" \
+  --filters Name=tag:ebs.csi.aws.com/cluster,Values=true \
+  --query 'Volumes[].{ID:VolumeId,State:State,GiB:Size,Created:CreateTime,AttachedTo:Attachments[].InstanceId,Tags:Tags}' \
+  --output json
+```
+
+Đối chiếu ID volume với `cluster-pvs.txt`. Với volume không có trong danh sách, dùng các tag `kubernetes.io/created-for/pvc/namespace`, `kubernetes.io/created-for/pvc/name`, `CSIVolumeName` và thời điểm tạo để xác minh nó thuộc cụm đã hủy. Tag `ebs.csi.aws.com/cluster=true` có thể xuất hiện trên volume của nhiều cụm.
+
+Chạy các lệnh sau cho từng ID đã xác minh, khi volume ở trạng thái `available` và `AttachedTo` rỗng. Thay `vol-REPLACE_ME` bằng ID thực tế.
+
+```bash
+volume_id=vol-REPLACE_ME
+aws ec2 delete-volume --region "$region" --volume-id "$volume_id" &&
+  aws ec2 wait volume-deleted --region "$region" --volume-ids "$volume_id"
+```
+
+Kiểm kê lại để xác nhận các ID đã xóa biến mất. EBS snapshot có vòng đời riêng. Nếu thấy snapshot thuộc volume của cụm, đối chiếu ID và nhu cầu giữ bản sao lưu trước khi dùng `aws ec2 delete-snapshot --region "$region" --snapshot-id <snapshot-id>`.
+
+```bash
+aws ec2 describe-volumes --region "$region" \
+  --filters Name=tag:ebs.csi.aws.com/cluster,Values=true \
+  --query 'Volumes[].{ID:VolumeId,State:State}' --output json
+
+aws ec2 describe-snapshots --region "$region" --owner-ids self \
+  --query 'Snapshots[].{ID:SnapshotId,Volume:VolumeId,Description:Description,Tags:Tags}' \
+  --output json
+```
+
+Nếu có quy tắc AWS Recycle Bin cho EBS, dùng `aws ec2 list-volumes-in-recycle-bin` và `aws ec2 list-snapshots-in-recycle-bin` với cùng vùng để kiểm tra tài nguyên còn được giữ theo thời hạn của quy tắc.
+
+Nếu đã bật Karpenter, kiểm kê EC2 instance và launch template theo tag cụm. Thay giá trị `cluster_name` nếu cấu hình triển khai dùng tên khác.
+
+```bash
+cluster_name=mlops-paas-cluster
+cluster_tag="Name=tag:kubernetes.io/cluster/${cluster_name},Values=owned"
+
+aws ec2 describe-instances --region "$region" --filters "$cluster_tag" \
+  Name=instance-state-name,Values=pending,running,stopping,stopped,shutting-down \
+  --query 'Reservations[].Instances[].{ID:InstanceId,State:State.Name,Tags:Tags}' \
+  --output json
+
+aws ec2 describe-launch-templates --region "$region" --filters "$cluster_tag" \
+  --query 'LaunchTemplates[].{ID:LaunchTemplateId,Name:LaunchTemplateName,Tags:Tags}' \
+  --output json
+```
+
+Đối chiếu tag và ID với cụm đã hủy. Nếu xác nhận còn tài nguyên do Karpenter tạo, dùng `aws ec2 terminate-instances` với ID cụ thể, chờ `aws ec2 wait instance-terminated`, rồi dùng `aws ec2 delete-launch-template` với ID template đã xác minh. Chạy lại các lệnh kiểm kê để xác nhận kết quả.

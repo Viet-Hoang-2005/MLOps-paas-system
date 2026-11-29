@@ -92,8 +92,8 @@ metadata:
 spec:
   amiFamily: Custom
   amiSelectorTerms:
-    - name: ubuntu/images/hvm-ssd/ubuntu-jammy-22.04-amd64-server-*
-      owner: "099720109477"
+    # AWS Deep Learning Base AMI with Single CUDA (Ubuntu 24.04) 20261120, x86_64, ap-southeast-1
+    - id: ami-09b6a8e764c52efef
   metadataOptions:
     httpEndpoint: enabled
     httpProtocolIPv6: disabled
@@ -117,6 +117,15 @@ spec:
     #!/bin/bash
     set -euo pipefail
     exec > >(tee /var/log/mlops-k3s-agent-bootstrap.log | logger -t mlops-k3s-agent-bootstrap -s 2>/dev/console) 2>&1
+
+    if ! command -v nvidia-container-runtime >/dev/null 2>&1; then
+      echo "NVIDIA container runtime is missing from the GPU AMI" >&2
+      exit 1
+    fi
+    if ! nvidia-smi -L; then
+      echo "NVIDIA driver could not enumerate GPUs on this instance" >&2
+      exit 1
+    fi
 
     metadata_token="$(curl -fsSL -X PUT -H "X-aws-ec2-metadata-token-ttl-seconds: 21600" http://169.254.169.254/latest/api/token)"
     metadata() {
@@ -147,6 +156,7 @@ spec:
       K3S_TOKEN="${k3s_token}" \
       INSTALL_K3S_VERSION="v1.36.6+k3s1" \
       INSTALL_K3S_EXEC="agent \
+        --default-runtime=nvidia \
         --node-label=karpenter.sh/nodepool=mlops-paas-training-gpu \
         --node-label=karpenter.k8s.aws/ec2nodeclass=training-gpu \
         --node-label=mlops-paas/nodepool=training-gpu \
