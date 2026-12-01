@@ -117,6 +117,11 @@ def load_model_from_uri(model_version_id: str, model_uri: str, version_marker: s
         )
 
         label_mapping = load_label_mapping(source_dir, mlflow_model_dir)
+        transformer = None
+        if os.getenv("MLOPS_HAS_TRANSFORMER") == "1":
+            from mlops_transformer import load_baked_transformer
+
+            transformer = load_baked_transformer()
 
     except Exception as exc:
         load_summary.failure("load", "Model artifact load failed", error_type=type(exc).__name__)
@@ -160,6 +165,7 @@ def load_model_from_uri(model_version_id: str, model_uri: str, version_marker: s
         "expected_features": expected_features,
         "float64_features": float64_features,
         "label_mapping": label_mapping,
+        "transformer": transformer,
         "version_marker": version_marker,
     }
     load_summary.recovery("load")

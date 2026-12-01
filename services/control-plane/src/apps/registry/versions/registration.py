@@ -45,6 +45,7 @@ BUILD_INPUT_ARTIFACT_KINDS = {
     "model_insights": "model_insights",
     "feature_importance": "feature_importance",
     "input_schema": "input_schema",
+    "transformer": "transformer",
 }
 
 

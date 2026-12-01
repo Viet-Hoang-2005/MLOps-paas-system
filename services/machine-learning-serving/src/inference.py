@@ -39,7 +39,30 @@ def _prediction_confidence(model: Any, frame: pd.DataFrame) -> float | None:
 
 
 def run_inference(loaded_model: dict[str, Any], features: dict[str, Any]) -> tuple[Any, float | None]:
+    transformer = loaded_model.get("transformer")
+    if transformer is not None:
+        frame = transformer.transform(
+            pd.DataFrame([features]),
+            feature_names=loaded_model.get("expected_features"),
+            float64_features=loaded_model.get("float64_features", ()),
+        )
+    else:
+        frame = _feature_frame(loaded_model, features)
     model = loaded_model["model"]
+    prediction = model.predict(frame)
+    if isinstance(prediction, (np.ndarray, pd.Series)):
+        result = prediction.tolist()
+    else:
+        result = prediction if isinstance(prediction, list) else [prediction]
+
+    value = result[0] if result else result
+    while isinstance(value, list) and value:
+        value = value[0]
+    value = _map_label(value, loaded_model.get("label_mapping"))
+    return value, _prediction_confidence(model, frame)
+
+
+def _feature_frame(loaded_model: dict[str, Any], features: dict[str, Any]) -> pd.DataFrame:
     expected_features = loaded_model.get("expected_features")
     if expected_features:
         missing = set(expected_features) - set(features)
@@ -65,14 +88,4 @@ def run_inference(loaded_model: dict[str, Any], features: dict[str, Any]) -> tup
     frame = pd.DataFrame([normalized])
     if expected_features:
         frame = frame[expected_features]
-    prediction = model.predict(frame)
-    if isinstance(prediction, (np.ndarray, pd.Series)):
-        result = prediction.tolist()
-    else:
-        result = prediction if isinstance(prediction, list) else [prediction]
-
-    value = result[0] if result else result
-    while isinstance(value, list) and value:
-        value = value[0]
-    value = _map_label(value, loaded_model.get("label_mapping"))
-    return value, _prediction_confidence(model, frame)
+    return frame

@@ -31,6 +31,7 @@ def build_input_prefix(tenant_id, project_id, build_id, kind):
         "model_insights",
         "feature_importance",
         "input_schema",
+        "transformer",
     }:
         raise ValueError("Unsupported build input kind")
     return f"{project_prefix(tenant_id, project_id)}/builds/{_clean(build_id)}/inputs/{kind}/"

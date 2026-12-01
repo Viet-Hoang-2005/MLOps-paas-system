@@ -64,6 +64,7 @@ export const trainingEn = {
     preparingInputHint:
       "Downloading, checking and packaging Input. Training will start after preparation completes",
     artifactSelection: {
+      transformer: "Transformer (optional, requires a raw input schema)",
       source_codeInput: "Select script Python from Input",
       reference_dataInput: "Select data CSV from Input",
       source_codeUpload: "Upload new Source code",

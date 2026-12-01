@@ -19,16 +19,20 @@ def finite_json(value):
     return value
 
 
-def download_presigned_file(download_url, destination, requests_module, detail):
+def download_presigned_file(download_url, destination, requests_module, detail, *, max_bytes=None):
     if not download_url:
         raise ValueError("Missing presigned download URL.")
     detail(f"Downloading artifact to {destination.name}...")
     destination.parent.mkdir(parents=True, exist_ok=True)
     with requests_module.get(download_url, stream=True, timeout=(10, 600)) as response:
         response.raise_for_status()
+        total = 0
         with destination.open("wb") as destination_file:
             for chunk in response.iter_content(chunk_size=1024 * 1024):
                 if chunk:
+                    total += len(chunk)
+                    if max_bytes is not None and total > max_bytes:
+                        raise ValueError("Artifact exceeds the download size limit.")
                     destination_file.write(chunk)
     detail("Download completed.")
 

@@ -5,6 +5,7 @@ from typing import Any
 
 import bentoml
 import mlflow.pyfunc
+from bentoml.exceptions import BadInput
 from src.inference import run_inference
 from src.loading import download_model_artifact, resolve_mlflow_model_dir
 from src.logging_utils import (
@@ -44,8 +45,13 @@ class DeepLearningModelService:
         get_logger("bentoml._internal.server.http_app").addFilter(_keep_bentoml_operational_log)
         model_version_id = os.environ.get("MODEL_VERSION_ID")
         resolved_id = model_version_id if model_version_id and model_version_id != "unknown" else "unknown"
+        self.transformer = None
         try:
             self.model = load_runtime_model(resolved_id, os.environ.get("MODEL_URI"))
+            if os.getenv("MLOPS_HAS_TRANSFORMER") == "1":
+                from mlops_transformer import load_baked_transformer
+
+                self.transformer = load_baked_transformer()
             log_event(logger, "INFO", "model_loaded", "Deep learning model loaded")
         except Exception as exc:
             log_event(
@@ -61,7 +67,12 @@ class DeepLearningModelService:
     def predict(self, payload: Any) -> dict[str, Any]:
         if self.model is None:
             raise RuntimeError("Model failed to load at startup")
-        prediction, payload_version_id = run_inference(self.model, payload)
+        try:
+            prediction, payload_version_id = run_inference(self.model, payload, self.transformer)
+        except ValueError as exc:
+            if self.transformer is None:
+                raise
+            raise BadInput("Input is incompatible with the transformer or predictor.") from exc
         model_version_id = (
             payload_version_id if payload_version_id != "unknown" else os.environ.get("MODEL_VERSION_ID", "unknown")
         )

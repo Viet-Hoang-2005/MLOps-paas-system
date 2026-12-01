@@ -18,6 +18,7 @@ from common.validation.artifacts import (
     validate_reference_data_content,
     validate_source_code_content,
 )
+from common.validation.transformer import validate_transformer_file, validate_transformer_inputs
 from infrastructure.storage import S3Storage
 from infrastructure.storage.paths import project_prefix
 
@@ -62,6 +63,10 @@ def generate_preview_upload_urls(
                         "reference_data": f"Reference data file must be at most {MAX_REFERENCE_DATA_BYTES // (1024 * 1024)} MiB."
                     }
                 )
+        elif kind == "transformer":
+            validate_transformer_file(filename, size_bytes)
+            if artifact_format == "mlflow_zip":
+                raise ValidationError({"transformer": "Transformer requires a raw model."})
         elif kind == "label_mapping":
             if Path(filename).suffix.lower() != ".json":
                 raise ValidationError({"label_mapping": "Label mapping must be a .json file."})
@@ -164,6 +169,9 @@ def save_preview(*, project, data, storage=None, require_artifact=False):
                     # For model artifacts (can be multi-GB), do NOT stream over network in web request.
                     # Use client-provided checksum, storage metadata checksum, or fallback to ETag.
                     checksum = item.get("checksum") or stored.checksum or stored.etag.strip('"')
+                elif kind == "transformer":
+                    validate_transformer_file(name, stored.size_bytes)
+                    checksum = stored.checksum or stored.etag.strip('"')
                 elif kind == "source_code":
                     if not name.lower().endswith(".py"):
                         raise ValidationError({"source_code": "Source code must be a Python (.py) file."})
@@ -293,6 +301,10 @@ def save_preview(*, project, data, storage=None, require_artifact=False):
 
                 # If replacing existing assets of the same kind, clean up old committed S3 objects
                 replaced_kinds = {kind for kind, _, _ in committed_assets}
+                validate_transformer_inputs(
+                    (set(preview.assets.values_list("kind", flat=True)) - remove) | replaced_kinds,
+                    artifact_format,
+                )
                 old_assets_to_delete = list(preview.assets.filter(kind__in=replaced_kinds | remove))
                 old_uris = [a.s3_uri for a in old_assets_to_delete if a.s3_uri]
 
@@ -360,6 +372,7 @@ def save_preview(*, project, data, storage=None, require_artifact=False):
             )
         elif require_artifact:
             raise ValidationError({"source_artifact": "A model artifact is required."})
+        validate_transformer_inputs(set(preview.assets.values_list("kind", flat=True)) - remove, artifact_format)
         removed_uris = (
             list(preview.assets.filter(kind__in=remove).exclude(s3_uri="").values_list("s3_uri", flat=True))
             if remove

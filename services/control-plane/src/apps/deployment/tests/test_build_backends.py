@@ -148,3 +148,28 @@ def test_build_backend_keeps_label_mapping_optional(backend_name):
         data = ArgoBuildBackend(client=client, storage=storage).run(build)["response"]
         assert data["label_mapping_download_url"] == ""
         assert data["label_mapping_filename"] == ""
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("backend_name", ["docker", "argo"])
+def test_build_backend_passes_transformer_snapshot(backend_name):
+    build, source = create_build_with_input()
+    transformer = BuildInputAsset.objects.create(
+        build=build,
+        kind="transformer",
+        name="preprocessor.skops",
+        s3_uri="s3://artifact-bucket/build-input/preprocessor.skops",
+        checksum="e" * 64,
+    )
+    storage = RecordingStorage()
+    if backend_name == "docker":
+        docker = RecordingDocker()
+        DockerBuildBackend(docker_client=docker, storage=storage).run(build)
+        data = {key.lower(): value for key, value in docker.environment.items()}
+    else:
+        client = SimpleNamespace(trigger=lambda _url, payload: payload)
+        data = ArgoBuildBackend(client=client, storage=storage).run(build)["response"]
+    assert data["transformer_download_url"] == "https://storage.example/download"
+    assert data["transformer_filename"] == transformer.name
+    assert data["transformer_checksum"] == transformer.checksum
+    assert storage.downloaded_uris == [transformer.s3_uri, source.s3_uri]

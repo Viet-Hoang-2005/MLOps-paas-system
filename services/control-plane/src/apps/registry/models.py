@@ -56,6 +56,7 @@ class ModelArtifact(models.Model):
         ("model_insights", "Model Insights"),
         ("feature_importance", "Feature Importance"),
         ("input_schema", "Input Schema"),
+        ("transformer", "Transformer"),
     )
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     version = models.ForeignKey(ModelVersion, on_delete=models.CASCADE, related_name="artifacts")
@@ -73,7 +74,7 @@ class ModelArtifact(models.Model):
             models.UniqueConstraint(fields=["version", "kind", "name"], name="registry_artifact_unique"),
             models.UniqueConstraint(
                 fields=["version", "kind"],
-                condition=models.Q(kind__in=["source_code", "reference_data"]),
+                condition=models.Q(kind__in=["source_code", "reference_data", "transformer"]),
                 name="registry_artifact_unique_supplemental_kind",
             ),
         ]

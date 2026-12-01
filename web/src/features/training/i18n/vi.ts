@@ -64,6 +64,7 @@ export const trainingVi = {
     preparingInputHint:
       "Đang tải, kiểm tra và đóng gói Input. Training sẽ bắt đầu sau khi chuẩn bị hoàn tất.",
     artifactSelection: {
+      transformer: "Transformer (tùy chọn, cần schema dữ liệu thô)",
       source_codeInput: "Chọn script Python từ Input",
       reference_dataInput: "Chọn dữ liệu CSV từ Input",
       source_codeUpload: "Upload mã nguồn mới",

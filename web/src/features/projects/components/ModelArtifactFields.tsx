@@ -155,6 +155,8 @@ export function ModelArtifactFields({
     setField("artifact_format", format);
     setField("source_artifact", null);
     if (format === "mlflow_zip") {
+      onRemoveAsset?.("transformer");
+      setField("transformer_file", null);
       setField("label_mapping_file", null);
       setField("metrics_file", null);
       setField("params_file", null);
@@ -166,7 +168,8 @@ export function ModelArtifactFields({
 
   const hasAdvancedAssets = Boolean(
     existingAssets &&
-    (existingAssets.label_mapping ||
+    (existingAssets.transformer ||
+      existingAssets.label_mapping ||
       existingAssets.input_schema ||
       existingAssets.metrics ||
       existingAssets.params ||
@@ -327,6 +330,35 @@ export function ModelArtifactFields({
               {t("advancedArtifacts")}
             </summary>
             <div className="grid gap-4 md:grid-cols-2">
+              <FileDropzone
+                accept=".skops"
+                disabled={readOnly}
+                title={
+                  form.transformer_file?.name ||
+                  existingAssets?.transformer ||
+                  t("uploadFlow.build.transformer")
+                }
+                subtitle={t("uploadFlow.build.transformerHint")}
+                hasFile={Boolean(
+                  form.transformer_file || existingAssets?.transformer,
+                )}
+                onRemove={() => {
+                  onRemoveAsset?.("transformer");
+                  setField("transformer_file", null);
+                }}
+                onChange={(file) => {
+                  if (
+                    file &&
+                    (!file.name.toLowerCase().endsWith(".skops") ||
+                      !file.size ||
+                      file.size > 100 * 1024 ** 2)
+                  ) {
+                    toast.error(t("uploadFlow.build.transformerFileError"));
+                    return;
+                  }
+                  setField("transformer_file", file);
+                }}
+              />
               <FileDropzone
                 accept=".json"
                 disabled={readOnly}

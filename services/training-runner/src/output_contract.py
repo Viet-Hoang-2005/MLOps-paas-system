@@ -16,7 +16,7 @@ MODEL_EXTENSIONS = {
     "tensorflow": {".h5", ".keras"},
     "keras": {".h5", ".keras"},
 }
-METADATA_EXTENSIONS = {".json", ".csv", ".txt", ".md", ".png", ".jpg", ".jpeg", ".pdf"}
+METADATA_EXTENSIONS = {".json", ".csv", ".txt", ".md", ".png", ".jpg", ".jpeg", ".pdf", ".skops"}
 MAX_FILES = 20_000
 MAX_MODEL_BYTES = 20 * 1024**3
 MAX_METADATA_BYTES = 512 * 1024**2

@@ -320,6 +320,46 @@ def test_assignment_rejects_model_tampering_and_cross_tenant_access(output_job):
     assert client.post(url, payload, format="json").status_code == 404
 
 
+def test_assign_and_snapshot_transformer(output_job):
+    from apps.deployment.builds.submission import request_training_build
+    from apps.training.jobs.project_assignment import assign_project
+    from apps.training.jobs.storage_scope import training_prefix_for
+    from apps.training.outputs.models import TrainingOutput
+    from rest_framework.exceptions import ValidationError
+
+    owner, job, storage = output_job
+    publish(job, storage)
+    model = job.outputs.get(relative_path="Model/first.joblib")
+    prefix = f"{training_prefix_for(job)}/output/files"
+    transformer = storage.put(f"{prefix}/preprocessor.skops", b"transformer")
+    schema = storage.put(f"{prefix}/input_schema.json", b'{"type":"object","properties":{"x":{"type":"number"}}}')
+    selections = {}
+    for slot, file, filename in (
+        ("transformer", transformer, "preprocessor.skops"),
+        ("input_schema", schema, "input_schema.json"),
+    ):
+        asset = TrainingOutput.objects.create(
+            job=job,
+            kind="file",
+            relative_path=f"Metadata/{filename}",
+            s3_uri=file.uri,
+            checksum=file.checksum,
+            size_bytes=file.size_bytes,
+            metadata={"contract": 2, "group": "metadata"},
+        )
+        selections[slot] = str(asset.public_id)
+    project = ModelProject.objects.create(owner=owner, name="With Transformer")
+    data = {"project_id": project.public_id, "output_revision": 1, "model_id": model.public_id}
+    with pytest.raises(ValidationError, match="raw input schema"):
+        assign_project(job=job, actor=owner, data={**data, "artifacts": {"transformer": selections["transformer"]}})
+    assigned = assign_project(job=job, actor=owner, data={**data, "artifacts": selections})
+    build, _ = request_training_build(job=assigned, backend="docker", storage=storage)
+    asset = build.input_assets.get(kind="transformer")
+    assert asset.name == "preprocessor.skops"
+    assert asset.s3_uri != transformer.uri
+    assert asset.checksum == transformer.checksum
+
+
 def test_concurrent_index_attempts_do_not_delete_winning_files(output_job, monkeypatch):
     _, job, storage = output_job
     upload = storage.upload_fileobj

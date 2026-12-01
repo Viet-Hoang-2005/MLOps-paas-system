@@ -4,9 +4,11 @@ import uuid
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
 
 from apps.catalog.models import ModelProject
+from apps.catalog.preview.storage import save_preview
 from apps.catalog.tests.test_preview_lifecycle import MemoryStorage
 from infrastructure.storage.paths import project_prefix
 
@@ -24,6 +26,33 @@ def stranger(db):
 @pytest.fixture
 def project(db, owner):
     return ModelProject.objects.create(owner=owner, name="Presigned Test Project")
+
+
+def test_transformer_preview_requires_raw_schema_and_freezes_build_input(project):
+    from apps.deployment.builds.submission import request_preview_build
+
+    storage = MemoryStorage()
+    prefix = f"staging/{project_prefix(project.owner.tenant_id, project.public_id)}/preview/transformer-test"
+    artifacts = {}
+    for kind, name, payload in (
+        ("source_artifact", "model.pt", b"model"),
+        ("transformer", "transformer.skops", b"preprocessor"),
+        ("input_schema", "input_schema.json", b'{"type":"object","properties":{"a":{"type":"number"}}}'),
+    ):
+        stored = storage.put(f"{prefix}/{kind}/{name}", SimpleUploadedFile(name, payload))
+        artifacts[kind] = {"kind": kind, "name": name, "s3_uri": stored.uri}
+    preview = save_preview(
+        project=project,
+        data={"flavor": "pytorch", "assets": list(artifacts.values())},
+        storage=storage,
+    )
+    build = request_preview_build(project=project, revision=preview.revision, backend="docker", storage=storage)
+    snapshot = build.input_assets.get(kind="transformer")
+    with pytest.raises(ValidationError, match="raw input schema"):
+        save_preview(project=project, data={"remove_assets": ["input_schema"]}, storage=storage)
+    save_preview(project=project, data={"remove_assets": ["transformer"]}, storage=storage)
+    assert not project.preview.assets.filter(kind="transformer").exists()
+    assert storage.read(snapshot.s3_uri) == b"preprocessor"
 
 
 @pytest.mark.django_db
