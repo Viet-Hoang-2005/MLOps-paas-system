@@ -1,5 +1,5 @@
 {
-  "train_csv": "data/train.csv",
+  "train_csv": "data/train_2_classes.csv",
   "feature_schema": "feature_schema.json",
   "label_column": "Label",
   "seed": 42,
