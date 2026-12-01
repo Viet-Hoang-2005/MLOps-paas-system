@@ -12,13 +12,15 @@ BAF workload:
   - Early stops based on validation PR-AUC (Average Precision)
   - Optimizes decision threshold on Month 4 to maximize F1 score
   - Evaluates baseline performance on Month 5 reference partition
-  - Exports a standard artifact archive (model.tar.gz) recognized by Model Packager
+  - Publishes the predictor, serving Transformer and raw schema through Workspace Output
+  - Retains the standalone model.tar.gz export when run outside the Workspace
 """
 
 import argparse
 import copy
 import hashlib
 import json
+import os
 import platform
 import sys
 import tarfile
@@ -220,19 +222,20 @@ def compute_metrics(
 
 
 def main():
+    workspace = os.environ.get("MLOPS_WORK_DIR")
     parser = argparse.ArgumentParser(
         description="Train baseline BAF PyTorch MLP on Kaggle."
     )
     parser.add_argument(
         "--data-path",
-        type=str,
-        default="/kaggle/input/bank-account-fraud-dataset-neurips-2022/Base.csv",
-        help="Path to Base.csv dataset.",
+        type=Path,
+        action="append",
+        help="Path to Base.csv or one of its CSV parts. Repeat for multiple parts.",
     )
     parser.add_argument(
         "--output-dir",
         type=str,
-        default="/kaggle/working/baf-mlp-artifact",
+        default=str(Path(workspace) / "baf-mlp-artifact") if workspace else "/kaggle/working/baf-mlp-artifact",
         help="Output directory for artifacts.",
     )
     parser.add_argument(
@@ -269,12 +272,39 @@ def main():
     parser.add_argument(
         "--ref-months", type=str, default="5", help="Reference manifest months."
     )
+    parser.add_argument(
+        "--export-serving-artifacts",
+        action="store_true",
+        help="Also export a .skops transformer and raw input schema for Model Upload.",
+    )
+    if workspace:
+        config_path = Path(os.environ["SM_CHANNEL_TRAIN"]) / "config.json"
+        if config_path.is_file():
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+            allowed = {
+                "device", "seed", "batch_size", "epochs", "lr", "weight_decay",
+                "patience", "hidden_dim_1", "hidden_dim_2", "dropout",
+            }
+            if not isinstance(config, dict) or set(config) - allowed:
+                parser.error("config.json contains unsupported training options.")
+            parser.set_defaults(**config)
     args = parser.parse_args()
+    if min(args.epochs, args.batch_size, args.patience, args.hidden_dim_1, args.hidden_dim_2) <= 0:
+        parser.error("Epochs, batch size, patience and hidden dimensions must be positive.")
 
     set_seed(args.seed)
     device = select_device(args.device)
 
-    data_path = Path(args.data_path)
+    if args.data_path:
+        data_paths = args.data_path
+    elif workspace:
+        data_dir = Path(os.environ["SM_CHANNEL_TRAIN"]) / "data"
+        full_csv, shards = data_dir / "Base.csv", sorted(data_dir.glob("Base-*.csv"))
+        if full_csv.is_file() and shards:
+            parser.error("Provide either data/Base.csv or parts named data/Base-*.csv.")
+        data_paths = shards or [full_csv]
+    else:
+        data_paths = [Path("/kaggle/input/bank-account-fraud-dataset-neurips-2022/Base.csv")]
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -295,17 +325,18 @@ def main():
                 f"Month {reserved} is strictly reserved for CT replay and cannot be used in baseline training!"
             )
 
-    if not data_path.exists():
-        raise FileNotFoundError(f"Dataset not found at: {data_path}")
-
     start_time = time.time()
-    print(f"[Data] Reading dataset from {data_path}...")
-    df = pd.read_csv(data_path)
+    print(f"[Data] Reading {len(data_paths)} CSV file(s)...")
+    frames = [pd.read_csv(path) for path in data_paths]
+    if any(not frame.columns.equals(frames[0].columns) for frame in frames[1:]):
+        raise ValueError("BAF CSV parts must have identical headers in the same order.")
+    df = frames[0] if len(frames) == 1 else pd.concat(frames, ignore_index=True)
+    del frames
 
     if TARGET_COLUMN not in df.columns:
-        raise ValueError(f"Target column '{TARGET_COLUMN}' not found in {data_path}.")
+        raise ValueError(f"Target column '{TARGET_COLUMN}' not found in the BAF dataset.")
     if SPLIT_COLUMN not in df.columns:
-        raise ValueError(f"Temporal column '{SPLIT_COLUMN}' not found in {data_path}.")
+        raise ValueError(f"Temporal column '{SPLIT_COLUMN}' not found in the BAF dataset.")
 
     feature_cols = [
         col for col in df.columns if col not in (TARGET_COLUMN, SPLIT_COLUMN)
@@ -479,14 +510,28 @@ def main():
     print(f"[Metrics] Reference (Month 5): {ref_metrics}")
 
     # 1. Save model.pt
-    model_pt_path = output_dir / "model.pt"
+    model_pt_path = (Path(os.environ["SM_MODEL_DIR"]) if workspace else output_dir) / "model.pt"
     torch.save(model, model_pt_path)
     print(f"[Artifact] Saved PyTorch model to {model_pt_path}")
 
-    # 2. Save preprocessor.joblib
-    preprocessor_path = output_dir / "preprocessor.joblib"
-    joblib.dump(preprocessor, preprocessor_path)
-    print(f"[Artifact] Saved preprocessor to {preprocessor_path}")
+    if not workspace:
+        preprocessor_path = output_dir / "preprocessor.joblib"
+        joblib.dump(preprocessor, preprocessor_path)
+        print(f"[Artifact] Saved preprocessor to {preprocessor_path}")
+    if workspace or args.export_serving_artifacts:
+        from skops.io import dump
+
+        metadata_dir = Path(os.environ["SM_OUTPUT_DIR"]) if workspace else output_dir
+        dump(preprocessor, metadata_dir / "preprocessor.skops")
+        schema = {
+            "type": "object",
+            "properties": {
+                name: {"type": ["string" if name in cat_cols else "number", "null"]}
+                for name in feature_cols
+            },
+            "required": feature_cols,
+        }
+        (metadata_dir / "input_schema.json").write_text(json.dumps(schema, indent=2), encoding="utf-8")
 
     # 3. Save training_config.json
     config_payload = {
@@ -557,6 +602,20 @@ def main():
     }
     split_path = output_dir / "split_manifest.json"
     split_path.write_text(json.dumps(split_payload, indent=2), encoding="utf-8")
+
+    if workspace:
+        metadata_dir = Path(os.environ["SM_OUTPUT_DIR"])
+        for name in ("training_config.json", "data_contract.json", "split_manifest.json"):
+            (metadata_dir / name).write_bytes((output_dir / name).read_bytes())
+        (metadata_dir / "metrics.json").write_text(json.dumps(val_metrics, indent=2), encoding="utf-8")
+        (metadata_dir / "params.json").write_text(
+            json.dumps(config_payload["hyperparameters"], indent=2), encoding="utf-8"
+        )
+        (metadata_dir / "training_report.json").write_text(
+            json.dumps(metrics_payload, indent=2), encoding="utf-8"
+        )
+        print(f"METRIC_JSON:{json.dumps(val_metrics)}")
+        return
 
     # 7. Save artifact_manifest.json
     files_to_index = [

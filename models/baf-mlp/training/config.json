@@ -1,0 +1,12 @@
+{
+  "device": "cpu",
+  "seed": 42,
+  "batch_size": 2048,
+  "epochs": 20,
+  "lr": 0.001,
+  "weight_decay": 0.0001,
+  "patience": 5,
+  "hidden_dim_1": 128,
+  "hidden_dim_2": 64,
+  "dropout": 0.2
+}
