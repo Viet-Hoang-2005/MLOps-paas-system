@@ -217,6 +217,9 @@ export const deployEn = {
       jsonTooLarge:
         "Attachment file exceeds the maximum allowed size of {{max}}.",
       jsonFormatError: "Attachment file must be a .json file.",
+      transformer: "Transformer (optional)",
+      transformerHint: "Use a fitted scikit-learn transformer (.skops) and provide a raw input schema.",
+      transformerFileError: "Select a nonempty .skops file up to 100 MiB.",
       packageLayout: "Expected {{flavor}} package layout",
       packageLayoutHint:
         "The ZIP may contain additional files, but it must include MLmodel.",

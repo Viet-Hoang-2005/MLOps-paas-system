@@ -22,8 +22,10 @@ def input_frame(payload: Any) -> tuple[pd.DataFrame, str]:
     return frame, str(model_version_id or "unknown")
 
 
-def run_inference(model: Any, payload: Any) -> tuple[Any, str]:
+def run_inference(model: Any, payload: Any, transformer: Any = None) -> tuple[Any, str]:
     frame, model_version_id = input_frame(payload)
+    if transformer is not None:
+        frame = transformer.transform(frame, tensor=True)
     predictions = model.predict(frame)
     result = predictions.tolist() if hasattr(predictions, "tolist") else list(predictions)
     prediction = result[0] if isinstance(result, list) and len(result) == 1 else result

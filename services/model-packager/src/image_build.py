@@ -75,9 +75,13 @@ def filter_mlflow_requirements(requirements_text):
     return "\n".join(kept)
 
 
-def render_dockerfile(base_image, *, has_requirements):
+def render_dockerfile(base_image, *, has_requirements, has_transformer=False):
     """The serving-image Dockerfile. A failed ``pip install`` fails the build."""
     lines = [f"FROM {base_image}", "USER root"]
+    if has_transformer:
+        lines.append(
+            'RUN test "$MLOPS_TRANSFORMER_RUNTIME" = "1" || (echo "Serving base image lacks Transformer support" && exit 1)'
+        )
     if has_requirements:
         pinned = "|".join(sorted(name.replace("-", "[-_]") for name in PROTECTED_PACKAGES))
         lines += [
@@ -86,6 +90,12 @@ def render_dockerfile(base_image, *, has_requirements):
             "RUN pip install --no-cache-dir -c /tmp/constraints.txt -r /tmp/requirements.txt",
         ]
     lines.append("COPY model /app/model_artifact")
+    if has_transformer:
+        lines.extend([
+            "COPY serving-transformer/mlops_transformer.py /app/mlops_transformer.py",
+            "COPY serving-transformer/manifest.json /app/serving-transformer.json",
+            "ENV MLOPS_HAS_TRANSFORMER=1",
+        ])
     return "\n".join(lines) + "\n"
 
 
@@ -99,7 +109,10 @@ def write_build_context(workspace, base_image, requirements_text, detail):
     kept, dropped = filter_protected_requirements(requirements_text)
     for line in dropped:
         detail(f"Ignoring requirement that would replace the serving stack: {line}")
-    (workspace / "Dockerfile").write_text(render_dockerfile(base_image, has_requirements=bool(kept)), encoding="utf-8")
+    dockerfile = render_dockerfile(
+        base_image, has_requirements=bool(kept), has_transformer=(workspace / "serving-transformer").is_dir()
+    )
+    (workspace / "Dockerfile").write_text(dockerfile, encoding="utf-8")
     (workspace / "requirements.txt").write_text((kept + "\n") if kept else "\n", encoding="utf-8")
     return kept
 

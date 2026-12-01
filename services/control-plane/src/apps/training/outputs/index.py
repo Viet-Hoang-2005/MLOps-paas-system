@@ -23,7 +23,7 @@ MODEL_EXTENSIONS = {
     "tensorflow": {".h5", ".keras"},
     "keras": {".h5", ".keras"},
 }
-METADATA_EXTENSIONS = {".json", ".csv", ".txt", ".md", ".png", ".jpg", ".jpeg", ".pdf"}
+METADATA_EXTENSIONS = {".json", ".csv", ".txt", ".md", ".png", ".jpg", ".jpeg", ".pdf", ".skops"}
 
 
 def public_outputs(job):

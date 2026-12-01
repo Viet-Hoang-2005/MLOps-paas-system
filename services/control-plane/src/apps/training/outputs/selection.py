@@ -10,9 +10,10 @@ from rest_framework.exceptions import ValidationError
 from apps.training.jobs.storage_scope import training_prefix_for
 from apps.training.outputs.index import public_outputs
 from apps.training.outputs.models import TrainingOutput
+from common.validation.transformer import validate_transformer_file, validate_transformer_inputs
 from infrastructure.storage import S3Storage
 
-SLOTS = ("label_mapping", "input_schema", "metrics", "params", "model_insights", "feature_importance")
+SLOTS = ("label_mapping", "input_schema", "metrics", "params", "model_insights", "feature_importance", "transformer")
 
 
 def validate_json(raw, slot):
@@ -117,7 +118,7 @@ def importance_summary(value):
 
 def prepare_selection(job, data, files, storage=None):
     storage = storage or S3Storage()
-    if set(files) - {slot + "_file" for slot in SLOTS}:
+    if set(files) - {slot + "_file" for slot in SLOTS if slot != "transformer"}:
         raise ValidationError("Unsupported artifact upload.")
     assets = {str(v.public_id): v for v in public_outputs(job)}
     model_id = str(data.get("model_id", ""))
@@ -138,6 +139,20 @@ def prepare_selection(job, data, files, storage=None):
         for slot in SLOTS:
             entry = requested.get(slot)
             upload = files.get(slot + "_file")
+            if slot == "transformer":
+                if entry:
+                    asset = assets.get(str(entry))
+                    if asset is None or asset.metadata.get("group") != "metadata":
+                        raise ValidationError({slot: "Select a transformer from this job's Metadata output."})
+                    validate_transformer_file(asset.relative_path, asset.size_bytes)
+                    bucket, key = storage.parse_uri(asset.s3_uri)
+                    if bucket != storage.bucket or not key.startswith(training_prefix_for(job) + "/output/files/"):
+                        raise ValidationError({slot: "Invalid transformer storage scope."})
+                    stored = storage.head(asset.s3_uri)
+                    if stored.size_bytes != asset.size_bytes or stored.checksum != asset.checksum:
+                        raise ValidationError({slot: "Transformer checksum or size mismatch."})
+                    selections[slot] = str(asset.public_id)
+                continue
             if entry and upload:
                 raise ValidationError({slot: "Choose a file or upload, not both."})
             if upload:
@@ -182,6 +197,7 @@ def prepare_selection(job, data, files, storage=None):
             else:
                 continue
             selections[slot] = str(asset.public_id)
+        validate_transformer_inputs(selections)
         if (
             len(assets) + len(staged) > 20_000
             or sum(a.size_bytes for a in assets.values() if a.metadata.get("group") == "metadata")

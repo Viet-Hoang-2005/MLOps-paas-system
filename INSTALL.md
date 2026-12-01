@@ -457,3 +457,9 @@ aws ec2 describe-launch-templates --region "$region" --filters "$cluster_tag" \
 ```
 
 Đối chiếu tag và ID với cụm đã hủy. Nếu xác nhận còn tài nguyên do Karpenter tạo, dùng `aws ec2 terminate-instances` với ID cụ thể, chờ `aws ec2 wait instance-terminated`, rồi dùng `aws ec2 delete-launch-template` với ID template đã xác minh. Chạy lại các lệnh kiểm kê để xác nhận kết quả.
+### Transformer cho Raw Model và Training Output
+
+- Khi nâng cấp Docker local, build lại `model-packager`, `machine-learning-serving` và `deep-learning-serving` để các Build mới dùng base image hỗ trợ Transformer. Áp dụng migration Control Plane trước khi dùng giao diện upload.
+- Khi tạo hoặc sửa Preview, tải `model.pt` hoặc model raw tương ứng, `preprocessor.skops` và `input_schema.json`. Schema mô tả các trường trước tiền xử lý. Sau đó Build, Register và Deploy như một version thông thường.
+- Với BAF-MLP, dùng các tệp trong `models/baf-mlp/training/input/` làm Input của Training Workspace. Chạy `models/baf-mlp/training/prepare_data.py` theo README của workload để chia CSV lớn thành các tệp `data/Base-*.csv`. Sau khi job hoàn thành, chọn `Model/model.pt`, `Metadata/preprocessor.skops` và `Metadata/input_schema.json` trong Assign Training. Khi chạy script ngoài Workspace, dùng `--export-serving-artifacts` để lấy Transformer và schema cho Upload Raw Model. Predictor BAF-MLP trả logit.
+- Docker và K3s cùng nhận Transformer `.skops` tối đa 100 MiB, được xuất bằng `skops.io.dump` từ một Transformer scikit-learn đã fit. Các bước được hỗ trợ gồm `SimpleImputer`, `StandardScaler`, `MinMaxScaler`, `RobustScaler`, `OrdinalEncoder`, `OneHotEncoder` và tổ hợp của chúng qua `Pipeline` hoặc `ColumnTransformer`. Dùng `scikit-learn==1.7.2` và `skops==0.16.0` để xuất. Nếu version local cũ dùng Transformer `.joblib`, xuất lại `.skops` từ kết quả training và tạo version mới.

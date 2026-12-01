@@ -11,6 +11,13 @@ from infrastructure.storage import S3Storage
 from infrastructure.storage.paths import build_prefix, build_result_key
 
 
+def transformer_input(build, storage):
+    asset = build.input_assets.filter(kind="transformer").first()
+    if asset is None:
+        return "", "", ""
+    return storage.presigned_get(asset.s3_uri, 14400), asset.name, asset.checksum
+
+
 class ArgoBuildBackend(_ArgoBackend):
     setting_name = "ARGO_BUILD_WEBHOOK_URL"
 
@@ -23,6 +30,7 @@ class ArgoBuildBackend(_ArgoBackend):
             raise RuntimeError("The build has no source artifact.")
         source_uri = getattr(source, "s3_uri", "") or source.uri
         label_mapping_url, label_mapping_filename = label_mapping_input(build, self.storage)
+        transformer_url, transformer_name, transformer_checksum = transformer_input(build, self.storage)
         package_uri = (
             f"s3://{self.storage.bucket}/"
             f"{build_prefix(project.owner.tenant_id, project.public_id, build.public_id)}"
@@ -48,6 +56,9 @@ class ArgoBuildBackend(_ArgoBackend):
             "source_download_url": self.storage.presigned_get(source_uri, 14400),
             "label_mapping_download_url": label_mapping_url,
             "label_mapping_filename": label_mapping_filename,
+            "transformer_download_url": transformer_url,
+            "transformer_filename": transformer_name,
+            "transformer_checksum": transformer_checksum,
             "input_schema_download_url": self.storage.presigned_get(
                 build.input_assets.get(kind="input_schema").s3_uri, 14400
             )
@@ -94,6 +105,7 @@ class DockerBuildBackend:
             raise RuntimeError("The build has no source artifact.")
         source_uri = getattr(source, "s3_uri", "") or source.uri
         label_mapping_url, label_mapping_filename = label_mapping_input(build, self.storage)
+        transformer_url, transformer_name, transformer_checksum = transformer_input(build, self.storage)
         package_root = build_prefix(project.owner.tenant_id, project.public_id, build.public_id)
         package_uri = f"s3://{self.storage.bucket}/{package_root}/artifacts/model-package.zip"
         build.package_uri = package_uri
@@ -115,6 +127,9 @@ class DockerBuildBackend:
             "SOURCE_DOWNLOAD_URL": self.storage.presigned_get(source_uri, 14400),
             "LABEL_MAPPING_DOWNLOAD_URL": label_mapping_url,
             "LABEL_MAPPING_FILENAME": label_mapping_filename,
+            "TRANSFORMER_DOWNLOAD_URL": transformer_url,
+            "TRANSFORMER_FILENAME": transformer_name,
+            "TRANSFORMER_CHECKSUM": transformer_checksum,
             "INPUT_SCHEMA_DOWNLOAD_URL": self.storage.presigned_get(
                 build.input_assets.get(kind="input_schema").s3_uri, 14400
             )

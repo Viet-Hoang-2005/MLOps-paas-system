@@ -80,6 +80,8 @@ def get_model_output_summary(job: TrainingJob, storage=None) -> dict[str, Any]:
         asset = selected.get(identifier)
         if asset is None:
             raise Conflict("Selected metadata is no longer available.")
+        if role == "transformer":
+            continue
         parsed = validate_json(storage.read(asset.s3_uri, max_bytes=1024**2 + 1), role)
         if role == "metrics":
             metrics = parsed

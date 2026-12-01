@@ -1,5 +1,6 @@
 import re
 from datetime import timedelta
+from pathlib import Path
 
 from django.conf import settings
 from django.db import transaction
@@ -20,13 +21,27 @@ def expected_build_image(build):
 
 
 def valid_build_result(build, payload, expected_image):
-    return (
+    valid = (
         payload.get("image_uri") == expected_image
         and re.fullmatch(r"sha256:[a-f0-9]{64}", str(payload.get("image_digest", "")))
         and isinstance(payload.get("package_manifest"), dict)
         and bool(payload["package_manifest"])
         and bool(build.package_uri)
         and payload.get("package_uri", build.package_uri) == build.package_uri
+    )
+    if not valid:
+        return False
+    asset = build.input_assets.filter(kind="transformer").first()
+    manifest = payload["package_manifest"].get("transformer")
+    if asset is None:
+        return manifest is None
+    if Path(asset.name).suffix.lower() != ".skops" or not isinstance(manifest, dict) or manifest.get("format") != "skops":
+        return False
+    digest = str(manifest.get("sha256", ""))
+    return (
+        manifest.get("filename") == "transformer.skops"
+        and re.fullmatch(r"[a-f0-9]{64}", digest) is not None
+        and (not re.fullmatch(r"[a-f0-9]{64}", asset.checksum) or asset.checksum == digest)
     )
 
 

@@ -41,6 +41,7 @@ from src.security import (
     validate_no_dangerous_binaries,
     validate_safe_requirements,
 )
+from src.transformer_packaging import package_transformer, transformer_requirements
 
 logger = get_logger("model-packager")
 runtime_log = RuntimeLog(logger)
@@ -70,8 +71,8 @@ class RedisLogHandler(logging.Handler):
             pass
 
 
-def download_presigned_file(download_url: str, destination: Path) -> None:
-    io.download_presigned_file(download_url, destination, requests, runtime_log.detail)
+def download_presigned_file(download_url: str, destination: Path, *, max_bytes=None) -> None:
+    io.download_presigned_file(download_url, destination, requests, runtime_log.detail, max_bytes=max_bytes)
 
 
 def upload_presigned_file(upload_url: str, source: Path) -> None:
@@ -200,6 +201,10 @@ def run_build_task(build_id: str, webhook_url: str) -> None:
         artifact_path = workspace / artifact_name
         download_presigned_file(source_download_url, artifact_path)
         validate_model_package_security(artifact_path)
+        has_transformer = bool(os.environ.get("TRANSFORMER_DOWNLOAD_URL"))
+        if has_transformer:
+            validate_safe_requirements(requirements_text)
+            requirements_text = transformer_requirements(requirements_text)
         install_validation_requirements(requirements_text, workspace)
 
         runtime_log.detail(f"Loading {flavor} model...")
@@ -217,6 +222,7 @@ def run_build_task(build_id: str, webhook_url: str) -> None:
         if label_mapping_download_url:
             mapping_path = package_dir / Path(label_mapping_filename or "label-mapping.json").name
             download_presigned_file(label_mapping_download_url, mapping_path)
+        transformer = package_transformer(workspace, package_dir, download_presigned_file) if has_transformer else None
         preview_tree = build_preview_tree(package_dir)
         manifest = {
             "flavor": flavor,
@@ -225,6 +231,8 @@ def run_build_task(build_id: str, webhook_url: str) -> None:
             "package_root": package_name,
             "requirements_count": len(requirements or []),
         }
+        if transformer:
+            manifest["transformer"] = transformer
 
         zip_path = workspace / "model-package.zip"
         runtime_log.detail("Compressing package to zip...")
@@ -307,6 +315,8 @@ def run_test_zip_task(build_id: str, webhook_url: str) -> None:
 
         download_presigned_file(source_download_url, zip_path)
         runtime_log.detail("Scanning model package security...")
+        if os.environ.get("TRANSFORMER_DOWNLOAD_URL"):
+            raise ValueError("An external transformer requires a raw model.")
         validate_model_package_security(zip_path)
 
         extract_dir = workspace / "extracted"
@@ -319,6 +329,8 @@ def run_test_zip_task(build_id: str, webhook_url: str) -> None:
             raise ValueError("No MLmodel file found in the ZIP archive.")
 
         package_dir = mlmodel_paths[0].parent
+        if (package_dir / "transformer" / "manifest.json").is_file():
+            raise ValueError("Upload the raw model and transformer separately to build a serving transformer.")
         runtime_log.detail(f"Found MLmodel at {package_dir.relative_to(extract_dir)}")
         shutil.copytree(package_dir, workspace / "model", dirs_exist_ok=True)
 

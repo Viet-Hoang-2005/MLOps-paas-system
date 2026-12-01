@@ -145,6 +145,7 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
     "params",
     "model_insights",
     "feature_importance",
+    "transformer",
   ] as const;
   const [modelId, setModelId] = useState("");
   const [modes, setModes] = useState<Record<string, string>>({});
@@ -186,6 +187,15 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
         a.metadata.group === "metadata" &&
         a.relative_path.toLowerCase().endsWith(".json") &&
         a.size_bytes <= 1024 * 1024,
+    )
+    .map((a) => ({ value: a.id, label: a.relative_path }));
+  const transformerOptions = available
+    .filter(
+      (a) =>
+        a.metadata.group === "metadata" &&
+        a.relative_path.toLowerCase().endsWith(".skops") &&
+        a.size_bytes > 0 &&
+        a.size_bytes <= 100 * 1024 ** 2,
     )
     .map((a) => ({ value: a.id, label: a.relative_path }));
   const [removed, setRemoved] = useState<string[]>([]);
@@ -480,15 +490,22 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
                   label={t(`studio.artifactSelection.${slot}`)}
                   value={modes[slot] ?? "none"}
                   options={[
-                    { value: "none", label: t("studio.artifactSelection.none") },
+                    {
+                      value: "none",
+                      label: t("studio.artifactSelection.none"),
+                    },
                     {
                       value: "metadata",
                       label: t("studio.artifactSelection.fromMetadata"),
                     },
-                    {
-                      value: "upload",
-                      label: t("studio.artifactSelection.upload"),
-                    },
+                    ...(slot === "transformer"
+                      ? []
+                      : [
+                          {
+                            value: "upload",
+                            label: t("studio.artifactSelection.upload"),
+                          },
+                        ]),
                   ]}
                   disabled={busy}
                   onChange={(value) => {
@@ -502,7 +519,11 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
                     aria-label={`${t(`studio.artifactSelection.${slot}`)}: ${t("studio.artifactSelection.chooseMetadata")}`}
                     value={choices[slot] ?? ""}
                     placeholder={t("studio.artifactSelection.chooseMetadata")}
-                    options={metadataOptions}
+                    options={
+                      slot === "transformer"
+                        ? transformerOptions
+                        : metadataOptions
+                    }
                     disabled={busy}
                     onChange={(value) =>
                       setChoices((old) => ({ ...old, [slot]: value }))

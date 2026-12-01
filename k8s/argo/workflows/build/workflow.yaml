@@ -42,6 +42,9 @@ spec:
       - name: input_schema_download_url
         default: ""
       - name: label_mapping_filename
+      - {name: transformer_download_url, default: ""}
+      - {name: transformer_filename, default: ""}
+      - {name: transformer_checksum, default: ""}
   volumeClaimTemplates:
     - metadata:
         name: workspace
@@ -79,6 +82,9 @@ spec:
           - name: input_schema_download_url
             default: ""
           - name: label_mapping_filename
+          - {name: transformer_download_url, default: ""}
+          - {name: transformer_filename, default: ""}
+          - {name: transformer_checksum, default: ""}
       steps:
         - - name: prepare-package
             template: prepare-package
@@ -100,6 +106,9 @@ spec:
                 - {name: label_mapping_download_url, value: "{{inputs.parameters.label_mapping_download_url}}"}
                 - {name: input_schema_download_url, value: "{{inputs.parameters.input_schema_download_url}}"}
                 - {name: label_mapping_filename, value: "{{inputs.parameters.label_mapping_filename}}"}
+                - {name: transformer_download_url, value: "{{inputs.parameters.transformer_download_url}}"}
+                - {name: transformer_filename, value: "{{inputs.parameters.transformer_filename}}"}
+                - {name: transformer_checksum, value: "{{inputs.parameters.transformer_checksum}}"}
         - - name: build-image
             template: build-image
             arguments:
@@ -151,6 +160,9 @@ spec:
           - {name: label_mapping_download_url}
           - {name: input_schema_download_url, default: ""}
           - {name: label_mapping_filename}
+          - {name: transformer_download_url, default: ""}
+          - {name: transformer_filename, default: ""}
+          - {name: transformer_checksum, default: ""}
       container:
         image: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-model-packager:3c391702f5860797a8514cecb35a2d25139d922e
         resources:
@@ -193,6 +205,9 @@ spec:
           - {name: LABEL_MAPPING_DOWNLOAD_URL, value: "{{inputs.parameters.label_mapping_download_url}}"}
           - {name: INPUT_SCHEMA_DOWNLOAD_URL, value: "{{inputs.parameters.input_schema_download_url}}"}
           - {name: LABEL_MAPPING_FILENAME, value: "{{inputs.parameters.label_mapping_filename}}"}
+          - {name: TRANSFORMER_DOWNLOAD_URL, value: "{{inputs.parameters.transformer_download_url}}"}
+          - {name: TRANSFORMER_FILENAME, value: "{{inputs.parameters.transformer_filename}}"}
+          - {name: TRANSFORMER_CHECKSUM, value: "{{inputs.parameters.transformer_checksum}}"}
           - {name: OUTPUT_UPLOAD_URL, value: "{{inputs.parameters.output_upload_url}}"}
           - {name: CONTROL_PLANE_WEBHOOK_URL, value: "{{inputs.parameters.control_plane_webhook_url}}"}
     - name: build-image

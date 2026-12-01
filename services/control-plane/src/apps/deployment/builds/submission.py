@@ -131,7 +131,7 @@ def request_training_build(*, job, backend, output_revision=None, storage=None):
             sources.append(
                 _Source(
                     kind=slot,
-                    name=slot + ".json",
+                    name=Path(asset.relative_path).name if slot == "transformer" else slot + ".json",
                     uri=asset.s3_uri,
                     checksum=asset.checksum,
                     size_bytes=asset.size_bytes,
