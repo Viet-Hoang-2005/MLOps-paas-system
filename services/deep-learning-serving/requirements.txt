@@ -1,5 +1,7 @@
+
 bentoml==1.4.40
 pydantic==2.14.3
 mlflow==3.18.0
 pandas==2.2.1
 numpy==1.26.4
+pyarrow==25.0.1
