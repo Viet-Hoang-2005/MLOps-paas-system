@@ -11,7 +11,7 @@ from src.logging_utils import Summary, get_logger, log_event
 logger = get_logger(__name__)
 load_summary = Summary(logger, "model_load_summary")
 
-MODEL_CACHE_DIR = os.environ.get("MODEL_CACHE_DIR", "/tmp/mlops_paas_models")
+MODEL_ARTIFACT_DIR = Path("/app/model_artifact")
 MODEL_CACHE: dict[str, dict[str, Any]] = {}
 
 
@@ -34,21 +34,9 @@ def _is_double_column(input_spec: Any) -> bool:
     return getattr(data_type, "name", data_type) == "double"
 
 
-def download_model_artifact(model_version_id: str, model_uri: str) -> Path:
-    prebuilt_dir = Path("/app/model_artifact")
-    if prebuilt_dir.exists() and any(prebuilt_dir.iterdir()):
-        if (prebuilt_dir / "source").exists():
-            return prebuilt_dir / "source"
-        return prebuilt_dir
-
-    if model_uri:
-        local_path = Path(model_uri)
-        if local_path.exists() and local_path.is_dir():
-            return local_path
-
-    raise RuntimeError(
-        f"FATAL: Pre-built model artifact not found in /app/model_artifact (Model Version ID: {model_version_id}). "
-    )
+def model_artifact_dir() -> Path:
+    source = MODEL_ARTIFACT_DIR / "source"
+    return source if source.is_dir() else MODEL_ARTIFACT_DIR
 
 
 def resolve_mlflow_model_dir(source_dir: Path) -> Path:
@@ -97,17 +85,14 @@ def load_label_mapping(source_dir: Path, mlflow_model_dir: Path) -> dict | None:
     return None
 
 
-def load_model_from_uri(model_version_id: str, model_uri: str, version_marker: str = "latest") -> dict[str, Any]:
+def load_packaged_model(model_version_id: str, version_marker: str = "latest") -> dict[str, Any]:
     cached = MODEL_CACHE.get(model_version_id)
     if cached and cached.get("version_marker") == version_marker:
         return cached
 
-    if not model_uri:
-        raise HTTPException(status_code=503, detail="Model artifact URI is empty.")
-
     try:
         _apply_sklearn_compatibility_shims()
-        source_dir = download_model_artifact(model_version_id, model_uri)
+        source_dir = model_artifact_dir()
         mlflow_model_dir = resolve_mlflow_model_dir(source_dir)
         pyfunc_model = mlflow.pyfunc.load_model(str(mlflow_model_dir))
         signature = pyfunc_model.metadata.signature
@@ -171,10 +156,3 @@ def load_model_from_uri(model_version_id: str, model_uri: str, version_marker: s
     load_summary.recovery("load")
     log_event(logger, "INFO", "model_loaded", "Model artifact loaded")
     return MODEL_CACHE[model_version_id]
-
-
-def load_model_for_record(model_record: dict[str, Any]) -> dict[str, Any]:
-    model_version_id = str(model_record["id"])
-    model_uri = model_record.get("model_uri")
-    version_marker = str(model_record.get("updated_at", "latest"))
-    return load_model_from_uri(model_version_id, model_uri, version_marker)

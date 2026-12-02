@@ -65,7 +65,6 @@ def test_local_deployment_uses_embedded_model_artifact_without_waiting(monkeypat
         "PROJECT_ID": str(project.public_id),
         "MODEL_VERSION_ID": str(version.public_id),
         "MODEL_VERSION": "1",
-        "MODEL_URI": "/app/model_artifact",
         "TENANT_ID": owner.tenant_id,
         "LOG_SUMMARY_INTERVAL_SECONDS": "15",
     }

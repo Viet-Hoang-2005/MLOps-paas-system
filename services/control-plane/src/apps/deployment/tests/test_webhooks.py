@@ -165,6 +165,7 @@ def test_argo_deployment_persists_the_dedicated_runtime_namespace(settings):
     )
     assert dispatched[0][1]["container_name"] == f"deploy-{deployment.public_id}"
     assert dispatched[0][1]["target_port"] == "5001"
+    assert "model_uri" not in dispatched[0][1]
 
 
 @pytest.mark.django_db

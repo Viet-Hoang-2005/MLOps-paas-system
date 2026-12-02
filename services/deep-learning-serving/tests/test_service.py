@@ -3,6 +3,7 @@ from unittest.mock import Mock
 import pandas as pd
 import pytest
 from src import service as index
+from src import loading
 
 
 def make_service(monkeypatch, model):
@@ -11,12 +12,14 @@ def make_service(monkeypatch, model):
 
 
 def test_load_runtime_model_uses_resolved_artifact(monkeypatch, tmp_path):
-    monkeypatch.setattr(index, "download_model_artifact", lambda *_: tmp_path)
-    monkeypatch.setattr(index, "resolve_mlflow_model_dir", lambda path: path / "model")
+    monkeypatch.setattr(loading, "MODEL_ARTIFACT_DIR", tmp_path)
+    model_dir = tmp_path / "source" / "model"
+    model_dir.mkdir(parents=True)
+    (model_dir / "MLmodel").write_text("x")
     load = Mock(return_value="loaded")
     monkeypatch.setattr(index.mlflow.pyfunc, "load_model", load)
-    assert index.load_runtime_model("m", "uri") == "loaded"
-    load.assert_called_once_with(str(tmp_path / "model"))
+    assert index.load_runtime_model() == "loaded"
+    load.assert_called_once_with(str(model_dir))
 
 
 def test_constructor_handles_load_failure(monkeypatch):

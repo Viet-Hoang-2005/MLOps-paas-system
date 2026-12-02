@@ -25,15 +25,15 @@ def test_model_load_failure_and_recovery_omit_artifact_and_features(monkeypatch,
     monkeypatch.setattr(loading, "MODEL_CACHE", {})
     monkeypatch.setattr(loading, "load_summary", summary)
     monkeypatch.setattr(loading, "log_event", event)
-    monkeypatch.setattr(loading, "download_model_artifact", lambda *_: tmp_path)
+    monkeypatch.setattr(loading, "MODEL_ARTIFACT_DIR", tmp_path)
     monkeypatch.setattr(loading, "resolve_mlflow_model_dir", lambda path: path)
     monkeypatch.setattr(loading.mlflow.pyfunc, "load_model", loader)
     with pytest.raises(HTTPException) as exc:
-        loading.load_model_from_uri("v", "https://private/?token=hidden")
+        loading.load_packaged_model("v")
     assert exc.value.status_code == 503
-    loaded = loading.load_model_from_uri("v", "https://private/?token=hidden")
+    loaded = loading.load_packaged_model("v")
     assert loaded["model"] is model
-    assert loading.load_model_from_uri("v", "https://private/?token=hidden") is loaded
+    assert loading.load_packaged_model("v") is loaded
     summary.failure.assert_called_once_with("load", "Model artifact load failed", error_type="RuntimeError")
     summary.recovery.assert_called_once_with("load")
     event.assert_called_once_with(loading.logger, "INFO", "model_loaded", "Model artifact loaded")
@@ -50,8 +50,7 @@ def test_request_context_survives_prediction_and_resets_after_request(monkeypatc
     monkeypatch.setattr(index, "configure", Mock())
     monkeypatch.setattr(index, "load_summary", Mock())
     monkeypatch.setenv("MODEL_VERSION_ID", "version")
-    monkeypatch.setenv("MODEL_URI", "/model")
-    monkeypatch.setattr(index, "load_model_from_uri", lambda *_: {"model": model})
+    monkeypatch.setattr(index, "load_packaged_model", lambda *_: {"model": model})
     before = current_context()
     with TestClient(index.app) as client:
         response = client.post(

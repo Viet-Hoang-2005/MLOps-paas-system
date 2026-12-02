@@ -2,13 +2,12 @@ import pytest
 from src import loading
 
 
-def test_download_model_artifact_local_directory(tmp_path):
-    assert loading.download_model_artifact("m", str(tmp_path)) == tmp_path
-
-
-def test_download_model_artifact_missing(tmp_path):
-    with pytest.raises(RuntimeError, match="DL model artifact"):
-        loading.download_model_artifact("m", str(tmp_path / "missing"))
+def test_model_artifact_dir_prefers_packaged_source(monkeypatch, tmp_path):
+    monkeypatch.setattr(loading, "MODEL_ARTIFACT_DIR", tmp_path)
+    assert loading.model_artifact_dir() == tmp_path
+    source = tmp_path / "source"
+    source.mkdir()
+    assert loading.model_artifact_dir() == source
 
 
 def test_resolve_mlflow_model_dir(tmp_path):

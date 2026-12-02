@@ -1,24 +1,11 @@
-import os
 from pathlib import Path
 
-MODEL_CACHE_DIR = os.environ.get("MODEL_CACHE_DIR", "/tmp/mlops_paas_models")
+MODEL_ARTIFACT_DIR = Path("/app/model_artifact")
 
 
-def download_model_artifact(model_version_id: str, model_uri: str) -> Path:
-    prebuilt_dir = Path("/app/model_artifact")
-    if prebuilt_dir.exists() and any(prebuilt_dir.iterdir()):
-        if (prebuilt_dir / "source").exists():
-            return prebuilt_dir / "source"
-        return prebuilt_dir
-
-    if model_uri:
-        local_path = Path(model_uri)
-        if local_path.exists() and local_path.is_dir():
-            return local_path
-
-    raise RuntimeError(
-        f"FATAL: Pre-built DL model artifact not found in /app/model_artifact (Model Version ID: {model_version_id}). "
-    )
+def model_artifact_dir() -> Path:
+    source = MODEL_ARTIFACT_DIR / "source"
+    return source if source.is_dir() else MODEL_ARTIFACT_DIR
 
 
 def resolve_mlflow_model_dir(source_dir: Path) -> Path:

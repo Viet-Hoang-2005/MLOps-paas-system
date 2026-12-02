@@ -44,7 +44,7 @@ Trong kiến trúc tổng thể của MLOps PaaS, `machine-learning-serving` ho�
 |                             ▼                               |
 |  +-------------------------------------------------------+  |
 |  |               Model Loading & Caching                 |  |
-|  |  - Tải artifact từ S3 / Local (MLmodel format)        |  |
+|  |  - Nạp artifact MLflow đã đóng gói trong image        |  |
 |  |  - Trích xuất Expected Features & Class Labels        |  |
 |  |  - Cache instance mô hình trong bộ nhớ                |  |
 |  +-------------------------------------------------------+  |
@@ -67,7 +67,7 @@ Trong kiến trúc tổng thể của MLOps PaaS, `machine-learning-serving` ho�
 |---|---|
 | **`src/main.py`** | Entrypoint mỏng xuất bản đối tượng ASGI `app` từ `src.api:app`. |
 | **`src/api.py`** | Ứng dụng FastAPI khai báo vòng đời (`lifespan`), middleware ghi nhật ký request và các endpoints: `GET /`, `GET /health`, `POST /predict`. |
-| **`src/loading.py`** | Tầng nạp mô hình: tải artifact từ S3 (`MODEL_URI`) hoặc ổ đĩa, phân tích file `MLmodel`, quản lý từ điển cache `MODEL_CACHE`, phân tích nhãn phân lớp (Label mapping). |
+| **`src/loading.py`** | Nạp mô hình từ `/app/model_artifact`, tìm file `MLmodel`, quản lý `MODEL_CACHE` và đọc label mapping. |
 | **`src/inference.py`** | Tầng thực thi dự đoán: chuyển đổi JSON features sang DataFrame, kiểm tra đối chiếu signature, gọi hàm `predict()`/`predict_proba()` và chuẩn hóa kết quả đầu ra. |
 | **`src/schemas.py`** | Định nghĩa cấu trúc dữ liệu đầu vào `InferenceRequest` bằng Pydantic. |
 | **`src/logging_utils.py`** | Middleware đo lường hiệu năng và chuẩn hóa cấu trúc nhật ký log (Console / JSON một dòng). |
@@ -78,7 +78,7 @@ Trong kiến trúc tổng thể của MLOps PaaS, `machine-learning-serving` ho�
 ### 1.3. Luồng hoạt động
 
 1. **Khởi động và Sẵn sàng (Startup & Health Check):**
-   - Khi container khởi động, dịch vụ đọc biến môi trường `MODEL_VERSION_ID` và `MODEL_URI`.
+   - Khi kiểm tra health hoặc dự đoán, dịch vụ dùng `MODEL_VERSION_ID` để nhận diện phiên bản và nạp package từ `/app/model_artifact`.
    - Endpoint `GET /health` kiểm tra xem mô hình đã được tải thành công vào bộ nhớ hay chưa và trả về thông tin định danh: `tenant_id`, `project_id`, `model_version_id`, `model_loaded`.
 2. **Tiếp nhận Yêu cầu Dự đoán (`POST /predict`):**
    - Worker tiếp nhận payload từ `model-server` gồm:
@@ -92,7 +92,7 @@ Trong kiến trúc tổng thể của MLOps PaaS, `machine-learning-serving` ho�
      }
      ```
 3. **Kiểm tra và Nạp Mô hình từ Bộ đệm:**
-   - Tra cứu `MODEL_CACHE` theo `model_version_id`. Nếu chưa có trong cache, hàm `load_model_from_uri` sẽ tải artifact, nạp mô hình và lưu lại vào cache.
+   - Tra cứu `MODEL_CACHE` theo `model_version_id`. Khi cache chưa có dữ liệu, `load_packaged_model` nạp mô hình từ package trong image rồi lưu vào cache.
 4. **Đối chiếu và Sắp xếp Cột Đặc trưng:**
    - So sánh danh sách features trong request với danh sách `expected_features` trích xuất từ chữ ký MLflow.
    - Nếu thiếu bất kỳ đặc trưng bắt buộc nào, worker lập tức trả về lỗi `HTTP 400 Bad Request` kèm thông báo chi tiết.
@@ -183,12 +183,14 @@ pip install -r requirements.txt
 #### Bước 2: Thiết lập biến môi trường
 ```bash
 export MODEL_VERSION_ID=your-model-version-uuid
-export MODEL_URI=s3://mlops-paas-artifacts/models/your-model/
 export PROJECT_ID=your-project-uuid
 export TENANT_ID=your-tenant-uuid
 ```
 
 #### Bước 3: Khởi chạy Server Uvicorn
+
+Đặt package MLflow vào `/app/model_artifact`. Khi chạy Docker độc lập với image base, mount thư mục chứa package vào đường dẫn này ở chế độ chỉ đọc.
+
 ```bash
 uvicorn src.main:app --host 0.0.0.0 --port 5001 --reload
 ```
@@ -200,11 +202,8 @@ uvicorn src.main:app --host 0.0.0.0 --port 5001 --reload
 | Tên biến | Bắt buộc | Mô tả chức năng |
 |---|---|---|
 | `MODEL_VERSION_ID` | Có | UUID xác định phiên bản mô hình được nạp. |
-| `MODEL_URI` | Có | Đường dẫn S3 hoặc đường dẫn thư mục cục bộ chứa MLflow artifact. |
 | `PROJECT_ID` | Có | UUID xác định dự án sở hữu mô hình. |
 | `TENANT_ID` | Không | UUID xác định người dùng/tenant sở hữu. |
-| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | Tùy chọn | Thông tin xác thực AWS để tải artifact từ S3 (khi chạy local). |
-| `AWS_DEFAULT_REGION` | Không | Vùng AWS S3 (mặc định: `ap-southeast-1`). |
 
 ---
 

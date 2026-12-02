@@ -41,8 +41,6 @@ spec:
             default: "ml"
           - name: target_port
             default: "5001"
-          - name: model_uri
-            default: ""
       steps:
         - - name: deployment
             template: apply-deployment
@@ -56,7 +54,6 @@ spec:
                 - {name: container_name, value: "{{inputs.parameters.container_name}}"}
                 - {name: target_port, value: "{{inputs.parameters.target_port}}"}
                 - {name: model_type, value: "{{inputs.parameters.model_type}}"}
-                - {name: model_uri, value: "{{inputs.parameters.model_uri}}"}
         - - name: service
             template: apply-service
             arguments:
@@ -83,7 +80,6 @@ spec:
           - name: container_name
           - name: target_port
           - name: model_type
-          - name: model_uri
       resource:
         action: apply
         manifest: |
@@ -145,7 +141,6 @@ spec:
                       - {name: TENANT_ID, value: {{=toJson(inputs.parameters.tenant_id)}}}
                       - {name: MODEL_VERSION_ID, value: {{=toJson(inputs.parameters.model_version_id)}}}
                       - {name: MODEL_VERSION, value: {{=toJson(inputs.parameters.version)}}}
-                      - {name: MODEL_URI, value: {{=toJson(inputs.parameters.model_uri)}}}
                       - {name: PYTHONPATH, value: "/app"}
                     resources:
                       requests: {cpu: 250m, memory: 512Mi}
