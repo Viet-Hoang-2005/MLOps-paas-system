@@ -14,7 +14,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 const MAX_SOURCE_CODE_BYTES = 5 * 1024 * 1024; // 5 MB
-const MAX_REFERENCE_DATA_BYTES = 100 * 1024 * 1024; // 100 MB
+import { MAX_REFERENCE_DATA_BYTES } from "@/shared/api/s3Upload";
 
 function formatBytes(bytes?: number): string {
   if (bytes === undefined || bytes === null) return "—";

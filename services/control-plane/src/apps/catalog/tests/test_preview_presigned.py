@@ -592,18 +592,18 @@ def test_generate_upload_urls_flavor_and_content_size_limits(owner, monkeypatch)
     assert res_code_oversize.status_code == 400
     assert "must be at most 5 MiB" in str(res_code_oversize.data)
 
-    # 4. Reference data > 100 MB fails
+    # 4. Reference data above 500 MiB fails
     res_data_oversize = client.post(
         "/api/projects/preview/upload-urls/",
         {
             "name": "Data Oversize",
             "flavor": "sklearn",
-            "files": [{"kind": "reference_data", "filename": "ref.csv", "size_bytes": 100 * 1024 * 1024 + 1}],
+            "files": [{"kind": "reference_data", "filename": "ref.csv", "size_bytes": 500 * 1024**2 + 1}],
         },
         format="json",
     )
     assert res_data_oversize.status_code == 400
-    assert "must be at most 100 MiB" in str(res_data_oversize.data)
+    assert "must be at most 500 MiB" in str(res_data_oversize.data)
 
 
 @pytest.mark.django_db

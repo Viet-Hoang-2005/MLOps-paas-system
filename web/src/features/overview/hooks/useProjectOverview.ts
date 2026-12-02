@@ -7,6 +7,7 @@ import {
   getPreviewAttributes,
 } from "@/shared/api/catalogApi";
 import { downloadText } from "@/shared/api/files";
+import { readCsvPreview } from "@/shared/api/csvPreview";
 import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
 import { overviewQueryKeys } from "@/features/overview/queryKeys";
 
@@ -29,10 +30,12 @@ export const useProjectOverview = (id?: string) =>
     retry: false,
   });
 
-export const useSnapshotText = (url?: string, snapshotId?: string) =>
+export const useSnapshotText = (url?: string, snapshotId?: string, csvSize?: number | null) =>
   useQuery({
     queryKey: overviewQueryKeys.asset(snapshotId ?? url ?? ""),
-    queryFn: ({ signal }) => downloadText(url!, signal),
+    queryFn: ({ signal }) => csvSize === undefined
+      ? downloadText(url!, signal)
+      : readCsvPreview(url!, csvSize ?? undefined, signal),
     enabled: Boolean(url),
     staleTime: 60000,
   });

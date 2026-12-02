@@ -10,7 +10,8 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.training.jobs.storage_scope import training_prefix_for, validate_training_uri
-from apps.training.workspace.editing import MAX_WORKSPACE_SNAPSHOT, safe_path
+from apps.training.workspace.editing import safe_path
+from apps.training.workspace.limits import MAX_INPUT_ARCHIVE, MAX_WORKSPACE_INPUT
 from common.api.downloads import scoped_download_response
 from common.api.exceptions import Conflict
 from infrastructure.storage import S3Storage
@@ -80,11 +81,11 @@ def _snapshot(job, storage, path):
     try:
         source, _, _ = storage.open_stream(job.code_snapshot_uri)
         with closing(source):
-            _copy(source, original, MAX_WORKSPACE_SNAPSHOT)
+            _copy(source, original, MAX_INPUT_ARCHIVE)
         original.seek(0)
         with ZipFile(original) as archive:
             infos = archive.infolist()
-            if len(infos) > MAX_ENTRIES or sum(item.file_size for item in infos) > MAX_WORKSPACE_SNAPSHOT:
+            if len(infos) > MAX_ENTRIES or sum(item.file_size for item in infos) > MAX_WORKSPACE_INPUT:
                 raise ValidationError("Input snapshot exceeds the allowed size.")
             names = set()
             files = {}
@@ -106,7 +107,7 @@ def _snapshot(job, storage, path):
             result = _temporary()
             if single:
                 with archive.open(files[path]) as source:
-                    _copy(source, result, MAX_WORKSPACE_SNAPSHOT)
+                    _copy(source, result, MAX_WORKSPACE_INPUT)
             else:
                 with ZipFile(result, "w", ZIP_DEFLATED) as bundle:
                     for name in selected:
@@ -177,7 +178,7 @@ def workspace_download(job, *, area, path=None, revision=None, storage=None):
         entries = list(job.entries.all())
         files = {entry.relative_path: entry for entry in entries if entry.kind != "folder"}
         prefix = f"users/{job.owner.tenant_id}/training/workspaces/{job.public_id}/draft/objects/"
-        limit = MAX_WORKSPACE_SNAPSHOT
+        limit = MAX_WORKSPACE_INPUT
     elif area == "output":
         if job.outputs_purged_at:
             raise Conflict("Training outputs have been purged.")

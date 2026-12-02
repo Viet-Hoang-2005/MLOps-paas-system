@@ -9,6 +9,7 @@ import {
   versionReferenceDownloadPath,
 } from "@/shared/api/catalogApi";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import { CSV_PREVIEW_BYTES } from "@/shared/api/csvPreview";
 import { Badge } from "@/shared/components/Badge";
 import { Button } from "@/shared/components/Button";
 import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
@@ -37,6 +38,7 @@ export interface DataOverviewPageProps {
   referenceDataName?: string;
   reference: {
     data?: string;
+    sizeBytes?: number;
     isLoading: boolean;
     isError: boolean;
   };
@@ -79,7 +81,10 @@ export function DataOverviewPage({
     ? previewReference.asset?.name || "reference_data.csv"
     : referenceDataName || "reference_data.csv";
 
-  const isDirty = isPreview && editedCsv !== null && editedCsv !== initialData;
+  const sample = isPreview
+    ? (previewReference.asset?.size_bytes ?? Infinity) > CSV_PREVIEW_BYTES
+    : (reference.sizeBytes ?? Infinity) > CSV_PREVIEW_BYTES;
+  const isDirty = isPreview && !sample && editedCsv !== null && editedCsv !== initialData;
 
   const handleDiscard = () => {
     setEditedCsv(null);
@@ -254,7 +259,7 @@ export function DataOverviewPage({
               title={fileName}
               badge={
                 <>
-                  <Badge variant="info">{t("workflow.previewBadge")}</Badge>
+                  <Badge variant="info">{t(sample ? "workflow.csvSampleBadge" : "workflow.previewBadge")}</Badge>
                   {isDirty && (
                     <Badge variant="warning">
                       {t("workflow.unsavedBadge")}
@@ -264,7 +269,7 @@ export function DataOverviewPage({
               }
               actions={
                 <>
-                  <Button
+                  {!sample && <Button
                     variant="secondary"
                     size="sm"
                     onClick={handleSave}
@@ -273,7 +278,7 @@ export function DataOverviewPage({
                     icon={<Save className="h-4 w-4" />}
                   >
                     {saving ? t("workflow.savingFile") : t("workflow.saveFile")}
-                  </Button>
+                  </Button>}
                   {isDirty && (
                     <Button
                       variant="secondary"
@@ -310,7 +315,7 @@ export function DataOverviewPage({
               }
               initialCsvText={initialData}
               onChange={(newCsv) => setEditedCsv(newCsv)}
-              readOnly={false}
+              readOnly={sample}
             />
           </div>
         ) : (
@@ -332,6 +337,7 @@ export function DataOverviewPage({
               <Badge variant="neutral">
                 <Lock className="h-3 w-3 mr-1 inline" />
                 {t("workflow.immutableBadge")}
+                {sample && ` · ${t("workflow.csvSampleBadge")}`}
               </Badge>
             }
             actions={originalDownload}

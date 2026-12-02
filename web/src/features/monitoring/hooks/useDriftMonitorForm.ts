@@ -19,9 +19,10 @@ import { useModelProjects } from "@/features/projects/hooks/useModelProjects";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MAX_REFERENCE_DATA_BYTES } from "@/shared/api/s3Upload";
+import { CSV_PREVIEW_BYTES, completeCsvPreview } from "@/shared/api/csvPreview";
 
 export const THRESHOLD_VALUES = [500, 1000, 2000, 5000, 10000, 20000];
-const MAX_REFERENCE_BYTES = 100 * 1024 * 1024;
 
 export function useDriftMonitorForm(
   monitorId: string | undefined,
@@ -60,6 +61,7 @@ export function useDriftMonitorForm(
     project.data?.reference_data
       ? `${versionId}:reference:${project.data.reference_data.checksum}`
       : undefined,
+    project.data?.reference_data?.size_bytes ?? null,
   );
   const monitorReference = useQuery({
     queryKey: driftQueryKeys.reference(monitorId ?? ""),
@@ -70,7 +72,8 @@ export function useDriftMonitorForm(
     queryKey: driftQueryKeys.uploadPreview(upload?.id ?? ""),
     queryFn: async () => {
       if (!reference) return "";
-      return await reference.text();
+      if (reference.size <= CSV_PREVIEW_BYTES) return reference.text();
+      return completeCsvPreview(await reference.slice(0, CSV_PREVIEW_BYTES).text());
     },
     enabled: Boolean(reference),
   });
@@ -169,7 +172,7 @@ export function useDriftMonitorForm(
       if (
         !lower.endsWith(".csv") ||
         !file.size ||
-        file.size > MAX_REFERENCE_BYTES
+        file.size > MAX_REFERENCE_DATA_BYTES
       ) {
         setFileError(t("createPage.invalidReference"));
         return;

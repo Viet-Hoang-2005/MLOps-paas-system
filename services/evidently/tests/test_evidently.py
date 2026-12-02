@@ -1,6 +1,7 @@
 import json
 import logging
 import zipfile
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -77,13 +78,13 @@ def test_load_reference_http_success_and_failure(monkeypatch, tmp_path):
     monkeypatch.setattr(
         main.requests,
         "get",
-        Mock(return_value=SimpleNamespace(status_code=200, content=b"x\n1\n", text="")),
+        Mock(return_value=nullcontext(SimpleNamespace(status_code=200, iter_content=lambda _: [b"x\n", b"1\n"]))),
     )
     assert main.load_reference_data()["x"].tolist() == [1]
     monkeypatch.setattr(
         main.requests,
         "get",
-        Mock(return_value=SimpleNamespace(status_code=404, content=b"", text="missing")),
+        Mock(return_value=nullcontext(SimpleNamespace(status_code=404))),
     )
     with pytest.raises(FileNotFoundError):
         main.load_reference_data()
@@ -158,7 +159,7 @@ def test_safe_extract_zip_extracts_valid_archive(tmp_path):
 
 
 def test_column_mapping_fallback_and_prediction_mapping(monkeypatch):
-    monkeypatch.setattr(main, "MODEL_URI", "models:/none/Production")
+    monkeypatch.setattr(main, "resolve_model_dir", lambda: None)
     reference = pd.DataFrame({"a": [1.0], "label": ["safe"]})
     production = pd.DataFrame({"a": [2.0], "prediction": ["safe"]})
     mapping = main.get_data_definition(reference)
@@ -167,20 +168,20 @@ def test_column_mapping_fallback_and_prediction_mapping(monkeypatch):
     assert reference["prediction"].tolist() == ["safe"]
 
 
-def test_column_mapping_uses_mlflow_signature(monkeypatch):
+def test_column_mapping_uses_mlflow_signature(monkeypatch, tmp_path):
     signature = SimpleNamespace(
         inputs=[
             SimpleNamespace(name="num", type="double"),
             SimpleNamespace(name="cat", type="string"),
         ]
     )
-    monkeypatch.setattr(main, "resolve_model_dir", lambda _: "/model")
+    monkeypatch.setattr(main, "resolve_model_dir", lambda: str(tmp_path / "model"))
     monkeypatch.setattr(
         main.mlflow.models,
         "get_model_info",
         lambda _: SimpleNamespace(signature=signature),
     )
-    mapping = main.get_data_definition(pd.DataFrame({"num": [1], "cat": ["a"]}))
+    mapping = main.get_data_definition(pd.DataFrame({"num": ["1"], "cat": [1]}))
     assert mapping.numerical_columns == ["num"]
     assert mapping.categorical_columns == ["cat"]
 

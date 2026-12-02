@@ -2,10 +2,28 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "@/shared/api/client";
 import { controlPlaneURL } from "@/shared/api/config";
 import { downloadOriginal } from "@/shared/api/files";
+import { completeCsvPreview, CSV_PREVIEW_BYTES, readCsvPreview } from "@/shared/api/csvPreview";
 import { downloadWorkspaceSelection } from "./jobWorkspaceApi";
 
 describe("workspace download API", () => {
   beforeEach(() => vi.restoreAllMocks());
+
+  it("discards a partial multiline CSV record", () => {
+    const sample = 'id,notes\r\n1,"first\nsecond"\r\n2,"incomplete\n';
+    expect(completeCsvPreview(sample)).toBe('id,notes\r\n1,"first\nsecond"\r\n');
+  });
+
+  it("requests only the sample range from the presigned URL", async () => {
+    const url = "https://storage.test/data.csv";
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response("id,name\n1,A\n2,B", { status: 206 }),
+    );
+    expect(await readCsvPreview(url, CSV_PREVIEW_BYTES + 1)).toBe("id,name\n1,A\n");
+    expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({
+      credentials: "omit",
+      headers: { Range: `bytes=0-${CSV_PREVIEW_BYTES - 1}` },
+    }));
+  });
 
   it("opens the signed attachment URL as a browser download", async () => {
     const url = "http://localhost:9000/artifacts/data.csv?X-Amz-Signature=test";

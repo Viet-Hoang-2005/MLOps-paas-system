@@ -60,6 +60,7 @@ export const trainingEn = {
       "Upload a requirements.txt file to auto-populate dependencies",
   },
   studio: {
+    sampledCsv: "CSV preview from the first 1 MiB. Download the file to view all rows.",
     preparingInput: "Preparing Input",
     preparingInputHint:
       "Downloading, checking and packaging Input. Training will start after preparation completes",
@@ -278,6 +279,7 @@ export const trainingEn = {
       removeUpload: "Remove selected upload",
       invalidName: "Enter a valid name with the selected extension.",
       csvRequired: "Upload a CSV file.",
+      csvLimits: "Up to 500 MiB per CSV and 1 GiB across all Workspace Input files.",
       requirementsExists:
         "Delete the existing requirements.txt before creating another.",
       requirementsEdit:
@@ -576,10 +578,10 @@ export const trainingEn = {
       removeSource: "Remove source code",
       refCardTitle: "Supplemental Reference Dataset",
       refCardDesc:
-        "Optional reference dataset (.csv, max 100 MB). Used by Drift Monitoring.",
+        "Optional reference dataset (.csv, max 500 MiB). Used by Drift Monitoring.",
       refFile: "File: {{name}} ({{format}})",
       refEmpty: "No reference dataset attached.",
-      uploadRef: "Upload CSV (< 100 MB)",
+      uploadRef: "Upload CSV (up to 500 MiB)",
       replaceRef: "Replace dataset file",
       removeRef: "Remove reference data",
       previewRows: "Dataset preview (showing {{count}} rows)",
@@ -598,10 +600,10 @@ export const trainingEn = {
       delete: "Delete Outputs",
       sizeErrorSource: "Source code file must be smaller than 5 MB.",
       formatErrorSource: "Only .py files are supported for source code.",
-      sizeErrorRef: "Reference data file must be smaller than 100 MB.",
+      sizeErrorRef: "Reference data file must be at most 500 MiB.",
       formatErrorRef: "Only .csv files are supported for reference data.",
       notReady: "Model artifacts are not available yet.",
-      limitHint: "Source code < 5 MB (.py) · Reference data < 100 MB (.csv).",
+      limitHint: "Source code < 5 MB (.py) · Reference data up to 500 MiB (.csv).",
       previewEmpty: "No rows available in preview.",
       unsaved: "Unsaved",
       unsavedBadge: "Unsaved changes",

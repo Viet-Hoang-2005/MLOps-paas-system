@@ -21,6 +21,7 @@ MAX_FILES = 20_000
 MAX_MODEL_BYTES = 20 * 1024**3
 MAX_METADATA_BYTES = 512 * 1024**2
 MAX_METADATA_FILE = 100 * 1024**2
+MAX_METADATA_CSV = 500 * 1024**2
 
 
 def safe_name(name):
@@ -55,8 +56,10 @@ def collect(root, group, flavor):
             if group == "model" and info.st_size == 0:
                 raise ValueError("Model files must not be empty.")
             total += info.st_size
-            if group == "metadata" and info.st_size > MAX_METADATA_FILE:
-                raise ValueError("Metadata file exceeds 100 MiB.")
+            if group == "metadata":
+                limit = MAX_METADATA_CSV if path.suffix.lower() == ".csv" else MAX_METADATA_FILE
+                if info.st_size > limit:
+                    raise ValueError(f"Metadata file exceeds {limit // 1024**2} MiB.")
             if total > (MAX_MODEL_BYTES if group == "model" else MAX_METADATA_BYTES):
                 raise ValueError("Output group exceeds its size limit.")
             result.append((path, info, f"{group}/{relative}"))

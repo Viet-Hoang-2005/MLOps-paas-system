@@ -197,6 +197,11 @@ export function InputFileDialog({
             removeTitle={t("workspace.fileDialog.removeUpload")}
           />
         )}
+        {kind === "data" && (
+          <p className="text-style-caption text-color-muted-foreground">
+            {t("workspace.fileDialog.csvLimits")}
+          </p>
+        )}
         {lockedRequirements && (
           <p className="text-style-caption text-color-muted-foreground">
             {t("workspace.fileDialog.requirementsEdit")}

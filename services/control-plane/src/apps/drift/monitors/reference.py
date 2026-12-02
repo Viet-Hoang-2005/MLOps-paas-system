@@ -12,9 +12,6 @@ from infrastructure.storage import S3Storage
 from infrastructure.storage.paths import version_prefix
 from infrastructure.storage.staged_csv import resolve_csv_upload
 
-MAX_REFERENCE_BYTES = 100 * 1024 * 1024
-
-
 def reference_download_url(monitor, storage=None):
     if not monitor.reference_uri:
         raise Conflict("The monitor does not have a reference snapshot.")
@@ -75,7 +72,7 @@ def create_monitor(*, data, backend, storage=None):
     stored = None
     try:
         if upload:
-            upload_name, _ = validate_reference_data_file(upload)
+            upload_name, checksum = validate_reference_data_file(upload)
         elif staged_csv:
             upload_name = staged_csv.filename
         with transaction.atomic():
@@ -88,7 +85,12 @@ def create_monitor(*, data, backend, storage=None):
                     f"/artifacts/reference_data/{public_id}/{upload_name}"
                 )
         if upload_key:
-            stored = staged_csv.promote(storage, upload_key) if staged_csv else storage.put(upload_key, upload, "text/csv")
+            if staged_csv:
+                stored = staged_csv.promote(storage, upload_key)
+            else:
+                stored = storage.upload_fileobj(
+                    upload, upload_key, "text/csv", checksum=checksum, size_bytes=upload.size
+                )
             written.append(stored.uri)
         with transaction.atomic():
             project = ModelProject.objects.select_for_update().get(pk=version.project_id)

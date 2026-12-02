@@ -43,7 +43,8 @@ spec:
                   volumes:
                     - name: training-input
                       emptyDir:
-                        sizeLimit: 512Mi
+                        # Preparation writes both the ZIP and its extracted Input.
+                        sizeLimit: 2304Mi
                     - name: training-work
                       emptyDir:
                         sizeLimit: 4Gi

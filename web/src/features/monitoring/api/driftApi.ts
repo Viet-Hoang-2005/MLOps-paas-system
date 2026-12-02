@@ -1,7 +1,7 @@
 import { apiClient } from "@/shared/api/client";
 import { controlPlaneURL } from "@/shared/api/config";
 import { fetchAllPages } from "@/shared/api/pagination";
-import { downloadText } from "@/shared/api/files";
+import { readCsvPreview } from "@/shared/api/csvPreview";
 import { stageCsvUpload } from "@/shared/api/s3Upload";
 import type {
   DriftMonitoringJob,
@@ -50,7 +50,7 @@ export const getMonitorReferenceText = async (
     controlPlaneURL(`/drift-monitors/${id}/reference-data/read-url/`),
     { signal },
   );
-  return downloadText(data.url, signal);
+  return readCsvPreview(data.url, undefined, signal);
 };
 
 export const listDriftMonitoringJobs = (projectId: string) =>

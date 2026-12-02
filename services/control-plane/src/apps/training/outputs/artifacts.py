@@ -189,9 +189,11 @@ def mutate_training_output(*, job: TrainingJob, user, data: dict[str, Any], stor
             stored_ref = staged_csv.promote(storage, ref_key)
             new_uploaded_uris.append(stored_ref.uri)
         elif reference_data_file:
-            ref_filename, _ = validate_reference_data_file(reference_data_file)
+            ref_filename, checksum = validate_reference_data_file(reference_data_file)
             ref_key = f"{out_prefix}supplemental/reference/{uuid.uuid4().hex[:8]}_{ref_filename}"
-            stored_ref = storage.put(ref_key, reference_data_file, "text/csv")
+            stored_ref = storage.upload_fileobj(
+                reference_data_file, ref_key, "text/csv", checksum=checksum, size_bytes=reference_data_file.size
+            )
             new_uploaded_uris.append(stored_ref.uri)
 
         with transaction.atomic():

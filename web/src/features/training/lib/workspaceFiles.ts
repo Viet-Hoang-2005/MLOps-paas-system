@@ -91,10 +91,10 @@ export async function droppedEntries(
 export function isReadableFile(path: string, sizeBytes = 0): boolean {
   const p = path.toLowerCase();
   if (/\.(png|jpe?g)$/.test(p)) return sizeBytes <= 10 * 1024 * 1024;
+  if (p.endsWith(".csv")) return true;
   if (sizeBytes > 2 * 1024 * 1024) return false;
   return (
     p.endsWith(".py") ||
-    p.endsWith(".csv") ||
     p.endsWith(".json") ||
     p.endsWith(".md") ||
     p.endsWith(".txt")

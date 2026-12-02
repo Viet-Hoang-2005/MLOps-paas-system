@@ -4,6 +4,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.training.jobs.storage_scope import training_prefix_for, validate_training_uri
 from apps.training.workspace.editing import safe_path
+from apps.training.workspace.limits import MAX_CSV_PREVIEW, MAX_INPUT_ARCHIVE, MAX_WORKSPACE_INPUT
 from common.api.exceptions import Conflict
 from infrastructure.storage import S3Storage
 
@@ -18,7 +19,6 @@ def input_snapshot(job, *, path=None, download=False, storage=None):
         raise Conflict("Training input snapshot is not ready.") from exc
     if download:
         return {"download_url": storage.presigned_get(job.code_snapshot_uri, public=True)}
-    max_archive_bytes = 256 * 1024 * 1024
     with SpooledTemporaryFile(max_size=8 * 1024 * 1024) as handle:
         if hasattr(storage, "open_stream"):
             body, _, _ = storage.open_stream(job.code_snapshot_uri)
@@ -26,16 +26,16 @@ def input_snapshot(job, *, path=None, download=False, storage=None):
             try:
                 while chunk := body.read(1024 * 1024):
                     total += len(chunk)
-                    if total > max_archive_bytes:
+                    if total > MAX_INPUT_ARCHIVE:
                         raise ValidationError("Snapshot is too large to preview. Download the archive instead.")
                     handle.write(chunk)
             finally:
                 body.close()
         else:
-            handle.write(storage.read(job.code_snapshot_uri, max_bytes=max_archive_bytes))
+            handle.write(storage.read(job.code_snapshot_uri, max_bytes=MAX_INPUT_ARCHIVE))
         handle.seek(0)
         with ZipFile(handle) as archive:
-            if len(archive.infolist()) > 20_000 or sum(info.file_size for info in archive.infolist()) > max_archive_bytes:
+            if len(archive.infolist()) > 20_000 or sum(info.file_size for info in archive.infolist()) > MAX_WORKSPACE_INPUT:
                 raise ValidationError("Snapshot is too large to preview. Download the archive instead.")
             if path:
                 safe_path(path)
@@ -43,6 +43,9 @@ def input_snapshot(job, *, path=None, download=False, storage=None):
                     info = archive.getinfo(path)
                 except KeyError:
                     raise ValidationError("Snapshot file does not exist.") from None
+                if not info.is_dir() and path.lower().endswith(".csv"):
+                    with archive.open(info) as source:
+                        return {"content": source.read(MAX_CSV_PREVIEW).decode("utf-8", errors="replace")}
                 if info.file_size > 100 * 1024 * 1024 or info.is_dir():
                     raise ValidationError("Snapshot file cannot be previewed.")
                 return {"content": archive.read(info).decode("utf-8", errors="replace")}

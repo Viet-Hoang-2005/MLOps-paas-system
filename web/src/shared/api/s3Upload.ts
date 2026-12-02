@@ -1,6 +1,8 @@
 import { apiClient } from "@/shared/api/client";
 import { controlPlaneURL } from "@/shared/api/config";
 
+export const MAX_REFERENCE_DATA_BYTES = 500 * 1024 ** 2;
+
 /**
  * Direct-to-S3 Presigned Upload Helper
  *

@@ -93,9 +93,10 @@ class S3Storage:
             content_type=content_type,
         )
 
-    def open_stream(self, uri: str):
+    def open_stream(self, uri: str, *, expected_etag=None):
         bucket, key = self.parse_uri(uri)
-        response = self.client.get_object(Bucket=bucket, Key=key)
+        condition = {"IfMatch": expected_etag} if expected_etag else {}
+        response = self.client.get_object(Bucket=bucket, Key=key, **condition)
         return response["Body"], response.get("ContentLength"), response.get("ContentType", "application/octet-stream")
 
     def download_file(self, uri, destination):

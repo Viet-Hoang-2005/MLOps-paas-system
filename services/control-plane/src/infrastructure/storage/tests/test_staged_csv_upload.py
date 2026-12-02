@@ -1,8 +1,10 @@
 from dataclasses import replace
+from io import BytesIO
 from unittest.mock import Mock
 
 import pytest
 from botocore.exceptions import ClientError
+from botocore.response import StreamingBody
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 
@@ -11,10 +13,20 @@ from apps.catalog.tests.test_preview_lifecycle import MemoryStorage
 from apps.deployment.models import Build, Deployment
 from apps.drift.models import DriftMonitor
 from apps.training.tests.factories import training_job
+from apps.training.workspace.limits import MAX_WORKSPACE_CSV, MAX_WORKSPACE_INPUT
 from apps.training.workspace.models import TrainingWorkspace
+from common.validation.artifacts import parse_reference_preview_stream
 
 pytestmark = pytest.mark.django_db
 CSV = b'column,notes\r\n1,"first\nsecond"\r\n'
+
+
+def test_reference_preview_reads_csv_records_from_streaming_body():
+    payload = CSV + b"2,last\r\n"
+    stream = StreamingBody(BytesIO(payload), len(payload))
+    result = parse_reference_preview_stream(stream, "reference.csv", max_rows=1)
+    assert result["rows"] == [["1", "first\nsecond"]]
+    assert result["total_rows"] == 2
 
 
 @pytest.fixture
@@ -48,6 +60,12 @@ def resources(monkeypatch):
         return replace(original_head(uri), content_type="text/csv")
 
     storage.read = conditional_read
+    def open_stream(uri, *, expected_etag=None):
+        assert expected_etag == head(uri).etag
+        payload = storage.objects[uri]
+        return StreamingBody(BytesIO(payload), len(payload)), len(payload), "text/csv"
+
+    storage.open_stream = open_stream
     storage.head = head
     for module in (
         "infrastructure.storage.staged_csv", "apps.training.workspace.editing", "apps.training.outputs.artifacts",
@@ -167,3 +185,38 @@ def test_object_replaced_after_validation_cannot_be_promoted(resources, monkeypa
     assert response.status_code == 400
     assert not version.artifacts.exists()
     assert set(storage.objects) == {uri}
+
+
+@pytest.mark.parametrize("purpose", ["workspace", "training-output", "version", "drift-monitor"])
+def test_presigned_csv_limit_accepts_500_mib(resources, purpose):
+    client, _, workspace, job, version = resources
+    resource, revision = {
+        "workspace": (workspace, workspace.revision),
+        "training-output": (job, job.output_revision),
+        "version": (version, None),
+        "drift-monitor": (version, None),
+    }[purpose]
+    metadata = {"filename": "data.csv", "size_bytes": 500 * 1024**2}
+    if revision is not None:
+        metadata["revision"] = revision
+    url = f"/api/csv-upload-urls/{purpose}/{resource.public_id}/"
+    assert client.post(url, metadata, format="json").status_code == 200
+    assert client.post(url, {**metadata, "size_bytes": metadata["size_bytes"] + 1}, format="json").status_code == 400
+
+
+def test_workspace_quota_counts_replacement_delta(resources):
+    client, storage, workspace, _, _ = resources
+    # Model an existing workspace with exactly enough room for one CSV.
+    for index, size in enumerate((MAX_WORKSPACE_CSV, MAX_WORKSPACE_CSV, MAX_WORKSPACE_INPUT - 2 * MAX_WORKSPACE_CSV - len(CSV))):
+        workspace.entries.create(relative_path=f"existing-{index}.csv", kind="data", size_bytes=size)
+    url = f"/api/training-workspaces/{workspace.public_id}/entries/"
+    token, _ = issue(client, storage, "workspace", workspace, revision=workspace.revision)
+    response = client.post(url, {"kind": "data", "path": "data.csv", "revision": workspace.revision, "csv_upload_token": token})
+    assert response.status_code == 201, response.data
+    entry_url = f"{url}{response.data['entry']['id']}/"
+    revision = response.data["revision"]
+    token, _ = issue(client, storage, "workspace", workspace, revision=revision, payload=CSV + b"2,more\n")
+    assert client.patch(entry_url, {"revision": revision, "csv_upload_token": token}).status_code == 400
+    assert workspace.entries.get(relative_path="data.csv").size_bytes == len(CSV)
+    token, _ = issue(client, storage, "workspace", workspace, revision=revision, payload=b"a\n1\n")
+    assert client.patch(entry_url, {"revision": revision, "csv_upload_token": token}).status_code == 200

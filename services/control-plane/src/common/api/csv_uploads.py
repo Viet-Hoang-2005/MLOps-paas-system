@@ -8,13 +8,12 @@ from apps.registry.versions.selectors import version_for_user
 from apps.training.jobs.selectors import job_for_user
 from apps.training.workspace.models import TrainingWorkspace
 from common.api.exceptions import Conflict
-from common.validation.artifacts import MAX_REFERENCE_DATA_BYTES
 from infrastructure.storage.staged_csv import issue_csv_upload
 
 
 class CSVUploadRequest(serializers.Serializer):
     filename = serializers.CharField(max_length=255)
-    size_bytes = serializers.IntegerField(min_value=1, max_value=MAX_REFERENCE_DATA_BYTES)
+    size_bytes = serializers.IntegerField(min_value=1)
     revision = serializers.IntegerField(min_value=1, required=False)
 
 

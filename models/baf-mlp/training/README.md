@@ -2,11 +2,7 @@
 
 Create a PyTorch Training Workspace and upload `train.py`, `requirements.txt` and `config.json`. Set the entry point to `train.py` and use a CPU profile with 4 GiB of memory or more. Adjust the epoch budget in `config.json` for a shorter validation run.
 
-Upload `Base.csv` under `data/` if it fits the 100 MiB file limit. For the full BAF dataset, run the following command from the repository root and upload the resulting CSV parts under `data/` in the Workspace. Each part keeps the header and the trainer reads the parts in order.
-
-```shell
-python models/baf-mlp/training/prepare_data.py models/baf-mlp/data/Base.csv models/baf-mlp/data/workspace
-```
+Upload the full `Base.csv` into the Workspace at `data/Base.csv`. Training Workspace Input supports up to 500 MiB per CSV via presigned upload and 1 GiB across all Input files. The editor shows a read-only sample for CSVs larger than 1 MiB. The trainer also accepts existing `data/Base-*.csv` shards.
 
 The trainer fits preprocessing on months 0–3, selects the threshold using month 4, and evaluates on month 5. Months 6–7 are reserved for replay.
 

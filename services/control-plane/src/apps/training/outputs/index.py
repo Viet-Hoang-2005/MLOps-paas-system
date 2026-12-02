@@ -15,6 +15,7 @@ from django.db.models import Q
 from apps.training.jobs.models import TrainingJob
 from apps.training.jobs.storage_scope import training_prefix_for, validate_training_uri
 from apps.training.outputs.models import TrainingOutput
+from common.validation.artifacts import MAX_REFERENCE_DATA_BYTES
 
 MODEL_EXTENSIONS = {
     "sklearn": {".pkl", ".joblib"},
@@ -84,8 +85,10 @@ def index_output(job, storage):
                     MODEL_EXTENSIONS[job.model_flavor] if group == "model" else METADATA_EXTENSIONS
                 ):
                     raise ValueError("Unsupported output file format.")
-                if group == "metadata" and member.size > 100 * 1024**2:
-                    raise ValueError("Metadata file exceeds 100 MiB.")
+                if group == "metadata":
+                    limit = MAX_REFERENCE_DATA_BYTES if suffix == ".csv" else 100 * 1024**2
+                    if member.size > limit:
+                        raise ValueError(f"Metadata file exceeds {limit // 1024**2} MiB.")
                 digest = hashlib.sha256()
                 with SpooledTemporaryFile(max_size=8 * 1024**2, mode="w+b") as payload:
                     source = archive.extractfile(member)

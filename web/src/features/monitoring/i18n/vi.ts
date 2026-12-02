@@ -56,8 +56,8 @@ export const monitoringVi = {
     "Bạn có chắc muốn xóa cấu hình? Không thể hoàn tác thao tác này.",
   deleteConfirm: "Xóa",
   createPage: {
-    invalidReference: "Tải lên tệp CSV hợp lệ, tối đa 100 MB.",
-    referenceUploadHint: "Tệp bảng CSV, tối đa 100 MB.",
+    invalidReference: "Tải lên tệp CSV hợp lệ, tối đa 500 MiB.",
+    referenceUploadHint: "Tệp bảng CSV, tối đa 500 MiB.",
     monitorReferenceLocked:
       "Không thể thay thế bản chụp dữ liệu tham chiếu của monitor này.",
     previewLoadFailed: "Không thể tải bản xem trước CSV.",
@@ -86,7 +86,7 @@ export const monitoringVi = {
       "Chọn dự án mô hình để xem dữ liệu tham chiếu.",
     selectProjectToViewProduction:
       "Chọn dự án mô hình để xem dữ liệu production.",
-    referenceDataBadge: "References Data",
+    referenceDataBadge: "Xem trước tối đa 1 MiB",
     productionDataBadge: "Production Data",
     runningBadge: "Đang chạy",
     updated: "Đã cập nhật cấu hình giám sát.",
