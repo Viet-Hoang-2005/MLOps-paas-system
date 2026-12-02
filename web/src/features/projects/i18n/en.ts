@@ -50,6 +50,8 @@ export const catalogEn = {
     uploadingData: "Uploading reference dataset to S3",
     uploadingFile: "Uploading file to S3",
     validatingAndSaving: "Validating and saving project…",
+    transformerSchemaRequired:
+      "Upload Input schema (.json) before saving a project with a Transformer.",
     uploadWaitHint:
       "Please keep this page open while files are being uploaded to S3.",
     unsaved: "Unsaved changes",

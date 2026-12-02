@@ -222,7 +222,11 @@ def run_build_task(build_id: str, webhook_url: str) -> None:
         if label_mapping_download_url:
             mapping_path = package_dir / Path(label_mapping_filename or "label-mapping.json").name
             download_presigned_file(label_mapping_download_url, mapping_path)
-        transformer = package_transformer(workspace, package_dir, download_presigned_file) if has_transformer else None
+        transformer = (
+            package_transformer(workspace, package_dir, download_presigned_file, flavor=flavor)
+            if has_transformer
+            else None
+        )
         preview_tree = build_preview_tree(package_dir)
         manifest = {
             "flavor": flavor,

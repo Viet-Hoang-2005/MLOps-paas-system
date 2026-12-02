@@ -90,6 +90,14 @@ export default function NewModelProjectPage() {
   }, [preview.data, removedAssetKinds]);
 
   const hasArtifact = Boolean(form.source_artifact || existingArtifact);
+  const hasTransformer = Boolean(
+    form.transformer_file || filteredExistingAssets.transformer,
+  );
+  const hasInputSchema = Boolean(
+    form.input_schema_file || filteredExistingAssets.input_schema,
+  );
+  const missingTransformerSchema =
+    form.artifact_format === "raw" && hasTransformer && !hasInputSchema;
 
   useEffect(() => {
     if (!preview.data || initialized.current) return;
@@ -282,6 +290,10 @@ export default function NewModelProjectPage() {
         className="space-y-6"
         onSubmit={(event) => {
           event.preventDefault();
+          if (missingTransformerSchema) {
+            toast.error(t("workflow.transformerSchemaRequired"));
+            return;
+          }
           save.mutate();
         }}
       >
@@ -357,9 +369,10 @@ export default function NewModelProjectPage() {
             fullWidth
             loading={save.isPending}
             disabled={
-              modelId
+              missingTransformerSchema ||
+              (modelId
                 ? !preview.data || !hasArtifact
-                : !form.name.trim() || !form.source_artifact
+                : !form.name.trim() || !form.source_artifact)
             }
           >
             {t("workflow.savePreview")}

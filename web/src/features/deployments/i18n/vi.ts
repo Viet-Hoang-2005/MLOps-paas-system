@@ -1,4 +1,5 @@
 export const deploymentsVi = {
+  transformerSection: "Transformer (không bắt buộc)",
   advancedArtifacts: "Artifact nâng cao (không bắt buộc)",
   inputSchema: "Schema đầu vào (.json)",
   title: "Quản lý",
@@ -220,9 +221,11 @@ export const deploymentsVi = {
         "Đã gỡ artifact mô hình đã chọn do vượt quá giới hạn {{max}} của framework mới.",
       jsonTooLarge: "Tệp đính kèm vượt quá kích thước cho phép tối đa {{max}}.",
       jsonFormatError: "Tệp đính kèm phải là tệp .json.",
-      transformer: "Transformer (tùy chọn)",
+      transformer: "Chọn transformer (.skops)",
       transformerHint: "Dùng Transformer scikit-learn đã fit (.skops) và cung cấp schema dữ liệu thô.",
       transformerFileError: "Chọn tệp .skops có dung lượng lớn hơn 0 và tối đa 100 MiB.",
+      transformerSchemaRequired: "Bắt buộc phải tải lên Input schema (.json) khi sử dụng Transformer.",
+      transformerSchemaSubtitle: "Bắt buộc khi dùng Transformer — định nghĩa cấu trúc dữ liệu thô",
       packageLayout: "Cấu trúc gói {{flavor}} yêu cầu",
       packageLayoutHint:
         "ZIP có thể chứa tệp bổ sung nhưng bắt buộc có MLmodel.",
