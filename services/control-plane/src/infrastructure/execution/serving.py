@@ -63,7 +63,6 @@ class ArgoDeploymentBackend(_ArgoBackend):
                     f"{settings.CONTROL_PLANE_INTERNAL_URL}/internal/webhooks/deployments/{deployment.public_id}/"
                 ),
                 "callback_token": issue_callback_token(deployment.public_id),
-                "model_uri": "/app/model_artifact",
             }
         )
         self._log("Argo workflow submitted; waiting for its readiness result callback.")
@@ -127,7 +126,6 @@ class DockerDeploymentBackend:
                 "PROJECT_ID": str(project.public_id),
                 "MODEL_VERSION_ID": str(deployment.version.public_id),
                 "MODEL_VERSION": deployment.version.version,
-                "MODEL_URI": "/app/model_artifact",
                 "TENANT_ID": project.owner.tenant_id,
             },
             labels=labels,

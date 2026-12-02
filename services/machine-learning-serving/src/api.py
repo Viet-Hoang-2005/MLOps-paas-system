@@ -7,7 +7,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from src.inference import run_inference
-from src.loading import MODEL_CACHE, load_model_from_uri, load_summary
+from src.loading import MODEL_CACHE, load_packaged_model, load_summary
 from src.logging_utils import RequestLoggingMiddleware, configure
 from src.schemas import InferenceRequest
 
@@ -57,17 +57,8 @@ async def model_health():
             "message": "Waiting for MODEL_VERSION_ID specification.",
         }
     try:
-        model_uri = os.environ.get("MODEL_URI", "")
-        if not model_uri:
-            return {
-                "status": "unhealthy",
-                "model_loaded": False,
-                "engine": "machine-learning-serving",
-                "message": "MODEL_URI env var is missing.",
-            }
-        loaded = load_model_from_uri(
+        loaded = load_packaged_model(
             model_version_id,
-            model_uri,
             os.environ.get("MODEL_VERSION", "latest"),
         )
         return {
@@ -95,13 +86,8 @@ async def predict(payload: InferenceRequest):
             status_code=400,
             detail="Missing model_version_id in request or environment.",
         )
-    model_uri = os.environ.get("MODEL_URI", "")
-    if not model_uri:
-        raise HTTPException(status_code=503, detail="MODEL_URI environment variable is empty.")
-
-    loaded_model = load_model_from_uri(
+    loaded_model = load_packaged_model(
         model_version_id,
-        model_uri,
         os.environ.get("MODEL_VERSION", "latest"),
     )
     try:

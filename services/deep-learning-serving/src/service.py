@@ -7,7 +7,7 @@ import bentoml
 import mlflow.pyfunc
 from bentoml.exceptions import BadInput
 from src.inference import run_inference
-from src.loading import download_model_artifact, resolve_mlflow_model_dir
+from src.loading import model_artifact_dir, resolve_mlflow_model_dir
 from src.logging_utils import (
     RequestLoggingMiddleware,
     configure,
@@ -23,15 +23,10 @@ def _keep_bentoml_operational_log(record):
     return not (record.msg == "Exception on %s [%s]" and current_context().get("request_id"))
 
 
-def load_runtime_model(model_version_id: str, model_uri: str | None):
-    model_dir = "/app/model_artifact"
-    if model_uri:
-        source_dir = download_model_artifact(model_version_id, model_uri)
-        model_dir = str(resolve_mlflow_model_dir(source_dir))
-    elif not os.path.exists(model_dir):
-        model_dir = "."
+def load_runtime_model():
+    model_dir = resolve_mlflow_model_dir(model_artifact_dir())
     log_event(logger, "INFO", "model_load_started", "Loading deep learning model")
-    return mlflow.pyfunc.load_model(model_dir)
+    return mlflow.pyfunc.load_model(str(model_dir))
 
 
 @bentoml.service(
@@ -43,11 +38,9 @@ class DeepLearningModelService:
     def __init__(self):
         configure("deep-learning-serving")
         get_logger("bentoml._internal.server.http_app").addFilter(_keep_bentoml_operational_log)
-        model_version_id = os.environ.get("MODEL_VERSION_ID")
-        resolved_id = model_version_id if model_version_id and model_version_id != "unknown" else "unknown"
         self.transformer = None
         try:
-            self.model = load_runtime_model(resolved_id, os.environ.get("MODEL_URI"))
+            self.model = load_runtime_model()
             if os.getenv("MLOPS_HAS_TRANSFORMER") == "1":
                 from mlops_transformer import load_baked_transformer
 

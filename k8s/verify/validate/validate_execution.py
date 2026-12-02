@@ -223,6 +223,13 @@ def validate_workflow_deploy_task(context: ValidationContext) -> None:
     step_templates = {t.get("name"): t for t in spec.get("templates") or []}
     apply_dep = step_templates.get("apply-deployment")
     assert apply_dep, "Deploy workflow must define apply-deployment template"
+    deploy_step = step_templates["deploy-model"]["steps"][0][0]
+    for parameters in (
+        step_templates["deploy-model"]["inputs"]["parameters"],
+        apply_dep["inputs"]["parameters"],
+        deploy_step["arguments"]["parameters"],
+    ):
+        assert "model_uri" not in {p["name"] for p in parameters}
     raw_manifest = (apply_dep.get("resource") or {}).get("manifest", "")
     dep_manifest = _safe_parse_embedded_manifest(raw_manifest)
 
@@ -234,6 +241,7 @@ def validate_workflow_deploy_task(context: ValidationContext) -> None:
     )
     assert pod_spec.get("nodeSelector", {}).get("workload-type") == "worker"
     container = pod_spec.get("containers", [{}])[0]
+    assert "MODEL_URI" not in {e["name"] for e in container["env"]}
     assert "inputs.parameters.model_type == 'dl' ? '2Gi' : '1Gi'" in raw_manifest
     assert "startupProbe" in container and "readinessProbe" in container
     assert container["readinessProbe"]["failureThreshold"] <= 5

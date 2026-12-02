@@ -19,7 +19,7 @@ Trong kiến trúc MLOps PaaS, `deep-learning-serving` chịu trách nhiệm x�
    - Chấp nhận linh hoạt các cấu trúc dữ liệu đầu vào từ client: JSON dictionary đơn lẻ (scalar dict), dictionary theo cột (column-oriented dict), danh sách đa chiều (nested lists) hoặc mảng số.
    - Tự động chuyển đổi sang Pandas DataFrame / NumPy Array để đưa vào mô hình Deep Learning, đồng thời chuẩn hóa các tensor đầu ra (PyTorch Tensor, TF Tensor, mảng NumPy) thành dữ liệu số / danh sách JSON thuần túy để trả về cho client.
 4. **Cơ chế Tự phục hồi và Khởi động An toàn (Fault-Tolerant Startup):**
-   - Logic nạp mô hình khi khởi động (`load_runtime_model`) được bao bọc an toàn. Nếu việc tải mô hình từ S3 thất bại, service sẽ gán `self.model = None` và phản ánh trạng thái qua endpoint `/health` thay vì để container sập (crash loop) ngay lập tức.
+   - Nếu `load_runtime_model` gặp lỗi khi khởi động, service gán `self.model = None` và phản ánh trạng thái qua `/health`.
 
 ```
 +-------------------------------------------------------------+
@@ -43,7 +43,7 @@ Trong kiến trúc MLOps PaaS, `deep-learning-serving` chịu trách nhiệm x�
 |                             ▼                               |
 |  +-------------------------------------------------------+  |
 |  |          MLflow PyFunc Artifact Loader                |  |
-|  |  - Tải artifact từ S3 / Local Storage                 |  |
+|  |  - Nạp artifact MLflow đã đóng gói trong image        |  |
 |  |  - Nạp PyTorch / TensorFlow / Keras Engine            |  |
 |  |  - Quản lý tài nguyên CPU / GPU Workers               |  |
 |  +-------------------------------------------------------+  |
@@ -66,7 +66,7 @@ Trong kiến trúc MLOps PaaS, `deep-learning-serving` chịu trách nhiệm x�
 |---|---|
 | **`src/main.py`** | Entrypoint chuẩn xuất bản lớp dịch vụ `DeepLearningModelService`. |
 | **`src/service.py`** | BentoML Service class (`@bentoml.service`): quản lý cấu hình tài nguyên (`cpu: 2`, `timeout: 60`), khởi tạo model trong `__init__`, định nghĩa các endpoint `@bentoml.api` cho `/predict` và `/health`, tích hợp middleware ghi log. |
-| **`src/loading.py`** | Tầng nạp mô hình: tải artifact từ S3 (`MODEL_URI`), giải nén và phân tích cấu trúc cây thư mục để tìm đúng thư mục MLflow, nạp mô hình qua `mlflow.pyfunc.load_model`. |
+| **`src/loading.py`** | Tìm thư mục MLflow trong package tại `/app/model_artifact`. |
 | **`src/inference.py`** | Tầng suy luận: phân tích cấu trúc dữ liệu đầu vào, ép kiểu sang DataFrame chuẩn, gọi hàm `model.predict()` và chuẩn hóa các kiểu dữ liệu tensor đặc thù thành JSON an toàn. |
 | **`src/logging_utils.py`** | Tiện ích chuẩn hóa logging (Console / JSON một dòng) và bộ đệm ngữ cảnh phân tán (`RequestLoggingMiddleware`). |
 
@@ -76,10 +76,7 @@ Trong kiến trúc MLOps PaaS, `deep-learning-serving` chịu trách nhiệm x�
 
 1. **Khởi tạo Dịch vụ BentoML (Service Lifecycle):**
    - BentoML khởi tạo instance của `DeepLearningModelService`.
-   - Trích xuất `MODEL_VERSION_ID` và `MODEL_URI` từ biến môi trường.
-   - Gọi hàm `load_runtime_model`:
-     - Nếu có `MODEL_URI`, tải artifact từ S3 về thư mục tạm, xác định file `MLmodel` và nạp vào bộ nhớ.
-     - Nếu không có `MODEL_URI`, kiểm tra thư mục artifact mặc định `/app/model_artifact`.
+   - Gọi `load_runtime_model` để tìm file `MLmodel` trong `/app/model_artifact` và nạp qua `mlflow.pyfunc.load_model`.
    - Nếu nạp thành công, biến `self.model` sẵn sàng. Nếu xảy ra lỗi ngoại lệ, ghi log cảnh báo và giữ `self.model = None`.
 2. **Kiểm tra Sức khỏe (`GET /health`):**
    - Trả về thông tin trạng thái hoạt động:
@@ -184,11 +181,13 @@ pip install -r requirements.txt
 #### Bước 2: Thiết lập biến môi trường
 ```bash
 export MODEL_VERSION_ID=your-model-version-uuid
-export MODEL_URI=s3://mlops-paas-artifacts/models/your-deep-model/
 export PROJECT_ID=your-project-uuid
 ```
 
 #### Bước 3: Khởi chạy BentoML Server
+
+Đặt package MLflow vào `/app/model_artifact`. Khi chạy Docker độc lập với image base, mount thư mục chứa package vào đường dẫn này ở chế độ chỉ đọc.
+
 ```bash
 bentoml serve src.main:DeepLearningModelService --port 5004 --reload
 ```
@@ -200,10 +199,7 @@ bentoml serve src.main:DeepLearningModelService --port 5004 --reload
 | Tên biến | Bắt buộc | Mô tả chức năng |
 |---|---|---|
 | `MODEL_VERSION_ID` | Có | UUID xác định phiên bản mô hình Học sâu được nạp. |
-| `MODEL_URI` | Có | Đường dẫn S3 hoặc đường dẫn đĩa cục bộ chứa artifact. |
 | `PROJECT_ID` | Có | UUID xác định dự án sở hữu mô hình. |
-| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | Tùy chọn | Thông tin xác thực AWS để tải artifact từ S3. |
-| `AWS_DEFAULT_REGION` | Không | Vùng AWS S3 (mặc định: `ap-southeast-1`). |
 
 ---
 

@@ -40,10 +40,10 @@ def test_worker_reconfigures_logging_and_load_failure_omits_sensitive_details(
 def test_load_start_does_not_log_model_path(monkeypatch):
     event = Mock()
     monkeypatch.setattr(index, "log_event", event)
-    monkeypatch.setattr(index, "download_model_artifact", lambda *_: "private-artifact-path")
+    monkeypatch.setattr(index, "model_artifact_dir", lambda: "private-artifact-path")
     monkeypatch.setattr(index, "resolve_mlflow_model_dir", lambda path: path)
     monkeypatch.setattr(index.mlflow.pyfunc, "load_model", lambda _: "model")
-    assert index.load_runtime_model("version", "https://private/?token=hidden") == "model"
+    assert index.load_runtime_model() == "model"
     event.assert_called_once_with(index.logger, "INFO", "model_load_started", "Loading deep learning model")
 
 
