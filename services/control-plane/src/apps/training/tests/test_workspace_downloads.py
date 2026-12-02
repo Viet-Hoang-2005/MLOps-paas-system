@@ -9,10 +9,12 @@ from rest_framework.test import APIClient
 
 from apps.catalog.tests.test_preview_lifecycle import MemoryStorage
 from apps.training.jobs.storage_scope import expected_training_uris, training_prefix_for
+from apps.training.jobs.snapshots import input_snapshot
 from apps.training.outputs import downloads
 from apps.training.outputs.models import TrainingOutput
 from apps.training.tests.factories import training_job
 from apps.training.workspace.models import TrainingWorkspaceEntry
+from apps.training.workspace.limits import MAX_CSV_PREVIEW
 
 pytestmark = pytest.mark.django_db
 
@@ -100,6 +102,17 @@ def freeze(job, storage):
     storage.objects[job.code_snapshot_uri] = bundle.getvalue()
     job.submitted_at = timezone.now()
     job.save()
+
+
+def test_snapshot_csv_preview_caps_bytes_and_preserves_full_download(files):
+    job, storage, client = files
+    entry = job.workspace.entries.get(relative_path="data/a.csv")
+    payload = b"id\n" + b"1234\n" * (MAX_CSV_PREVIEW // 5 + 1)
+    storage.objects[entry.s3_uri] = payload
+    freeze(job, storage)
+    result = input_snapshot(job, path=entry.relative_path, storage=storage)
+    assert result["content"].encode() == payload[:MAX_CSV_PREVIEW]
+    assert body(get(client, job, "input", entry.relative_path)) == payload
 
 
 @pytest.mark.parametrize("submitted", [False, True])

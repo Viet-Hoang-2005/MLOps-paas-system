@@ -8,6 +8,10 @@ from pathlib import Path
 import requests
 from src.io import safe_extract_zip, validate_presigned_url
 
+MAX_WORKSPACE_INPUT = 1024**3
+# Match the Control Plane contract, including ZIP metadata/compression overhead.
+MAX_INPUT_ARCHIVE = MAX_WORKSPACE_INPUT + 32 * 1024**2
+
 
 def prepare():
     root = Path(os.environ.get("PREPARED_INPUT_DIR", "/prepared"))
@@ -43,11 +47,17 @@ def prepare():
         with archive.open("wb") as output:
             for chunk in download.iter_content(1024 * 1024):
                 total += len(chunk)
-                if total > 256 * 1024 * 1024:
+                if total > MAX_INPUT_ARCHIVE:
                     raise RuntimeError("Input archive exceeds its size limit.")
                 output.write(chunk)
     destination = root / "input"
-    safe_extract_zip(archive, destination, max_uncompressed_bytes=256 * 1024 * 1024)
+    # The scoped archive is produced by the Control Plane from validated files.
+    # Enforce the expanded byte limit even for very compressible CSVs.
+    safe_extract_zip(
+        archive, destination,
+        max_uncompressed_bytes=MAX_WORKSPACE_INPUT,
+        check_compression_ratio=False,
+    )
     archive.unlink()
     for item in destination.rglob("*"):
         item.chmod(0o555 if item.is_dir() else 0o444)

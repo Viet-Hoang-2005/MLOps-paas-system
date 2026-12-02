@@ -11,6 +11,7 @@ export interface FileViewerProps {
   showMarkdownPreview?: boolean;
   onChange?: (value: string) => void;
   className?: string;
+  notice?: string;
 }
 
 export function FileViewer({
@@ -20,6 +21,7 @@ export function FileViewer({
   showMarkdownPreview = false,
   onChange,
   className,
+  notice,
 }: FileViewerProps) {
   const { resolvedTheme } = useTheme();
   const lower = path.toLowerCase();
@@ -34,12 +36,17 @@ export function FileViewer({
     );
   if (lower.endsWith(".csv")) {
     return (
-      <div className={className || "h-full w-full flex-1 min-h-0 overflow-hidden"}>
-        <DataViewer
-          initialCsvText={content}
-          onChange={onChange}
-          readOnly={readOnly}
-        />
+      <div className={className || "flex h-full w-full flex-1 min-h-0 flex-col overflow-hidden"}>
+        {notice && (
+          <p className="shrink-0 px-3 py-2 text-xs text-color-muted-foreground">{notice}</p>
+        )}
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <DataViewer
+            initialCsvText={content}
+            onChange={onChange}
+            readOnly={readOnly}
+          />
+        </div>
       </div>
     );
   }

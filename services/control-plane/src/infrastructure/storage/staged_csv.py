@@ -1,13 +1,14 @@
-import hashlib
 import logging
 import uuid
+from contextlib import closing
 from dataclasses import dataclass
 
 from botocore.exceptions import ClientError
 from django.core import signing
 from rest_framework.exceptions import ValidationError
 
-from common.validation.artifacts import MAX_REFERENCE_DATA_BYTES, validate_reference_data_content
+from apps.training.workspace.limits import MAX_WORKSPACE_CSV
+from common.validation.artifacts import MAX_REFERENCE_DATA_BYTES, validate_reference_data_stream
 from infrastructure.storage import S3Storage
 
 logger = logging.getLogger(__name__)
@@ -32,8 +33,9 @@ def issue_csv_upload(resource, purpose, *, filename, size, revision=None, storag
         or any(char in filename for char in ("/", "\\", "\x00"))
     ):
         raise ValidationError({"filename": "Use a plain CSV filename."})
-    if not 0 < size <= MAX_REFERENCE_DATA_BYTES:
-        raise ValidationError({"size_bytes": "CSV must be between 1 byte and 100 MiB."})
+    limit = MAX_WORKSPACE_CSV if purpose == "workspace" else MAX_REFERENCE_DATA_BYTES
+    if not 0 < size <= limit:
+        raise ValidationError({"size_bytes": f"CSV must be between 1 byte and {limit // 1024**2} MiB."})
     storage = storage or S3Storage()
     scope = _scope(resource, purpose, revision)
     upload_id = uuid.uuid4().hex
@@ -61,12 +63,11 @@ class StagedCSV:
             if source.size_bytes != self.size or source.content_type != CSV_CONTENT_TYPE or not source.etag:
                 raise ValidationError({self.error_field: "Uploaded CSV does not match the upload request."})
             # Read and copy the same object revision even if the upload URL is reused.
-            payload = storage.read(uri, max_bytes=self.size, expected_etag=source.etag)
-            if len(payload) != self.size:
-                raise ValidationError({self.error_field: "Uploaded CSV does not match the upload request."})
-            validate_reference_data_content(self.filename, payload, error_key=self.error_field)
+            body, _, _ = storage.open_stream(uri, expected_etag=source.etag)
+            with closing(body):
+                _, checksum = validate_reference_data_stream(self.filename, body, self.size, error_key=self.error_field)
             stored = storage.copy(
-                uri, destination, checksum=hashlib.sha256(payload).hexdigest(),
+                uri, destination, checksum=checksum,
                 content_type=CSV_CONTENT_TYPE, size_bytes=self.size, expected_etag=source.etag,
             )
         except ClientError as exc:

@@ -12,6 +12,7 @@ export interface PreviewAsset {
   kind: string;
   name: string;
   download_url: string;
+  size_bytes?: number;
 }
 
 export interface ModelPreview {

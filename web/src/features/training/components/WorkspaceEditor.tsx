@@ -48,6 +48,7 @@ import {
   type TrainingWorkspace,
   type WorkspaceEntry,
 } from "@/features/training/api/jobWorkspaceApi";
+import { CSV_PREVIEW_BYTES, completeCsvPreview, readCsvPreview } from "@/shared/api/csvPreview";
 import { downloadOriginal } from "@/shared/api/files";
 import {
   droppedEntries,
@@ -215,6 +216,11 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
     const outputContent = selectedOutputNode
       ? (outputContents[selectedOutputNode.id] ?? "")
       : "";
+    const sampledInput = file?.kind === "data" && file.size_bytes > CSV_PREVIEW_BYTES;
+    const sampledOutput = Boolean(
+      selectedOutputNode && /\.csv$/i.test(selectedOutputNode.relative_path)
+        && selectedOutputNode.size_bytes > CSV_PREVIEW_BYTES,
+    );
 
     useEffect(() => {
       onDirty(Object.keys(dirty).length > 0);
@@ -232,7 +238,9 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
       const requestedScope = scope;
       void (
         useSnapshotInput && runId
-          ? getRunFile(runId, file.path)
+          ? getRunFile(runId, file.path).then((content) =>
+              sampledInput ? completeCsvPreview(content) : content,
+            )
           : readEntry(file)
       )
         .then((content) => {
@@ -249,7 +257,7 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
       return () => {
         alive = false;
       };
-    }, [file, runId, useSnapshotInput, scope, contents, t]);
+    }, [file, runId, useSnapshotInput, sampledInput, scope, contents, t]);
 
     // Load output file content if readable
     useEffect(() => {
@@ -266,6 +274,8 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
       let alive = true;
       void downloadRunOutput(runId, selectedOutputNode.id)
         .then(async (url) => {
+          if (/\.csv$/i.test(selectedOutputNode.relative_path))
+            return readCsvPreview(url, selectedOutputNode.size_bytes);
           const res = await fetch(url);
           if (!res.ok) throw new Error("Failed to fetch output file");
           const text = /\.(png|jpe?g)$/i.test(selectedOutputNode.relative_path)
@@ -279,6 +289,9 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
                   .catch(reject);
               })
             : await res.text();
+          return text;
+        })
+        .then((text) => {
           if (alive) {
             setOutputContents((prev) => ({
               ...prev,
@@ -804,10 +817,11 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
                 <FileViewer
                   path={file.path}
                   content={selectedText}
-                  readOnly={readOnly || busy}
+                  readOnly={readOnly || busy || sampledInput}
+                  notice={sampledInput ? t("studio.sampledCsv") : undefined}
                   showMarkdownPreview={preview}
                   onChange={(value) => {
-                    if (!readOnly && file) {
+                    if (!readOnly && !sampledInput && file) {
                       setDirty((current) => ({
                         ...current,
                         [file.path]: value,
@@ -877,6 +891,7 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
                 path={selectedOutputNode.relative_path}
                 content={outputContent}
                 readOnly={true}
+                notice={sampledOutput ? t("studio.sampledCsv") : undefined}
                 showMarkdownPreview={outputPreview}
               />
             )}

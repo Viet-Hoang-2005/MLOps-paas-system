@@ -60,6 +60,7 @@ export const trainingVi = {
       "Tải lên file requirements.txt để tự động điền các thư viện phụ thuộc",
   },
   studio: {
+    sampledCsv: "Xem mẫu CSV từ 1 MiB đầu tiên. Tải file để xem tất cả các dòng.",
     preparingInput: "Đang chuẩn bị Input",
     preparingInputHint:
       "Đang tải, kiểm tra và đóng gói Input. Training sẽ bắt đầu sau khi chuẩn bị hoàn tất.",
@@ -276,6 +277,7 @@ export const trainingVi = {
       removeUpload: "Bỏ tệp đã chọn",
       invalidName: "Nhập tên hợp lệ với phần mở rộng tương ứng.",
       csvRequired: "Hãy tải lên tệp CSV.",
+      csvLimits: "Tối đa 500 MiB mỗi CSV và 1 GiB cho toàn bộ file Input của Workspace.",
       requirementsExists:
         "Xóa requirements.txt hiện tại trước khi tạo tệp mới.",
       requirementsEdit:
@@ -574,10 +576,10 @@ export const trainingVi = {
       removeSource: "Xóa mã nguồn",
       refCardTitle: "Dữ liệu tham chiếu bổ sung",
       refCardDesc:
-        "Dữ liệu tham chiếu dạng bảng tùy chọn (.csv, tối đa 100 MB). Dùng cho Giám sát trôi dạt.",
+        "Dữ liệu tham chiếu dạng bảng tùy chọn (.csv, tối đa 500 MiB). Dùng cho Giám sát trôi dạt.",
       refFile: "Tệp: {{name}} ({{format}})",
       refEmpty: "Chưa có dữ liệu tham chiếu được đính kèm.",
-      uploadRef: "Tải lên CSV (< 100 MB)",
+      uploadRef: "Tải lên CSV (tối đa 500 MiB)",
       replaceRef: "Thay thế tệp dữ liệu",
       removeRef: "Xóa dữ liệu tham chiếu",
       previewRows: "Xem trước dữ liệu (hiển thị {{count}} dòng)",
@@ -596,10 +598,10 @@ export const trainingVi = {
       delete: "Xóa đầu ra",
       sizeErrorSource: "Tệp mã nguồn phải nhỏ hơn 5 MB.",
       formatErrorSource: "Chỉ hỗ trợ tệp .py cho mã nguồn.",
-      sizeErrorRef: "Tệp dữ liệu tham chiếu phải nhỏ hơn 100 MB.",
+      sizeErrorRef: "Tệp dữ liệu tham chiếu không được vượt quá 500 MiB.",
       formatErrorRef: "Chỉ hỗ trợ tệp .csv cho dữ liệu tham chiếu.",
       notReady: "Artifact mô hình chưa sẵn sàng.",
-      limitHint: "Mã nguồn < 5 MB (.py) · Dữ liệu tham chiếu < 100 MB (.csv).",
+      limitHint: "Mã nguồn < 5 MB (.py) · Dữ liệu tham chiếu tối đa 500 MiB (.csv).",
       previewEmpty: "Không có dòng nào trong bản xem trước.",
       unsaved: "Chưa lưu",
       unsavedBadge: "Thay đổi chưa lưu",

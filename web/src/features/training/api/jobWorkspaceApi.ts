@@ -1,5 +1,6 @@
 import { apiClient } from "@/shared/api/client";
 import { isAxiosError } from "axios";
+import { readCsvPreview } from "@/shared/api/csvPreview";
 import { controlPlaneURL } from "@/shared/api/config";
 import { stageCsvUpload } from "@/shared/api/s3Upload";
 import type { TrainingJob } from "@/features/training/types";
@@ -163,6 +164,7 @@ export const getRunFile = async (id: string, path: string) =>
       { params: { path } },
     )
   ).data.content;
+
 export async function downloadWorkspaceSelection(
   id: string,
   area: "input" | "outputs",
@@ -247,6 +249,7 @@ export async function assignTrainingProject(
 
 export async function readEntry(entry: WorkspaceEntry) {
   if (!entry.download_url) return "";
+  if (entry.kind === "data") return readCsvPreview(entry.download_url, entry.size_bytes);
   const response = await fetch(entry.download_url, {
     credentials: "omit",
     signal: AbortSignal.timeout(30000),

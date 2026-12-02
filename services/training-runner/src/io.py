@@ -96,6 +96,7 @@ def safe_extract_zip(
     *,
     max_files=MAX_EXTRACT_FILES,
     max_uncompressed_bytes=MAX_EXTRACT_BYTES,
+    check_compression_ratio=True,
 ):
     """Extract a zip after checking paths, symlinks, entry count and expanded size.
 
@@ -117,7 +118,8 @@ def safe_extract_zip(
             if not member_path.is_relative_to(destination_root) or is_symlink:
                 raise RuntimeError("Source zip contains an unsafe path.")
             if (
-                member.file_size >= RATIO_CHECK_MIN_BYTES
+                check_compression_ratio
+                and member.file_size >= RATIO_CHECK_MIN_BYTES
                 and member.file_size > max(member.compress_size, 1) * MAX_COMPRESSION_RATIO
             ):
                 raise RuntimeError(f"Zip member {member.filename} looks like a decompression bomb.")

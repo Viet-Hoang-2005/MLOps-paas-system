@@ -4,16 +4,20 @@ import hashlib
 import json
 import re
 import uuid
+from contextlib import closing
 from functools import lru_cache
 from io import BytesIO
 from pathlib import PurePosixPath
+from time import monotonic
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from cryptography.fernet import Fernet
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Sum
 from rest_framework.exceptions import ValidationError
 
+from apps.training.workspace.limits import MAX_WORKSPACE_CSV, MAX_WORKSPACE_INPUT
 from apps.training.workspace.models import TrainingWorkspace, TrainingWorkspaceEntry, TrainingWorkspaceSecret
 from common.api.exceptions import Conflict, ServiceUnavailable
 from common.validation.artifacts import validate_reference_data_content
@@ -21,8 +25,7 @@ from infrastructure.storage import S3Storage
 
 EXTENSIONS = {"script": ".py", "data": ".csv", "config": ".json", "document": ".md", "requirements": ".txt"}
 MAX_TEXT = 5 * 1024 * 1024
-MAX_DATA = 100 * 1024 * 1024
-MAX_WORKSPACE_SNAPSHOT = 256 * 1024 * 1024
+MAX_DATA = 100 * 1024**2  # Legacy multipart CSV uploads.
 MAX_WORKSPACE_ENTRIES = 10_000
 ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
 RESERVED_ENV = {
@@ -126,6 +129,39 @@ def _parent_exists(workspace, path):
         raise ValidationError({"path": "Parent folder does not exist."})
 
 
+def _check_input_quota(workspace, size, replaced_size=0):
+    total = workspace.entries.aggregate(total=Sum("size_bytes", default=0))["total"]
+    if total - replaced_size + size > MAX_WORKSPACE_INPUT:
+        raise ValidationError({"file": "Workspace Input cannot exceed 1 GiB in total."})
+
+
+def _write_snapshot_file(archive, path, entry, storage, checkpoint):
+    if entry.kind != "data":
+        payload = storage.read(entry.s3_uri, max_bytes=MAX_TEXT)
+        if len(payload) != entry.size_bytes or hashlib.sha256(payload).hexdigest() != entry.checksum:
+            raise ValidationError({"file": "Workspace file failed integrity verification."})
+        validate_file(path, entry.kind, payload)
+        archive.writestr(path, payload)
+        return
+    _validate_file_path(path, entry.kind)
+    source, _, _ = storage.open_stream(entry.s3_uri)
+    size = 0
+    digest = hashlib.sha256()
+    next_check = monotonic() + 1
+    with closing(source), archive.open(path, "w") as target:
+        while chunk := source.read(1024 * 1024):
+            size += len(chunk)
+            if size > entry.size_bytes:
+                raise ValidationError({"file": "Workspace file failed integrity verification."})
+            digest.update(chunk)
+            target.write(chunk)
+            if checkpoint and monotonic() >= next_check:
+                checkpoint()
+                next_check = monotonic() + 1
+    if size != entry.size_bytes or digest.hexdigest() != entry.checksum:
+        raise ValidationError({"file": "Workspace file failed integrity verification."})
+
+
 def snapshot_input(workspace, *, revision, storage=None, preparing=False, checkpoint=None, spooled=False):
     """Build a revision-checked Input archive without holding a DB lock during I/O.
 
@@ -148,47 +184,44 @@ def snapshot_input(workspace, *, revision, storage=None, preparing=False, checkp
 
     storage = storage or S3Storage()
     prefix = f"users/{tenant_id}/training/workspaces/{workspace_id}/draft/objects/"
-    total = 0
+    if sum(entry.size_bytes for entry in entries) > MAX_WORKSPACE_INPUT:
+        raise ValidationError({"file": "Workspace exceeds the allowed snapshot size."})
     bundle = SpooledTemporaryFile(max_size=8 * 1024 * 1024) if spooled else BytesIO()
-    with ZipFile(bundle, "w", ZIP_DEFLATED) as archive:
-        for entry in entries:
-            if checkpoint:
-                checkpoint()
-            path = safe_path(entry.relative_path)
-            if entry.kind == "folder":
-                archive.writestr(path + "/", b"")
-                continue
-            bucket, key = storage.parse_uri(entry.s3_uri)
-            if bucket != storage.bucket or not key.startswith(prefix):
-                raise ValidationError({"file": "Workspace file is outside its storage scope."})
-            max_size = MAX_DATA if entry.kind == "data" else MAX_TEXT
-            if entry.size_bytes > max_size or total + entry.size_bytes > MAX_WORKSPACE_SNAPSHOT:
-                raise ValidationError({"file": "Workspace exceeds the allowed snapshot size."})
-            try:
-                payload = storage.read(entry.s3_uri, max_bytes=max_size)
-            except Exception as exc:
-                if not TrainingWorkspace.objects.filter(pk=workspace.pk, revision=snapshot_revision).exists():
-                    raise Conflict("Workspace changed. Reload before running training.") from exc
-                raise
-            if len(payload) != entry.size_bytes or hashlib.sha256(payload).hexdigest() != entry.checksum:
-                raise ValidationError({"file": "Workspace file failed integrity verification."})
-            validate_file(path, entry.kind, payload)
-            total += len(payload)
-            archive.writestr(path, payload)
-
-    if not TrainingWorkspace.objects.filter(pk=workspace.pk, revision=snapshot_revision).exists():
-        if spooled:
+    try:
+        with ZipFile(bundle, "w", ZIP_DEFLATED) as archive:
+            for entry in entries:
+                if checkpoint:
+                    checkpoint()
+                path = safe_path(entry.relative_path)
+                if entry.kind == "folder":
+                    archive.writestr(path + "/", b"")
+                    continue
+                bucket, key = storage.parse_uri(entry.s3_uri)
+                if bucket != storage.bucket or not key.startswith(prefix):
+                    raise ValidationError({"file": "Workspace file is outside its storage scope."})
+                if entry.size_bytes > (MAX_WORKSPACE_CSV if entry.kind == "data" else MAX_TEXT):
+                    raise ValidationError({"file": "Workspace exceeds the allowed snapshot size."})
+                _write_snapshot_file(archive, path, entry, storage, checkpoint)
+        if not TrainingWorkspace.objects.filter(pk=workspace.pk, revision=snapshot_revision).exists():
+            raise Conflict("Workspace changed. Reload before running training.")
+        if not spooled:
+            result = {"archive": bundle.getvalue(), "revision": snapshot_revision, "entry_point": entry_point}
             bundle.close()
-        raise Conflict("Workspace changed. Reload before running training.")
-    if not spooled:
-        return {"archive": bundle.getvalue(), "revision": snapshot_revision, "entry_point": entry_point}
-    bundle.seek(0)
-    hasher = hashlib.sha256()
-    size_bytes = 0
-    while chunk := bundle.read(1024 * 1024):
-        hasher.update(chunk)
-        size_bytes += len(chunk)
-    bundle.seek(0)
+            return result
+        bundle.seek(0)
+        hasher = hashlib.sha256()
+        size_bytes = 0
+        while chunk := bundle.read(1024 * 1024):
+            hasher.update(chunk)
+            size_bytes += len(chunk)
+        bundle.seek(0)
+    except Exception as exc:
+        bundle.close()
+        if not isinstance(exc, Conflict) and not TrainingWorkspace.objects.filter(
+            pk=workspace.pk, revision=snapshot_revision
+        ).exists():
+            raise Conflict("Workspace changed. Reload before running training.") from exc
+        raise
     return {
         "archive_file": bundle,
         "checksum": hasher.hexdigest(),
@@ -281,6 +314,8 @@ def create_entry(workspace, *, revision, path, kind, payload=None, staged_csv=No
             _parent_exists(locked, path)
             if locked.entries.filter(relative_path=path).exists():
                 raise Conflict("A file or folder already exists at this path.")
+            if stored:
+                _check_input_quota(locked, stored.size_bytes)
             entry = TrainingWorkspaceEntry.objects.create(
                 workspace=locked,
                 relative_path=path,
@@ -325,7 +360,10 @@ def edit_file(
                 entry = locked.entries.select_for_update().get(public_id=entry_id)
                 return entry, locked.revision
         if kind != entry.kind:
-            payload_to_validate = storage.read(entry.s3_uri, max_bytes=MAX_DATA)
+            max_size = MAX_DATA if kind == "data" else MAX_TEXT
+            if entry.size_bytes > max_size:
+                raise ValidationError({"file": "File exceeds the allowed size for the new type."})
+            payload_to_validate = storage.read(entry.s3_uri, max_bytes=max_size)
             validate_file(path, kind, payload_to_validate)
         else:
             validate_file(path, kind, b"" if kind != "data" else b"column\nvalue\n")
@@ -345,6 +383,7 @@ def edit_file(
             old_path, old_uri = entry.relative_path, entry.s3_uri
             entry.relative_path, entry.kind = path, kind
             if stored:
+                _check_input_quota(locked, stored.size_bytes, replaced_size=entry.size_bytes)
                 entry.s3_uri, entry.checksum = stored.uri, stored.checksum
                 entry.size_bytes, entry.content_type = stored.size_bytes, stored.content_type
             entry.save(

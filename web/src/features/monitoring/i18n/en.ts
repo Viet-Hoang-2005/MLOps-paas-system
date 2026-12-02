@@ -54,8 +54,8 @@ export const driftEn = {
     "Are you sure you want to delete this configuration? This action cannot be undone.",
   deleteConfirm: "Delete",
   createPage: {
-    invalidReference: "Upload a nonempty CSV file, at most 100 MB.",
-    referenceUploadHint: "CSV tabular dataset with header, at most 100 MB.",
+    invalidReference: "Upload a nonempty CSV file, at most 500 MiB.",
+    referenceUploadHint: "CSV tabular dataset with header, at most 500 MiB.",
     monitorReferenceLocked:
       "This monitor's reference snapshot cannot be replaced.",
     previewLoadFailed: "Unable to load the CSV preview.",
@@ -84,7 +84,7 @@ export const driftEn = {
       "Select a model project to view reference data.",
     selectProjectToViewProduction:
       "Select a model project to view production data.",
-    referenceDataBadge: "References Data",
+    referenceDataBadge: "Preview up to 1 MiB",
     productionDataBadge: "Production Data",
     runningBadge: "Running",
     updated: "The drift monitor configuration was updated.",

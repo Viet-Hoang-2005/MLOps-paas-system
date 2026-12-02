@@ -79,3 +79,16 @@ def test_archive_cannot_be_created_in_user_outputs(output_dirs):
     model, metadata, system = output_dirs
     with pytest.raises(ValueError, match="outside"):
         package(metadata / "model.tar.gz", model, metadata, system, "xgboost")
+
+
+def test_csv_metadata_has_its_own_file_limit(tmp_path, monkeypatch):
+    import src.output_contract as contract
+
+    reference = tmp_path / "reference.csv"
+    reference.write_bytes(b"x\n1\n")
+    monkeypatch.setattr(contract, "MAX_METADATA_FILE", 3)
+    monkeypatch.setattr(contract, "MAX_METADATA_CSV", reference.stat().st_size)
+    assert any(path == reference for path, _, _ in collect(tmp_path, "metadata", "xgboost"))
+    reference.write_bytes(b"x\n10\n")
+    with pytest.raises(ValueError, match="Metadata file exceeds"):
+        collect(tmp_path, "metadata", "xgboost")

@@ -3,6 +3,7 @@
 import hashlib
 import json
 import uuid
+from contextlib import closing
 from pathlib import Path
 
 from django.db import transaction
@@ -15,7 +16,7 @@ from common.api.exceptions import Conflict
 from common.validation.artifacts import (
     MAX_REFERENCE_DATA_BYTES,
     MAX_SOURCE_CODE_BYTES,
-    validate_reference_data_content,
+    validate_reference_data_stream,
     validate_source_code_content,
 )
 from common.validation.transformer import validate_transformer_file, validate_transformer_inputs
@@ -193,9 +194,9 @@ def save_preview(*, project, data, storage=None, require_artifact=False):
                                 "reference_data": f"Reference data file must be at most {MAX_REFERENCE_DATA_BYTES // (1024 * 1024)} MiB."
                             }
                         )
-                    content = storage.read(s3_uri, max_bytes=MAX_REFERENCE_DATA_BYTES + 1)
-                    validate_reference_data_content(name, content, error_key="reference_data")
-                    checksum = hashlib.sha256(content).hexdigest()
+                    source, _, _ = storage.open_stream(s3_uri, expected_etag=stored.etag)
+                    with closing(source):
+                        _, checksum = validate_reference_data_stream(name, source, stored.size_bytes)
                 elif kind in {
                     "label_mapping",
                     "metrics",

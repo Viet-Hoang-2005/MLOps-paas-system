@@ -79,6 +79,7 @@ export default function ProjectOverviewPage() {
       ? model?.reference_data?.download_url
       : undefined,
     effectiveVersionId,
+    model?.reference_data?.size_bytes ?? null,
   );
   const attributes = useRunningAttributes(
     modelId,
@@ -104,6 +105,7 @@ export default function ProjectOverviewPage() {
     isPreview && previewRefAsset
       ? `preview-ref-${modelId}-${preview.data?.revision}`
       : undefined,
+    previewRefAsset?.size_bytes ?? null,
   );
   const [editMetadataOpen, setEditMetadataOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -349,6 +351,7 @@ export default function ProjectOverviewPage() {
           referenceDataName={model.reference_data?.name}
           reference={{
             data: reference.data,
+            sizeBytes: model?.reference_data?.size_bytes,
             isLoading: reference.isLoading,
             isError: reference.isError,
           }}

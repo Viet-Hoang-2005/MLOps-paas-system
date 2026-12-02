@@ -1,5 +1,6 @@
 import hashlib
 import uuid
+from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -62,6 +63,18 @@ class MemoryStorage:
         if len(value) > max_bytes:
             raise ValueError("Object exceeds the allowed read size.")
         return value
+
+    def open_stream(self, uri, *, expected_etag=None):
+        payload = self.objects[uri]
+        stored = self.head(uri)
+        if expected_etag is not None:
+            assert expected_etag == stored.etag
+        return BytesIO(payload), len(payload), stored.content_type
+
+    def upload_fileobj(self, file, key, content_type, *, checksum, size_bytes):
+        stored = self.put(key, file, content_type)
+        assert stored.checksum == checksum and stored.size_bytes == size_bytes
+        return stored
 
     def head(self, uri):
         if uri not in self.objects:

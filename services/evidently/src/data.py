@@ -7,6 +7,8 @@ import zipfile
 import time
 from pathlib import Path
 
+MAX_REFERENCE_DATA_BYTES = 500 * 1024**2
+
 
 def load_reference_data(reference_url, model_version_id, temp_root, requests_module, pandas_module, detail):
     if not reference_url:
@@ -15,15 +17,23 @@ def load_reference_data(reference_url, model_version_id, temp_root, requests_mod
     local_filename = str(temp_root / f"reference_{model_version_id}.csv")
     if reference_url.startswith("http"):
         detail("[2/4] Downloading reference data from presigned URL...")
-        response = requests_module.get(reference_url)
-        if response.status_code != 200:
-            raise FileNotFoundError(f"Storage returned HTTP {response.status_code}")
-        with open(local_filename, "wb") as stream:
-            stream.write(response.content)
+        path = Path(local_filename)
+        try:
+            with requests_module.get(reference_url, stream=True, timeout=(10, 60)) as response:
+                if response.status_code != 200:
+                    raise FileNotFoundError(f"Storage returned HTTP {response.status_code}")
+                received = 0
+                with path.open("wb") as stream:
+                    for chunk in response.iter_content(1024**2):
+                        received += len(chunk)
+                        if received > MAX_REFERENCE_DATA_BYTES:
+                            raise ValueError("Reference CSV exceeds 500 MiB.")
+                        stream.write(chunk)
+            frame = pandas_module.read_csv(path)
+        finally:
+            path.unlink(missing_ok=True)
     else:
-        local_filename = reference_url
-
-    frame = pandas_module.read_csv(local_filename)
+        frame = pandas_module.read_csv(reference_url)
     detail(f"-> Reference data loaded: {len(frame)} rows")
     return frame
 

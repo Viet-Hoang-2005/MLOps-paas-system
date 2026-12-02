@@ -2,6 +2,7 @@ import uuid
 from dataclasses import dataclass, field
 
 from django.db import transaction
+from django.core.files.uploadedfile import UploadedFile
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
@@ -25,15 +26,16 @@ class _SupplementalUpload:
     kind: str
     name: str
     content_type: str
-    body: bytes | None
+    body: bytes | UploadedFile | None
     directory: str
     extra_metadata: dict = field(default_factory=dict)
     event_label: str = ""
     event_metadata: dict = field(default_factory=dict)
     summary: object = None
+    checksum: str = ""
 
 
-def _reference_upload(filename, body):
+def _reference_upload(filename, body, checksum=""):
     return _SupplementalUpload(
         kind="reference_data",
         name=filename,
@@ -43,18 +45,19 @@ def _reference_upload(filename, body):
         extra_metadata={"format": "csv"},
         event_label=f"reference data {filename}",
         event_metadata={"kind": "reference_data", "name": filename, "format": "csv"},
+        checksum=checksum,
     )
 
 
 def _prepare_supplemental_uploads(*, source_code_file, reference_data_file, json_files) -> list[_SupplementalUpload]:
-    """Validate every upload and keep its bytes. Touches neither the database nor S3."""
+    """Validate uploads before writing any database rows or objects."""
     import json
     from pathlib import Path
 
     from apps.catalog.running.snapshots import parse_label_mapping_payload
     from common.validation.artifacts import (
         MAX_SOURCE_CODE_BYTES,
-        validate_reference_data_content,
+        validate_reference_data_file,
         validate_source_code_content,
     )
 
@@ -75,10 +78,8 @@ def _prepare_supplemental_uploads(*, source_code_file, reference_data_file, json
             )
         )
     if reference_data_file:
-        name = Path(getattr(reference_data_file, "name", "reference_data.csv").replace("\\", "/")).name
-        body = reference_data_file.read(MAX_REFERENCE_DATA_BYTES + 1)
-        filename, _ = validate_reference_data_content(name, body, error_key="reference_data_file")
-        prepared.append(_reference_upload(filename, body))
+        filename, checksum = validate_reference_data_file(reference_data_file)
+        prepared.append(_reference_upload(filename, reference_data_file, checksum))
     for kind in _JSON_SUPPLEMENTAL_KINDS:
         f_obj = json_files.get(kind)
         if not f_obj:
@@ -201,6 +202,10 @@ def add_supplemental_artifacts(
             key = f"{prefix}/artifacts/supplemental/{upload.directory}/{uuid.uuid4().hex}/{upload.name}"
             if staged_csv and upload.kind == "reference_data":
                 stored = staged_csv.promote(storage, key)
+            elif isinstance(upload.body, UploadedFile):
+                stored = storage.upload_fileobj(
+                    upload.body, key, upload.content_type, checksum=upload.checksum, size_bytes=upload.body.size
+                )
             else:
                 stored = storage.put(key, upload.body, upload.content_type)
             uploaded_uris.append(stored.uri)

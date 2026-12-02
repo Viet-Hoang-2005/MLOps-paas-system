@@ -10,8 +10,9 @@ from rest_framework.test import APIClient
 from apps.catalog.models import ModelProject
 from apps.catalog.tests.test_preview_lifecycle import MemoryStorage
 from apps.deployment.models import Build, Deployment
-from apps.drift.monitors.reference import MAX_REFERENCE_BYTES, create_monitor, validate_reference_upload
+from apps.drift.monitors.reference import create_monitor, validate_reference_upload
 from common.api.exceptions import Conflict
+from common.validation.artifacts import MAX_REFERENCE_DATA_BYTES
 
 
 @pytest.fixture
@@ -84,7 +85,6 @@ def test_missing_reference_and_changed_running_rejected(running_version):
         ("blank.csv", b"a,\n1,2\n"),
         ("invalid.csv", b"\xff\xfe"),
         ("nul.csv", b"a\n\x00\n"),
-        ("large.csv", b"a" * (MAX_REFERENCE_BYTES + 1)),
     ],
     ids=[
         "extension",
@@ -95,7 +95,6 @@ def test_missing_reference_and_changed_running_rejected(running_version):
         "blank-header",
         "encoding",
         "nul",
-        "oversize",
     ],
 )
 def test_invalid_csv_rejected_and_stream_rewound(filename, content):
@@ -103,6 +102,15 @@ def test_invalid_csv_rejected_and_stream_rewound(filename, content):
     with pytest.raises(ValidationError):
         validate_reference_upload(upload)
     assert upload.tell() == 0
+
+
+def test_oversize_csv_is_rejected_before_reading():
+    upload = Mock(name="large.csv", size=MAX_REFERENCE_DATA_BYTES + 1)
+    upload.name = "large.csv"
+    with pytest.raises(ValidationError):
+        validate_reference_upload(upload)
+    upload.read.assert_not_called()
+    upload.seek.assert_called_with(0)
 
 
 def test_reference_endpoints_enforce_tenant_and_existing_reference(running_version, monkeypatch):

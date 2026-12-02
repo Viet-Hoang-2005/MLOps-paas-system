@@ -1,5 +1,6 @@
 import logging
 import sys
+from contextlib import nullcontext
 from unittest.mock import Mock
 
 import pandas as pd
@@ -181,7 +182,7 @@ def test_reference_download_error_omits_arbitrary_response_body(monkeypatch):
     monkeypatch.setattr(
         main.requests,
         "get",
-        Mock(return_value=Mock(status_code=404, text="private model observations")),
+        Mock(return_value=nullcontext(Mock(status_code=404, text="private model observations"))),
     )
     with pytest.raises(FileNotFoundError) as error:
         main.load_reference_data()

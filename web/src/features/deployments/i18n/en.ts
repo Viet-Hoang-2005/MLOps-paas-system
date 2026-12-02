@@ -190,8 +190,8 @@ export const deployEn = {
       sourceCodeTooLarge: "Source code file must be at most 5 MB.",
       sourceCodeFormatError: "Source code must be a .py file.",
       referenceData: "Choose reference data",
-      referenceHint: "Optional .csv (max 100 MB)",
-      referenceDataTooLarge: "Reference data file must be at most 100 MB.",
+      referenceHint: "Optional .csv (max 500 MiB)",
+      referenceDataTooLarge: "Reference data file must be at most 500 MiB.",
       referenceDataFormatError: "Reference data must be a .csv file.",
     },
     build: {

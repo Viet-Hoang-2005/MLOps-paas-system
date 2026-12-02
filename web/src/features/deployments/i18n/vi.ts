@@ -195,8 +195,8 @@ export const deploymentsVi = {
       sourceCodeTooLarge: "Tệp mã nguồn tối đa 5 MB.",
       sourceCodeFormatError: "Mã nguồn phải là tệp .py.",
       referenceData: "Chọn dữ liệu tham chiếu",
-      referenceHint: "Không bắt buộc: .csv (tối đa 100 MB)",
-      referenceDataTooLarge: "Tệp dữ liệu tham chiếu tối đa 100 MB.",
+      referenceHint: "Không bắt buộc: .csv (tối đa 500 MiB)",
+      referenceDataTooLarge: "Tệp dữ liệu tham chiếu tối đa 500 MiB.",
       referenceDataFormatError: "Dữ liệu tham chiếu phải là tệp .csv.",
     },
     build: {
