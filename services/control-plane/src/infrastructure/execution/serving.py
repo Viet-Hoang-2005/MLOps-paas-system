@@ -17,18 +17,18 @@ def _version_public_url(version):
     return f"{settings.MODEL_SERVER_PUBLIC_URL}/model-versions/{version.public_id}"
 
 
-def _decision_threshold_env(version) -> dict[str, str]:
+def _decision_threshold(version) -> str | None:
     metrics = getattr(version, "metrics_summary", None)
     if not isinstance(metrics, dict):
-        return {}
+        return None
     validation = metrics.get("validation_metrics")
     sources = (metrics, validation) if isinstance(validation, dict) else (metrics,)
     for source in sources:
         for key in ("decision_threshold", "best_threshold", "threshold"):
             value = source.get(key)
-            if isinstance(value, (int, float)) and not isinstance(value, bool) and 0.0 <= float(value) <= 1.0:
-                return {"DECISION_THRESHOLD": str(value)}
-    return {}
+            if type(value) in (int, float) and 0 <= value <= 1:
+                return str(value)
+    return None
 
 
 class ArgoDeploymentBackend(_ArgoBackend):
@@ -49,6 +49,7 @@ class ArgoDeploymentBackend(_ArgoBackend):
         container_name = f"deploy-{str(deployment.public_id).lower()}"
         model_type = "dl" if is_dl_flavor(version.flavor) else "ml"
         target_port = 5002 if model_type == "dl" else 5001
+        threshold = _decision_threshold(version)
         endpoint = Endpoint.objects.update_or_create(
             deployment=deployment,
             defaults={
@@ -73,6 +74,7 @@ class ArgoDeploymentBackend(_ArgoBackend):
                 "container_name": container_name,
                 "model_type": model_type,
                 "target_port": str(target_port),
+                **({"decision_threshold": threshold} if threshold is not None else {}),
                 "control_plane_webhook_url": (
                     f"{settings.CONTROL_PLANE_INTERNAL_URL}/internal/webhooks/deployments/{deployment.public_id}/"
                 ),
@@ -120,6 +122,7 @@ class DockerDeploymentBackend:
         image = immutable_image_reference(deployment.build)
         container_name = f"deploy-{deployment.public_id}"
         target_port = 5002 if is_dl_flavor(deployment.version.flavor) else 5001
+        threshold = _decision_threshold(deployment.version)
         internal_url = f"http://{container_name}:{target_port}"
         labels = {
             "traefik.enable": "false",
@@ -137,7 +140,7 @@ class DockerDeploymentBackend:
             name=container_name,
             environment={
                 **_logging_environment(),
-                **_decision_threshold_env(deployment.version),
+                **({"DECISION_THRESHOLD": threshold} if threshold is not None else {}),
                 "PROJECT_ID": str(project.public_id),
                 "MODEL_VERSION_ID": str(deployment.version.public_id),
                 "MODEL_VERSION": deployment.version.version,

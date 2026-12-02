@@ -40,6 +40,8 @@ def test_skops_applies_fitted_preprocessing_and_validates_raw_input():
     serving = ServingTransformer(restored, validator)
     raw = pd.DataFrame({"category": ["unknown"], "numeric": [2]})
     np.testing.assert_allclose(serving.transform(raw, tensor=True), [[1, -1]])
+    padded = pd.DataFrame({"category": [" a "], "numeric": [2]})
+    np.testing.assert_allclose(serving.transform(padded, tensor=True), [[1, -1]])
     assert serving.transform(raw, tensor=True).dtype == np.float32
     with pytest.raises(ValueError, match="raw input schema"):
         serving.transform(pd.DataFrame({"numeric": [2]}))
@@ -52,6 +54,39 @@ def test_rejects_callable_transformer_step():
     payload = dumps(transformer)
     with pytest.raises(ValueError, match="unsupported serialized types|Unsupported transformer step"):
         load_transformer(payload, hashlib.sha256(payload).hexdigest())
+
+
+def test_transformer_normalizes_only_annotated_categories():
+    features = pd.DataFrame({"category": ["AA", np.nan, "NA", "001"]})
+    transformer = ColumnTransformer([
+        (
+            "cat",
+            make_pipeline(
+                SimpleImputer(strategy="constant", fill_value="missing"),
+                OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1),
+            ),
+            ["category"],
+        ),
+    ]).fit(features)
+    validator = Draft202012Validator({
+        "type": "object",
+        "properties": {
+            "category": {
+                "type": ["string", "null"],
+                "x-mlops-category-null-tokens": ["", "none", "null", "nan"],
+            },
+        },
+        "required": ["category"],
+    })
+    raw = pd.DataFrame({"category": [" AA ", "", " NuLl ", None, "NA", "001", "unknown"]})
+    clean = pd.DataFrame({"category": ["AA", np.nan, np.nan, np.nan, "NA", "001", "unknown"]})
+    np.testing.assert_allclose(
+        ServingTransformer(transformer, validator).transform(raw, tensor=True),
+        transformer.transform(clean),
+    )
+    assert raw["category"].iloc[0] == " AA "
+    with pytest.raises(ValueError, match="raw input schema"):
+        ServingTransformer(transformer, validator).transform(pd.DataFrame({"category": [1]}))
 
 
 @pytest.mark.parametrize("engine", ["docker", "kaniko"])

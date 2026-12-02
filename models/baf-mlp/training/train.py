@@ -1,76 +1,294 @@
-"""Baseline PyTorch MLP training script for Bank Account Fraud (BAF).
-
-This script implements the graduation thesis training contract for the primary
-BAF workload:
-  - Loads Base.csv, partitions strictly by month:
-      * Months 0-3: Training partition
-      * Month 4: Validation & threshold tuning partition
-      * Month 5: Reference baseline partition
-      * Months 6-7: EXCLUDED (preserved for Continuous Training replay evaluation)
-  - Fits preprocessing (imputation + scaling + ordinal encoding) ONLY on train partition
-  - Trains a pure torch.nn.Sequential MLP with BCEWithLogitsLoss (weighted for class imbalance)
-  - Early stops based on validation PR-AUC (Average Precision)
-  - Optimizes decision threshold on Month 4 to maximize F1 score
-  - Evaluates baseline performance on Month 5 reference partition
-  - Publishes the predictor, serving Transformer and raw schema through Workspace Output
-  - Retains the standalone model.tar.gz export when run outside the Workspace
-"""
+"""Bank Account Fraud (BAF-MLP) PyTorch + skops Transformer trainer for MLOps-PaaS."""
 
 import argparse
 import copy
+import csv
 import hashlib
+import importlib.metadata
 import json
+import math
 import os
-import platform
+import shutil
+import subprocess
 import sys
-import tarfile
 import time
-from datetime import datetime, timezone
 from pathlib import Path
 
-import joblib
 import numpy as np
 import pandas as pd
 import torch
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import (
+    accuracy_score,
     average_precision_score,
     brier_score_loss,
+    confusion_matrix,
     f1_score,
     precision_score,
     recall_score,
     roc_auc_score,
+    roc_curve,
 )
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OrdinalEncoder, StandardScaler
+from skops.io import dump as skops_dump
+from skops.io import get_untrusted_types
+from skops.io import load as skops_load
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
-CATEGORICAL_COLUMNS = [
-    "payment_type",
-    "employment_status",
-    "housing_status",
-    "source",
-    "device_os",
-]
+DEFAULTS = {
+    "train_csv": "data/training_data.csv",
+    "feature_schema": "feature_schema.json",
+    "label_column": "fraud_bool",
+    "split_column": "month",
+    "train_months": [0, 1, 2, 3],
+    "validation_months": [4],
+    "test_months": [5],
+    "seed": 42,
+    "device": "auto",
+    "max_threads": None,
+    "batch_size": 2048,
+    "max_epochs": 30,
+    "learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "early_stopping_patience": 5,
+    "hidden_dim_1": 128,
+    "hidden_dim_2": 64,
+    "dropout": 0.2,
+    "threshold_strategy": "f1",
+    "target_fpr": 0.05,
+}
 
-TARGET_COLUMN = "fraud_bool"
-SPLIT_COLUMN = "month"
-RESERVED_CT_MONTHS = [6, 7]
+CLASSES = ("Legitimate", "Fraud")
+ALLOWED_THRESHOLD_STRATEGIES = {"f1", "fpr_5pct"}
+SAFE_SKOPS_MODULES = ("sklearn.", "numpy.", "builtins.")
+CATEGORY_NULL_TOKENS = ("", "nan", "none", "null")
 
 
-def compute_sha256(file_path: Path) -> str:
-    """Compute SHA256 hex digest for a file."""
-    hasher = hashlib.sha256()
-    with open(file_path, "rb") as handle:
-        while chunk := handle.read(65536):
-            hasher.update(chunk)
-    return hasher.hexdigest()
+class TrainingError(RuntimeError):
+    """A safe, actionable failure for the training terminal."""
+
+
+def log(message: str) -> None:
+    print(message, flush=True)
+
+
+def write_json(path: Path, payload: object) -> None:
+    path.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+
+
+def file_sha256(stream) -> str:
+    digest = hashlib.sha256()
+    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+        digest.update(chunk)
+    return digest.hexdigest()
+
+
+def input_file(root: Path, value: str) -> Path:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("Input paths must be non-empty strings.")
+    path = (root / value).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise ValueError(f"Input must be an existing file inside Input: {value}")
+    return path
+
+
+def _validate_month_list(value: object, key: str) -> list[int]:
+    if not isinstance(value, list) or not value:
+        raise ValueError(f"{key} must be a non-empty list of integer months.")
+    result: list[int] = []
+    for item in value:
+        if type(item) is not int or item < 0:
+            raise ValueError(f"{key} entries must be non-negative integers.")
+        if item not in result:
+            result.append(item)
+    return result
+
+
+def load_config(root: Path, config_path: str) -> dict:
+    supplied = json.loads(input_file(root, config_path).read_text(encoding="utf-8"))
+    if not isinstance(supplied, dict) or set(supplied) - set(DEFAULTS):
+        raise ValueError("config.json must be an object containing only documented options.")
+    config = {**DEFAULTS, **supplied}
+
+    for key in ("label_column", "split_column"):
+        value = config[key]
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{key} is required.")
+        config[key] = value.strip()
+    if config["label_column"] == config["split_column"]:
+        raise ValueError("label_column and split_column must be distinct.")
+
+    if not isinstance(config["device"], str) or config["device"] not in {"auto", "cpu", "cuda"}:
+        raise ValueError("device must be auto, cpu or cuda.")
+    if (
+        not isinstance(config["threshold_strategy"], str)
+        or config["threshold_strategy"] not in ALLOWED_THRESHOLD_STRATEGIES
+    ):
+        raise ValueError("threshold_strategy must be 'f1' or 'fpr_5pct'.")
+
+    for key in ("train_months", "validation_months", "test_months"):
+        config[key] = _validate_month_list(config[key], key)
+    train_set = set(config["train_months"])
+    val_set = set(config["validation_months"])
+    test_set = set(config["test_months"])
+    if train_set & val_set or train_set & test_set or val_set & test_set:
+        raise ValueError("train_months, validation_months, and test_months must be disjoint.")
+
+    if type(config["seed"]) is not int or config["seed"] < 0 or config["seed"] > np.iinfo(np.uint32).max:
+        raise ValueError("seed must be an unsigned 32-bit integer.")
+    for key in (
+        "batch_size",
+        "max_epochs",
+        "early_stopping_patience",
+        "hidden_dim_1",
+        "hidden_dim_2",
+    ):
+        if type(config[key]) is not int or config[key] < 1:
+            raise ValueError(f"{key} must be a positive integer.")
+    if config["max_threads"] is not None and (type(config["max_threads"]) is not int or config["max_threads"] < 1):
+        raise ValueError("max_threads must be null or a positive integer.")
+
+    for key, low, high, low_inclusive in (
+        ("learning_rate", 0.0, float("inf"), False),
+        ("weight_decay", 0.0, float("inf"), True),
+        ("dropout", 0.0, 1.0, True),
+        ("target_fpr", 0.0, 1.0, False),
+    ):
+        value = config[key]
+        if type(value) not in (int, float) or not math.isfinite(float(value)):
+            raise ValueError(f"{key} must be a finite number.")
+        numeric = float(value)
+        lower_ok = numeric >= low if low_inclusive else numeric > low
+        upper_ok = numeric < high
+        if not (lower_ok and upper_ok):
+            raise ValueError(f"{key} is out of allowed range.")
+        config[key] = numeric
+
+    return config
+
+
+def load_schema(root: Path, schema_path: str) -> tuple[list[str], list[str], list[str]]:
+    payload = json.loads(input_file(root, schema_path).read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise TypeError("feature_schema.json must be a JSON object.")
+    feature_order = payload.get("feature_order")
+    numeric_cols = payload.get("numeric_features")
+    categorical_cols = payload.get("categorical_features")
+    for field_name, items in (
+        ("feature_order", feature_order),
+        ("numeric_features", numeric_cols),
+        ("categorical_features", categorical_cols),
+    ):
+        if (
+            not isinstance(items, list)
+            or not items
+            or any(not isinstance(item, str) or not item.strip() for item in items)
+        ):
+            raise ValueError(f"{field_name} must be a non-empty list of column names.")
+        if len(set(items)) != len(items):
+            raise ValueError(f"{field_name} contains duplicate feature names.")
+    if set(numeric_cols) & set(categorical_cols):
+        raise ValueError("numeric_features and categorical_features must not overlap.")
+    if set(feature_order) != set(numeric_cols) | set(categorical_cols):
+        raise ValueError("feature_order must match numeric_features + categorical_features.")
+    return list(numeric_cols), list(categorical_cols), list(feature_order)
+
+
+def _parse_binary_label(series: pd.Series) -> pd.Series:
+    numeric = pd.to_numeric(series, errors="coerce")
+    mapped = pd.Series(np.nan, index=series.index, dtype="float64")
+    valid_num = numeric.isin([0, 1])
+    mapped.loc[valid_num] = numeric.loc[valid_num]
+    text = series.astype("string").str.strip().str.lower()
+    mapped.loc[text.isin(["legitimate", "benign", "false", "no"])] = 0.0
+    mapped.loc[text.isin(["fraud", "attack", "true", "yes"])] = 1.0
+    return mapped
+
+
+def load_data(
+    path: Path,
+    numeric_cols: list[str],
+    categorical_cols: list[str],
+    feature_order: list[str],
+    config: dict,
+) -> tuple[pd.DataFrame, dict]:
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        header = next(csv.reader(stream), [])
+    columns = [col.strip() for col in header]
+    if len(set(columns)) != len(columns):
+        raise ValueError("Duplicate CSV columns after trimming whitespace.")
+
+    label_col = config["label_column"]
+    split_col = config["split_column"]
+    if label_col in feature_order or split_col in feature_order:
+        raise ValueError("label_column and split_column cannot be listed in feature_schema.")
+    expected = set(feature_order) | {label_col, split_col}
+    if not expected.issubset(set(columns)):
+        missing = sorted(expected - set(columns))
+        raise ValueError(f"CSV schema mismatch: missing={missing}")
+
+    usecols = [*feature_order, label_col, split_col]
+    frame = pd.read_csv(
+        path,
+        encoding="utf-8-sig",
+        usecols=lambda c: c.strip() in usecols,
+        dtype={col: "string" for col in header if col.strip() in categorical_cols},
+        keep_default_na=False,
+        low_memory=False,
+    )
+    frame.columns = [col.strip() for col in frame.columns]
+    input_rows = len(frame)
+
+    months = pd.to_numeric(frame[split_col], errors="coerce")
+    valid_month = months.notna() & np.isfinite(months) & (months == np.floor(months))
+    labels = _parse_binary_label(frame[label_col])
+    valid_label = labels.notna()
+    valid = valid_month & valid_label
+
+    clean = frame.loc[valid, feature_order].copy()
+    for col in numeric_cols:
+        series = pd.to_numeric(clean[col], errors="coerce").astype("float64")
+        clean[col] = series.where(np.isfinite(series), np.nan)
+    for col in categorical_cols:
+        text = clean[col].astype("string").str.strip()
+        clean[col] = text.mask(text.str.lower().isin(CATEGORY_NULL_TOKENS))
+        clean[col] = clean[col].astype("object").where(clean[col].notna(), np.nan)
+
+    clean[label_col] = labels.loc[valid].astype(int).to_numpy()
+    clean[split_col] = months.loc[valid].astype(int).to_numpy()
+
+    stats = {
+        "input_rows": input_rows,
+        "invalid_rows_removed": int((~valid).sum()),
+        "clean_rows": len(clean),
+    }
+    return clean.reset_index(drop=True), stats
+
+
+def split_by_month(clean: pd.DataFrame, config: dict) -> dict[str, pd.DataFrame]:
+    split_col = config["split_column"]
+    label_col = config["label_column"]
+    partitions = {
+        "train": clean.loc[clean[split_col].isin(config["train_months"])].reset_index(drop=True),
+        "validation": clean.loc[clean[split_col].isin(config["validation_months"])].reset_index(drop=True),
+        "test": clean.loc[clean[split_col].isin(config["test_months"])].reset_index(drop=True),
+    }
+    for name, part in partitions.items():
+        if part.empty:
+            raise ValueError(f"{name} split is empty for configured months {config[f'{name}_months']}.")
+        classes_present = set(part[label_col].unique().tolist())
+        if classes_present != {0, 1}:
+            raise ValueError(f"{name} split must contain both classes 0 and 1 (found {sorted(classes_present)}).")
+    return partitions
 
 
 def set_seed(seed: int) -> None:
-    """Set global random seeds for deterministic execution."""
     np.random.seed(seed)
     torch.manual_seed(seed)
     if torch.cuda.is_available():
@@ -79,61 +297,127 @@ def set_seed(seed: int) -> None:
         torch.backends.cudnn.benchmark = False
 
 
-def select_device(requested_device: str) -> torch.device:
-    """Resolve the computing device."""
-    if requested_device.lower() == "auto":
-        device_str = "cuda" if torch.cuda.is_available() else "cpu"
-    else:
-        device_str = requested_device
-    device = torch.device(device_str)
-    print(f"[Device] Using computing device: {device}")
-    return device
+def cpu_threads(requested: int | None = None, cgroup_root: Path = Path("/sys/fs/cgroup")) -> int:
+    limits = [os.cpu_count() or 1]
+    if hasattr(os, "sched_getaffinity"):
+        limits.append(len(os.sched_getaffinity(0)))
+    try:
+        quota, period = (cgroup_root / "cpu.max").read_text().split()
+        if quota != "max":
+            limits.append(max(1, math.floor(int(quota) / int(period))))
+    except (OSError, ValueError, ZeroDivisionError):
+        pass
+    for folder in (cgroup_root / "cpu", cgroup_root / "cpu,cpuacct", cgroup_root):
+        try:
+            quota = int((folder / "cpu.cfs_quota_us").read_text())
+            period = int((folder / "cpu.cfs_period_us").read_text())
+            if quota > 0:
+                limits.append(max(1, math.floor(quota / period)))
+        except (OSError, ValueError, ZeroDivisionError):
+            continue
+    if requested is not None:
+        limits.append(requested)
+    return max(1, min(limits))
 
 
-def parse_month_list(months_str: str) -> list[int]:
-    """Parse comma-separated month strings."""
-    return [int(item.strip()) for item in months_str.split(",") if item.strip()]
+def select_device(requested: str) -> torch.device:
+    if requested == "cpu":
+        return torch.device("cpu")
+    executable = shutil.which("nvidia-smi")
+    if executable is None:
+        if requested == "cuda":
+            raise TrainingError("CUDA requested but NVIDIA tooling is unavailable.")
+        return torch.device("cpu")
+    try:
+        result = subprocess.run(
+            [executable, "--query-gpu=uuid", "--format=csv,noheader"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise TrainingError("NVIDIA probe failed; select CPU explicitly if intended.") from exc
+    output = result.stdout.strip()
+    if "no devices were found" in (output + result.stderr).lower():
+        output = ""
+    elif result.returncode:
+        raise TrainingError("NVIDIA probe failed; refusing an implicit CPU fallback.")
+    devices = output.splitlines() if output else []
+    if len(devices) > 1:
+        raise TrainingError("Expected at most one GPU visible to the training container.")
+    if (not devices or not torch.cuda.is_available()) and requested == "cuda":
+        raise TrainingError("CUDA requested but no GPU is visible to PyTorch.")
+    return torch.device("cuda" if devices and torch.cuda.is_available() else "cpu")
 
 
-def build_preprocessor(
-    numeric_cols: list[str], categorical_cols: list[str]
-) -> ColumnTransformer:
-    """Build sklearn ColumnTransformer for tabular preprocessing."""
-    numeric_pipe = Pipeline(
-        steps=[
-            ("imputer", SimpleImputer(strategy="median")),
-            ("scaler", StandardScaler()),
-        ]
-    )
+class Tracking:
+    """Only supported job-scoped MLflow calls; no fluent/global run lifecycle."""
 
-    categorical_pipe = Pipeline(
-        steps=[
-            ("imputer", SimpleImputer(strategy="constant", fill_value="missing")),
-            (
-                "encoder",
-                OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1),
-            ),
-        ]
-    )
+    def __init__(self) -> None:
+        self.client = None
+        self.run_id = None
+        self.warning = None
+        uri = os.environ.get("MLFLOW_TRACKING_URI", "").strip()
+        if not uri:
+            return
+        os.environ["MLFLOW_HTTP_REQUEST_TIMEOUT"] = "5"
+        os.environ["MLFLOW_HTTP_REQUEST_MAX_RETRIES"] = "0"
+        try:
+            from mlflow.tracking import MlflowClient
 
-    preprocessor = ColumnTransformer(
+            sdk_uri = uri.rstrip("/").removesuffix("/api/2.0/mlflow")
+            self.client = MlflowClient(tracking_uri=sdk_uri)
+            run = self.client.create_run("0", tags={"mlflow.runName": "baf-mlp"})
+            self.run_id = run.info.run_id
+        except Exception as exc:
+            self.disable(exc)
+
+    def disable(self, exc: Exception) -> None:
+        self.warning = f"MLflow tracking disabled ({type(exc).__name__}); local JSON output remains enabled."
+        log("WARNING: " + self.warning)
+        self.client = None
+
+    def send(self, metrics: dict | None = None, params: dict | None = None, step: int = 0) -> None:
+        if self.client is None:
+            return
+        try:
+            from mlflow.entities import Metric, Param
+
+            timestamp = int(time.time() * 1000)
+            self.client.log_batch(
+                self.run_id,
+                metrics=[Metric(k, float(v), timestamp, step) for k, v in (metrics or {}).items()],
+                params=[Param(k, str(v)) for k, v in (params or {}).items()],
+            )
+        except Exception as exc:
+            self.disable(exc)
+
+
+def build_preprocessor(numeric_cols: list[str], categorical_cols: list[str]) -> ColumnTransformer:
+    """Construct a ColumnTransformer strictly from mlops_transformer-approved steps."""
+    numeric_pipe = Pipeline([
+        ("imputer", SimpleImputer(strategy="median")),
+        ("scaler", StandardScaler()),
+    ])
+    categorical_pipe = Pipeline([
+        ("imputer", SimpleImputer(strategy="constant", fill_value="missing")),
+        (
+            "encoder",
+            OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1),
+        ),
+    ])
+    return ColumnTransformer(
         transformers=[
             ("num", numeric_pipe, numeric_cols),
             ("cat", categorical_pipe, categorical_cols),
         ],
         remainder="drop",
     )
-    return preprocessor
 
 
-def build_mlp_model(
-    input_dim: int, hidden_dim_1: int, hidden_dim_2: int, dropout: float
-) -> nn.Sequential:
-    """Construct pure nn.Sequential MLP.
-
-    Using standard built-in PyTorch modules ensures torch.save/torch.load
-    unpickles cleanly in Model Packager without requiring custom class code.
-    """
+def build_mlp_model(input_dim: int, hidden_dim_1: int, hidden_dim_2: int, dropout: float) -> nn.Sequential:
+    """Construct pure nn.Sequential MLP so torch.load works cleanly in Model Packager."""
     return nn.Sequential(
         nn.Linear(input_dim, hidden_dim_1),
         nn.ReLU(),
@@ -145,539 +429,422 @@ def build_mlp_model(
     )
 
 
-def evaluate_model(
-    model: nn.Module,
-    dataloader: DataLoader,
-    criterion: nn.Module,
-    device: torch.device,
-) -> tuple[float, np.ndarray, np.ndarray]:
-    """Run model inference over a DataLoader and return loss, probabilities, and labels."""
+def _predict_probs(model: nn.Module, features: np.ndarray, batch_size: int, device: torch.device) -> np.ndarray:
     model.eval()
-    total_loss = 0.0
-    total_samples = 0
-    all_probs = []
-    all_labels = []
-
+    outputs: list[np.ndarray] = []
     with torch.no_grad():
-        for features, targets in dataloader:
-            features = features.to(device)
-            targets = targets.to(device)
-            logits = model(features)
-            loss = criterion(logits, targets)
-
-            batch_size = targets.size(0)
-            total_loss += loss.item() * batch_size
-            total_samples += batch_size
-
-            probs = torch.sigmoid(logits).cpu().numpy().ravel()
-            all_probs.append(probs)
-            all_labels.append(targets.cpu().numpy().ravel())
-
-    avg_loss = total_loss / max(total_samples, 1)
-    y_probs = np.concatenate(all_probs)
-    y_true = np.concatenate(all_labels)
-    return avg_loss, y_probs, y_true
+        for start in range(0, len(features), batch_size):
+            batch = torch.from_numpy(features[start : start + batch_size]).to(device)
+            logits = model(batch)
+            outputs.append(torch.sigmoid(logits).cpu().numpy().ravel())
+    return np.concatenate(outputs) if outputs else np.empty(0, dtype=np.float32)
 
 
-def find_optimal_threshold(
-    y_true: np.ndarray, y_probs: np.ndarray
-) -> tuple[float, float]:
-    """Search for the decision threshold that maximizes F1 score on validation set."""
-    best_thresh = 0.5
-    best_f1 = -1.0
-    for thresh in np.linspace(0.01, 0.99, 99):
-        preds = (y_probs >= thresh).astype(int)
-        score = f1_score(y_true, preds, zero_division=0)
+def find_f1_threshold(y_true: np.ndarray, y_probs: np.ndarray) -> tuple[float, float]:
+    best_threshold, best_f1 = 0.5, -1.0
+    for threshold in np.linspace(0.05, 0.95, 91):
+        preds = (y_probs >= threshold).astype(int)
+        score = float(f1_score(y_true, preds, zero_division=0))
         if score > best_f1:
-            best_f1 = float(score)
-            best_thresh = float(thresh)
-    return round(best_thresh, 4), round(best_f1, 6)
+            best_f1 = score
+            best_threshold = round(float(threshold), 4)
+    return best_threshold, best_f1
 
 
-def compute_metrics(
-    y_true: np.ndarray, y_probs: np.ndarray, threshold: float
-) -> dict[str, float]:
-    """Compute comprehensive classification and calibration metrics."""
+def find_fpr_threshold(y_true: np.ndarray, y_probs: np.ndarray, target_fpr: float = 0.05) -> tuple[float | None, float]:
+    fprs, tprs, thresholds = roc_curve(y_true, y_probs, drop_intermediate=False)
+    valid = np.isfinite(thresholds) & (fprs <= target_fpr)
+    if not np.any(valid):
+        # Only the ROC point that predicts no positives meets the target.
+        return None, 0.0
+    best_tpr = float(np.max(tprs[valid]))
+    candidates = thresholds[valid & (tprs == best_tpr)]
+    threshold = float(np.min(candidates))
+    predictions = y_probs >= threshold
+    if float(predictions[y_true == 0].mean()) > target_fpr:
+        return None, 0.0
+    return threshold, float(predictions[y_true == 1].mean())
+
+
+def compute_metrics(y_true: np.ndarray, y_probs: np.ndarray, threshold: float, target_fpr: float) -> dict[str, float]:
     preds = (y_probs >= threshold).astype(int)
-    pr_auc = float(average_precision_score(y_true, y_probs))
-    try:
-        roc_auc = float(roc_auc_score(y_true, y_probs))
-    except ValueError:
-        roc_auc = 0.5
-
-    f1 = float(f1_score(y_true, preds, zero_division=0))
-    prec = float(precision_score(y_true, preds, zero_division=0))
-    rec = float(recall_score(y_true, preds, zero_division=0))
-    brier = float(brier_score_loss(y_true, y_probs))
-
+    _, recall_at_fpr = find_fpr_threshold(y_true, y_probs, target_fpr=target_fpr)
     return {
-        "pr_auc": round(pr_auc, 6),
-        "roc_auc": round(roc_auc, 6),
-        "f1": round(f1, 6),
-        "precision": round(prec, 6),
-        "recall": round(rec, 6),
-        "brier_score": round(brier, 6),
-        "threshold": round(threshold, 4),
+        "accuracy": round(float(accuracy_score(y_true, preds)), 6),
+        "roc_auc": round(float(roc_auc_score(y_true, y_probs)), 6),
+        "pr_auc": round(float(average_precision_score(y_true, y_probs)), 6),
+        "f1": round(float(f1_score(y_true, preds, zero_division=0)), 6),
+        "precision": round(float(precision_score(y_true, preds, zero_division=0)), 6),
+        "recall": round(float(recall_score(y_true, preds, zero_division=0)), 6),
+        "fpr": float(preds[y_true == 0].mean()),
+        "brier_score": round(float(brier_score_loss(y_true, y_probs)), 6),
+        "recall_at_5pct_fpr": round(float(recall_at_fpr), 6),
+        "threshold": float(threshold),
     }
 
 
-def main():
-    workspace = os.environ.get("MLOPS_WORK_DIR")
-    parser = argparse.ArgumentParser(
-        description="Train baseline BAF PyTorch MLP on Kaggle."
-    )
-    parser.add_argument(
-        "--data-path",
-        type=Path,
-        action="append",
-        help="Path to Base.csv or one of its CSV parts. Repeat for multiple parts.",
-    )
-    parser.add_argument(
-        "--output-dir",
-        type=str,
-        default=str(Path(workspace) / "baf-mlp-artifact") if workspace else "/kaggle/working/baf-mlp-artifact",
-        help="Output directory for artifacts.",
-    )
-    parser.add_argument(
-        "--device",
-        type=str,
-        default="auto",
-        help="Execution device ('auto', 'cuda', 'cpu').",
-    )
-    parser.add_argument("--seed", type=int, default=42, help="Random seed.")
-    parser.add_argument("--batch-size", type=int, default=2048, help="Batch size.")
-    parser.add_argument("--epochs", type=int, default=20, help="Maximum epochs.")
-    parser.add_argument("--lr", type=float, default=1e-3, help="Learning rate.")
-    parser.add_argument(
-        "--weight-decay", type=float, default=1e-4, help="AdamW weight decay."
-    )
-    parser.add_argument(
-        "--patience", type=int, default=5, help="Early stopping patience."
-    )
-    parser.add_argument(
-        "--hidden-dim-1", type=int, default=128, help="First hidden layer dimension."
-    )
-    parser.add_argument(
-        "--hidden-dim-2", type=int, default=64, help="Second hidden layer dimension."
-    )
-    parser.add_argument(
-        "--dropout", type=float, default=0.2, help="Dropout probability."
-    )
-    parser.add_argument(
-        "--train-months", type=str, default="0,1,2,3", help="Training months."
-    )
-    parser.add_argument(
-        "--val-months", type=str, default="4", help="Validation months."
-    )
-    parser.add_argument(
-        "--ref-months", type=str, default="5", help="Reference manifest months."
-    )
-    parser.add_argument(
-        "--export-serving-artifacts",
-        action="store_true",
-        help="Also export a .skops transformer and raw input schema for Model Upload.",
-    )
-    if workspace:
-        config_path = Path(os.environ["SM_CHANNEL_TRAIN"]) / "config.json"
-        if config_path.is_file():
-            config = json.loads(config_path.read_text(encoding="utf-8"))
-            allowed = {
-                "device", "seed", "batch_size", "epochs", "lr", "weight_decay",
-                "patience", "hidden_dim_1", "hidden_dim_2", "dropout",
-            }
-            if not isinstance(config, dict) or set(config) - allowed:
-                parser.error("config.json contains unsupported training options.")
-            parser.set_defaults(**config)
-    args = parser.parse_args()
-    if min(args.epochs, args.batch_size, args.patience, args.hidden_dim_1, args.hidden_dim_2) <= 0:
-        parser.error("Epochs, batch size, patience and hidden dimensions must be positive.")
+def compute_age_fairness(y_true: np.ndarray, y_probs: np.ndarray, ages: np.ndarray, threshold: float) -> dict:
+    preds = (y_probs >= threshold).astype(int)
+    groups = {}
+    for label, mask in (("older_gte_50", ages >= 50), ("younger_lt_50", ages < 50)):
+        count = int(mask.sum())
+        if count == 0:
+            groups[label] = {"rows": 0, "tpr": None, "fpr": None}
+            continue
+        yt, yp = y_true[mask], preds[mask]
+        positives = int((yt == 1).sum())
+        negatives = int((yt == 0).sum())
+        tpr = float(((yp == 1) & (yt == 1)).sum() / positives) if positives else None
+        fpr = float(((yp == 1) & (yt == 0)).sum() / negatives) if negatives else None
+        groups[label] = {
+            "rows": count,
+            "tpr": round(tpr, 6) if tpr is not None else None,
+            "fpr": round(fpr, 6) if fpr is not None else None,
+        }
+    fpr_old = groups["older_gte_50"]["fpr"]
+    fpr_young = groups["younger_lt_50"]["fpr"]
+    fpr_ratio = None
+    if fpr_old is not None and fpr_young is not None and max(fpr_old, fpr_young) > 0:
+        fpr_ratio = round(min(fpr_old, fpr_young) / max(fpr_old, fpr_young), 6)
+    return {**groups, "fpr_ratio_age_50": fpr_ratio}
 
-    set_seed(args.seed)
-    device = select_device(args.device)
 
-    if args.data_path:
-        data_paths = args.data_path
-    elif workspace:
-        data_dir = Path(os.environ["SM_CHANNEL_TRAIN"]) / "data"
-        full_csv, shards = data_dir / "Base.csv", sorted(data_dir.glob("Base-*.csv"))
-        if full_csv.is_file() and shards:
-            parser.error("Provide either data/Base.csv or parts named data/Base-*.csv.")
-        data_paths = shards or [full_csv]
-    else:
-        data_paths = [Path("/kaggle/input/bank-account-fraud-dataset-neurips-2022/Base.csv")]
-    output_dir = Path(args.output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
+def extract_feature_importance(model: nn.Sequential, transformed_names: list[str]) -> dict[str, float]:
+    first_linear = next(module for module in model if isinstance(module, nn.Linear))
+    weights = first_linear.weight.detach().cpu().numpy()
+    norms = np.linalg.norm(weights, ord=2, axis=0)
+    total = float(norms.sum()) or 1.0
+    return {
+        name: round(float(score / total), 6)
+        for name, score in zip(transformed_names, norms, strict=True)
+    }
 
-    train_months = parse_month_list(args.train_months)
-    val_months = parse_month_list(args.val_months)
-    ref_months = parse_month_list(args.ref_months)
 
-    print(
-        f"[Config] Train months: {train_months} | Val months: {val_months} | Ref months: {ref_months}"
+def verify_skops_parity(skops_path: Path, sample_df: pd.DataFrame, expected: np.ndarray) -> None:
+    untrusted = get_untrusted_types(file=skops_path)
+    disallowed = [t for t in untrusted if not t.startswith(SAFE_SKOPS_MODULES)]
+    if disallowed:
+        raise TrainingError(f"Preprocessor contains disallowed serialized types: {disallowed}")
+    restored = skops_load(skops_path, trusted=untrusted)
+    actual = np.asarray(restored.transform(sample_df), dtype=np.float32)
+    if actual.shape != expected.shape or not np.allclose(actual, expected, rtol=1e-6, atol=1e-6):
+        skops_path.unlink(missing_ok=True)
+        raise TrainingError("Exported preprocessor.skops transform parity failed.")
+
+
+def verify_pytorch_parity(model_path: Path, model: nn.Module, sample_x: np.ndarray) -> None:
+    restored = torch.load(model_path, map_location="cpu")
+    restored.eval()
+    tensor = torch.from_numpy(sample_x)
+    with torch.no_grad():
+        expected = model(tensor).cpu().numpy()
+        actual = restored(tensor).cpu().numpy()
+    if actual.shape != expected.shape or not np.allclose(actual, expected, rtol=1e-6, atol=1e-6):
+        model_path.unlink(missing_ok=True)
+        raise TrainingError("Exported model.pt prediction parity failed.")
+
+
+def output_directory(name: str, input_root: Path) -> Path:
+    value = os.environ.get(name)
+    if not value:
+        raise ValueError(f"{name} must be configured by the runner (or set for local execution).")
+    path = Path(value).resolve()
+    if path.is_relative_to(input_root) or input_root.is_relative_to(path):
+        raise ValueError(f"{name} must be separate from read-only Input.")
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def main(argv=None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", default="config.json", help="Configuration file inside SM_CHANNEL_TRAIN.")
+    args = parser.parse_args(argv)
+
+    root = Path(os.environ.get("SM_CHANNEL_TRAIN", Path(__file__).parent)).resolve()
+    config = load_config(root, args.config)
+    numeric_cols, categorical_cols, feature_order = load_schema(root, config["feature_schema"])
+    model_dir = output_directory("SM_MODEL_DIR", root)
+    output_dir = output_directory("SM_OUTPUT_DIR", root)
+    work_dir = output_directory("MLOPS_WORK_DIR", root)
+    if len({model_dir, output_dir, work_dir}) != 3 or any(
+        a.is_relative_to(b) for a in (model_dir, output_dir, work_dir) for b in (model_dir, output_dir, work_dir) if a != b
+    ):
+        raise ValueError("Model, Output and Work must be separate directories.")
+    if any(model_dir.iterdir()):
+        raise ValueError("Model output directory must be empty; refusing stale artifacts.")
+    os.chdir(work_dir)
+
+    set_seed(config["seed"])
+    threads = cpu_threads(config["max_threads"])
+    torch.set_num_threads(threads)
+    device = select_device(config["device"])
+
+    csv_path = input_file(root, config["train_csv"])
+    log(f"Loading BAF CSV from {config['train_csv']}...")
+    clean, stats = load_data(csv_path, numeric_cols, categorical_cols, feature_order, config)
+    parts = split_by_month(clean, config)
+    log("Data preparation: " + json.dumps(stats, allow_nan=False))
+
+    preprocessor = build_preprocessor(numeric_cols, categorical_cols)
+    train_df, val_df, test_df = parts["train"], parts["validation"], parts["test"]
+    train_x = np.asarray(preprocessor.fit_transform(train_df[feature_order]), dtype=np.float32)
+    val_x = np.asarray(preprocessor.transform(val_df[feature_order]), dtype=np.float32)
+    test_x = np.asarray(preprocessor.transform(test_df[feature_order]), dtype=np.float32)
+
+    label_col = config["label_column"]
+    train_y = train_df[label_col].to_numpy(dtype=np.float32)
+    val_y = val_df[label_col].to_numpy(dtype=int)
+    test_y = test_df[label_col].to_numpy(dtype=int)
+
+    tracking = Tracking()
+    versions = {
+        f"version_{name}": importlib.metadata.version(name)
+        for name in ("torch", "scikit-learn", "skops", "pandas", "numpy", "mlflow")
+    }
+    with csv_path.open("rb") as stream:
+        input_checksum = (
+            hashlib.file_digest(stream, "sha256").hexdigest()
+            if hasattr(hashlib, "file_digest")
+            else file_sha256(stream)
+        )
+
+    pos_count = int((train_y == 1).sum())
+    neg_count = int((train_y == 0).sum())
+    pos_weight_val = float(neg_count / max(1, pos_count))
+
+    params = {
+        **config,
+        **versions,
+        "algorithm": "pytorch_mlp",
+        "flavor": "pytorch",
+        "resolved_device": str(device),
+        "max_threads": threads,
+        "feature_count": len(feature_order),
+        "numeric_feature_count": len(numeric_cols),
+        "categorical_feature_count": len(categorical_cols),
+        "transformed_feature_count": int(train_x.shape[1]),
+        "train_rows": len(train_y),
+        "validation_rows": len(val_y),
+        "test_rows": len(test_y),
+        "pos_weight": round(pos_weight_val, 4),
+        "input_sha256": input_checksum,
+    }
+    tracking.send(params=params)
+
+    log(
+        f"Training BAF-MLP on {device}, threads={threads}, train_rows={len(train_y)}, "
+        f"val_rows={len(val_y)}, test_rows={len(test_y)}"
     )
-    print(f"[Config] Reserved for Continuous Training replay: {RESERVED_CT_MONTHS}")
-
-    # Check that reserved months are strictly excluded
-    used_months = set(train_months + val_months + ref_months)
-    for reserved in RESERVED_CT_MONTHS:
-        if reserved in used_months:
-            raise ValueError(
-                f"Month {reserved} is strictly reserved for CT replay and cannot be used in baseline training!"
-            )
-
     start_time = time.time()
-    print(f"[Data] Reading {len(data_paths)} CSV file(s)...")
-    frames = [pd.read_csv(path) for path in data_paths]
-    if any(not frame.columns.equals(frames[0].columns) for frame in frames[1:]):
-        raise ValueError("BAF CSV parts must have identical headers in the same order.")
-    df = frames[0] if len(frames) == 1 else pd.concat(frames, ignore_index=True)
-    del frames
-
-    if TARGET_COLUMN not in df.columns:
-        raise ValueError(f"Target column '{TARGET_COLUMN}' not found in the BAF dataset.")
-    if SPLIT_COLUMN not in df.columns:
-        raise ValueError(f"Temporal column '{SPLIT_COLUMN}' not found in the BAF dataset.")
-
-    feature_cols = [
-        col for col in df.columns if col not in (TARGET_COLUMN, SPLIT_COLUMN)
-    ]
-    cat_cols = [
-        col
-        for col in feature_cols
-        if col in CATEGORICAL_COLUMNS or df[col].dtype == "object"
-    ]
-    num_cols = [col for col in feature_cols if col not in cat_cols]
-
-    print(
-        f"[Schema] Total features: {len(feature_cols)} ({len(num_cols)} numeric, {len(cat_cols)} categorical)"
-    )
-
-    train_mask = df[SPLIT_COLUMN].isin(train_months)
-    val_mask = df[SPLIT_COLUMN].isin(val_months)
-    ref_mask = df[SPLIT_COLUMN].isin(ref_months)
-
-    df_train = df[train_mask]
-    df_val = df[val_mask]
-    df_ref = df[ref_mask]
-
-    print(
-        f"[Split] Train rows: {len(df_train)} (fraud: {df_train[TARGET_COLUMN].sum()}, rate: {df_train[TARGET_COLUMN].mean():.4f})"
-    )
-    print(
-        f"[Split] Val rows:   {len(df_val)} (fraud: {df_val[TARGET_COLUMN].sum()}, rate: {df_val[TARGET_COLUMN].mean():.4f})"
-    )
-    print(
-        f"[Split] Ref rows:   {len(df_ref)} (fraud: {df_ref[TARGET_COLUMN].sum()}, rate: {df_ref[TARGET_COLUMN].mean():.4f})"
-    )
-
-    # Fit Preprocessing ONLY on training data
-    print("[Preprocessing] Fitting ColumnTransformer strictly on training partition...")
-    preprocessor = build_preprocessor(num_cols, cat_cols)
-    X_train_trans = preprocessor.fit_transform(df_train[feature_cols]).astype(
-        np.float32
-    )
-    y_train = df_train[TARGET_COLUMN].values.astype(np.float32)
-
-    X_val_trans = preprocessor.transform(df_val[feature_cols]).astype(np.float32)
-    y_val = df_val[TARGET_COLUMN].values.astype(np.float32)
-
-    X_ref_trans = preprocessor.transform(df_ref[feature_cols]).astype(np.float32)
-    y_ref = df_ref[TARGET_COLUMN].values.astype(np.float32)
-
-    input_dim = X_train_trans.shape[1]
-    print(f"[Features] Transformed feature matrix width: {input_dim}")
-
-    # Construct Datasets and Loaders
-    train_dataset = TensorDataset(
-        torch.from_numpy(X_train_trans), torch.from_numpy(y_train).unsqueeze(1)
-    )
-    val_dataset = TensorDataset(
-        torch.from_numpy(X_val_trans), torch.from_numpy(y_val).unsqueeze(1)
-    )
-    ref_dataset = TensorDataset(
-        torch.from_numpy(X_ref_trans), torch.from_numpy(y_ref).unsqueeze(1)
-    )
-
-    train_loader = DataLoader(train_dataset, batch_size=args.batch_size, shuffle=True)
-    val_loader = DataLoader(val_dataset, batch_size=args.batch_size * 2, shuffle=False)
-    ref_loader = DataLoader(ref_dataset, batch_size=args.batch_size * 2, shuffle=False)
-
-    # Class imbalance weighting
-    pos_count = int(y_train.sum())
-    neg_count = len(y_train) - pos_count
-    pos_weight_val = neg_count / max(pos_count, 1)
-    pos_weight = torch.tensor([pos_weight_val], dtype=torch.float32).to(device)
-    print(
-        f"[Loss] Extreme imbalance weighting: pos_weight = {pos_weight_val:.2f} (positive cases: {pos_count})"
-    )
-
-    criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
     model = build_mlp_model(
-        input_dim, args.hidden_dim_1, args.hidden_dim_2, args.dropout
+        train_x.shape[1],
+        config["hidden_dim_1"],
+        config["hidden_dim_2"],
+        config["dropout"],
     ).to(device)
+    criterion = nn.BCEWithLogitsLoss(
+        pos_weight=torch.tensor([pos_weight_val], dtype=torch.float32, device=device)
+    )
     optimizer = torch.optim.AdamW(
-        model.parameters(), lr=args.lr, weight_decay=args.weight_decay
+        model.parameters(),
+        lr=config["learning_rate"],
+        weight_decay=config["weight_decay"],
+    )
+    train_loader = DataLoader(
+        TensorDataset(torch.from_numpy(train_x), torch.from_numpy(train_y).unsqueeze(1)),
+        batch_size=config["batch_size"],
+        shuffle=True,
     )
 
-    # Training Loop
-    print(
-        f"[Training] Starting training for up to {args.epochs} epochs with patience {args.patience}..."
-    )
     best_val_pr_auc = -1.0
-    best_weights = copy.deepcopy(model.state_dict())
-    patience_counter = 0
-    training_history = []
+    best_epoch = 0
+    epochs_without_improvement = 0
+    best_state_dict = copy.deepcopy(model.state_dict())
+    history: list[dict[str, float | int]] = []
 
-    for epoch in range(1, args.epochs + 1):
+    for epoch in range(1, config["max_epochs"] + 1):
         model.train()
-        train_loss = 0.0
-        train_samples = 0
-
+        running_loss = 0.0
+        seen = 0
         for batch_x, batch_y in train_loader:
-            batch_x = batch_x.to(device)
-            batch_y = batch_y.to(device)
-
+            batch_x, batch_y = batch_x.to(device), batch_y.to(device)
             optimizer.zero_grad()
             logits = model(batch_x)
             loss = criterion(logits, batch_y)
             loss.backward()
             optimizer.step()
+            running_loss += float(loss.item()) * len(batch_y)
+            seen += len(batch_y)
+        train_loss = running_loss / max(1, seen)
 
-            batch_size = batch_y.size(0)
-            train_loss += loss.item() * batch_size
-            train_samples += batch_size
-
-        epoch_train_loss = train_loss / max(train_samples, 1)
-        val_loss, val_probs, val_true = evaluate_model(
-            model, val_loader, criterion, device
-        )
-        val_pr_auc = average_precision_score(val_true, val_probs)
-
-        print(
-            f"Epoch {epoch:02d}/{args.epochs:02d} | "
-            f"Train Loss: {epoch_train_loss:.4f} | "
-            f"Val Loss: {val_loss:.4f} | "
-            f"Val PR-AUC: {val_pr_auc:.5f}"
-        )
-
-        training_history.append(
-            {
-                "epoch": epoch,
-                "train_loss": round(epoch_train_loss, 5),
-                "val_loss": round(val_loss, 5),
-                "val_pr_auc": round(float(val_pr_auc), 5),
-            }
-        )
+        model.eval()
+        val_logits_list: list[np.ndarray] = []
+        val_loss_sum = 0.0
+        with torch.no_grad():
+            for start in range(0, len(val_x), config["batch_size"]):
+                vx = torch.from_numpy(val_x[start : start + config["batch_size"]]).to(device)
+                vy = torch.from_numpy(val_y[start : start + config["batch_size"]].astype(np.float32)).unsqueeze(1).to(device)
+                vlogits = model(vx)
+                vloss = criterion(vlogits, vy)
+                val_loss_sum += float(vloss.item()) * len(vy)
+                val_logits_list.append(torch.sigmoid(vlogits).cpu().numpy().ravel())
+        val_loss = val_loss_sum / max(1, len(val_y))
+        val_probs = np.concatenate(val_logits_list)
+        if not (math.isfinite(train_loss) and math.isfinite(val_loss)):
+            raise TrainingError("Non-finite training or validation loss encountered.")
+        val_pr_auc = float(average_precision_score(val_y, val_probs))
+        row_metrics = {
+            "train_loss": round(train_loss, 5),
+            "validation_loss": round(val_loss, 5),
+            "validation_pr_auc": round(val_pr_auc, 5),
+        }
+        history.append({"epoch": epoch, **row_metrics})
+        tracking.send(metrics=row_metrics, step=epoch - 1)
+        log(f"Epoch {epoch}/{config['max_epochs']}: " + json.dumps(row_metrics, allow_nan=False))
 
         if val_pr_auc > best_val_pr_auc:
-            best_val_pr_auc = float(val_pr_auc)
-            best_weights = copy.deepcopy(model.state_dict())
-            patience_counter = 0
-            print(
-                f"  --> [Saved] Best model improved to PR-AUC = {best_val_pr_auc:.5f}"
-            )
+            best_val_pr_auc = val_pr_auc
+            best_epoch = epoch
+            epochs_without_improvement = 0
+            best_state_dict = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
         else:
-            patience_counter += 1
-            if patience_counter >= args.patience:
-                print(
-                    f"[Early Stopping] Patience of {args.patience} reached at epoch {epoch}."
-                )
+            epochs_without_improvement += 1
+            if epochs_without_improvement >= config["early_stopping_patience"]:
+                log(f"Early stopping at epoch {epoch} (best_epoch={best_epoch}).")
                 break
 
-    # Restore best weights and move model and criterion to CPU for deployment and evaluation
-    model.load_state_dict(best_weights)
+    elapsed_seconds = round(time.time() - start_time, 2)
+    model = model.cpu()
+    model.load_state_dict(best_state_dict)
     model.eval()
-    model.cpu()
-    criterion.to(torch.device("cpu"))
 
-    # Threshold optimization on Validation (Month 4)
-    _, val_probs, val_true = evaluate_model(
-        model, val_loader, criterion, torch.device("cpu")
-    )
-    best_threshold, best_f1 = find_optimal_threshold(val_true, val_probs)
-    print(
-        f"[Threshold] Optimized threshold on Month 4: {best_threshold:.4f} (Validation F1: {best_f1:.5f})"
-    )
+    val_probs = _predict_probs(model, val_x, config["batch_size"], torch.device("cpu"))
+    test_probs = _predict_probs(model, test_x, config["batch_size"], torch.device("cpu"))
 
-    val_metrics = compute_metrics(val_true, val_probs, best_threshold)
-    print(f"[Metrics] Validation (Month 4): {val_metrics}")
+    f1_threshold, _ = find_f1_threshold(val_y, val_probs)
+    fpr_threshold, _ = find_fpr_threshold(val_y, val_probs, target_fpr=config["target_fpr"])
+    best_threshold = f1_threshold
+    if config["threshold_strategy"] == "fpr_5pct":
+        if fpr_threshold is None:
+            raise TrainingError(f"No finite ROC threshold satisfies target_fpr={config['target_fpr']} on validation data.")
+        best_threshold = fpr_threshold
+    elif fpr_threshold is None:
+        log(f"No finite ROC threshold satisfies target_fpr={config['target_fpr']} on validation data.")
 
-    # Evaluation on Reference (Month 5)
-    _, ref_probs, ref_true = evaluate_model(
-        model, ref_loader, criterion, torch.device("cpu")
-    )
-    ref_metrics = compute_metrics(ref_true, ref_probs, best_threshold)
-    print(f"[Metrics] Reference (Month 5): {ref_metrics}")
+    val_metrics = compute_metrics(val_y, val_probs, best_threshold, target_fpr=config["target_fpr"])
+    test_metrics = compute_metrics(test_y, test_probs, best_threshold, target_fpr=config["target_fpr"])
+    ages = pd.to_numeric(test_df["customer_age"], errors="coerce").fillna(-1).to_numpy()
+    fairness = compute_age_fairness(test_y, test_probs, ages, best_threshold)
 
-    # 1. Save model.pt
-    model_pt_path = (Path(os.environ["SM_MODEL_DIR"]) if workspace else output_dir) / "model.pt"
-    torch.save(model, model_pt_path)
-    print(f"[Artifact] Saved PyTorch model to {model_pt_path}")
-
-    if not workspace:
-        preprocessor_path = output_dir / "preprocessor.joblib"
-        joblib.dump(preprocessor, preprocessor_path)
-        print(f"[Artifact] Saved preprocessor to {preprocessor_path}")
-    if workspace or args.export_serving_artifacts:
-        from skops.io import dump
-
-        metadata_dir = Path(os.environ["SM_OUTPUT_DIR"]) if workspace else output_dir
-        dump(preprocessor, metadata_dir / "preprocessor.skops")
-        schema = {
-            "type": "object",
-            "properties": {
-                name: {"type": ["string" if name in cat_cols else "number", "null"]}
-                for name in feature_cols
-            },
-            "required": feature_cols,
-        }
-        (metadata_dir / "input_schema.json").write_text(json.dumps(schema, indent=2), encoding="utf-8")
-
-    # 3. Save training_config.json
-    config_payload = {
-        "workload": "bank_account_fraud_mlp",
-        "flavor": "pytorch",
-        "seed": args.seed,
-        "device": str(device),
-        "hyperparameters": {
-            "batch_size": args.batch_size,
-            "max_epochs": args.epochs,
-            "learning_rate": args.lr,
-            "weight_decay": args.weight_decay,
-            "early_stopping_patience": args.patience,
-            "hidden_dim_1": args.hidden_dim_1,
-            "hidden_dim_2": args.hidden_dim_2,
-            "dropout": args.dropout,
-            "loss": "BCEWithLogitsLoss",
-            "pos_weight": round(pos_weight_val, 4),
-        },
-        "training_history": training_history,
-        "elapsed_seconds": round(time.time() - start_time, 2),
-    }
-    config_path = output_dir / "training_config.json"
-    config_path.write_text(json.dumps(config_payload, indent=2), encoding="utf-8")
-
-    # 4. Save data_contract.json
-    contract_payload = {
-        "dataset": "Base.csv",
-        "target_column": TARGET_COLUMN,
-        "split_column": SPLIT_COLUMN,
-        "total_features": len(feature_cols),
-        "transformed_features_count": input_dim,
-        "numeric_features": num_cols,
-        "categorical_features": cat_cols,
-        "feature_order": feature_cols,
-        "preprocessing_strategies": {
-            "numeric": "SimpleImputer(median) -> StandardScaler",
-            "categorical": "SimpleImputer('missing') -> OrdinalEncoder(unknown_value=-1)",
-        },
-    }
-    contract_path = output_dir / "data_contract.json"
-    contract_path.write_text(json.dumps(contract_payload, indent=2), encoding="utf-8")
-
-    # 5. Save metrics.json
-    metrics_payload = {
+    flat_metrics: dict[str, float] = {
+        "accuracy": test_metrics["accuracy"],
+        "roc_auc": test_metrics["roc_auc"],
+        "pr_auc": test_metrics["pr_auc"],
+        "f1": test_metrics["f1"],
+        "precision": test_metrics["precision"],
+        "recall": test_metrics["recall"],
+        "fpr": test_metrics["fpr"],
+        "brier_score": test_metrics["brier_score"],
+        "recall_at_5pct_fpr": test_metrics["recall_at_5pct_fpr"],
         "best_threshold": best_threshold,
-        "validation_metrics": val_metrics,
-        "reference_metrics": ref_metrics,
+        "f1_threshold": f1_threshold,
+        "validation_fpr": val_metrics["fpr"],
+        "validation_pr_auc": val_metrics["pr_auc"],
     }
-    metrics_path = output_dir / "metrics.json"
-    metrics_path.write_text(json.dumps(metrics_payload, indent=2), encoding="utf-8")
+    if fpr_threshold is not None:
+        flat_metrics["fpr_5pct_threshold"] = fpr_threshold
+    if fairness["fpr_ratio_age_50"] is not None:
+        flat_metrics["fpr_ratio_age_50"] = fairness["fpr_ratio_age_50"]
 
-    # 6. Save split_manifest.json
-    split_payload = {
-        "train_months": train_months,
-        "train_samples": len(df_train),
-        "train_fraud_count": int(df_train[TARGET_COLUMN].sum()),
-        "train_fraud_rate": round(float(df_train[TARGET_COLUMN].mean()), 6),
-        "validation_months": val_months,
-        "validation_samples": len(df_val),
-        "validation_fraud_count": int(df_val[TARGET_COLUMN].sum()),
-        "validation_fraud_rate": round(float(df_val[TARGET_COLUMN].mean()), 6),
-        "reference_months": ref_months,
-        "reference_samples": len(df_ref),
-        "reference_fraud_count": int(df_ref[TARGET_COLUMN].sum()),
-        "reference_fraud_rate": round(float(df_ref[TARGET_COLUMN].mean()), 6),
-        "excluded_continuous_training_months": RESERVED_CT_MONTHS,
-    }
-    split_path = output_dir / "split_manifest.json"
-    split_path.write_text(json.dumps(split_payload, indent=2), encoding="utf-8")
+    params.update({
+        "best_epoch": best_epoch,
+        "best_threshold": best_threshold,
+        "elapsed_seconds": elapsed_seconds,
+    })
+    tracking.send(
+        params={"best_epoch": best_epoch, "best_threshold": best_threshold, "elapsed_seconds": elapsed_seconds},
+        metrics=flat_metrics,
+        step=best_epoch,
+    )
 
-    if workspace:
-        metadata_dir = Path(os.environ["SM_OUTPUT_DIR"])
-        for name in ("training_config.json", "data_contract.json", "split_manifest.json"):
-            (metadata_dir / name).write_bytes((output_dir / name).read_bytes())
-        (metadata_dir / "metrics.json").write_text(json.dumps(val_metrics, indent=2), encoding="utf-8")
-        (metadata_dir / "params.json").write_text(
-            json.dumps(config_payload["hyperparameters"], indent=2), encoding="utf-8"
-        )
-        (metadata_dir / "training_report.json").write_text(
-            json.dumps(metrics_payload, indent=2), encoding="utf-8"
-        )
-        print(f"METRIC_JSON:{json.dumps(val_metrics)}")
-        return
+    sample_count = min(16, len(test_df))
+    skops_path = output_dir / "preprocessor.skops"
+    skops_dump(preprocessor, skops_path)
+    verify_skops_parity(skops_path, test_df[feature_order].iloc[:sample_count], test_x[:sample_count])
 
-    # 7. Save artifact_manifest.json
-    files_to_index = [
-        "model.pt",
-        "preprocessor.joblib",
-        "training_config.json",
-        "data_contract.json",
-        "metrics.json",
-        "split_manifest.json",
-    ]
-    file_manifests = {}
-    for name in files_to_index:
-        p = output_dir / name
-        file_manifests[name] = {
-            "size_bytes": p.stat().st_size,
-            "sha256": compute_sha256(p),
-        }
+    model_path = model_dir / "model.pt"
+    torch.save(model, model_path)
+    verify_pytorch_parity(model_path, model, test_x[:sample_count])
 
-    manifest_payload = {
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "files": file_manifests,
-        "environment": {
-            "python_version": sys.version,
-            "platform": platform.platform(),
-            "torch_version": torch.__version__,
-            "pandas_version": pd.__version__,
-            "numpy_version": np.__version__,
-            "joblib_version": joblib.__version__,
+    transformed_names = [*numeric_cols, *categorical_cols]
+    importance_map = extract_feature_importance(model, transformed_names)
+
+    write_json(output_dir / "label_mapping.json", {str(i): name for i, name in enumerate(CLASSES)})
+    schema_properties = {
+        **{name: {"type": ["number", "null"]} for name in numeric_cols},
+        **{
+            name: {
+                "type": ["string", "null"],
+                "x-mlops-category-null-tokens": list(CATEGORY_NULL_TOKENS),
+            }
+            for name in categorical_cols
         },
     }
-    manifest_path = output_dir / "artifact_manifest.json"
-    manifest_path.write_text(json.dumps(manifest_payload, indent=2), encoding="utf-8")
-
-    # 8. Create model.tar.gz archive
-    archive_path = output_dir / "model.tar.gz"
-    all_artifact_files = files_to_index + ["artifact_manifest.json"]
-    print(
-        f"[Archive] Creating {archive_path} containing {len(all_artifact_files)} files..."
+    write_json(
+        output_dir / "input_schema.json",
+        {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {name: schema_properties[name] for name in feature_order},
+            "required": feature_order,
+            "additionalProperties": False,
+            "x-feature-order": feature_order,
+        },
     )
-    with tarfile.open(archive_path, "w:gz") as tar:
-        for file_name in all_artifact_files:
-            file_to_add = output_dir / file_name
-            tar.add(file_to_add, arcname=file_name)
+    write_json(output_dir / "metrics.json", flat_metrics)
+    write_json(output_dir / "params.json", params)
+    write_json(output_dir / "feature_importance.json", {"feature_importance": importance_map})
 
-    archive_sha256 = compute_sha256(archive_path)
-    archive_size_mb = archive_path.stat().st_size / (1024 * 1024)
-    print(
-        f"[Done] model.tar.gz successfully generated: {archive_size_mb:.2f} MB (SHA256: {archive_sha256})"
-    )
-
-    # Print METRIC_JSON protocol line for MLOps Training Runner
-    protocol_metrics = {
-        "pr_auc": val_metrics["pr_auc"],
-        "roc_auc": val_metrics["roc_auc"],
-        "f1": val_metrics["f1"],
-        "precision": val_metrics["precision"],
-        "recall": val_metrics["recall"],
-        "brier_score": val_metrics["brier_score"],
-        "threshold": best_threshold,
+    test_preds = (test_probs >= best_threshold).astype(int)
+    cm = confusion_matrix(test_y, test_preds, labels=[0, 1]).tolist()
+    report = {
+        "kind": "feature_importance",
+        "source": "mlp_input_layer_l2_norm",
+        "feature_count": len(feature_order),
+        "items": [{"name": name, "value": value} for name, value in importance_map.items()],
+        "best_threshold": best_threshold,
+        "threshold_strategy": config["threshold_strategy"],
+        "threshold_candidates": {
+            "f1": f1_threshold,
+            "fpr_5pct": fpr_threshold,
+        },
+        "validation_metrics": val_metrics,
+        "test_metrics": test_metrics,
+        "confusion_matrix": {"labels": list(CLASSES), "matrix": cm},
+        "fairness_age_50": fairness,
+        "data_cleaning": stats,
+        "splits": {
+            name: {
+                "months": config[f"{name}_months"],
+                "rows": len(part),
+                "class_counts": {CLASSES[i]: int((part[label_col] == i).sum()) for i in (0, 1)},
+            }
+            for name, part in parts.items()
+        },
+        "learning_curves": history,
+        "tracking_warning": tracking.warning,
     }
-    print(f"METRIC_JSON:{json.dumps(protocol_metrics)}")
+    write_json(output_dir / "model_insights.json", report)
+    write_json(output_dir / "training_report.json", report)
+    log("Training complete: " + json.dumps(flat_metrics, allow_nan=False))
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as error:
+        if isinstance(error, (ValueError, TypeError, FileNotFoundError, TrainingError)):
+            log(f"ERROR: {error}")
+        else:
+            log(f"ERROR: training failed ({type(error).__name__}). Check dependencies, CUDA and available resources.")
+        sys.exit(1)
