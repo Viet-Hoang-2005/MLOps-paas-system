@@ -1,0 +1,52 @@
+{
+  "train_csv": "data/training_data.csv",
+  "feature_schema": "feature_schema.json",
+  "label_column": "fraud_bool",
+  "split_column": "month",
+  "train_months": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "validation_months": [
+    4
+  ],
+  "test_months": [
+    5
+  ],
+  "seed": 42,
+  "device": "auto",
+  "max_threads": 4,
+  "batch_size": 2048,
+  "max_epochs": 30,
+  "learning_rate": 0.001,
+  "weight_decay": 0.0001,
+  "early_stopping_patience": 5,
+  "hidden_dim_1": 128,
+  "hidden_dim_2": 64,
+  "dropout": 0.2,
+  "threshold_strategy": "f1",
+  "target_fpr": 0.05,
+  "version_torch": "2.2.2",
+  "version_scikit-learn": "1.7.2",
+  "version_skops": "0.16.0",
+  "version_pandas": "2.2.1",
+  "version_numpy": "1.26.4",
+  "version_mlflow": "3.18.0",
+  "algorithm": "pytorch_mlp",
+  "flavor": "pytorch",
+  "resolved_device": "cuda",
+  "feature_count": 30,
+  "numeric_feature_count": 25,
+  "categorical_feature_count": 5,
+  "transformed_feature_count": 30,
+  "train_rows": 547975,
+  "validation_rows": 127691,
+  "test_rows": 119323,
+  "pos_weight": 102.6261,
+  "input_sha256": "7bf10a37ce07e72e14c1b09e5efee3d27261baff4facc7da767b0474dcf9b809",
+  "best_epoch": 21,
+  "best_threshold": 0.93,
+  "elapsed_seconds": 160.14
+}

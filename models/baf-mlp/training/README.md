@@ -2,6 +2,20 @@
 
 Script huấn luyện mô hình **MLP (PyTorch `nn.Sequential`)** kèm tiền xử lý **Transformer (`preprocessor.skops`)** cho bài toán phát hiện gian lận mở tài khoản ngân hàng (`Bank Account Fraud` — NeurIPS 2022), tuân thủ hợp đồng Workspace & Output v2 của nền tảng **MLOps-PaaS**.
 
+## Chuẩn bị dữ liệu từ `data/baf_data.csv`
+
+Chạy script từ thư mục gốc repository để tách `models/baf-mlp/data/baf_data.csv` thành các tập cho Training, Reference Drift và Serving/Test:
+
+```powershell
+python models/baf-mlp/scripts/prepare_baf_data.py
+```
+
+Kết quả được xuất ra `models/baf-mlp/data/`:
+- `training_data.csv` (`month` `0..5`, 32 cột gốc: 30 features + `fraud_bool` + `month`): dùng để huấn luyện với `train.py`.
+- `reference_data.csv` (mẫu stratified 50.000 dòng từ `month` `0..5`, 30 raw features + `Label`, bỏ `month`): dùng làm **Reference data** cho Evidently Data Drift.
+- `test_data.csv` (`month` `6..7`, 30 raw features + `Label`, bỏ `month`) & `test_sample.csv` (mẫu 5.000 dòng ~1 MB): dùng cho **Run prediction test** và gửi request `/predict` kiểm thử Drift.
+- `drift_test_variant.csv` (10.000 dòng từ `Variant I.csv`, 30 raw features + `Label`): dùng để kích hoạt cảnh báo Data Drift.
+
 ## Tổng quan dữ liệu & kịch bản
 
 - Dữ liệu huấn luyện: `models/baf-mlp/data/training_data.csv` (1.000.000 dòng, 30 đặc trưng thô gồm 25 numeric + 5 categorical, cột nhãn `fraud_bool`, cột thời gian `month` từ `0..7`).

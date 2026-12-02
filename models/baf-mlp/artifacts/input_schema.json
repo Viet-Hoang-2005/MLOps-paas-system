@@ -1,0 +1,281 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "income": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "name_email_similarity": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "prev_address_months_count": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "current_address_months_count": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "customer_age": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "days_since_request": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "intended_balcon_amount": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "payment_type": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "x-mlops-category-null-tokens": [
+        "",
+        "nan",
+        "none",
+        "null"
+      ]
+    },
+    "zip_count_4w": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "velocity_6h": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "velocity_24h": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "velocity_4w": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "bank_branch_count_8w": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "date_of_birth_distinct_emails_4w": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "employment_status": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "x-mlops-category-null-tokens": [
+        "",
+        "nan",
+        "none",
+        "null"
+      ]
+    },
+    "credit_risk_score": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "email_is_free": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "housing_status": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "x-mlops-category-null-tokens": [
+        "",
+        "nan",
+        "none",
+        "null"
+      ]
+    },
+    "phone_home_valid": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "phone_mobile_valid": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "bank_months_count": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "has_other_cards": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "proposed_credit_limit": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "foreign_request": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "source": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "x-mlops-category-null-tokens": [
+        "",
+        "nan",
+        "none",
+        "null"
+      ]
+    },
+    "session_length_in_minutes": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "device_os": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "x-mlops-category-null-tokens": [
+        "",
+        "nan",
+        "none",
+        "null"
+      ]
+    },
+    "keep_alive_session": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "device_distinct_emails_8w": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "device_fraud_count": {
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "income",
+    "name_email_similarity",
+    "prev_address_months_count",
+    "current_address_months_count",
+    "customer_age",
+    "days_since_request",
+    "intended_balcon_amount",
+    "payment_type",
+    "zip_count_4w",
+    "velocity_6h",
+    "velocity_24h",
+    "velocity_4w",
+    "bank_branch_count_8w",
+    "date_of_birth_distinct_emails_4w",
+    "employment_status",
+    "credit_risk_score",
+    "email_is_free",
+    "housing_status",
+    "phone_home_valid",
+    "phone_mobile_valid",
+    "bank_months_count",
+    "has_other_cards",
+    "proposed_credit_limit",
+    "foreign_request",
+    "source",
+    "session_length_in_minutes",
+    "device_os",
+    "keep_alive_session",
+    "device_distinct_emails_8w",
+    "device_fraud_count"
+  ],
+  "additionalProperties": false,
+  "x-feature-order": [
+    "income",
+    "name_email_similarity",
+    "prev_address_months_count",
+    "current_address_months_count",
+    "customer_age",
+    "days_since_request",
+    "intended_balcon_amount",
+    "payment_type",
+    "zip_count_4w",
+    "velocity_6h",
+    "velocity_24h",
+    "velocity_4w",
+    "bank_branch_count_8w",
+    "date_of_birth_distinct_emails_4w",
+    "employment_status",
+    "credit_risk_score",
+    "email_is_free",
+    "housing_status",
+    "phone_home_valid",
+    "phone_mobile_valid",
+    "bank_months_count",
+    "has_other_cards",
+    "proposed_credit_limit",
+    "foreign_request",
+    "source",
+    "session_length_in_minutes",
+    "device_os",
+    "keep_alive_session",
+    "device_distinct_emails_8w",
+    "device_fraud_count"
+  ]
+}
