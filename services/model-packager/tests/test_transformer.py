@@ -5,11 +5,16 @@ import pytest
 from jsonschema import Draft202012Validator
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import FunctionTransformer, OrdinalEncoder, StandardScaler
 from skops.io import dumps
 from src.mlops_transformer import ServingTransformer, load_transformer
-from src.transformer_packaging import package_transformer, transformer_requirements
+from src.transformer_packaging import (
+    package_transformer,
+    transformer_requirements,
+    validate_transformer_compatibility,
+)
 
 
 def test_skops_applies_fitted_preprocessing_and_validates_raw_input():
@@ -64,5 +69,76 @@ def test_checks_digest_before_loading():
 
 def test_rejects_incompatible_transformer_dependency():
     assert "scikit-learn==1.7.2" in transformer_requirements("scikit-learn>=1.7 # preprocessing")
+    assert "torch==2.6.0" in transformer_requirements("torch==2.6.0 \\\n  ; python_version >= '3.10'")
     with pytest.raises(ValueError, match="scikit-learn==1.7.2"):
         transformer_requirements("scikit-learn==1.6.0")
+    with pytest.raises(ValueError, match="scikit-learn==1.7.2"):
+        transformer_requirements("scikit-learn \\\n  ==1.6.0")
+
+
+def test_serving_transformer_handles_nullable_pandas_values():
+    features = pd.DataFrame({"count": [1, 2, 3], "segment": ["a", "b", "c"]})
+    transformer = ColumnTransformer([
+        ("num", SimpleImputer(strategy="median"), ["count"]),
+        (
+            "cat",
+            make_pipeline(
+                SimpleImputer(strategy="constant", fill_value="missing"),
+                OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1),
+            ),
+            ["segment"],
+        ),
+    ]).fit(features)
+    validator = Draft202012Validator({
+        "type": "object",
+        "properties": {
+            "count": {"type": ["integer", "null"]},
+            "segment": {"type": ["string", "null"]},
+        },
+        "required": ["count", "segment"],
+    })
+    serving = ServingTransformer(transformer, validator)
+    # Mix valid integer + None so pandas promotes numeric column to float64 with NaN
+    # and string column contains pd.NA / None.
+    batch = pd.DataFrame({
+        "count": [5, None],
+        "segment": pd.Series(["a", pd.NA], dtype="object"),
+    })
+    result = serving.transform(batch, tensor=True)
+    assert result.shape == (2, 2)
+
+
+def test_validate_transformer_compatibility_checks_predictor_match(tmp_path):
+    mlflow = pytest.importorskip("mlflow")
+    raw_train = pd.DataFrame({"age": [20, 40, 30, 50], "city": ["hn", "hcm", "hn", "hcm"]})
+    preprocessor = ColumnTransformer([
+        ("num", StandardScaler(), ["age"]),
+        (
+            "cat",
+            OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1),
+            ["city"],
+        ),
+    ])
+    preprocessor.set_output(transform="pandas")
+    transformed_train = preprocessor.fit_transform(raw_train)
+    clf = LogisticRegression().fit(transformed_train, [0, 1, 0, 1])
+
+    model_dir = tmp_path / "mlflow_model"
+    mlflow.sklearn.save_model(clf, str(model_dir), input_example=transformed_train.iloc[:1])
+
+    schema = {
+        "type": "object",
+        "properties": {
+            "age": {"type": "number"},
+            "city": {"type": "string"},
+        },
+        "required": ["age", "city"],
+    }
+    serving = ServingTransformer(preprocessor, Draft202012Validator(schema))
+    validate_transformer_compatibility(serving, model_dir, "sklearn")
+
+    # Mismatched transformer producing 1 column instead of 2 must fail at build time.
+    mismatched = ColumnTransformer([("num", StandardScaler(), ["age"])]).fit(raw_train)
+    mismatched_serving = ServingTransformer(mismatched, Draft202012Validator(schema))
+    with pytest.raises(ValueError, match="Transformer output is incompatible"):
+        validate_transformer_compatibility(mismatched_serving, model_dir, "sklearn")

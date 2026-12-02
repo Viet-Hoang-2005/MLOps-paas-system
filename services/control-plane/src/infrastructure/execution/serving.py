@@ -17,6 +17,20 @@ def _version_public_url(version):
     return f"{settings.MODEL_SERVER_PUBLIC_URL}/model-versions/{version.public_id}"
 
 
+def _decision_threshold_env(version) -> dict[str, str]:
+    metrics = getattr(version, "metrics_summary", None)
+    if not isinstance(metrics, dict):
+        return {}
+    validation = metrics.get("validation_metrics")
+    sources = (metrics, validation) if isinstance(validation, dict) else (metrics,)
+    for source in sources:
+        for key in ("decision_threshold", "best_threshold", "threshold"):
+            value = source.get(key)
+            if isinstance(value, (int, float)) and not isinstance(value, bool) and 0.0 <= float(value) <= 1.0:
+                return {"DECISION_THRESHOLD": str(value)}
+    return {}
+
+
 class ArgoDeploymentBackend(_ArgoBackend):
     setting_name = "ARGO_DEPLOY_WEBHOOK_URL"
 
@@ -123,6 +137,7 @@ class DockerDeploymentBackend:
             name=container_name,
             environment={
                 **_logging_environment(),
+                **_decision_threshold_env(deployment.version),
                 "PROJECT_ID": str(project.public_id),
                 "MODEL_VERSION_ID": str(deployment.version.public_id),
                 "MODEL_VERSION": deployment.version.version,

@@ -1,4 +1,5 @@
 export const deployEn = {
+  transformerSection: "Transformer (optional)",
   advancedArtifacts: "Advanced artifacts (optional)",
   inputSchema: "Input schema (.json)",
   title: "Management",
@@ -217,9 +218,11 @@ export const deployEn = {
       jsonTooLarge:
         "Attachment file exceeds the maximum allowed size of {{max}}.",
       jsonFormatError: "Attachment file must be a .json file.",
-      transformer: "Transformer (optional)",
+      transformer: "Choose transformer (.skops)",
       transformerHint: "Use a fitted scikit-learn transformer (.skops) and provide a raw input schema.",
       transformerFileError: "Select a nonempty .skops file up to 100 MiB.",
+      transformerSchemaRequired: "Input schema (.json) is required when a Transformer is uploaded.",
+      transformerSchemaSubtitle: "Required with Transformer — define raw input data structure",
       packageLayout: "Expected {{flavor}} package layout",
       packageLayoutHint:
         "The ZIP may contain additional files, but it must include MLmodel.",

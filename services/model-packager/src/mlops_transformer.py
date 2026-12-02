@@ -89,6 +89,14 @@ def load_raw_schema(path):
     return Draft202012Validator(schema, registry=Registry())
 
 
+def _is_missing_scalar(value, np, pd):
+    if value is None:
+        return True
+    if isinstance(value, (float, np.floating, type(pd.NA), type(pd.NaT))):
+        return bool(pd.isna(value))
+    return False
+
+
 class ServingTransformer:
     def __init__(self, transformer, validator):
         self.transformer = transformer
@@ -100,10 +108,13 @@ class ServingTransformer:
         from scipy.sparse import issparse
 
         for record in frame.to_dict(orient="records"):
-            if not self.validator.is_valid(record):
+            normalized = {k: (None if _is_missing_scalar(v, np, pd) else v) for k, v in record.items()}
+            if not self.validator.is_valid(normalized):
                 raise ValueError("Predict input does not match the raw input schema.")
         columns = getattr(self.transformer, "feature_names_in_", list(self.validator.schema["properties"]))
-        result = self.transformer.transform(frame.reindex(columns=columns).replace({None: np.nan}))
+        result = self.transformer.transform(
+            frame.reindex(columns=columns).replace({None: np.nan, pd.NA: np.nan})
+        )
         if issparse(result):
             # Bound densification to the same byte limit as the input artifact.
             if result.shape[0] * result.shape[1] * max(result.dtype.itemsize, 4) > MAX_BYTES:

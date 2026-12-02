@@ -4,6 +4,7 @@ import type {
   ModelFlavor,
 } from "@/features/projects/types";
 import { useTranslation } from "react-i18next";
+import { Callout } from "@/shared/components/Callout";
 import { FileDropzone } from "@/shared/components/FileDropzone";
 import { Picker } from "@/shared/components/Picker";
 import { Title } from "@/shared/components/Title";
@@ -166,10 +167,19 @@ export function ModelArtifactFields({
     }
   };
 
+  const hasTransformer = Boolean(
+    form.transformer_file || existingAssets?.transformer,
+  );
+  const hasInputSchema = Boolean(
+    form.input_schema_file || existingAssets?.input_schema,
+  );
+  const hasTransformerAssets = Boolean(existingAssets?.transformer);
+  const missingTransformerSchema =
+    hasTransformer && !hasInputSchema && !readOnly;
+
   const hasAdvancedAssets = Boolean(
     existingAssets &&
-    (existingAssets.transformer ||
-      existingAssets.label_mapping ||
+    (existingAssets.label_mapping ||
       existingAssets.input_schema ||
       existingAssets.metrics ||
       existingAssets.params ||
@@ -205,6 +215,30 @@ export function ModelArtifactFields({
     setField(field, file);
   };
 
+  const renderInputSchemaDropzone = (requireSchema = false) => (
+    <FileDropzone
+      accept=".json"
+      disabled={readOnly}
+      title={
+        form.input_schema_file?.name ||
+        existingAssets?.input_schema ||
+        t("uploadFlow.build.attachments.inputSchema")
+      }
+      subtitle={
+        requireSchema
+          ? t("uploadFlow.build.transformerSchemaSubtitle")
+          : t("uploadFlow.build.attachments.inputSchemaSubtitle")
+      }
+      hint={t("uploadFlow.build.attachments.inputSchemaIndicators")}
+      hasFile={hasInputSchema}
+      onRemove={() => {
+        onRemoveAsset?.("input_schema");
+        setField("input_schema_file", null);
+      }}
+      onChange={(file) => handleJsonFileChange(file, "input_schema_file")}
+    />
+  );
+
   return (
     <div className="flex flex-col gap-8">
       <section className="space-y-5">
@@ -239,22 +273,22 @@ export function ModelArtifactFields({
       <hr className="border-border" />
 
       <section className="space-y-5">
-        <div className="flex items-center justify-between gap-4">
-          <Title
-            title={t("uploadFlow.build.artifactTitle")}
-            description={t("uploadFlow.build.artifactDescription")}
-          />
-          <Switch
-            value={form.artifact_format}
-            disabled={readOnly}
-            onChange={(value) => selectFormat(value)}
-            options={[
-              { value: "raw", title: t("uploadFlow.build.raw") },
-              { value: "mlflow_zip", title: t("uploadFlow.build.package") },
-            ]}
-            ariaLabel={t("uploadFlow.build.artifactFormat")}
-          />
-        </div>
+        <Title
+          title={t("uploadFlow.build.artifactTitle")}
+          description={t("uploadFlow.build.artifactDescription")}
+          action={
+            <Switch
+              value={form.artifact_format}
+              disabled={readOnly}
+              onChange={(value) => selectFormat(value)}
+              options={[
+                { value: "raw", title: t("uploadFlow.build.raw") },
+                { value: "mlflow_zip", title: t("uploadFlow.build.package") },
+              ]}
+              ariaLabel={t("uploadFlow.build.artifactFormat")}
+            />
+          }
+        />
         <FileDropzone
           accept={extensions.join(",")}
           disabled={readOnly}
@@ -322,88 +356,89 @@ export function ModelArtifactFields({
             </pre>
           </div>
         ) : (
-          <details
-            open={hasAdvancedAssets ? true : undefined}
-            className="space-y-4 rounded-surface border border-border p-4"
-          >
-            <summary className="cursor-pointer text-style-body-strong">
-              {t("advancedArtifacts")}
-            </summary>
-            <div className="grid gap-4 md:grid-cols-2">
-              <FileDropzone
-                accept=".skops"
-                disabled={readOnly}
-                title={
-                  form.transformer_file?.name ||
-                  existingAssets?.transformer ||
-                  t("uploadFlow.build.transformer")
-                }
-                subtitle={t("uploadFlow.build.transformerHint")}
-                hasFile={Boolean(
-                  form.transformer_file || existingAssets?.transformer,
-                )}
-                onRemove={() => {
-                  onRemoveAsset?.("transformer");
-                  setField("transformer_file", null);
-                }}
-                onChange={(file) => {
-                  if (
-                    file &&
-                    (!file.name.toLowerCase().endsWith(".skops") ||
-                      !file.size ||
-                      file.size > 100 * 1024 ** 2)
-                  ) {
-                    toast.error(t("uploadFlow.build.transformerFileError"));
-                    return;
+          <div className="space-y-4">
+            <details
+              open={
+                hasTransformerAssets || missingTransformerSchema
+                  ? true
+                  : undefined
+              }
+              className="space-y-4 rounded-surface border border-border p-4"
+            >
+              <summary className="cursor-pointer text-style-body-strong">
+                {t("transformerSection")}
+              </summary>
+              <div className="grid gap-4 md:grid-cols-2">
+                <FileDropzone
+                  accept=".skops"
+                  disabled={readOnly}
+                  title={
+                    form.transformer_file?.name ||
+                    existingAssets?.transformer ||
+                    t("uploadFlow.build.transformer")
                   }
-                  setField("transformer_file", file);
-                }}
-              />
-              <FileDropzone
-                accept=".json"
-                disabled={readOnly}
-                title={
-                  form.label_mapping_file?.name ||
-                  existingAssets?.label_mapping ||
-                  t("uploadFlow.build.attachments.labelMapping")
-                }
-                subtitle={t(
-                  "uploadFlow.build.attachments.labelMappingSubtitle",
-                )}
-                hint={t("uploadFlow.build.attachments.labelMappingIndicators")}
-                hasFile={Boolean(
-                  form.label_mapping_file || existingAssets?.label_mapping,
-                )}
-                onRemove={() => {
-                  onRemoveAsset?.("label_mapping");
-                  setField("label_mapping_file", null);
-                }}
-                onChange={(file) =>
-                  handleJsonFileChange(file, "label_mapping_file")
-                }
-              />
-              <FileDropzone
-                accept=".json"
-                disabled={readOnly}
-                title={
-                  form.input_schema_file?.name ||
-                  existingAssets?.input_schema ||
-                  t("uploadFlow.build.attachments.inputSchema")
-                }
-                subtitle={t("uploadFlow.build.attachments.inputSchemaSubtitle")}
-                hint={t("uploadFlow.build.attachments.inputSchemaIndicators")}
-                hasFile={Boolean(
-                  form.input_schema_file || existingAssets?.input_schema,
-                )}
-                onRemove={() => {
-                  onRemoveAsset?.("input_schema");
-                  setField("input_schema_file", null);
-                }}
-                onChange={(file) =>
-                  handleJsonFileChange(file, "input_schema_file")
-                }
-              />
-            </div>
+                  subtitle={t("uploadFlow.build.transformerHint")}
+                  hasFile={hasTransformer}
+                  onRemove={() => {
+                    onRemoveAsset?.("transformer");
+                    setField("transformer_file", null);
+                  }}
+                  onChange={(file) => {
+                    if (
+                      file &&
+                      (!file.name.toLowerCase().endsWith(".skops") ||
+                        !file.size ||
+                        file.size > 100 * 1024 ** 2)
+                    ) {
+                      toast.error(t("uploadFlow.build.transformerFileError"));
+                      return;
+                    }
+                    setField("transformer_file", file);
+                  }}
+                />
+                {renderInputSchemaDropzone(hasTransformer)}
+              </div>
+              {missingTransformerSchema ? (
+                <Callout
+                  variant="warning"
+                  description={t("uploadFlow.build.transformerSchemaRequired")}
+                />
+              ) : null}
+            </details>
+
+            <details
+              open={hasAdvancedAssets ? true : undefined}
+              className="space-y-4 rounded-surface border border-border p-4"
+            >
+              <summary className="cursor-pointer text-style-body-strong">
+                {t("advancedArtifacts")}
+              </summary>
+              <div className="grid gap-4 md:grid-cols-2">
+                <FileDropzone
+                  accept=".json"
+                  disabled={readOnly}
+                  title={
+                    form.label_mapping_file?.name ||
+                    existingAssets?.label_mapping ||
+                    t("uploadFlow.build.attachments.labelMapping")
+                  }
+                  subtitle={t(
+                    "uploadFlow.build.attachments.labelMappingSubtitle",
+                  )}
+                  hint={t("uploadFlow.build.attachments.labelMappingIndicators")}
+                  hasFile={Boolean(
+                    form.label_mapping_file || existingAssets?.label_mapping,
+                  )}
+                  onRemove={() => {
+                    onRemoveAsset?.("label_mapping");
+                    setField("label_mapping_file", null);
+                  }}
+                  onChange={(file) =>
+                    handleJsonFileChange(file, "label_mapping_file")
+                  }
+                />
+                {renderInputSchemaDropzone(false)}
+              </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <FileDropzone
                 accept=".json"
@@ -488,6 +523,7 @@ export function ModelArtifactFields({
               />
             </div>
           </details>
+          </div>
         )}
       </section>
 

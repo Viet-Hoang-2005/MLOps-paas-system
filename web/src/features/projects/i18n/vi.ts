@@ -51,6 +51,8 @@ export const projectsVi = {
     uploadingData: "Đang tải dữ liệu tham chiếu lên S3",
     uploadingFile: "Đang tải tệp lên S3",
     validatingAndSaving: "Đang xác thực và lưu dự án…",
+    transformerSchemaRequired:
+      "Hãy tải lên Input schema (.json) trước khi lưu dự án có Transformer.",
     uploadWaitHint:
       "Vui lòng giữ nguyên trình duyệt trong quá trình tải dữ liệu lên S3.",
     unsaved: "Thay đổi chưa lưu",
