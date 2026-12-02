@@ -97,10 +97,25 @@ def _is_missing_scalar(value, np, pd):
     return False
 
 
+def _normalize_category(value, null_tokens, missing):
+    if not isinstance(value, str):
+        return value
+    text = value.strip()
+    return missing if text.lower() in null_tokens else text
+
+
 class ServingTransformer:
     def __init__(self, transformer, validator):
         self.transformer = transformer
         self.validator = validator
+        self.category_null_tokens = {}
+        for name, spec in validator.schema["properties"].items():
+            if not isinstance(spec, dict) or "x-mlops-category-null-tokens" not in spec:
+                continue
+            tokens = spec["x-mlops-category-null-tokens"]
+            if not isinstance(tokens, list) or any(not isinstance(token, str) for token in tokens):
+                raise ValueError("x-mlops-category-null-tokens must be a list of strings.")
+            self.category_null_tokens[name] = frozenset(token.strip().lower() for token in tokens)
 
     def transform(self, frame, *, feature_names=None, float64_features=(), tensor=False):
         import numpy as np
@@ -112,9 +127,11 @@ class ServingTransformer:
             if not self.validator.is_valid(normalized):
                 raise ValueError("Predict input does not match the raw input schema.")
         columns = getattr(self.transformer, "feature_names_in_", list(self.validator.schema["properties"]))
-        result = self.transformer.transform(
-            frame.reindex(columns=columns).replace({None: np.nan, pd.NA: np.nan})
-        )
+        inputs = frame.reindex(columns=columns).replace({None: np.nan, pd.NA: np.nan})
+        for name, tokens in self.category_null_tokens.items():
+            if name in inputs:
+                inputs[name] = inputs[name].map(lambda value, tokens=tokens: _normalize_category(value, tokens, np.nan))
+        result = self.transformer.transform(inputs)
         if issparse(result):
             # Bound densification to the same byte limit as the input artifact.
             if result.shape[0] * result.shape[1] * max(result.dtype.itemsize, 4) > MAX_BYTES:

@@ -1,12 +1,22 @@
 {
-  "device": "cpu",
+  "train_csv": "data/training_data.csv",
+  "feature_schema": "feature_schema.json",
+  "label_column": "fraud_bool",
+  "split_column": "month",
+  "train_months": [0, 1, 2, 3],
+  "validation_months": [4],
+  "test_months": [5],
   "seed": 42,
+  "device": "auto",
+  "max_threads": null,
   "batch_size": 2048,
-  "epochs": 20,
-  "lr": 0.001,
+  "max_epochs": 30,
+  "learning_rate": 0.001,
   "weight_decay": 0.0001,
-  "patience": 5,
+  "early_stopping_patience": 5,
   "hidden_dim_1": 128,
   "hidden_dim_2": 64,
-  "dropout": 0.2
+  "dropout": 0.2,
+  "threshold_strategy": "f1",
+  "target_fpr": 0.05
 }

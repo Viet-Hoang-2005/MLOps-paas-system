@@ -1,9 +1,65 @@
-# BAF-MLP Training Workspace
+# BAF-MLP (Bank Account Fraud) MLOps-PaaS Training
 
-Create a PyTorch Training Workspace and upload `train.py`, `requirements.txt` and `config.json`. Set the entry point to `train.py` and use a CPU profile with 4 GiB of memory or more. Adjust the epoch budget in `config.json` for a shorter validation run.
+Script huấn luyện mô hình **MLP (PyTorch `nn.Sequential`)** kèm tiền xử lý **Transformer (`preprocessor.skops`)** cho bài toán phát hiện gian lận mở tài khoản ngân hàng (`Bank Account Fraud` — NeurIPS 2022), tuân thủ hợp đồng Workspace & Output v2 của nền tảng **MLOps-PaaS**.
 
-Upload the full `Base.csv` into the Workspace at `data/Base.csv`. Training Workspace Input supports up to 500 MiB per CSV via presigned upload and 1 GiB across all Input files. The editor shows a read-only sample for CSVs larger than 1 MiB. The trainer also accepts existing `data/Base-*.csv` shards.
+## Tổng quan dữ liệu & kịch bản
 
-The trainer fits preprocessing on months 0–3, selects the threshold using month 4, and evaluates on month 5. Months 6–7 are reserved for replay.
+- Dữ liệu huấn luyện: `models/baf-mlp/data/training_data.csv` (1.000.000 dòng, 30 đặc trưng thô gồm 25 numeric + 5 categorical, cột nhãn `fraud_bool`, cột thời gian `month` từ `0..7`).
+- Phân chia theo thời gian (`split_column: "month"`):
+  - `train_months`: `[0, 1, 2, 3]` (fit `ColumnTransformer` + train MLP với `BCEWithLogitsLoss(pos_weight=...)`).
+  - `validation_months`: `[4]` (early stopping theo `val_pr_auc` và tối ưu ngưỡng quyết định).
+  - `test_months`: `[5]` (đánh giá cuối kỳ, gồm PR-AUC, ROC-AUC, F1, Recall@5% FPR và công bằng theo nhóm tuổi `customer_age >= 50`).
+  - Tháng `6, 7`: giữ lại để kiểm thử dự đoán thô (*Run prediction test*), Data Drift và Continuous Training.
+- Hỗ trợ 2 chiến lược chọn ngưỡng quyết định qua `threshold_strategy` trong `config.json`:
+  - `"f1"` (mặc định): chọn ngưỡng tối đa hóa F1 trên tập validation.
+  - `"fpr_5pct"`: chọn ngưỡng hữu hạn trên ROC của tập validation có Recall cao nhất và FPR thực tế không vượt `target_fpr` (mặc định `0.05`). Ngưỡng được lưu theo độ chính xác gốc. Job báo lỗi nếu không có ngưỡng phù hợp. Báo cáo ghi FPR đo được trên cả validation và test với ngưỡng đã chọn.
 
-In **Assign Training to Model Project**, select `Model/model.pt` as the predictor, `Metadata/preprocessor.skops` as the Transformer and `Metadata/input_schema.json` as the input schema. You can also choose `Metadata/metrics.json` and `Metadata/params.json`. Build, register and deploy the version, then send its endpoint a JSON object with the 30 raw features. The prediction is the PyTorch model's logit.
+## Chạy trên nền tảng MLOps-PaaS
+
+Tạo Training Job (hoặc mở Training Workspace), đưa các tệp sau vào **Input**, chọn `train.py` làm entry point và chọn Framework **PyTorch**:
+
+```text
+Input/
+├── train.py
+├── requirements.txt
+├── config.json
+├── feature_schema.json
+└── data/
+    └── training_data.csv
+```
+
+Không cần cấu hình biến môi trường MLflow thủ công: nền tảng tự cấp tracking capability khi chạy.
+
+## Outputs được tạo
+
+`input_schema.json` khai báo `x-mlops-category-null-tokens` cho các cột category. Train và Serving cùng cắt khoảng trắng ở đầu và cuối chuỗi, coi chuỗi rỗng, `nan`, `none` và `null` là giá trị thiếu bất kể chữ hoa hay chữ thường, và giữ nguyên các category khác như `NA`.
+
+```text
+SM_MODEL_DIR/
+  model.pt
+SM_OUTPUT_DIR/
+  preprocessor.skops
+  input_schema.json
+  label_mapping.json
+  metrics.json
+  params.json
+  feature_importance.json
+  model_insights.json
+  training_report.json
+```
+
+## Kiểm thử luồng Transformer end-to-end
+
+1. Trong **Project assignment** (hoặc **Upload Model**), chọn:
+   - **Model artifact**: `model.pt` (Framework **PyTorch**, định dạng **Raw Model**)
+   - **Transformer (optional)**: `preprocessor.skops` + `input_schema.json`
+   - **Advanced artifacts (optional)**: `label_mapping.json`, `metrics.json` (chứa `best_threshold`), `params.json`, `model_insights.json`, `feature_importance.json`
+   - **Requirements**: `requirements.txt`
+2. Nhấn **Build** → hệ thống tự chạy dry-run kiểm tra tương thích `preprocessor.skops -> model.pt` trước khi đóng gói image.
+3. **Register** → **Deploy** → chạy **Run prediction test** với dòng dữ liệu thô từ `training_data.csv` (có cả cột dạng chuỗi như `payment_type`, `employment_status`, `housing_status`, `source`, `device_os`): `deep-learning-serving` sẽ tự động đi qua `ServingTransformer` → `model.pt` → `sigmoid` + `best_threshold` + `label_mapping`.
+
+## Kiểm thử local
+
+```powershell
+python -m pytest models/baf-mlp/training/tests/test_train.py -q
+```

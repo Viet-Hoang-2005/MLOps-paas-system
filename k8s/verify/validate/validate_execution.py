@@ -230,7 +230,13 @@ def validate_workflow_deploy_task(context: ValidationContext) -> None:
         deploy_step["arguments"]["parameters"],
     ):
         assert "model_uri" not in {p["name"] for p in parameters}
+    entry_params = {p["name"]: p for p in step_templates["deploy-model"]["inputs"]["parameters"]}
+    step_args = {p["name"]: p["value"] for p in deploy_step["arguments"]["parameters"]}
+    assert entry_params["decision_threshold"]["default"] == ""
+    assert "decision_threshold" in {p["name"] for p in apply_dep["inputs"]["parameters"]}
+    assert step_args["decision_threshold"] == "{{inputs.parameters.decision_threshold}}"
     raw_manifest = (apply_dep.get("resource") or {}).get("manifest", "")
+    assert "name: DECISION_THRESHOLD, value: {{=toJson(inputs.parameters.decision_threshold)}}" in raw_manifest
     dep_manifest = _safe_parse_embedded_manifest(raw_manifest)
 
     # Validate target namespace and Pod security
@@ -242,6 +248,7 @@ def validate_workflow_deploy_task(context: ValidationContext) -> None:
     assert pod_spec.get("nodeSelector", {}).get("workload-type") == "worker"
     container = pod_spec.get("containers", [{}])[0]
     assert "MODEL_URI" not in {e["name"] for e in container["env"]}
+    assert "DECISION_THRESHOLD" in {e["name"] for e in container["env"]}
     assert "inputs.parameters.model_type == 'dl' ? '2Gi' : '1Gi'" in raw_manifest
     assert "startupProbe" in container and "readinessProbe" in container
     assert container["readinessProbe"]["failureThreshold"] <= 5

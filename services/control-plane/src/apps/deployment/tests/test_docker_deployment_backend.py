@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model
 from apps.catalog.models import ModelProject
 from apps.deployment.models import Build, Deployment
 from apps.registry.models import ModelVersion
-from infrastructure.execution.serving import DockerDeploymentBackend
+from infrastructure.execution.serving import ArgoDeploymentBackend, DockerDeploymentBackend
 
 
 class HealthyHttpClient:
@@ -73,6 +73,42 @@ def test_local_deployment_uses_embedded_model_artifact_without_waiting(monkeypat
     assert endpoint.public_url == f"http://localhost:5002/model-versions/{version.public_id}"
     assert endpoint.health_status == "unknown"
     assert deployment.execution_deadline_at is not None
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("metrics", "expected"),
+    [
+        ({"best_threshold": 0.8900123456789}, "0.8900123456789"),
+        ({"validation_metrics": {"best_threshold": 0}}, "0"),
+        ({"decision_threshold": True, "best_threshold": 1}, "1"),
+        ({"best_threshold": -1, "threshold": "0.89"}, None),
+        ({}, None),
+    ],
+)
+def test_deployment_backends_use_the_same_version_threshold(metrics, expected):
+    owner = get_user_model().objects.create_user("runtime-threshold@example.com")
+    project = ModelProject.objects.create(owner=owner, name="BAF runtime")
+    version = ModelVersion.objects.create(project=project, version="1", flavor="pytorch", metrics_summary=metrics)
+    build = Build.objects.create(
+        project=project, version=version, flavor="pytorch", status="ready", image_uri="registry.test/model:v1"
+    )
+    docker = RecordingDockerClient()
+    argo = Mock()
+
+    DockerDeploymentBackend(docker_client=docker).deploy(
+        Deployment.objects.create(version=version, build=build, backend="docker")
+    )
+    ArgoDeploymentBackend(client=argo, storage=Mock()).deploy(
+        Deployment.objects.create(version=version, build=build, backend="argo")
+    )
+
+    docker_env = docker.kwargs["environment"]
+    argo_payload = argo.trigger.call_args.args[1]
+    assert docker_env.get("DECISION_THRESHOLD") == argo_payload.get("decision_threshold") == expected
+    if expected is None:
+        assert "DECISION_THRESHOLD" not in docker_env
+        assert "decision_threshold" not in argo_payload
 
 
 def test_health_requires_healthy_payload_status():
