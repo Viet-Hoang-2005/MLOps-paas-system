@@ -22,9 +22,9 @@ Trong nền tảng MLOps PaaS, Model Packager là thành phần thực thi của
    - Tự động sinh `Dockerfile` tối ưu nhiều tầng (Multi-stage) để đóng gói mã nguồn và mô hình vào container phục vụ.
 3. **Cơ chế Xây dựng Image Đa Nền tảng (Multi-Engine Image Build):**
    - **Môi trường Cục bộ (`BUILD_ENGINE=docker`):** Sử dụng Docker SDK (`docker-py`) để giao tiếp trực tiếp với Docker Daemon, build image và lưu vào local registry.
-   - **Môi trường Production K3s (`BUILD_ENGINE=kaniko`):** Chuẩn bị toàn bộ ngữ cảnh build vào thư mục chia sẻ `/workspace` để Kaniko Executor thực hiện build không cần quyền root (Rootless Container Build) và đẩy trực tiếp lên **Harbor OCI Registry**.
+   - **Môi trường Production K3s (`BUILD_ENGINE=buildkit`):** Chuẩn bị toàn bộ ngữ cảnh build vào thư mục chia sẻ `/workspace` để BuildKit Rootless thực hiện build không cần quyền root (`buildctl-daemonless.sh`) và bước `skopeo` đẩy lên **Harbor OCI Registry**.
 4. **Giám sát Tiến trình Thời gian thực & Báo cáo Trạng thái:**
-   - Stream trực tiếp nhật ký build (từng dòng lệnh Docker/Kaniko) vào Redis (`build_logs:{build_id}`) để giao diện Web hiển thị trực tiếp cho người dùng.
+   - Stream trực tiếp nhật ký build (từng dòng lệnh Docker/BuildKit) vào Redis (`build_logs:{build_id}`) để giao diện Web hiển thị trực tiếp cho người dùng.
    - Kết thúc tiến trình, gửi tín hiệu Webhook Callback kèm `Idempotency-Key` về Control Plane để cập nhật trạng thái `COMPLETED` hoặc `FAILED`.
 
 ```
@@ -37,7 +37,7 @@ Trong nền tảng MLOps PaaS, Model Packager là thành phần thực thi của
                       ▼ (Local Dev)                     ▼ (Production K3s)
              +------------------+             +--------------------+
              |  Docker Engine   |             |   Argo Workflow    |
-             |   (Docker SDK)   |             | (Kaniko Rootless)  |
+             |   (Docker SDK)   |             | (BuildKit Rootless)|
              +------------------+             +--------------------+
                       │                                 │
                       +----------------+----------------+
@@ -63,7 +63,7 @@ Trong nền tảng MLOps PaaS, Model Packager là thành phần thực thi của
 | Module / File | Trách nhiệm chính |
 |---|---|
 | **`src/main.py`** | Entrypoint mỏng khởi động tiến trình và quản lý mã thoát (Exit code). |
-| **`src/tasks.py`** | Điều phối các luồng công việc chính dựa trên biến `TASK_TYPE`: `BUILD` (đóng gói và build ảnh), `TEST_ZIP` (kiểm tra tính hợp lệ của file nén), và `NOTIFY_BUILD` (gửi callback sau khi Kaniko hoàn thành). |
+| **`src/tasks.py`** | Điều phối các luồng công việc chính dựa trên biến `TASK_TYPE`: `BUILD` (đóng gói và build ảnh), `TEST_ZIP` (kiểm tra tính hợp lệ của file nén), và `NOTIFY_BUILD` (gửi callback sau khi BuildKit hoàn thành). |
 | **`src/core.py`** | Nhân xử lý cốt lõi: nạp mô hình thô, chuyển đổi sang MLflow format, phân tích `requirements.txt`, và tạo cấu trúc cây thư mục xem trước (`build_preview_tree`). |
 | **`src/image_build.py`** | Quản lý logic build ảnh: tạo ngữ cảnh Docker build, cấu hình base image phù hợp, và tương tác với Docker Daemon API. |
 | **`src/io.py`** | Tầng giao tiếp I/O an toàn: tải và đẩy file qua Presigned S3 URLs, giải nén TAR/ZIP an toàn (chống tấn công Directory Traversal), và gửi Webhook có xác thực Bearer Token. |
@@ -83,16 +83,16 @@ Trong nền tảng MLOps PaaS, Model Packager là thành phần thực thi của
 6. Mỗi dòng log trong quá trình build được đẩy trực tiếp vào Redis key `build_logs:{build_id}`.
 7. Khi build thành công, gọi HTTP POST tới `WEBHOOK_URL` của Control Plane kèm thông tin image và mã xác thực `CONTROL_PLANE_WEBHOOK_SECRET`.
 
-#### Kịch bản 2: Môi trường Production K3s (`BUILD_ENGINE=kaniko` qua Argo Workflow 4 bước)
+#### Kịch bản 2: Môi trường Production K3s (`BUILD_ENGINE=buildkit` qua Argo Workflow 4 bước)
 ```
-Step 1: prepare-package (model-packager, TASK_TYPE=BUILD, BUILD_ENGINE=kaniko)
+Step 1: prepare-package (model-packager, TASK_TYPE=BUILD, BUILD_ENGINE=buildkit)
   ├── Tải artifact từ S3 và chuẩn hóa định dạng MLflow
   ├── Sinh Dockerfile và requirements.txt vào thư mục chia sẻ /workspace/
   └── Ghi file trạng thái chuẩn bị webhook_payload.json vào /workspace/
 
-Step 2: build-image (Google Kaniko, KHÔNG có credential để push)
+Step 2: build-image (BuildKit Rootless `buildctl-daemonless.sh`, KHÔNG có credential để push)
   ├── Đọc /workspace/Dockerfile và ngữ cảnh build; `pip install` của người dùng chạy ở bước này
-  ├── Build không cần Docker daemon (Rootless) và ghi image ra /workspace/image.tar (--no-push)
+  ├── Build không cần Docker daemon (Rootless UID 1000) và ghi image ra /workspace/image.tar
   └── Chỉ có thể kéo base image: ẩn danh, hoặc bằng secret tùy chọn `harbor-base-pull-dockerconfig`
 
 Step 3: push-image (skopeo, giữ credential push Harbor)
@@ -192,12 +192,12 @@ python -m src.main
 | `BUILD_ID` | Có | UUID duy nhất xác định phiên bản đóng gói Build. |
 | `PROJECT_ID` | Có | UUID của dự án sở hữu mô hình. |
 | `TASK_TYPE` | Không | Loại tác vụ thực thi: `BUILD` (mặc định), `TEST_ZIP`, hoặc `NOTIFY_BUILD`. |
-| `BUILD_ENGINE` | Không | Động cơ build: `docker` (local) hoặc `kaniko` (production). |
+| `BUILD_ENGINE` | Không | Động cơ build: `docker` (local) hoặc `buildkit` (production, giữ tương thích `kaniko`). |
 | `DOWNLOAD_URL` | Có | Presigned GET URL tải artifact mô hình từ S3. |
 | `WEBHOOK_URL` | Có | URL nội bộ của Control Plane tiếp nhận callback trạng thái. |
 | `CONTROL_PLANE_WEBHOOK_SECRET` | Có | Chuỗi bí mật xác thực webhook callback (Bearer token). |
 | `REDIS_URL` | Không | Kết nối Redis để stream trực tiếp logs (`build_logs:{build_id}`). |
-| `HARBOR_REGISTRY_URL` | K8s | Địa chỉ Harbor Registry để push container image (khi dùng Kaniko). |
+| `HARBOR_REGISTRY_URL` | K8s | Địa chỉ Harbor Registry để push container image (khi dùng BuildKit/Skopeo). |
 
 ---
 

@@ -172,6 +172,14 @@ def install_validation_requirements(requirements_text: str, workspace: Path) -> 
         raise RuntimeError(f"pip install failed with exit code {code}")
 
 
+REMOTE_BUILD_ENGINES = frozenset({"buildkit", "kaniko"})
+
+
+def _remote_build_engine() -> str:
+    engine = os.environ.get("BUILD_ENGINE", "").strip().lower()
+    return engine if engine in REMOTE_BUILD_ENGINES else ""
+
+
 def run_build_task(build_id: str, webhook_url: str) -> None:
     flavor = os.environ.get("FLAVOR", "").lower()
     requirements_text = os.environ.get("REQUIREMENTS_TEXT", "")
@@ -244,8 +252,11 @@ def run_build_task(build_id: str, webhook_url: str) -> None:
 
         upload_presigned_file(output_upload_url, zip_path)
 
-        if os.environ.get("BUILD_ENGINE", "").lower() == "kaniko":
-            runtime_log.detail("Kaniko build engine detected. Preparing build context without Docker daemon...")
+        remote_engine = _remote_build_engine()
+        if remote_engine:
+            runtime_log.detail(
+                f"{remote_engine.capitalize()} build engine detected. Preparing build context without Docker daemon..."
+            )
             harbor_url = os.environ.get("HARBOR_REGISTRY_URL", "").strip().rstrip("/")
             if flavor in ["pytorch", "tensorflow", "keras"]:
                 runtime_log.detail("Detected Deep Learning flavor. Generating BentoML Dockerfile...")
@@ -268,7 +279,9 @@ def run_build_task(build_id: str, webhook_url: str) -> None:
             (workspace / "webhook_payload.json").write_text(
                 json.dumps(io.finite_json(payload), allow_nan=False), encoding="utf-8"
             )
-            runtime_log.protocol("Build context prepared successfully for Kaniko! BUILD_PREPARE_SUCCESS")
+            runtime_log.protocol(
+                f"Build context prepared successfully for {remote_engine}! BUILD_PREPARE_SUCCESS"
+            )
             return
         elif flavor in ["pytorch", "tensorflow", "keras"]:
             runtime_log.detail("Detected Deep Learning flavor. Building BentoML container image...")
@@ -373,8 +386,11 @@ def run_test_zip_task(build_id: str, webhook_url: str) -> None:
         }
 
         runtime_log.detail("Building custom Docker image...")
-        if os.environ.get("BUILD_ENGINE", "").lower() == "kaniko":
-            runtime_log.detail("Kaniko build engine detected. Preparing build context for TEST_ZIP...")
+        remote_engine = _remote_build_engine()
+        if remote_engine:
+            runtime_log.detail(
+                f"{remote_engine.capitalize()} build engine detected. Preparing build context for TEST_ZIP..."
+            )
             harbor_url = os.environ.get("HARBOR_REGISTRY_URL", "").strip().rstrip("/")
             is_deep_learning = flavor in ["pytorch", "tensorflow", "keras"]
             write_build_context(
@@ -396,7 +412,9 @@ def run_test_zip_task(build_id: str, webhook_url: str) -> None:
             (workspace / "webhook_payload.json").write_text(
                 json.dumps(io.finite_json(payload), allow_nan=False), encoding="utf-8"
             )
-            runtime_log.protocol("TEST_ZIP context prepared successfully for Kaniko! BUILD_PREPARE_SUCCESS")
+            runtime_log.protocol(
+                f"TEST_ZIP context prepared successfully for {remote_engine}! BUILD_PREPARE_SUCCESS"
+            )
             return
         else:
             if flavor in ["pytorch", "tensorflow", "keras"]:
@@ -505,7 +523,7 @@ def main():
                 "Build notification execution completed",
                 duration_ms=round((time.monotonic() - started) * 1000, 3),
             )
-        elif os.environ.get("BUILD_ENGINE", "").lower() == "kaniko":
+        elif _remote_build_engine():
             runtime_log.event(
                 logging.INFO,
                 "build.preparation.completed",

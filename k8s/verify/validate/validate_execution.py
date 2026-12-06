@@ -181,9 +181,18 @@ def validate_workflow_build_task(context: ValidationContext) -> None:
         "notify-success",
     ], f"Build workflow step order mismatch: {step_names}"
 
-    # Kaniko & Skopeo containers
-    kaniko_img = ((step_templates.get("build-image") or {}).get("container") or {}).get("image", "")
-    assert "gcr.io/kaniko-project/executor:" in kaniko_img and not kaniko_img.endswith(":latest")
+    # BuildKit rootless & Skopeo containers
+    build_tmpl = step_templates.get("build-image") or {}
+    build_container = build_tmpl.get("container") or {}
+    buildkit_img = build_container.get("image", "")
+    assert (
+        "moby/buildkit:" in buildkit_img
+        and buildkit_img.endswith("-rootless")
+        and not buildkit_img.endswith(":latest")
+    ), f"build-image must use a pinned rootless BuildKit image, got {buildkit_img}"
+    assert (build_container.get("securityContext") or {}).get("runAsNonRoot") is True
+    assert build_container.get("command") == ["buildctl-daemonless.sh"]
+    assert (spec.get("securityContext") or {}).get("fsGroup") == 1000
     skopeo_img = ((step_templates.get("push-image") or {}).get("container") or {}).get("image", "")
     assert "quay.io/skopeo/stable" in skopeo_img
 

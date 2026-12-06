@@ -101,6 +101,7 @@ def test_execution_events_and_failure_marker(monkeypatch, failed, capsys):
     assert runtime.event.call_args.kwargs["duration_ms"] >= 0
 
 
+@pytest.mark.parametrize("engine", ["buildkit", "kaniko"])
 @pytest.mark.parametrize(
     "task_type,event",
     [
@@ -109,10 +110,10 @@ def test_execution_events_and_failure_marker(monkeypatch, failed, capsys):
         ("NOTIFY_BUILD", "build.notification.completed"),
     ],
 )
-def test_kaniko_completion_names_the_local_stage(monkeypatch, task_type, event):
+def test_remote_build_engine_completion_names_the_local_stage(monkeypatch, engine, task_type, event):
     monkeypatch.setenv("BUILD_ID", "build-test")
     monkeypatch.setenv("TASK_TYPE", task_type)
-    monkeypatch.setenv("BUILD_ENGINE", "kaniko")
+    monkeypatch.setenv("BUILD_ENGINE", engine)
     monkeypatch.setattr(cli, "setup_logger", Mock())
     runtime = Mock()
     monkeypatch.setattr(cli, "runtime_log", runtime)

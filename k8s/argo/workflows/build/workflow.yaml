@@ -61,6 +61,10 @@ spec:
         items:
           - key: config.json
             path: config.json
+    - name: buildkit-state
+      emptyDir: {}
+  securityContext:
+    fsGroup: 1000
   templates:
     - name: build-model
       inputs:
@@ -189,7 +193,7 @@ spec:
           - name: HARBOR_REGISTRY_URL
             valueFrom:
               configMapKeyRef: {name: mlops-paas-execution-config, key: HARBOR_REGISTRY_URL}
-          - {name: BUILD_ENGINE, value: kaniko}
+          - {name: BUILD_ENGINE, value: buildkit}
           - {name: BUILD_WORKSPACE_DIR, value: /workspace}
           - {name: TASK_TYPE, value: "{{inputs.parameters.task_type}}"}
           - {name: BUILD_ID, value: "{{inputs.parameters.build_id}}"}
@@ -218,7 +222,25 @@ spec:
           - {name: image_repository}
           - {name: image_tag}
       container:
-        image: gcr.io/kaniko-project/executor:v1.23.2
+        image: moby/buildkit:v0.20.2-rootless
+        securityContext:
+          runAsUser: 1000
+          runAsGroup: 1000
+          runAsNonRoot: true
+          seccompProfile:
+            type: Unconfined
+          appArmorProfile:
+            type: Unconfined
+        env:
+          - name: BUILDKITD_FLAGS
+            value: --oci-worker-no-process-sandbox
+        command: [buildctl-daemonless.sh]
+        args:
+          - build
+          - --frontend=dockerfile.v0
+          - --local=context=/workspace
+          - --local=dockerfile=/workspace
+          - --output=type=docker,name={{inputs.parameters.image_repository}}:{{inputs.parameters.image_tag}},dest=/workspace/image.tar
         resources:
           requests:
             cpu: 250m
@@ -226,14 +248,9 @@ spec:
           limits:
             cpu: 1000m
             memory: 2Gi
-        args:
-          - --context=dir:///workspace
-          - --dockerfile=/workspace/Dockerfile
-          - --destination={{inputs.parameters.image_repository}}:{{inputs.parameters.image_tag}}
-          - --no-push
-          - --tar-path=/workspace/image.tar
         volumeMounts:
           - {name: workspace, mountPath: /workspace}
+          - {name: buildkit-state, mountPath: /home/user/.local/share/buildkit}
     - name: push-image
       nodeSelector: {workload-type: worker}
       inputs:
