@@ -203,9 +203,10 @@ def stub_package_helpers(monkeypatch):
         ("pytorch", "deep-learning-serving"),
     ],
 )
-def test_run_build_task_prepares_kaniko_context(monkeypatch, tmp_path, flavor, base):
+@pytest.mark.parametrize("engine", ["buildkit", "kaniko"])
+def test_run_build_task_prepares_remote_build_context(monkeypatch, tmp_path, flavor, base, engine):
     configure_build(monkeypatch, tmp_path, flavor)
-    monkeypatch.setenv("BUILD_ENGINE", "kaniko")
+    monkeypatch.setenv("BUILD_ENGINE", engine)
     stub_package_helpers(monkeypatch)
     cli.run_build_task("version", "http://callback")
     assert base in (tmp_path / "Dockerfile").read_text()
@@ -215,7 +216,7 @@ def test_run_build_task_prepares_kaniko_context(monkeypatch, tmp_path, flavor, b
 
 def test_run_build_task_includes_uploaded_label_mapping(monkeypatch, tmp_path):
     configure_build(monkeypatch, tmp_path)
-    monkeypatch.setenv("BUILD_ENGINE", "kaniko")
+    monkeypatch.setenv("BUILD_ENGINE", "buildkit")
     monkeypatch.setenv("LABEL_MAPPING_DOWNLOAD_URL", "http://mapping")
     monkeypatch.setenv("LABEL_MAPPING_FILENAME", "label_classes_v1.json")
     stub_package_helpers(monkeypatch)
@@ -265,7 +266,7 @@ def test_run_build_task_installs_user_requirements(monkeypatch, tmp_path):
 def test_run_build_task_training_job_pytorch(monkeypatch, tmp_path):
     configure_build(monkeypatch, tmp_path, flavor="pytorch", source_type="training_job")
     monkeypatch.setenv("SOURCE_ARTIFACT_NAME", "selected.pt")
-    monkeypatch.setenv("BUILD_ENGINE", "kaniko")
+    monkeypatch.setenv("BUILD_ENGINE", "buildkit")
     stub_package_helpers(monkeypatch)
     load = Mock(return_value="model")
     monkeypatch.setattr(cli, "load_model", load)
@@ -312,14 +313,14 @@ def test_run_notify_task(monkeypatch, tmp_path):
         cli.run_notify_task(str(tmp_path / "missing"), "callback")
 
 
-def configure_zip_task(monkeypatch, tmp_path, kaniko=False):
+def configure_zip_task(monkeypatch, tmp_path, remote=False):
     monkeypatch.setenv("SOURCE_DOWNLOAD_URL", "http://source")
     monkeypatch.setenv("SOURCE_ARTIFACT_NAME", "package.zip")
     monkeypatch.setenv("OUTPUT_UPLOAD_URL", "http://package-output")
     monkeypatch.setenv("BUILD_WORKSPACE_DIR", str(tmp_path))
     monkeypatch.setenv("TENANT_ID", "tenant")
-    if kaniko:
-        monkeypatch.setenv("BUILD_ENGINE", "kaniko")
+    if remote:
+        monkeypatch.setenv("BUILD_ENGINE", "buildkit")
     else:
         monkeypatch.delenv("BUILD_ENGINE", raising=False)
 
@@ -349,8 +350,8 @@ def test_run_test_zip_task_docker(monkeypatch, tmp_path):
     assert webhook.call_args.args[1]["task_type"] == "TEST_ZIP"
 
 
-def test_run_test_zip_task_kaniko(monkeypatch, tmp_path):
-    configure_zip_task(monkeypatch, tmp_path, kaniko=True)
+def test_run_test_zip_task_buildkit(monkeypatch, tmp_path):
+    configure_zip_task(monkeypatch, tmp_path, remote=True)
     cli.run_test_zip_task("version", "callback")
     payload = json.loads((tmp_path / "webhook_payload.json").read_text())
     assert payload["task_type"] == "TEST_ZIP"
@@ -361,9 +362,9 @@ def test_run_test_zip_task_kaniko(monkeypatch, tmp_path):
     assert (tmp_path / "validation-requirements.txt").read_text() == "numpy==1.26.4\n"
 
 
-@pytest.mark.parametrize("kaniko", [False, True])
-def test_zip_package_is_persisted_before_build_success(monkeypatch, tmp_path, kaniko):
-    configure_zip_task(monkeypatch, tmp_path, kaniko=kaniko)
+@pytest.mark.parametrize("remote", [False, True])
+def test_zip_package_is_persisted_before_build_success(monkeypatch, tmp_path, remote):
+    configure_zip_task(monkeypatch, tmp_path, remote=remote)
     events = []
     monkeypatch.setattr(cli.mlflow.pyfunc, "load_model", lambda _: events.append("validated"))
 
@@ -379,12 +380,12 @@ def test_zip_package_is_persisted_before_build_success(monkeypatch, tmp_path, ka
     monkeypatch.setattr(cli, "build_custom_image", lambda *args: events.append("built"))
     monkeypatch.setattr(cli, "post_webhook", lambda *args: events.append("notified"))
     cli.run_test_zip_task("version", "callback")
-    assert events == (["validated", "persisted"] if kaniko else ["validated", "persisted", "built", "notified"])
+    assert events == (["validated", "persisted"] if remote else ["validated", "persisted", "built", "notified"])
 
 
-@pytest.mark.parametrize("kaniko", [False, True])
-def test_zip_upload_failure_cannot_signal_success(monkeypatch, tmp_path, kaniko):
-    configure_zip_task(monkeypatch, tmp_path, kaniko=kaniko)
+@pytest.mark.parametrize("remote", [False, True])
+def test_zip_upload_failure_cannot_signal_success(monkeypatch, tmp_path, remote):
+    configure_zip_task(monkeypatch, tmp_path, remote=remote)
     monkeypatch.setattr(cli, "upload_presigned_file", Mock(side_effect=RuntimeError("upload failed")))
     build = Mock()
     webhook = Mock()

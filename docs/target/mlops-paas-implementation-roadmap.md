@@ -1,6 +1,6 @@
 # Lộ trình Thực hiện Chi tiết — Khóa luận Continuous Training
 
-> Lộ trình này chuyển hóa định hướng từ [thesis-overview-and-progress.md](file:///d:/AI%20Models/mlops-paas-system/docs/target/thesis-overview-and-progress.md) thành các giai đoạn kỹ thuật theo đúng thứ tự phụ thuộc trên nền codebase hiện tại (tính từ mốc `26/11/2026`).
+> Lộ trình này chuyển hóa định hướng từ [mlops-paas-overview-and-progress.md](file:///d:/AI%20Models/mlops-paas-system/docs/target/mlops-paas-overview-and-progress.md) thành các giai đoạn kỹ thuật theo đúng thứ tự phụ thuộc trên nền codebase hiện tại (cập nhật tiến độ ngày `02/12/2026`).
 
 ---
 
@@ -24,29 +24,29 @@ flowchart TD
 
 ## 2. Chi tiết từng Giai đoạn
 
-### Phase 1: Khóa Prediction Contract & Chuẩn hóa 2 Case Study trên PaaS
+### Phase 1: Khóa Prediction Contract & Chuẩn hóa 2 Case Study trên PaaS *(Đang hoàn tất — đã xong phần ServingTransformer & BAF-MLP end-to-end)*
 
 **Mục tiêu:** Cả **BAF (PyTorch MLP)** và **Diabetes (Logistic Regression)** đều chạy được qua Training Workspace → Model Packager → Model Serving trên MLOps PaaS với xác suất đầu ra chuẩn $0\text{--}1$ và đạt *prediction parity* so với script độc lập.
 
 #### Việc cần làm
-1. **Chuẩn hóa Prediction Contract end-to-end:**
-   - Rà soát payload trả về từ `services/machine-learning-serving` và `services/deep-learning-serving`, gateway `services/model-server` và ingest ở `services/consumer` để điền đầy đủ các trường đã có trong [PredictionRecord](file:///d:/AI%20Models/mlops-paas-system/services/control-plane/src/apps/production/models.py#L6-L51):
+1. **Đưa Primary Case BAF (`models/baf-mlp`) lên MLOps PaaS — [Đã hoàn thành]:**
+   - Đã tạo [prepare_baf_data.py](file:///d:/AI%20Models/mlops-paas-system/models/baf-mlp/scripts/prepare_baf_data.py) tách `baf_data.csv` thành `training_data.csv` (`months 0–5`), `reference_data.csv` (50k mẫu chuẩn `Label`), `test_data.csv` (`months 6–7`), `test_sample.csv` và `drift_test_variant.csv`.
+   - Đã xây dựng [models/baf-mlp/training/train.py](file:///d:/AI%20Models/mlops-paas-system/models/baf-mlp/training/train.py) tương thích Output Contract v2 (`model.pt`, `preprocessor.skops`, `input_schema.json`, `label_mapping.json`, `metrics.json`, `params.json`, `feature_importance.json`, `model_insights.json`), hỗ trợ GPU tự động và tối ưu ngưỡng `f1`/`fpr_5pct`.
+   - Đã hoàn thiện `ServingTransformer` (`mlops_transformer.py`, `transformer_packaging.py`, build-time compatibility dry-run, UI `Transformer (optional)` đồng bộ `Input schema`) và cập nhật `deep-learning-serving` (`sigmoid` + `decision_threshold` + `label_mapping` + `pyarrow==25.0.1`).
+   - Đã kiểm chứng chạy thành công Training → Build → Deploy → Run Prediction Test trên local Docker Compose (MinIO).
+2. **Chuẩn hóa Prediction Contract end-to-end — [Chưa xong]:**
+   - Mở rộng payload trả về từ `services/machine-learning-serving` và `services/deep-learning-serving`, gateway `services/model-server` và ingest ở `services/consumer` để điền đầy đủ các trường đã có trong [PredictionRecord](file:///d:/AI%20Models/mlops-paas-system/services/control-plane/src/apps/production/models.py#L6-L51):
      - `positive_class_probability` $\in [0, 1]$
      - `decision_threshold` $\in [0, 1]$
      - `class_mapping`, `calibration_version`, `latency_ms`, `request_id`
    - Giữ tương thích ngược cho trường `confidence` (%) của các API/UI hiện tại.
-2. **Đưa Primary Case BAF (`models/baf-mlp`) lên MLOps PaaS:**
-   - Chuyển [models/baf-mlp/training/kaggle/train.py](file:///d:/AI%20Models/mlops-paas-system/models/baf-mlp/training/kaggle/train.py) thành cấu trúc `models/baf-mlp/training/input/` tương thích hoàn toàn với `training-runner` (Output Contract v2).
-   - Xây dựng inference wrapper cho `deep-learning-serving` / `model-packager` sao cho nạp được đồng thời `preprocessor.joblib` + `model.pt` + `threshold` + `input_schema.json` + `label_mapping.json`.
-   - Kiểm tra dữ liệu nguồn BAF (`Base.csv` và Variant để phục vụ stress test): xuất sẵn các tập theo tháng:
-     - `months 0–3` (initial train), `month 4` (validation/threshold), `month 5` (reference/calibration), `months 6–7` (CT replay stream).
-3. **Chuẩn hóa Secondary Case Diabetes (`models/diabetes-logreg`):**
-   - Kiểm tra `models/diabetes-logreg/training/input/train.py` trả về đủ `positive_class_probability`, `threshold`, `input_schema.json`, `label_mapping.json`, `metrics.json`, `fairness_report.json`.
-   - Chuẩn bị bộ temporal/hospital split dành riêng cho replay CT (giữ nguyên dữ liệu sạch tách rời các tập train/val/reference/replay).
+3. **Hoàn thiện Secondary Case Diabetes (`models/diabetes-logreg`) cho CT — [Một phần]:**
+   - [x] `models/diabetes-logreg/training/train.py` đã chạy thành công trên PaaS (Training → Build → Deploy → Predict).
+   - [ ] Chuẩn hóa emit `positive_class_probability`, `decision_threshold` vào `PredictionRecord` và chuẩn bị bộ temporal/hospital split dành riêng cho replay CT (tách rời train/val/reference/replay).
 
 #### Tiêu chí hoàn thành Phase 1
-- Chạy thành công `BAF MLP` từ Training Workspace → Deploy → Predict trên local Docker Compose (MinIO) và xác minh sai số xác suất dự đoán giữa `model-server` và script PyTorch gốc $< 10^{-5}$.
-- `PredictionRecord` trong DB lưu đủ `positive_class_probability`, `decision_threshold`, `latency_ms`, `request_id` cho cả BAF và Diabetes.
+- `[x]` Chạy thành công `BAF MLP` từ Training Workspace → Build (có Transformer) → Deploy → Run Prediction Test trên local Docker Compose (MinIO).
+- `[ ]` Xác minh sai số `positive_class_probability` giữa `model-server` và script PyTorch/Sklearn gốc $< 10^{-5}$, và `PredictionRecord` trong DB lưu đủ `positive_class_probability`, `decision_threshold`, `latency_ms`, `request_id` cho cả BAF và Diabetes.
 
 ---
 

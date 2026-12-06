@@ -89,7 +89,7 @@ def test_transformer_normalizes_only_annotated_categories():
         ServingTransformer(transformer, validator).transform(pd.DataFrame({"category": [1]}))
 
 
-@pytest.mark.parametrize("engine", ["docker", "kaniko"])
+@pytest.mark.parametrize("engine", ["docker", "buildkit", "kaniko"])
 def test_rejects_joblib_before_downloading(monkeypatch, engine):
     monkeypatch.setenv("BUILD_ENGINE", engine)
     monkeypatch.setenv("TRANSFORMER_FILENAME", "preprocessor.joblib")
