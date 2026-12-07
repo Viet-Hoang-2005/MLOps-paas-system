@@ -63,7 +63,13 @@ DEFAULTS = {
     "threshold_strategy": "f1",
     "target_fpr": 0.05,
     "calibration_enabled": False,
+    "retrain_csv": None,
+    "validation_csv": None,
+    "calibration_csv": None,
+    "report_csv": None,
 }
+
+PARTITION_KEYS = ("validation_csv", "calibration_csv", "report_csv")
 
 CLASSES = ("Legitimate", "Fraud")
 ALLOWED_THRESHOLD_STRATEGIES = {"f1", "fpr_5pct"}
@@ -146,11 +152,11 @@ def _validate_month_list(value: object, key: str) -> list[int]:
     return result
 
 
-def load_config(root: Path, config_path: str) -> dict:
+def load_config(root: Path, config_path: str, overrides: dict | None = None) -> dict:
     supplied = json.loads(input_file(root, config_path).read_text(encoding="utf-8"))
     if not isinstance(supplied, dict) or set(supplied) - set(DEFAULTS):
         raise ValueError("config.json must be an object containing only documented options.")
-    config = {**DEFAULTS, **supplied}
+    config = {**DEFAULTS, **supplied, **(overrides or {})}
     if type(config["calibration_enabled"]) is not bool:
         raise ValueError("calibration_enabled must be a boolean.")
 
@@ -255,6 +261,8 @@ def load_data(
     categorical_cols: list[str],
     feature_order: list[str],
     config: dict,
+    *,
+    prepared: bool = False,
 ) -> tuple[pd.DataFrame, dict]:
     with path.open(encoding="utf-8-sig", newline="") as stream:
         header = next(csv.reader(stream), [])
@@ -266,16 +274,18 @@ def load_data(
     split_col = config["split_column"]
     if label_col in feature_order or split_col in feature_order:
         raise ValueError("label_column and split_column cannot be listed in feature_schema.")
-    expected = set(feature_order) | {label_col, split_col}
-    if not expected.issubset(set(columns)):
+    expected = set(feature_order) | {label_col}
+    if not prepared:
+        expected.add(split_col)
+    if not expected.issubset(columns) or (prepared and expected != set(columns)):
         missing = sorted(expected - set(columns))
-        raise ValueError(f"CSV schema mismatch: missing={missing}")
+        extra = sorted(set(columns) - expected) if prepared else []
+        raise ValueError(f"CSV schema mismatch: missing={missing}, extra={extra}")
 
-    usecols = [*feature_order, label_col, split_col]
     frame = pd.read_csv(
         path,
         encoding="utf-8-sig",
-        usecols=lambda c: c.strip() in usecols,
+        usecols=lambda c: c.strip() in expected,
         dtype={col: "string" for col in header if col.strip() in categorical_cols},
         keep_default_na=False,
         low_memory=False,
@@ -283,11 +293,14 @@ def load_data(
     frame.columns = [col.strip() for col in frame.columns]
     input_rows = len(frame)
 
-    months = pd.to_numeric(frame[split_col], errors="coerce")
-    valid_month = months.notna() & np.isfinite(months) & (months == np.floor(months))
     labels = _parse_binary_label(frame[label_col])
-    valid_label = labels.notna()
-    valid = valid_month & valid_label
+    valid = labels.notna()
+    if prepared:
+        if not valid.all():
+            raise ValueError(f"Prepared partition contains invalid labels: {path.name}")
+    else:
+        months = pd.to_numeric(frame[split_col], errors="coerce")
+        valid &= months.notna() & np.isfinite(months) & (months == np.floor(months))
 
     clean = frame.loc[valid, feature_order].copy()
     for col in numeric_cols:
@@ -299,7 +312,8 @@ def load_data(
         clean[col] = clean[col].astype("object").where(clean[col].notna(), np.nan)
 
     clean[label_col] = labels.loc[valid].astype(int).to_numpy()
-    clean[split_col] = months.loc[valid].astype(int).to_numpy()
+    if not prepared:
+        clean[split_col] = months.loc[valid].astype(int).to_numpy()
 
     stats = {
         "input_rows": input_rows,
@@ -324,6 +338,30 @@ def split_by_month(clean: pd.DataFrame, config: dict) -> dict[str, pd.DataFrame]
         if classes_present != {0, 1}:
             raise ValueError(f"{name} split must contain both classes 0 and 1 (found {sorted(classes_present)}).")
     return partitions
+
+
+def load_prepared_partitions(
+    root: Path,
+    config: dict,
+    numeric_cols: list[str],
+    categorical_cols: list[str],
+    feature_order: list[str],
+) -> tuple[dict[str, pd.DataFrame], dict, dict]:
+    roles = ("retrain" if config["retrain_csv"] is not None else "train", "validation", "calibration", "report")
+    paths = [input_file(root, config[f"{role}_csv"]) for role in roles]
+    parts, inputs, stats = {}, {}, {}
+    for role, path in zip(roles, paths, strict=True):
+        with path.open("rb") as stream:
+            digest = file_sha256(stream)
+        if any(entry["sha256"] == digest for entry in inputs.values()):
+            raise TrainingError("Train, Validation, Calibration and Report must use distinct CSV partitions.")
+        part, cleaning = load_data(path, numeric_cols, categorical_cols, feature_order, config, prepared=True)
+        if set(part["Label"]) != {0, 1}:
+            raise TrainingError(f"{role} must contain both classes 0 and 1.")
+        parts[role] = part
+        inputs[role] = {"path": config[f"{role}_csv"], "sha256": digest, "rows": len(part)}
+        stats[role] = cleaning
+    return parts, inputs, stats
 
 
 def set_seed(seed: int) -> None:
@@ -617,10 +655,18 @@ def output_directory(name: str, input_root: Path) -> Path:
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="config.json", help="Configuration file inside SM_CHANNEL_TRAIN.")
+    parser.add_argument("--retrain_csv", help="Prepared CSV to use in place of the initial training CSV.")
+    parser.add_argument("--calibration_csv", help="Prepared and sealed Calibration CSV.")
     args = parser.parse_args(argv)
 
     root = Path(os.environ.get("SM_CHANNEL_TRAIN", Path(__file__).parent)).resolve()
-    config = load_config(root, args.config)
+    overrides = {key: getattr(args, key) for key in ("retrain_csv", "calibration_csv") if getattr(args, key) is not None}
+    config = load_config(root, args.config, overrides)
+    prepared = any(config[key] is not None for key in ("retrain_csv", *PARTITION_KEYS))
+    if prepared:
+        if not all(isinstance(config[key], str) and config[key].strip() for key in PARTITION_KEYS):
+            raise ValueError("Configure validation_csv, calibration_csv, and report_csv together.")
+        config.update(label_column="Label", calibration_enabled=True)
     numeric_cols, categorical_cols, feature_order = load_schema(root, config["feature_schema"])
     model_dir = output_directory("SM_MODEL_DIR", root)
     output_dir = output_directory("SM_OUTPUT_DIR", root)
@@ -638,17 +684,25 @@ def main(argv=None) -> None:
     torch.set_num_threads(threads)
     device = select_device(config["device"])
 
-    csv_path = input_file(root, config["train_csv"])
-    log(f"Loading BAF CSV from {config['train_csv']}...")
-    clean, stats = load_data(csv_path, numeric_cols, categorical_cols, feature_order, config)
-    parts = split_by_month(clean, config)
-    log("Data preparation: " + json.dumps(stats, allow_nan=False))
-
-    preprocessor = build_preprocessor(numeric_cols, categorical_cols)
-    train_df, val_df, test_df = parts["train"], parts["validation"], parts["test"]
+    inputs = None
     calibration_df = None
     label_col = config["label_column"]
-    if config["calibration_enabled"]:
+    if prepared:
+        parts, inputs, stats = load_prepared_partitions(root, config, numeric_cols, categorical_cols, feature_order)
+        train_role = "retrain" if config["retrain_csv"] is not None else "train"
+        train_df, val_df = parts[train_role], parts["validation"]
+        calibration_df, test_df = parts["calibration"], parts["report"]
+        input_checksum = inputs[train_role]["sha256"]
+    else:
+        csv_path = input_file(root, config["train_csv"])
+        clean, stats = load_data(csv_path, numeric_cols, categorical_cols, feature_order, config)
+        parts = split_by_month(clean, config)
+        train_df, val_df, test_df = parts["train"], parts["validation"], parts["test"]
+        with csv_path.open("rb") as stream:
+            input_checksum = file_sha256(stream)
+    log("Data preparation: " + json.dumps(stats, allow_nan=False))
+
+    if config["calibration_enabled"] and not prepared:
         try:
             val_df, calibration_df = train_test_split(
                 val_df, test_size=0.5, stratify=val_df[label_col], random_state=config["seed"],
@@ -658,6 +712,7 @@ def main(argv=None) -> None:
         if any(set(frame[label_col]) != {0, 1} for frame in (val_df, calibration_df)):
             raise TrainingError("Validation and Calibration must each contain both classes.")
         parts["validation"] = val_df
+    preprocessor = build_preprocessor(numeric_cols, categorical_cols)
     train_x = np.asarray(preprocessor.fit_transform(train_df[feature_order]), dtype=np.float32)
     val_x = np.asarray(preprocessor.transform(val_df[feature_order]), dtype=np.float32)
     test_x = np.asarray(preprocessor.transform(test_df[feature_order]), dtype=np.float32)
@@ -671,13 +726,6 @@ def main(argv=None) -> None:
         f"version_{name}": importlib.metadata.version(name)
         for name in ("torch", "scikit-learn", "skops", "pandas", "numpy", "mlflow")
     }
-    with csv_path.open("rb") as stream:
-        input_checksum = (
-            hashlib.file_digest(stream, "sha256").hexdigest()
-            if hasattr(hashlib, "file_digest")
-            else file_sha256(stream)
-        )
-
     pos_count = int((train_y == 1).sum())
     neg_count = int((train_y == 0).sum())
     pos_weight_val = float(neg_count / max(1, pos_count))
@@ -914,7 +962,7 @@ def main(argv=None) -> None:
         "data_cleaning": stats,
         "splits": {
             name: {
-                "months": config[f"{name}_months"],
+                **({"months": config[f"{name}_months"]} if not prepared else {}),
                 "rows": len(part),
                 "class_counts": {CLASSES[i]: int((part[label_col] == i).sum()) for i in (0, 1)},
             }
@@ -925,6 +973,9 @@ def main(argv=None) -> None:
     }
     if calibration_report is not None:
         report["calibration"] = calibration_report
+    if inputs is not None:
+        report["training_mode"] = "retrain" if "retrain" in inputs else "initial"
+        report["input_partitions"] = inputs
     write_json(output_dir / "model_insights.json", report)
     write_json(output_dir / "training_report.json", report)
     log("Training complete: " + json.dumps(flat_metrics, allow_nan=False))
