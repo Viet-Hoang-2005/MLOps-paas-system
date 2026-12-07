@@ -1,100 +1,103 @@
-# Tổng quan hướng đi, Mục tiêu và Tiến độ Hiện tại của Hệ thống (KLTN)
+# Continuous Training dưới ngân sách gán nhãn hạn chế
 
-> Tài liệu này tổng hợp định hướng nghiên cứu từ [System_Development_Summary.tex](file:///d:/AI%20Models/mlops-paas-system/graduate/target/summary/System_Development_Summary.tex) và [Continuous_Training_Case_Study.tex](file:///d:/AI%20Models/mlops-paas-system/graduate/target/case/Continuous_Training_Case_Study.tex), đồng thời đối chiếu trực tiếp với trạng thái mã nguồn hiện tại của repository (cập nhật ngày `02/12/2026`).
+Tài liệu này là bản tóm tắt định hướng và hiện trạng nền tảng MLOps PaaS cho Khóa luận tốt nghiệp (KLTN). Để xem chi tiết từng bước cài đặt, schema, bảng quyết định và tiêu chí nghiệm thu, xem [Lộ trình triển khai chi tiết](mlops-paas-implementation-roadmap.md).
+
+- **Tài liệu đối chiếu gốc:** [Đề cương KLTN](../../graduate/target/references/DeCuongKLTN_HoangTNV_ThaiBN.pdf) · [Tổng quan phát triển hệ thống](../../graduate/target/summary/System_Development_Summary.pdf)
+- **Mốc hoàn thành trong đề cương:** **25/12/2026**
 
 ---
 
-## 1. Tổng quan hướng đi Khóa luận Tốt nghiệp
+## 1. Bài toán, Câu hỏi nghiên cứu & Phạm vi
 
-### 1.1. Bài toán cốt lõi
-Hệ thống MLOps PaaS hiện tại đã có các khối nền tảng (quản lý model, model serving, thu thập prediction qua Kafka/Redpanda, phát hiện drift với Evidently, training workspace, MLflow tracking, packaging, deployment và Kubernetes/GitOps). Hướng KLTN mở rộng nền tảng này thành một vòng **Continuous Training (CT) thích ứng với Data Drift dưới ngân sách gán nhãn hạn chế**, dựa trên nguyên tắc:
+Trong vận hành mô hình ML thực tế, **Drift** là sự thay đổi phân phối đầu vào/dự đoán, còn **Degradation** là sự suy giảm chất lượng thực tế đo bằng nhãn thật. Vì nhãn thật (ground truth) thường đến trễ và tốn chi phí gán nhãn, hệ thống không thể mở nhãn toàn bộ mà phải quyết định **khi nào cần mở nhãn kiểm chứng**, **khi nào giữ Champion**, và **khi nào retrain** dưới một **ngân sách nhãn hữu hạn** (chia theo pool: `verify`, `train`, `gate`).
 
-```text
-Drift != Degradation != Retraining Trigger
+### Hai câu hỏi nghiên cứu (Research Questions)
+
+1. **RQ1 — Chất lượng và chi phí nhãn:**
+   Với cùng hạn mức nhãn và quy trình tái huấn luyện, chính sách **B4** (audit định kỳ + kiểm chứng hai lượt bằng nhãn thật) phát hiện suy giảm và phục hồi chất lượng tốt hơn các đối chứng (`B0–B3`, đối chiếu `B5` oracle) như thế nào?
+   - *Chỉ số đo:* Tỷ lệ bỏ sót suy giảm (missed degradation), số lần retrain không cần thiết (false trigger), tổng số nhãn đã mở theo từng pool (`verify`/`train`/`gate`), thời gian phục hồi chất lượng.
+2. **RQ2 — Độ tin cậy và phục hồi hệ thống:**
+   Khi worker, workflow, callback hoặc storage gặp lỗi, vòng lặp Continuous Training (CT) có giữ đúng quota, tránh tạo job trùng và bảo vệ Champion đang phục vụ hay không?
+   - *Chỉ số đo:* Thời gian phục hồi trung vị/p95 (**MTTR** — từ khi thành phần lỗi hoạt động lại đến khi luồng CT tiếp tục hoặc kết thúc có kiểm soát), số vi phạm budget (`0`), số job logic trùng (`0`), số lần chuyển sai Champion (`0`).
+   - *Môi trường nghiệm thu:* Cụm **AWS/K3s** với **Argo Workflows** và **Kubeflow Trainer**.
+
+### Phạm vi đề tài
+
+- **Trong phạm vi:** Bài toán phân loại nhị phân trên dữ liệu bảng (`BAF-MLP` và `Diabetes-Logreg`); vòng lặp khép kín từ Inference → Evidence → Drift/Estimator → Verification → Budget Ledger → Retrain → Build → Evaluation Gate → Cutover/Rollback.
+- **Ngoài phạm vi:** LLM, incremental/online learning, pseudo-labeling, tối ưu siêu tham số động (dynamic HPO), huấn luyện đa GPU, HA đa vùng (multi-region), và fairness như một RQ độc lập.
+
+---
+
+## 2. Kiến trúc mục tiêu
+
+```mermaid
+flowchart TD
+    P["Serving / Replay"] --> E["Evidence Window (theo observed_at)"]
+    E --> Q["Evidently Drift + CBPE (chính) / ATC (đối chứng)"]
+    Q --> B["Policy B4: Audit + Verification 2 lượt"]
+    B <-->|"Reserve / Commit / Release nhãn"| L["Budget Ledger (verify, train, gate)"]
+    B -->|"RETRAIN"| T["DatasetSnapshot → TrainingJob → BuildKit + Skopeo → Candidate"]
+    L -->|"Nhãn pool gate"| G["Evaluation Gate Runner (HTTP Staging vs Champion)"]
+    T --> G
+    G -->|"Đạt gate & khớp Expected Champion"| C["Cutover: verifying_cutover (giữ previous_deployment)"]
+    G -->|"Fail hoặc HOLD"| H["Giữ Champion hiện tại"]
+    C -->|"Smoke/probe sau cutover lỗi"| R["Rollback → rolled_back"]
+    C -->|"Cửa sổ kiểm chứng đạt"| A["Hoàn tất → applied"]
 ```
 
-- **Drift** chỉ cho biết phân phối đầu vào $P(X)$ hoặc đầu ra $P(\hat{Y})$ thay đổi.
-- **Degradation** là sự suy giảm chất lượng thực tế của mô hình trên dữ liệu mục tiêu.
-- **Retraining Trigger** là quyết định vận hành sau khi đã cân nhắc bằng chứng suy giảm, độ không chắc chắn của ước lượng và ngân sách nhãn còn lại.
+### Bốn trụ cột kỹ thuật
 
-### 1.2. Kiến trúc vòng CT khép kín
-```text
-Production / Replay ──► Predictions + Feedback ──► Drift + Quality Estimation (CBPE/ATC)
-        │                                                       │
-        ▼                                                       ▼
-Independent Evaluation Gate ◄── Training ◄── Budget-aware Policy (KEEP / REQUEST_LABELS / HOLD / RETRAIN)
-        │
-        ▼
-  PROMOTE / REJECT / ROLLBACK (giữ an toàn cho Champion)
-```
-
-Hệ thống tách biệt rõ hai lớp:
-- **Production Layer (`services/`, `web/`, `terraform/`, `ansible/`, `argocd/`):** serving, registry, training engine, drift detector, Kafka/Redpanda, MLflow, packaging, deployment và CT control-plane orchestration.
-- **Research Layer (`research/` - đang chuẩn bị xây dựng):** replay harness deterministic, scenario injection (`S0–S5`), hidden labels, cài đặt đối chứng policy (`B0–B5`), experiment runner và metrics benchmark.
+1. **Prediction & Evidence:**
+   - Serving (`deep-learning-serving`, `machine-learning-serving`) nạp `calibration.json` để hiệu chuẩn xác suất và áp dụng `decision_threshold`.
+   - Model Server phát sự kiện dự đoán (`PredictionEvent` v1) qua **Redpanda**; Consumer lưu vào PostgreSQL (`PredictionRecord`); Control Plane gom thành **Evidence Window** và chốt **DatasetSnapshot** bất biến kèm SHA-256 checksum.
+2. **Verification & Policy (B4):**
+   - **Evidently** phát hiện input/prediction drift; **CBPE** làm estimator chính ước lượng tỷ lệ lỗi (kèm **ATC** làm đối chứng).
+   - **B4** kết hợp audit định kỳ mỗi `k` cửa sổ và kiểm chứng tối đa 2 lượt bằng nhãn thật, dùng khoảng tin cậy **Newcombe–Wilson** cho hiệu tỷ lệ lỗi $(e_t - e_{\text{ref}})$ tại `decision_threshold` hiện hành. Kết quả trả về một trong 4 quyết định: `KEEP`, `REQUEST_LABELS`, `HOLD`, hoặc `RETRAIN`.
+3. **Điều phối & Bảo vệ Champion:**
+   - Control Plane (`apps/ct`) quản lý toàn bộ state machine, quota/ledger, `CTOutboxEvent` (Transactional Outbox) và lineage.
+   - Local phát triển bằng **Docker Compose/MinIO**; Production nghiệm thu trên **AWS/K3s** với **Argo Workflows** (**BuildKit Rootless + Skopeo** cho build/push image, **Kubeflow Trainer** cho training).
+   - **EvaluationGate** chạy qua runner độc lập (Docker container trên local / Argo Pod trên K3s), gọi HTTP song song tới Staging Candidate và Expected Champion trên `gate_snapshot` + `historical holdout`.
+   - Cutover chuyển qua trạng thái `verifying_cutover`, giữ `previous_deployment` trong một cửa sổ kiểm chứng và tự động `rolled_back` nếu Candidate gặp sự cố.
+4. **Thực nghiệm & Quan sát (Observability):**
+   - **Replay Engine** che ground truth, mô phỏng độ trễ nhãn và cấp nhãn theo quota, dùng chung module estimator/verification/policy với Control Plane.
+   - **Prometheus & Grafana** theo dõi trực tiếp `budget_remaining`, `maintenance_run_state` và `mttr_seconds`.
 
 ---
 
-## 2. Mục tiêu và Câu hỏi nghiên cứu
+## 3. Hai Case Study thực nghiệm
 
-### 2.1. Câu hỏi nghiên cứu (Research Questions)
-1. **RQ1 — Xác minh degradation với ít nhãn (Label-efficient degradation verification):**  
-   Khi model trong production có dấu hiệu suy giảm và chỉ được cấp một ngân sách gán nhãn hữu hạn, policy nào xác minh degradation đáng tin cậy hơn các trigger đối chứng? Đo lường trade-off giữa *detection rate*, *missed degradation rate*, *unnecessary retraining*, *label consumption* và *recovery time*.
-2. **RQ2 — An toàn và phục hồi của vòng CT (Safety & Recovery):**  
-   Khi worker, workflow, callback, storage hoặc evaluation gate gặp sự cố ở các thời điểm khác nhau, hệ thống có bảo toàn được ngân sách nhãn, tránh tạo logical job trùng lặp, không cập nhật sai champion và vẫn giữ champion cũ phục vụ an toàn hay không?
+Cả hai case đều chạy đủ ma trận chính **`S0–S5 × B0–B5`**; riêng `BAF-MLP` chạy thêm ablation (bỏ audit, bỏ lượt verification thứ 2, khảo sát độ nhạy quota). `NIDS/CICIDS2017` (multiclass) giữ nguyên để kiểm thử nền tảng ngoài phạm vi CT.
 
-### 2.2. Sáu mục tiêu kỹ thuật chính
-1. Chuẩn hóa **prediction contract** gồm xác suất $0\text{--}1$, timestamp, model version, request ID, latency, threshold, calibration version và snapshot manifest.
-2. Xây dựng **replay harness deterministic** với hidden labels và 6 kịch bản `S0–S5`.
-3. Hoàn thiện **Evidence Window**, **CBPE/ATC quality estimator**, **Verification Engine**, **Label Request / Feedback** và **Label Budget Ledger** với ràng buộc độc lập 3 pool:
-   $$B_{\text{verify}} + B_{\text{train}} + B_{\text{gate}} \le B_{\text{total}}$$
-4. Thiết kế **Budget-aware Decision Policy (`B4`)** trả về `KEEP`, `REQUEST_LABELS`, `HOLD` hoặc `RETRAIN`, so sánh với các baseline `B0–B5`.
-5. Kết nối quyết định policy với **Training Job → Build/Register → Independent Evaluation Gate** để promote, reject hoặc rollback candidate an toàn.
-6. Thực nghiệm so sánh **B0–B5** trên **S0–S5** ở cả hai case study và chạy fault-injection cho RQ2.
-
-### 2.3. Hai Case Study thực nghiệm
-| Tiêu chí | Primary Case: Bank Account Fraud (BAF) | Secondary Case: Diabetes Readmission | Vai trò |
-|---|---|---|---|
-| **Model family** | Deep Learning — MLP PyTorch (2 hidden layers `128-64`, `BCEWithLogitsLoss`) | Tabular ML — `LogisticRegression` + `StandardScaler` | Kiểm tra framework CT trên cả 2 nhánh DL và ML |
-| **Đặc điểm dữ liệu** | Rare-event (fraud hiếm), temporal theo tháng (`0–7`), variant thay đổi separability | Dữ liệu bệnh án (101,766 mẫu, 24 features sau tiền xử lý), nhãn tái nhập viện 30 ngày đến trễ | BAF là stress test chính (RQ1); Diabetes kiểm tra tổng quát hóa domain y tế |
-| **Metrics chính** | PR-AUC (Average Precision), Recall, Precision, F1, FNR, FPR, Brier score, fraud labels thu được | Balanced Accuracy, ROC-AUC, Recall, FNR, Brier score (+ subgroup analysis phụ bằng Fairlearn `MetricFrame`) | Không gộp metric khác nghĩa giữa hai case |
-
-> **Lưu ý phạm vi:** Bộ `models/nids-xgboost` (CICIDS2017) tiếp tục đóng vai trò *system validation workload* kiểm thử hạ tầng (serving, Kafka, drift, logging), không thay thế BAF/Diabetes trong kết quả RQ1. Phạm vi KLTN **không** mở rộng sang LLM, incremental learning, pseudo-labeling, causal inference, advanced HPO, multi-GPU hay fairness như một RQ độc lập.
-
-### 2.4. Kịch bản (`S0–S5`) và Baselines (`B0–B5`)
-- **Kịch bản:**
-  - `S0`: Stable (đo false retraining, kỳ vọng `KEEP`).
-  - `S1`: Covariate shift — $P(X)$ đổi nhưng $P(Y|X)$ ổn định (chứng minh drift $\ne$ degradation).
-  - `S2`: Harmful drift — phân phối đổi và chất lượng giảm (xác minh rồi `RETRAIN`).
-  - `S3`: Concept/calibration degradation dù input drift chưa rõ (chứng minh drift-only không đủ).
-  - `S4`: Hidden labels với ngân sách hữu hạn (đánh giá selective verification).
-  - `S5`: Drift + degradation + nhãn trễ + budget constraint (kịch bản end-to-end trọng tâm).
-- **Baselines:**
-  - `B0` Static (không retrain) | `B1` Drift-only | `B2` Estimator-only (CBPE/ATC, không adaptive policy) | `B3` Periodic labeling | `B4` Proposed budget-aware policy | `B5` Full-label oracle (upper bound).
+| Tiêu chí | **BAF-MLP** (Case chính) | **Diabetes-Logreg** (Case phụ — chuyển miền) |
+| --- | --- | --- |
+| **Mô hình & Đặc thù** | PyTorch MLP; bài toán phát hiện gian lận (fraud hiếm), có sẵn thứ tự thời gian theo `month` | Scikit-learn Logistic Regression (`class_weight="balanced"` lúc train); kiểm chứng tính tổng quát trên dữ liệu y tế |
+| **Chia tập dữ liệu** | Theo thời gian: `0–3` (Initial Train), `4` (Validation + Calibration), `5` (Reference + Historical Holdout), `6–7` (Replay) | Chia 4 cụm tách biệt hoàn toàn theo **`patient_nbr`** (mỗi bệnh nhân chỉ nằm ở đúng 1 tập) |
+| **Hiệu chuẩn xác suất** | **Temperature Scaling** trên logit thô, lưu vào `calibration.json` | **Platt Scaling** trên tập `calibration` để đưa xác suất về đúng base-rate thật, lưu vào `calibration.json` |
+| **Metric chính tại Gate** | **Average Precision (PR-AUC)** | **Balanced Accuracy** |
+| **Metric theo dõi thêm** | Recall, FNR, FPR, Brier score, số nhãn fraud thu được | ROC-AUC, Recall, FNR, Brier score, phân tích subgroup |
 
 ---
 
-## 3. Đánh giá Tiến độ Hệ thống Hiện tại (Cập nhật 02/12/2026)
+## 4. Các quyết định kỹ thuật đã chốt (Architectural Lock-in)
 
-So với thời điểm đánh giá trong `.tex` (`17/09/2026`) và mốc `26/11/2026`, hệ thống đã hoàn thiện thêm **cơ chế `ServingTransformer` (`.skops`) end-to-end**, **hậu xử lý Deep Learning (`sigmoid` + `decision_threshold` + `label_mapping`)**, và đưa thành công **Primary Case BAF-MLP (`PyTorch`)** lên chạy hoàn chỉnh trên MLOps PaaS local; trọng tâm tiếp theo chuyển sang **chuẩn hóa `positive_class_probability` vào `PredictionRecord`**, **lõi nghiệp vụ `apps/ct`** và **Research Layer (`research/`)**.
+Bảng dưới đây tổng hợp 6 điểm chốt bắt buộc tuân thủ khi triển khai:
 
-### 3.1. Bảng tổng hợp hiện trạng
+| Hạng mục | Quyết định đã chốt |
+| --- | --- |
+| **1. Calibration & Đóng gói** | Lưu bộ hiệu chuẩn vào **`calibration.json`** (chỉ chứa tham số số học + `calibration_version`, không nhúng custom class vào `.pt`/`.skops`). Serving thực hiện hậu xử lý: Temperature Scaling (`BAF-MLP`) và Platt Scaling (`Diabetes-Logreg`). |
+| **2. Công thức Verification (`B4`)** | Dùng khoảng tin cậy **Newcombe–Wilson** `[L, U]` cho hiệu tỷ lệ lỗi $(e_t - e_{\text{ref}})$ tại `decision_threshold` đang phục vụ. Áp dụng ngưỡng `min_positive_labels` cho BAF (tránh kết luận `KEEP` mù khi lớp dương quá ít) và ngưỡng bất đồng estimator $\|\hat{e}_{\text{CBPE}} - \hat{e}_{\text{label}}\| > \tau_{\text{disagree}}$. |
+| **3. Contract Event & Schema `apps/ct`** | Bổ sung truyền và lưu đủ `positive_class_probability`, `decision_threshold`, `calibration_version`, `class_mapping` (fallback `null`/`{}` cho model ngoài CT như NIDS). Tạo migration `apps/ct` thêm `CTOutboxEvent`, trường `previous_deployment`, và hai trạng thái `verifying_cutover`, `rolled_back` trên `MaintenanceRun`. |
+| **4. Interface `train.py` & `EvaluationGate`** | Cập nhật `train.py` của cả hai model nhận thêm `--retrain_csv` và `--calibration_csv` (`raw features + Label`) để dùng chung 1 script cho train đầu và CT retrain. `EvaluationGate` chạy qua runner độc lập (container/Argo Pod) chấm HTTP song song Staging Candidate và Champion. |
+| **5. Quy ước dữ liệu Kịch bản `S0–S5`** | **BAF:** `S0` (`month 6`), `S1` (`Variant I/II`), `S2` (`Variant III/IV/V` + xen kẽ lặp lại), `S3` (concept/calibration shift cục bộ), `S4` (feedback lệch theo `customer_age`/`payment_type`), `S5` (`S2` + trễ nhãn + quota chặt + biến thể không feedback). **Diabetes:** 4-way split theo `patient_nbr` + shift theo `age`/`admission_source_id`/`medical_specialty` và `P(Y\|X)`. |
+| **6. Observability & Build** | Theo dõi 3 metric chính trên Prometheus/Grafana (`budget_remaining`, `maintenance_run_state`, `mttr_seconds`). Argo Build Workflow dùng **BuildKit Rootless + Skopeo** (đã thay Kaniko). |
 
-| Hạng mục / Năng lực | Trạng thái | Chi tiết đã có trong Repo | Khoảng trống cần bổ sung |
-|---|---|---|---|
-| **1. Nền tảng MLOps PaaS Core** | **Hoàn thiện cao** | Đủ CRUD Project/Preview/Version, Training Workspace + Output Contract v2, MLflow Tracking 3.18, Model Packager + **`ServingTransformer` (`.skops`)** (UI `Transformer (optional)` đồng bộ `Input schema`, kiểm tra tương thích dry-run lúc Build, `prepare-package` 1024Mi RAM), Serving Gateway (`model-server` + Traefik), ML/DL Serving, Kafka/Redpanda Consumer, Evidently Drift, Evolution & Monitoring UI (`web/`). Môi trường local dùng **MinIO** & hỗ trợ AWS S3. | Chỉ bảo trì khi nối vào vòng CT. |
-| **2. Data Contract Prediction (`production`)** | **Một phần (~55%)** | Model [PredictionRecord](file:///d:/AI%20Models/mlops-paas-system/services/control-plane/src/apps/production/models.py#L6-L51) đã có sẵn `positive_class_probability` (`0..1`), `class_mapping`, `decision_threshold` (`0..1`), `calibration_version`, `latency_ms`, `request_id`; [consumer/src/database.py](file:///d:/AI%20Models/mlops-paas-system/services/consumer/src/database.py#L164) đã map các cột khi insert. `deep-learning-serving` đã tính `sigmoid` + `decision_threshold` + `label_mapping` + `confidence` (%). | Serving engines (`machine-learning-serving`, `deep-learning-serving`) và `model-server` hiện mới trả/gửi `confidence` (%); cần emit thêm `positive_class_probability` ($0\text{--}1$), `decision_threshold`, `calibration_version`, `latency_ms` nhất quán về `PredictionRecord`. |
-| **3. Miền Continuous Training (`apps/ct`)** | **Có Schema DB (~30%)** | [apps/ct/models.py](file:///d:/AI%20Models/mlops-paas-system/services/control-plane/src/apps/ct/models.py) và migrations đã định nghĩa đầy đủ **11 bảng & DB constraints**: `MaintenancePolicy` (B0–B5), `DatasetSnapshot`, `EvidenceWindow`, `EvidenceWindowSample` (`hidden`/`verify`/`train`/`gate`), `LabelBudget` (check $B_{\text{verify}}+B_{\text{train}}+B_{\text{gate}}\le B_{\text{total}}$), `LabelRequest`, `LabelRequestItem`, `Feedback`, `LabelLedgerEntry` (reserve/commit/release), `MaintenanceDecision`, `MaintenanceRun` (1 active run/project), `MaintenanceStepAttempt`, `EvaluationGate` (`candidate != champion`). Đã nối cascade delete trong `catalog/services/deletion.py` và FK `EvidenceWindow` ở `drift/models.py`. Có [test_models.py](file:///d:/AI%20Models/mlops-paas-system/services/control-plane/src/apps/ct/tests/test_models.py). | **Chưa có `services/`, `api/` (endpoints/serializers), `tasks.py`** cho toàn bộ vòng CT: chưa có logic gom `EvidenceWindow`, cấp/thu hồi `LabelBudget`, CBPE/ATC estimator, Verification Engine, Policy `B0–B5`, điều phối `MaintenanceRun` & `EvaluationGate` runner. |
-| **4. Case Study 2: Diabetes Readmission (`models/diabetes-logreg`)** | **Chạy được trên PaaS (~75%)** | Có [prepare_diabetes_data.py](file:///d:/AI%20Models/mlops-paas-system/models/diabetes-logreg/scripts/prepare_diabetes_data.py), script huấn luyện trên MLOps PaaS ([train.py](file:///d:/AI%20Models/mlops-paas-system/models/diabetes-logreg/training/train.py), `config.json`, `feature_schema.json`), unit test (`test_train.py`), `artifacts/` (`fairness_report.json`, `metrics.json`, `model.joblib`...) và đã test **Training → Build → Deploy → Predict** thành công trên UI (`~62-66%` accuracy trên tập `class_weight="balanced"`). | Chưa có temporal/hospital replay script có hidden labels, chưa tách 3 pool độc lập cho CT và chưa nối subgroup analysis vào gate/báo cáo CT. |
-| **5. Case Study 1: Bank Account Fraud (`models/baf-mlp`)** | **Chạy end-to-end trên PaaS (~85%)** | Đã có [prepare_baf_data.py](file:///d:/AI%20Models/mlops-paas-system/models/baf-mlp/scripts/prepare_baf_data.py) tách `baf_data.csv` thành `training_data.csv` (`month 0–5`), `reference_data.csv` (50k mẫu chuẩn `Label`), `test_data.csv` (`month 6–7`), `test_sample.csv` (5k mẫu) và `drift_test_variant.csv`. Script [train.py](file:///d:/AI%20Models/mlops-paas-system/models/baf-mlp/training/train.py) hỗ trợ Output Contract v2, auto GPU CUDA, ngưỡng `f1`/`fpr_5pct`, xuất `model.pt` + `preprocessor.skops`. Đã sửa tương thích `pyarrow==25.0.1` trong `deep-learning-serving` và **test thành công Training → Build (có Transformer) → Deploy → Run Prediction Test** trên Docker Compose local (97% accuracy trên 64 mẫu đầu, trả nhãn `Legitimate`/`Fraud` + `confidence`). | Cần emit thêm `positive_class_probability` ($0\text{--}1$) & `decision_threshold` vào `PredictionRecord` (cho CBPE/ATC) và xây dựng luồng replay `months 6–7` / `Variant` có hidden labels + 3 pool CT. |
-| **6. Evidence, CBPE/ATC & Drift (`services/evidently`)** | **Một phần (~40%)** | Đã có `DriftMonitor`, `DriftRun`, webhook automatic drift và trang Drift Monitoring/Report trên `web/`. Dữ liệu `reference_data.csv` và `drift_test_variant.csv` của BAF-MLP đã chuẩn hóa schema `Label` khớp với `PredictionRecord`. | Chưa tích hợp bộ ước lượng chất lượng không cần nhãn (**CBPE / ATC**), chưa tách rõ Drift vs Estimated Degradation trong `EvidenceWindow`, chưa tự tạo `EvidenceWindow` từ stream/outbox. |
-| **7. Independent Evaluation Gate & Champion Protection** | **Chưa có logic CT (~20%)** | Đã có model `EvaluationGate` trong DB, Alias/Version/Deployment trong `registry` & `deployment`, và health check container. | Chưa có pipeline đánh giá `candidate` vs `champion` trên `gate` snapshot holdout độc lập, chưa có tự động promote/reject/rollback gắn với `MaintenanceRun` và kiểm tra invariants. |
-| **8. Research Layer (`research/` cho KLTN)** | **Chưa có (0% code CT)** | Thư mục `research/` hiện chỉ chứa bài báo & slide CSONET 2026 (nội dung drift-aware trước đó). | Chưa có `research/replay`, `research/policies` (`B0–B5`), `research/experiments` (runner `S0–S5`, ablation, fault injection), `research/metrics` và bộ kết quả tái lập theo seed/manifest. |
-| **9. CT Observability & UI (`web/`)** | **Chưa có** | Có Evolution, Overview, Monitoring, Training, Deployment UI. | Chưa có giao diện xem `EvidenceWindow`, `LabelBudget` ledger, `MaintenanceDecision` trace, `MaintenanceRun` lineage và kết quả `EvaluationGate`. |
-| **10. Hạ tầng Production & Fault-tolerance (K3s/Argo)** | **Một phần** | Có Terraform, Ansible, ArgoCD/Argo Workflows (đã cập nhật `prepare-package` 1024Mi RAM), Prometheus/Grafana và Docker Compose local hoàn chỉnh (MinIO). Hiện tạm destroy cụm K3s để tập trung phát triển tính năng trên môi trường local. | Khi bật lại cụm K3s cần chạy smoke test end-to-end trên Argo Workflows và thực hiện chiến dịch fault injection (RQ2). |
+---
 
-### 3.2. Kết luận về vị trí hiện tại trên đường đua KLTN
-- **Mặt mạnh:** Nền tảng MLOps PaaS (PaaS Core), cơ chế **ServingTransformer (`.skops`)**, schema dữ liệu miền CT (`apps/ct/models.py`, `PredictionRecord`), môi trường dev local ổn định (Docker Compose + MinIO), và cả **2 workload case study (BAF-MLP & Diabetes-Logreg)** đều đã chạy được end-to-end từ Training → Build → Deploy → Predict trên PaaS.
-- **Trọng tâm quyết định thành công từ nay trở đi:**
-  1. Hoàn tất phần còn lại của Phase 1: chuẩn hóa emit `positive_class_probability` ($0\text{--}1$) và `decision_threshold` từ serving engines → `model-server` → `consumer` → `PredictionRecord`.
-  2. Xây dựng lõi **Verification + Label Budget Ledger + Policy `B0–B5` + Independent Evaluation Gate** (vừa phục vụ `apps/ct` trên platform, vừa phục vụ `research/` replay harness deterministic).
-  3. Hoàn tất thực nghiệm **`S0–S5` × `B0–B5`** trên BAF (chính) & Diabetes (phụ) và **fault injection (RQ2)**.
+## 5. Hiện trạng nền tảng & Danh sách việc cần làm
+
+| Thành phần | Đã có trong repo | Việc cần làm tiếp |
+| --- | --- | --- |
+| **1. Models & Serving** (`models/`, `services/model-server/`, `services/*-serving/`) | - [BAF trainer](../../models/baf-mlp/training/train.py) & [Diabetes trainer](../../models/diabetes-logreg/training/train.py) đã chạy Training → Build → Deploy → Predict trên Docker Compose.<br>- Argo Build Workflow đã chuyển sang BuildKit Rootless + Skopeo. | - Xuất và nạp `calibration.json` trong `train.py` và serving.<br>- Thêm tham số `retrain_csv` + `calibration_csv` vào `train.py`.<br>- Kiểm tra parity xác suất `< 1e-5` giữa script gốc và HTTP API. |
+| **2. Telemetry & Consumer** (`services/model-server/`, `services/consumer/`) | - [PredictionRecord](../../services/control-plane/src/apps/production/models.py) đã có cột cho xác suất lớp dương, threshold, class mapping, calibration version.<br>- [Consumer](../../services/consumer/src/database.py) đang ghi `{}` / `""` mặc định cho một số trường CT.<br>- Đã có `DriftRun` và outbox cho automatic drift. | - Model Server phát đủ 4 trường CT mới vào Redpanda.<br>- Consumer parse và lưu đầy đủ vào `PredictionRecord` (giữ idempotency theo `prediction_id` và fallback `null`/`{}` cho model ngoài CT). |
+| **3. Control Plane CT** (`services/control-plane/src/apps/ct/`) | - Đã có 13 model DB, migration nền và test ràng buộc ([CT models](../../services/control-plane/src/apps/ct/models/__init__.py), [Model tests](../../services/control-plane/src/apps/ct/tests/test_models.py)). | - Thêm migration cho `CTOutboxEvent`, `previous_deployment`, `verifying_cutover`, `rolled_back`.<br>- Implement Evidence Window & Snapshot SHA-256.<br>- Implement Budget Ledger (Reserve/Commit/Release + Idempotency).<br>- Implement CBPE/ATC, Newcombe–Wilson & Policy B4.<br>- Implement `EvaluationGate` runner và luồng Cutover/Rollback. |
+| **4. Replay, Benchmark & AWS/K3s** (`k8s/`, `replay/`) | - Đã có script chuẩn bị dữ liệu (`prepare_baf_data.py`, `prepare_diabetes_data.py`), Docker Compose/MinIO, và [Argo training workflow](../../k8s/argo/workflows/training/workflow.yaml).<br>- Cụm AWS/K3s đang tạm dọn để phát triển local. | - Xây Replay Engine (`S0–S5 × B0–B5`) dùng chung logic policy/estimator.<br>- Chạy Pilot khóa tham số, sau đó chạy Benchmark RQ1.<br>- Dựng lại AWS/K3s, thêm Prometheus/Grafana CT panels, chạy Argo EvaluationGate Pod, thực hiện Fault Injection và đo MTTR (RQ2). |
