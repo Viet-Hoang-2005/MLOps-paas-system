@@ -68,11 +68,16 @@ Dùng một episode riêng để pilot và **khóa phiên bản cấu hình** tr
 - Ngưỡng policy (`δ_keep`, `δ_harm`, `τ_disagree`), tiêu chí Gate, thời gian giữ `previous_deployment` (`verifying_cutover`) và timeout phục hồi.
 - Xuất bảng thống kê số mẫu & số nhãn dương theo từng phân tập, kịch bản và pool. Nếu pool nào thiếu mẫu, điều chỉnh recipe/window/quota và chạy lại pilot.
 
+**Kết quả Pilot offline:** Cả hai model đạt điều kiện cung cấp nhãn với cấu hình
+v2. Quota Train và Gate có 10% dự phòng cho nhãn đến sau hạn. Các ngưỡng xác
+minh và Gate giữ nguyên từ v1. Cấu hình khóa và số liệu Pilot có trong
+[Pilot config v2](../../replay/pilot-config.lock.json) và [báo cáo Pilot](../../replay/README.md).
+
 ### Checklist nghiệm thu Giai đoạn 1
 - [ ] **Prediction parity:** Chạy cùng raw input qua script gốc và HTTP Serving API cho cả BAF và Diabetes → sai số tuyệt đối xác suất `< 1e-5`, nhãn dự đoán và `decision_threshold` khớp 100%.
 - [ ] **Calibration report:** Báo cáo Brier score và biểu đồ reliability trên dữ liệu chưa từng dùng để fit `calibration.json`.
 - [ ] **End-to-end Telemetry:** Gửi qua luồng Model Server → Redpanda → Consumer → PostgreSQL các ca: lớp dương, lớp âm, gần ngưỡng, và gửi lặp event (kiểm tra idempotency theo `prediction_id`). Đọc lại đủ contract từ DB.
-- [ ] **Pilot Config:** Có file cấu hình đã khóa version và bảng đếm mẫu/nhãn dương hợp lệ.
+- [x] **Pilot Config:** Đã khóa version và xác minh SHA-256. Báo cáo có bảng đếm mẫu và nhãn dương của Pilot.
 
 ---
 
