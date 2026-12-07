@@ -81,3 +81,38 @@ Trong Assign Training Output, chọn `model.joblib`, `label_mapping.json` và
 Preview với định dạng Raw Model. Sau đó Build, Register và Deploy Version mới.
 Metadata có Brier score trước và sau hiệu chuẩn trong `training_report.json`
 và biểu đồ `calibration_reliability.png`.
+## Phân tập CT và huấn luyện lại
+
+Từ thư mục gốc repo, tạo snapshot theo nhóm bệnh nhân và kiểm tra checksum.
+
+```bash
+python models/diabetes-logreg/scripts/prepare_diabetes_data.py --ct-splits --input models/diabetes-logreg/data/diabetic_data.csv --output-dir local-snapshots
+python models/dataset_snapshot.py verify local-snapshots/<snapshot-sha256>
+```
+
+Với seed `445`, các nhóm Train, Validation, Calibration và Replay khớp cách
+chia ở 1.1. Nhóm Report được chia tiếp thành Reference và Historical Holdout
+theo `patient_nbr`. Đưa `train.py`, `requirements.txt`, `config.json`,
+`feature_schema.json` từ snapshot và bốn CSV dưới đây vào thư mục gốc
+Workspace. Thêm hoặc chỉnh các khóa sau trong config.
+
+```json
+{
+  "train_csv": "initial_train.csv",
+  "validation_csv": "validation.csv",
+  "calibration_csv": "calibration.csv",
+  "report_csv": "reference.csv"
+}
+```
+
+Giữ `class_weight` là `balanced`. Giữ metadata bệnh nhân, Holdout và nhãn
+Replay ở ngoài Workspace. Để chạy lại, dùng `released.csv` gồm ba cột
+`sample_id,pool,Label`, chỉ chứa các mẫu Replay đã mở nhãn trong pool `train`.
+
+```bash
+python models/dataset_snapshot.py retrain local-snapshots/<snapshot-sha256> released.csv retrain.csv
+```
+
+Upload `retrain.csv` và thêm `"retrain_csv": "retrain.csv"` vào config.
+Nếu chạy trực tiếp bằng CLI, có thể truyền `--retrain_csv retrain.csv --calibration_csv calibration.csv`.
+`training_report.json` ghi số dòng và checksum của từng đầu vào.

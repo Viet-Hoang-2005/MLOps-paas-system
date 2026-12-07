@@ -12,12 +12,16 @@ Splits raw ``data/baf_data.csv`` temporally by ``month``:
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
 BAF_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BAF_ROOT.parent))
+from dataset_snapshot import seal, sha256
+
 DEFAULT_INPUT_CSV = BAF_ROOT / "data" / "baf_data.csv"
 DEFAULT_VARIANT_CSV = BAF_ROOT / "data" / "Variant I.csv"
 DEFAULT_SCHEMA_PATH = BAF_ROOT / "training" / "feature_schema.json"
@@ -156,6 +160,44 @@ def prepare_datasets(
     return summary
 
 
+def prepare_ct_snapshot(input_csv: Path, output_dir: Path, schema_path: Path, seed: int) -> Path:
+    schema = json.loads(schema_path.read_bytes())
+    features = schema["feature_order"]
+    source_sha = sha256(input_csv)
+    frame = pd.read_csv(
+        input_csv, usecols=[*features, "fraud_bool", "month"], low_memory=False,
+        dtype=dict.fromkeys(schema["categorical_features"], "string"), keep_default_na=False,
+    )
+    months = pd.to_numeric(frame["month"], errors="coerce")
+    labels = pd.to_numeric(frame["fraud_bool"], errors="coerce")
+    if set(months) != set(range(8)) or not labels.isin([0, 1]).all():
+        raise ValueError("BAF CT requires Base data with months 0–7 and binary fraud_bool labels.")
+    frame["month"] = months.astype(int)
+    frame["Label"] = labels.map(LABEL_TEXT)
+    frame["sample_id"] = "baf:" + source_sha + ":" + frame.index.astype(str)
+
+    validation, calibration = train_test_split(
+        frame.loc[months.eq(4)], test_size=0.5, random_state=seed, stratify=labels.loc[months.eq(4)],
+    )
+    reference, holdout = train_test_split(
+        frame.loc[months.eq(5)], test_size=0.5, random_state=seed, stratify=labels.loc[months.eq(5)],
+    )
+    return seal(
+        output_dir,
+        source={"dataset": "baf-base", "file": input_csv.name, "sha256": source_sha},
+        partitions={
+            "initial_train": frame.loc[months.lt(4)],
+            "validation": validation,
+            "calibration": calibration,
+            "reference": reference,
+            "historical_holdout": holdout,
+            "replay": frame.loc[months.ge(6)].sort_values("month", kind="stable"),
+        },
+        schema_path=schema_path, seed=seed, recipe="baf-temporal-v1",
+        metadata_columns=["month"], positive_label=LABEL_TEXT[1],
+    )
+
+
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input-csv", type=Path, default=DEFAULT_INPUT_CSV)
@@ -168,7 +210,12 @@ def main(argv=None) -> None:
     parser.add_argument("--test-rows", type=int, default=None)
     parser.add_argument("--variant-rows", type=int, default=10_000)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--ct-splits", action="store_true", help="Seal Base partitions for CT.")
     args = parser.parse_args(argv)
+
+    if args.ct_splits:
+        print(prepare_ct_snapshot(args.input_csv, args.output_dir, args.schema_path, args.seed))
+        return
 
     summary = prepare_datasets(
         input_csv=args.input_csv,

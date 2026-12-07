@@ -1,5 +1,6 @@
 """Tests for Diabetes-Logreg MLOps-PaaS training workspace script."""
 
+import hashlib
 import importlib.util
 import json
 import shutil
@@ -92,6 +93,48 @@ def workspace(tmp_path, monkeypatch):
     monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
     monkeypatch.chdir(tmp_path)
     return root, config, frame
+
+
+@pytest.mark.parametrize("mode", ["initial", "retrain", "duplicate", "missing", "invalid_schema", "one_class"])
+def test_prepared_training(workspace, tmp_path, mode):
+    root, config, frame = workspace
+    frame["time_in_hospital"] += 20 * frame["Label"].eq(trainer.CLASSES[1])
+    partitions = {
+        "train": frame.iloc[:40], "retrain": frame.iloc[:50], "validation": frame.iloc[50:70],
+        "calibration": frame.iloc[70:95], "report": frame.iloc[95:],
+    }
+    if mode == "invalid_schema":
+        partitions["report"] = partitions["report"].assign(patient_nbr=1)
+    if mode == "one_class":
+        partitions["report"] = partitions["report"].loc[lambda part: part["Label"].eq(trainer.CLASSES[0])]
+    for role, partition in partitions.items():
+        partition.to_csv(root / f"{role}.csv", index=False)
+    config.update(
+        train_csv="train.csv", validation_csv="validation.csv", report_csv="report.csv",
+        calibration_csv="calibration.csv",
+    )
+    args = []
+    if mode == "retrain":
+        config["retrain_csv"] = "absent.csv"
+        config["calibration_csv"] = "absent.csv"
+        args = ["--retrain_csv", "retrain.csv", "--calibration_csv", "calibration.csv"]
+    if mode == "duplicate":
+        config["report_csv"] = "calibration.csv"
+    if mode == "missing":
+        config["report_csv"] = None
+    (root / "config.json").write_text(json.dumps(config), encoding="utf-8")
+    errors = {"duplicate": "distinct CSV", "missing": "together", "invalid_schema": "CSV schema",
+              "one_class": "two populated target classes"}
+    if mode in errors:
+        with pytest.raises((ValueError, trainer.TrainingError), match=errors[mode]):
+            trainer.main(args)
+        return
+    trainer.main(args)
+    report = json.loads((tmp_path / "output" / "training_report.json").read_bytes())
+    assert report["training_mode"] == mode
+    role = "retrain" if mode == "retrain" else "train"
+    assert report["input_partitions"][role]["sha256"] == hashlib.sha256((root / f"{role}.csv").read_bytes()).hexdigest()
+    assert (tmp_path / "output" / "calibration.json").is_file()
 
 
 def test_schema_has_20_distinct_features():
