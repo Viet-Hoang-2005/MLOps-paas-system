@@ -1,0 +1,49 @@
+{
+  "version": 2,
+  "split_seed": 9103,
+  "pilot_percent": 20,
+  "pilot_seeds": [1701, 1702, 1703],
+  "benchmark_seeds": [2101, 2102, 2103],
+  "pool_percent": {"verify": 60, "train": 20, "gate": 20},
+  "audit_windows": [2, 3],
+  "minimum_full_windows": 3,
+  "feedback_delay_windows": {"normal": [0, 0.25], "delayed_tight": [1, 2]},
+  "tight_quota_factor": 0.5,
+  "collection_quota_percent": 110,
+  "hidden_flip_percent": 20,
+  "older_priority_percent": 75,
+  "verify_confidence_level": 0.95,
+  "gate": {
+    "minimum_primary_improvement": 0.01,
+    "historical_max_primary_loss": 0.01,
+    "historical_max_recall_loss": 0.03,
+    "historical_max_brier_increase": 0.01
+  },
+  "operations": {"previous_deployment_retention_seconds": 600, "recovery_timeout_seconds": 120},
+  "models": {
+    "baf-mlp": {
+      "dataset": "baf-base",
+      "threshold_strategy": "f1",
+      "window_sizes": [4096, 8192],
+      "verify_batches": [[512, 512], [512, 1024], [768, 1536]],
+      "min_positive_labels": 8,
+      "retrain": {"rows": 500, "positives": 10},
+      "gate": {"rows": 900, "positives": 12, "metric": "average_precision"},
+      "delta_keep": 0.005,
+      "delta_harm": 0.02,
+      "tau_disagree": 0.02
+    },
+    "diabetes-logreg": {
+      "dataset": "diabetes-uci",
+      "threshold_strategy": "balanced_accuracy",
+      "window_sizes": [512, 1024],
+      "verify_batches": [[64, 128], [96, 128], [128, 256]],
+      "min_positive_labels": 1,
+      "retrain": {"rows": 200, "positives": 20},
+      "gate": {"rows": 300, "positives": 25, "metric": "balanced_accuracy"},
+      "delta_keep": 0.02,
+      "delta_harm": 0.06,
+      "tau_disagree": 0.05
+    }
+  }
+}
