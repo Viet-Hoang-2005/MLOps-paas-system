@@ -73,6 +73,7 @@ class PreviewAsset(models.Model):
             "feature_importance",
             "input_schema",
             "transformer",
+            "calibration",
         )
     )
     preview = models.ForeignKey(ModelPreview, on_delete=models.CASCADE, related_name="assets")

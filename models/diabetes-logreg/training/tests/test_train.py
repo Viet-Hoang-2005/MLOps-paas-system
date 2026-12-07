@@ -18,6 +18,21 @@ trainer = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(trainer)
 
 
+def test_balanced_threshold_breaks_ties_by_lower_fpr_then_higher_threshold():
+    labels = np.array([1, 0, 1, 0])
+    probabilities = np.array([0.8, 0.6, 0.4, 0.2])
+    assert trainer.select_balanced_threshold(labels, probabilities) == 0.8
+    assert trainer.select_balanced_threshold(labels, np.full(4, 0.5)) == 1
+
+
+def test_platt_fit_uses_the_observed_class_prior():
+    scores = np.array([-3, -2, -1, 0, 0, 1, 2, 3], dtype=float)
+    labels = np.array([0, 0, 0, 0, 0, 1, 0, 1])
+    slope, intercept = trainer.fit_platt(scores, labels)
+    assert slope > 0
+    assert trainer.expit(slope * scores + intercept).mean() == pytest.approx(labels.mean(), abs=1e-6)
+
+
 def _synthetic_frame(rows: int = 120, seed: int = 42) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
     data = {

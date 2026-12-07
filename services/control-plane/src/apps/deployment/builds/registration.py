@@ -31,6 +31,18 @@ def valid_build_result(build, payload, expected_image):
     )
     if not valid:
         return False
+    calibration = build.input_assets.filter(kind="calibration").first()
+    calibration_manifest = payload["package_manifest"].get("calibration")
+    if calibration is None:
+        if calibration_manifest is not None:
+            return False
+    elif (
+        not isinstance(calibration_manifest, dict)
+        or re.fullmatch(r"[a-f0-9]{64}", calibration.checksum) is None
+        or calibration_manifest.get("sha256") != calibration.checksum
+        or re.fullmatch(r"v1-[a-f0-9]{64}", str(calibration_manifest.get("calibration_version", ""))) is None
+    ):
+        return False
     asset = build.input_assets.filter(kind="transformer").first()
     manifest = payload["package_manifest"].get("transformer")
     if asset is None:

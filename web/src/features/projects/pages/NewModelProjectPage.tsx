@@ -190,6 +190,7 @@ export default function NewModelProjectPage() {
         ["reference_data", form.reference_data_file],
         ["label_mapping", form.label_mapping_file],
         ["transformer", form.transformer_file],
+        ["calibration", form.calibration_file],
         ["metrics", form.metrics_file],
         ["params", form.params_file],
         ["model_insights", form.model_insights_file],

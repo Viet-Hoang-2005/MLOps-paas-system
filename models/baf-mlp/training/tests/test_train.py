@@ -87,6 +87,17 @@ def workspace(tmp_path, monkeypatch):
     return root, config, frame
 
 
+def test_temperature_scaling_requires_both_classes():
+    with pytest.raises(trainer.TrainingError, match="both label classes"):
+        trainer.fit_temperature(np.array([-2.0, 2.0]), np.array([0, 0]))
+    logits = np.array([-9.0, 9.0, -4.5, 4.5, -2.0, 2.0])
+    labels = np.array([0, 1, 1, 0, 0, 1])
+    temperature = trainer.fit_temperature(logits, labels)
+    signed = np.where(labels == 1, -logits, logits)
+    assert temperature > 1
+    assert np.logaddexp(0, signed / temperature).mean() < np.logaddexp(0, signed).mean()
+
+
 def test_feature_schema_matches_30_baf_features():
     num, cat, order = trainer.load_schema(FOLDER, "feature_schema.json")
     assert len(num) == 25

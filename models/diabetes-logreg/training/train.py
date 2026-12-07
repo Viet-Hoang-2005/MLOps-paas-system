@@ -9,12 +9,15 @@ import math
 import os
 import sys
 import time
+import warnings
 from pathlib import Path
 
 import joblib
 import numpy as np
 import pandas as pd
+from scipy.special import expit
 from sklearn.compose import ColumnTransformer
+from sklearn.exceptions import ConvergenceWarning
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
@@ -28,6 +31,7 @@ from sklearn.metrics import (
     precision_score,
     recall_score,
     roc_auc_score,
+    roc_curve,
 )
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
@@ -35,6 +39,9 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 DEFAULTS = {
     "train_csv": "data/training_data.csv",
+    "validation_csv": None,
+    "calibration_csv": None,
+    "report_csv": None,
     "feature_schema": "feature_schema.json",
     "label_column": "Label",
     "seed": 445,
@@ -76,6 +83,38 @@ def write_json(path: Path, payload: object) -> None:
         json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
         encoding="utf-8",
     )
+
+
+def export_calibration(output_dir, model_path, mapping, parameters):
+    with model_path.open("rb") as stream:
+        model_digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    identity = json.dumps(
+        {"model_sha256": model_digest, "class_mapping": mapping, "parameters": parameters},
+        sort_keys=True, separators=(",", ":"), allow_nan=False,
+    ).encode("utf-8")
+    version = f"v1-{hashlib.sha256(identity).hexdigest()}"
+    write_json(output_dir / "calibration.json", {**parameters, "calibration_version": version})
+    return version
+
+
+def reliability_report(output_dir, labels, raw, calibrated):
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+    from sklearn.calibration import calibration_curve
+
+    figure = Figure(figsize=(6, 5), layout="constrained")
+    FigureCanvasAgg(figure)
+    axis = figure.subplots()
+    axis.plot([0, 1], [0, 1], linestyle="--", color="gray", label="Perfect calibration")
+    scores = {}
+    for name, probabilities in (("before", raw), ("after", calibrated)):
+        observed, predicted = calibration_curve(labels, probabilities, n_bins=10, strategy="quantile")
+        axis.plot(predicted, observed, marker="o", label=name.capitalize())
+        scores[f"brier_{name}"] = float(brier_score_loss(labels, probabilities))
+    axis.set(xlabel="Mean predicted probability", ylabel="Observed positive fraction", xlim=(0, 1), ylim=(0, 1))
+    axis.legend()
+    figure.savefig(output_dir / "calibration_reliability.png", dpi=120)
+    return scores
 
 
 def file_sha256(stream) -> str:
@@ -131,6 +170,12 @@ def load_config(root: Path, config_path: str) -> dict:
     if not isinstance(config["solver"], str) or config["solver"] not in ALLOWED_SOLVERS:
         raise ValueError(f"solver must be one of {sorted(ALLOWED_SOLVERS)}.")
 
+    partition_keys = ("validation_csv", "calibration_csv", "report_csv")
+    if any(config[key] is not None for key in partition_keys):
+        if not all(isinstance(config[key], str) and config[key].strip() for key in partition_keys):
+            raise ValueError("Configure validation_csv, calibration_csv, and report_csv together.")
+        if config["class_weight"] != "balanced":
+            raise ValueError("Calibrated Diabetes training requires class_weight=balanced.")
     if config["class_weight"] not in ("balanced", None, "none"):
         raise ValueError("class_weight must be 'balanced', 'none', or null.")
 
@@ -350,13 +395,53 @@ class Tracking:
             self.disable(exc)
 
 
+def fit_platt(scores: np.ndarray, labels: np.ndarray) -> tuple[float, float]:
+    if set(labels) != {0, 1} or not np.isfinite(scores).all():
+        raise TrainingError("Platt scaling needs finite decision scores and both label classes.")
+    calibrator = LogisticRegression(penalty=None, solver="lbfgs", max_iter=1000, tol=1e-9)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", ConvergenceWarning)
+        try:
+            calibrator.fit(scores.reshape(-1, 1), labels)
+        except ConvergenceWarning as exc:
+            raise TrainingError("Platt scaling did not converge.") from exc
+    slope, intercept = float(calibrator.coef_[0, 0]), float(calibrator.intercept_[0])
+    if not math.isfinite(slope) or not math.isfinite(intercept) or slope <= 0:
+        raise TrainingError("Platt scaling requires a finite positive slope and finite intercept.")
+    return slope, intercept
+
+
+def select_balanced_threshold(labels: np.ndarray, probabilities: np.ndarray) -> float:
+    fpr, tpr, thresholds = roc_curve(labels, probabilities, drop_intermediate=False)
+    positives = int((labels == 1).sum())
+    negatives = len(labels) - positives
+
+    def rank(recall, false_positive_rate, threshold):
+        tp = round(recall * positives)
+        fp = round(false_positive_rate * negatives)
+        return tp * negatives - fp * positives, -fp, float(threshold)
+
+    candidates = [
+        rank(recall, false_positive_rate, threshold)
+        for recall, false_positive_rate, threshold in zip(tpr, fpr, thresholds, strict=True)
+        if np.isfinite(threshold)
+    ]
+    # A finite threshold of 1 can represent predicting all negatives.
+    at_one = probabilities >= 1
+    candidates.append(rank(at_one[labels == 1].mean(), at_one[labels == 0].mean(), 1))
+    return max(candidates)[2]
+
+
 def evaluate(
     pipeline: Pipeline,
     features: pd.DataFrame,
     y_true: np.ndarray,
     threshold: float,
 ) -> tuple[dict[str, float], dict]:
-    y_probs = pipeline.predict_proba(features)[:, 1]
+    return evaluate_probabilities(y_true, pipeline.predict_proba(features)[:, 1], threshold)
+
+
+def evaluate_probabilities(y_true, y_probs, threshold) -> tuple[dict[str, float], dict]:
     y_pred = (y_probs >= threshold).astype(int)
 
     metrics = {
@@ -367,7 +452,7 @@ def evaluate(
         "precision": float(round(precision_score(y_true, y_pred, zero_division=0), 6)),
         "recall": float(round(recall_score(y_true, y_pred, zero_division=0), 6)),
         "brier_score": float(round(brier_score_loss(y_true, y_probs), 6)),
-        "threshold": float(round(threshold, 4)),
+        "threshold": float(threshold),
     }
     undefined = []
     try:
@@ -492,7 +577,24 @@ def main(argv=None) -> None:
     features, y, stats = load_data(
         csv_path, numeric_cols, categorical_cols, all_features, config
     )
-    train_x, train_y, val_x, val_y = split_data(features, y, config)
+    calibration_data = None
+    if config["calibration_csv"] is None:
+        train_x, train_y, val_x, val_y = split_data(features, y, config)
+    else:
+        train_x, train_y = features, y
+        partition_keys = ("validation_csv", "calibration_csv", "report_csv")
+        paths = [input_file(root, config[key]) for key in partition_keys]
+        digests = set()
+        for path in [csv_path, *paths]:
+            with path.open("rb") as stream:
+                digests.add(hashlib.file_digest(stream, "sha256").hexdigest())
+        if len(digests) != 4:
+            raise TrainingError("Train, Validation, Calibration and Report must use distinct CSV partitions.")
+        partitions = [load_data(path, numeric_cols, categorical_cols, all_features, config) for path in paths]
+        (val_x, val_y, _), (cal_x, cal_y, _), (report_x, report_y, _) = partitions
+        if any(set(labels) != {0, 1} for labels in (train_y, val_y, cal_y, report_y)):
+            raise TrainingError("Each Diabetes partition must contain both classes.")
+        calibration_data = (cal_x, cal_y, report_x, report_y)
     log("Data preparation: " + json.dumps(stats, allow_nan=False))
 
     tracking = Tracking()
@@ -529,7 +631,24 @@ def main(argv=None) -> None:
     pipeline.fit(train_x, train_y)
     elapsed_seconds = round(time.time() - start_time, 2)
 
-    metrics, evaluation = evaluate(pipeline, val_x, val_y, float(config["threshold"]))
+    calibration = None
+    calibration_report = None
+    if calibration_data is None:
+        metrics, evaluation = evaluate(pipeline, val_x, val_y, float(config["threshold"]))
+    else:
+        cal_x, cal_y, report_x, report_y = calibration_data
+        slope, intercept = fit_platt(pipeline.decision_function(cal_x), cal_y)
+        val_probs = expit(slope * pipeline.decision_function(val_x) + intercept)
+        threshold = select_balanced_threshold(val_y, val_probs)
+        report_probs = expit(slope * pipeline.decision_function(report_x) + intercept)
+        metrics, evaluation = evaluate_probabilities(report_y, report_probs, threshold)
+        calibration = {"slope": slope, "intercept": intercept, "decision_threshold": threshold}
+        calibration_report = reliability_report(output_dir, report_y, pipeline.predict_proba(report_x)[:, 1], report_probs)
+        calibration_report["calibration_rows"] = len(cal_y)
+        calibration_report["report_rows"] = len(report_y)
+        calibration_report["validation_balanced_accuracy"] = float(
+            balanced_accuracy_score(val_y, val_probs >= threshold)
+        )
     params["elapsed_seconds"] = elapsed_seconds
     tracking.send(params={"elapsed_seconds": elapsed_seconds}, metrics=metrics, step=1)
 
@@ -551,10 +670,10 @@ def main(argv=None) -> None:
         pipeline, numeric_cols, categorical_cols
     )
 
-    write_json(
-        output_dir / "label_mapping.json",
-        {str(i): label for i, label in enumerate(CLASSES)},
-    )
+    mapping = {str(i): label for i, label in enumerate(CLASSES)}
+    write_json(output_dir / "label_mapping.json", mapping)
+    if calibration is not None and calibration_report is not None:
+        calibration_report["version"] = export_calibration(output_dir, model_path, mapping, calibration)
     schema_properties = {
         **{name: {"type": "number"} for name in numeric_cols},
         **{name: {"type": "string"} for name in categorical_cols},
@@ -597,6 +716,8 @@ def main(argv=None) -> None:
         },
         "tracking_warning": tracking.warning,
     }
+    if calibration_report is not None:
+        report["calibration"] = calibration_report
     write_json(output_dir / "model_insights.json", report)
     write_json(output_dir / "training_report.json", report)
     log("Training complete: " + json.dumps(metrics, allow_nan=False))

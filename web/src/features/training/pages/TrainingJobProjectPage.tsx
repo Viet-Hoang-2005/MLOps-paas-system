@@ -146,6 +146,7 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
     "model_insights",
     "feature_importance",
     "transformer",
+    "calibration",
   ] as const;
   const [modelId, setModelId] = useState("");
   const [modes, setModes] = useState<Record<string, string>>({});
@@ -187,6 +188,15 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
         a.metadata.group === "metadata" &&
         a.relative_path.toLowerCase().endsWith(".json") &&
         a.size_bytes <= 1024 * 1024,
+    )
+    .map((a) => ({ value: a.id, label: a.relative_path }));
+  const calibrationOptions = available
+    .filter(
+      (a) =>
+        a.metadata.group === "metadata" &&
+        a.relative_path.toLowerCase().endsWith("/calibration.json") &&
+        a.size_bytes > 0 &&
+        a.size_bytes <= 16 * 1024,
     )
     .map((a) => ({ value: a.id, label: a.relative_path }));
   const transformerOptions = available
@@ -498,7 +508,7 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
                       value: "metadata",
                       label: t("studio.artifactSelection.fromMetadata"),
                     },
-                    ...(slot === "transformer"
+                    ...(slot === "transformer" || slot === "calibration"
                       ? []
                       : [
                           {
@@ -522,7 +532,9 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
                     options={
                       slot === "transformer"
                         ? transformerOptions
-                        : metadataOptions
+                        : slot === "calibration"
+                          ? calibrationOptions
+                          : metadataOptions
                     }
                     disabled={busy}
                     onChange={(value) =>

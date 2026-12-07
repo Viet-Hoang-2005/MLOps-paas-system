@@ -3,6 +3,7 @@ import os
 import time
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from typing import Any
 
 import httpx
@@ -30,7 +31,7 @@ from starlette.datastructures import Headers
 
 from src import auth as auth_service
 from src.events import publish_inference_event
-from src.inference import parse_worker_prediction
+from src.inference import parse_worker_prediction, prediction_metadata
 from src.jwks_cache import JwksKeyCache
 from src.logging_utils import (
     RequestLoggingMiddleware,
@@ -312,6 +313,9 @@ def send_to_redpanda(
     latency_ms: float | None = None,
     status_code: int = 200,
     request_id: str | None = None,
+    *,
+    calibration: dict | None = None,
+    observed_at: datetime | None = None,
 ):
     return publish_inference_event(
         kafka_producer,
@@ -323,6 +327,8 @@ def send_to_redpanda(
         features_dict,
         prediction_result,
         prediction_id=prediction_id,
+        calibration=calibration,
+        observed_at=observed_at,
         confidence=confidence,
         latency_ms=latency_ms,
         status_code=status_code,
@@ -479,8 +485,10 @@ async def _predict(
                 error_detail = response.text
             return JSONResponse(status_code=response.status_code, content=error_detail)
 
+        worker_result = response.json()
+        calibration = prediction_metadata(worker_result)
         prediction_result, confidence, engine = parse_worker_prediction(
-            response.json(),
+            worker_result,
             model_record.get("flavor"),
         )
 
@@ -498,6 +506,8 @@ async def _predict(
             features_dict,
             prediction_result,
             prediction_id=prediction_id,
+            calibration=calibration,
+            observed_at=datetime.now(timezone.utc),
             confidence=confidence,
             latency_ms=latency_ms,
             status_code=200,
@@ -511,6 +521,7 @@ async def _predict(
                 "id": prediction_id,
                 "prediction": prediction_result,
                 "confidence": confidence,
+                **calibration,
                 "tenant_id": tenant_id,
                 "project_id": project_id,
                 "model_version_id": resolved_model_version_id,

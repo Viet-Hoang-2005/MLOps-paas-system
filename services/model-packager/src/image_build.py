@@ -1,6 +1,7 @@
 """Docker build-context generation and image publication."""
 
 import re
+from pathlib import Path
 
 # Packages the serving image pins itself; a model's requirements must not replace them.
 PROTECTED_PACKAGES = frozenset(
@@ -75,7 +76,7 @@ def filter_mlflow_requirements(requirements_text):
     return "\n".join(kept)
 
 
-def render_dockerfile(base_image, *, has_requirements, has_transformer=False):
+def render_dockerfile(base_image, *, has_requirements, has_transformer=False, has_calibration=False):
     """The serving-image Dockerfile. A failed ``pip install`` fails the build."""
     lines = [f"FROM {base_image}", "USER root"]
     if has_transformer:
@@ -89,6 +90,12 @@ def render_dockerfile(base_image, *, has_requirements, has_transformer=False):
             f"RUN pip freeze | grep -i -E '^({pinned})==' > /tmp/constraints.txt || true",
             "RUN pip install --no-cache-dir -c /tmp/constraints.txt -r /tmp/requirements.txt",
         ]
+    if has_calibration:
+        lines.extend([
+            'RUN test "$MLOPS_CALIBRATION_RUNTIME" = "1"',
+            "COPY mlops_calibration.py /app/mlops_calibration.py",
+            "ENV MLOPS_HAS_CALIBRATION=1",
+        ])
     lines.append("COPY model /app/model_artifact")
     if has_transformer:
         lines.extend([
@@ -109,8 +116,15 @@ def write_build_context(workspace, base_image, requirements_text, detail):
     kept, dropped = filter_protected_requirements(requirements_text)
     for line in dropped:
         detail(f"Ignoring requirement that would replace the serving stack: {line}")
+    has_calibration = (workspace / "model" / "calibration.json").is_file()
+    if has_calibration:
+        module = Path(__file__).with_name("mlops_calibration.py")
+        (workspace / module.name).write_bytes(module.read_bytes())
     dockerfile = render_dockerfile(
-        base_image, has_requirements=bool(kept), has_transformer=(workspace / "serving-transformer").is_dir()
+        base_image,
+        has_requirements=bool(kept),
+        has_transformer=(workspace / "serving-transformer").is_dir(),
+        has_calibration=has_calibration,
     )
     (workspace / "Dockerfile").write_text(dockerfile, encoding="utf-8")
     (workspace / "requirements.txt").write_text((kept + "\n") if kept else "\n", encoding="utf-8")

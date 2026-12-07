@@ -360,6 +360,51 @@ def test_assign_and_snapshot_transformer(output_job):
     assert asset.checksum == transformer.checksum
 
 
+def test_assign_and_snapshot_calibration(output_job):
+    from apps.deployment.builds.submission import request_training_build
+    from apps.training.jobs.project_assignment import assign_project
+    from apps.training.jobs.storage_scope import training_prefix_for
+    from apps.training.outputs.models import TrainingOutput
+    from rest_framework.exceptions import ValidationError
+
+    owner, job, storage = output_job
+    publish(job, storage)
+    model = job.outputs.get(relative_path="Model/first.joblib")
+    prefix = f"{training_prefix_for(job)}/output/files"
+    cal_payload = b'{"slope":1.1,"intercept":-0.2,"decision_threshold":0.5,"calibration_version":"v1-' + b"a" * 64 + b'"}'
+    cal = storage.put(f"{prefix}/calibration.json", cal_payload)
+    mapping = storage.put(f"{prefix}/label_mapping.json", b'{"0":"NO","1":"<30"}')
+    selections = {}
+    for slot, file, filename in (
+        ("calibration", cal, "calibration.json"),
+        ("label_mapping", mapping, "label_mapping.json"),
+    ):
+        asset = TrainingOutput.objects.create(
+            job=job,
+            kind="file",
+            relative_path=f"Metadata/{filename}",
+            s3_uri=file.uri,
+            checksum=file.checksum,
+            size_bytes=file.size_bytes,
+            metadata={"contract": 2, "group": "metadata"},
+        )
+        selections[slot] = str(asset.public_id)
+    project = ModelProject.objects.create(owner=owner, name="With Calibration")
+    data = {"project_id": project.public_id, "output_revision": 1, "model_id": model.public_id}
+    with pytest.raises(ValidationError, match="PyTorch or scikit-learn"):
+        assign_project(job=job, actor=owner, data={**data, "artifacts": selections})
+    job.model_flavor = "sklearn"
+    job.save(update_fields=["model_flavor"])
+    with pytest.raises(ValidationError, match="label mapping"):
+        assign_project(job=job, actor=owner, data={**data, "artifacts": {"calibration": selections["calibration"]}})
+    assigned = assign_project(job=job, actor=owner, data={**data, "artifacts": selections})
+    build, _ = request_training_build(job=assigned, backend="docker", storage=storage)
+    asset = build.input_assets.get(kind="calibration")
+    assert asset.name == "calibration.json"
+    assert asset.s3_uri != cal.uri
+    assert asset.checksum == cal.checksum
+
+
 def test_concurrent_index_attempts_do_not_delete_winning_files(output_job, monkeypatch):
     _, job, storage = output_job
     upload = storage.upload_fileobj

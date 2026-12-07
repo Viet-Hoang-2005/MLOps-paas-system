@@ -38,16 +38,29 @@ def _prediction_confidence(model: Any, frame: pd.DataFrame) -> float | None:
     return None
 
 
-def run_inference(loaded_model: dict[str, Any], features: dict[str, Any]) -> tuple[Any, float | None]:
+def _prepare_frame(loaded_model: dict[str, Any], features: dict[str, Any]) -> pd.DataFrame:
     transformer = loaded_model.get("transformer")
     if transformer is not None:
-        frame = transformer.transform(
+        return transformer.transform(
             pd.DataFrame([features]),
             feature_names=loaded_model.get("expected_features"),
             float64_features=loaded_model.get("float64_features", ()),
         )
-    else:
-        frame = _feature_frame(loaded_model, features)
+    return _feature_frame(loaded_model, features)
+
+
+def run_calibrated_inference(loaded_model: dict[str, Any], features: dict[str, Any]):
+    from mlops_calibration import calibrated_prediction
+
+    frame = _prepare_frame(loaded_model, features)
+    scores = np.asarray(loaded_model["model"].decision_function(frame))
+    if scores.shape != (1,):
+        raise RuntimeError("Platt scaling requires exactly one binary decision score.")
+    return calibrated_prediction(float(scores[0]), loaded_model["calibration"], loaded_model["label_mapping"])
+
+
+def run_inference(loaded_model: dict[str, Any], features: dict[str, Any]) -> tuple[Any, float | None]:
+    frame = _prepare_frame(loaded_model, features)
     model = loaded_model["model"]
     prediction = model.predict(frame)
     if isinstance(prediction, (np.ndarray, pd.Series)):

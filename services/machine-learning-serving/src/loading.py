@@ -94,14 +94,32 @@ def load_packaged_model(model_version_id: str, version_marker: str = "latest") -
         _apply_sklearn_compatibility_shims()
         source_dir = model_artifact_dir()
         mlflow_model_dir = resolve_mlflow_model_dir(source_dir)
-        pyfunc_model = mlflow.pyfunc.load_model(str(mlflow_model_dir))
-        signature = pyfunc_model.metadata.signature
+        calibrated = os.getenv("MLOPS_HAS_CALIBRATION") == "1"
+        if calibrated:
+            from mlflow.models import Model
+            from mlflow.sklearn import load_model as load_sklearn_model
+
+            signature = Model.load(str(mlflow_model_dir / "MLmodel")).signature
+            model = load_sklearn_model(str(mlflow_model_dir))
+        else:
+            model = mlflow.pyfunc.load_model(str(mlflow_model_dir))
+            signature = model.metadata.signature
         expected_features = [inp.name for inp in signature.inputs] if signature and signature.inputs else None
         float64_features = (
             [inp.name for inp in signature.inputs if _is_double_column(inp)] if signature and signature.inputs else []
         )
 
-        label_mapping = load_label_mapping(source_dir, mlflow_model_dir)
+        calibration = None
+        if calibrated:
+            from mlops_calibration import check_binary_estimator, read_calibration, read_class_mapping
+
+            calibration = read_calibration(mlflow_model_dir / "calibration.json", "sklearn")
+            label_mapping = read_class_mapping(mlflow_model_dir / "label_mapping.json")
+            check_binary_estimator(model)
+            if not expected_features and getattr(model, "feature_names_in_", None) is not None:
+                expected_features = list(model.feature_names_in_)
+        else:
+            label_mapping = load_label_mapping(source_dir, mlflow_model_dir)
         transformer = None
         if os.getenv("MLOPS_HAS_TRANSFORMER") == "1":
             from mlops_transformer import load_baked_transformer
@@ -114,13 +132,13 @@ def load_packaged_model(model_version_id: str, version_marker: str = "latest") -
 
     try:
         raw_model = None
-        if hasattr(pyfunc_model, "unwrap_python_model"):
+        if hasattr(model, "unwrap_python_model"):
             try:
-                raw_model = pyfunc_model.unwrap_python_model()
+                raw_model = model.unwrap_python_model()
             except Exception:
                 pass
-        if not raw_model and hasattr(pyfunc_model, "_model_impl"):
-            raw_model = getattr(pyfunc_model._model_impl, "xgb_model", None)
+        if not raw_model and hasattr(model, "_model_impl"):
+            raw_model = getattr(model._model_impl, "xgb_model", None)
 
         if raw_model and type(raw_model).__name__ == "XGBClassifier":
             if not hasattr(raw_model, "n_classes_"):
@@ -146,7 +164,8 @@ def load_packaged_model(model_version_id: str, version_marker: str = "latest") -
         )
 
     MODEL_CACHE[model_version_id] = {
-        "model": pyfunc_model,
+        "model": model,
+        "calibration": calibration,
         "expected_features": expected_features,
         "float64_features": float64_features,
         "label_mapping": label_mapping,

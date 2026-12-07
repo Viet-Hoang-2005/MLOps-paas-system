@@ -10,13 +10,19 @@ from rest_framework.exceptions import ValidationError
 from apps.training.jobs.storage_scope import training_prefix_for
 from apps.training.outputs.index import public_outputs
 from apps.training.outputs.models import TrainingOutput
+from common.validation.calibration import MAX_CALIBRATION_BYTES, validate_calibration_inputs
 from common.validation.transformer import validate_transformer_file, validate_transformer_inputs
 from infrastructure.storage import S3Storage
 
-SLOTS = ("label_mapping", "input_schema", "metrics", "params", "model_insights", "feature_importance", "transformer")
+SLOTS = (
+    "label_mapping", "input_schema", "metrics", "params", "model_insights", "feature_importance",
+    "transformer", "calibration",
+)
 
 
 def validate_json(raw, slot):
+    if slot == "calibration" and not 0 < len(raw) <= MAX_CALIBRATION_BYTES:
+        raise ValidationError({slot: "Calibration must not exceed 16 KiB."})
     if len(raw) > 1024**2:
         raise ValidationError({slot: "Advanced artifacts must not exceed 1 MiB."})
 
@@ -118,7 +124,7 @@ def importance_summary(value):
 
 def prepare_selection(job, data, files, storage=None):
     storage = storage or S3Storage()
-    if set(files) - {slot + "_file" for slot in SLOTS if slot != "transformer"}:
+    if set(files) - {slot + "_file" for slot in SLOTS if slot not in {"transformer", "calibration"}}:
         raise ValidationError("Unsupported artifact upload.")
     assets = {str(v.public_id): v for v in public_outputs(job)}
     model_id = str(data.get("model_id", ""))
@@ -153,6 +159,7 @@ def prepare_selection(job, data, files, storage=None):
                         raise ValidationError({slot: "Transformer checksum or size mismatch."})
                     selections[slot] = str(asset.public_id)
                 continue
+            max_bytes = MAX_CALIBRATION_BYTES if slot == "calibration" else 1024**2
             if entry and upload:
                 raise ValidationError({slot: "Choose a file or upload, not both."})
             if upload:
@@ -160,7 +167,7 @@ def prepare_selection(job, data, files, storage=None):
                     raise ValidationError({slot: "Upload a JSON file."})
                 if any(c in upload.name for c in ("/", "\\", "\x00")):
                     raise ValidationError({slot: "Use a plain JSON filename."})
-                raw = upload.read(1024**2 + 1)
+                raw = upload.read(max_bytes + 1)
                 validate_json(raw, slot)
                 identifier = uuid.uuid4()
                 stored = storage.put(
@@ -184,13 +191,13 @@ def prepare_selection(job, data, files, storage=None):
                     asset is None
                     or asset.metadata.get("group") != "metadata"
                     or not asset.relative_path.lower().endswith(".json")
-                    or asset.size_bytes > 1024**2
+                    or asset.size_bytes > max_bytes
                 ):
                     raise ValidationError({slot: "Select a JSON metadata file from this job."})
                 bucket, key = storage.parse_uri(asset.s3_uri)
                 if bucket != storage.bucket or not key.startswith(training_prefix_for(job) + "/output/"):
                     raise ValidationError({slot: "Invalid metadata storage scope."})
-                raw = storage.read(asset.s3_uri, max_bytes=1024**2 + 1)
+                raw = storage.read(asset.s3_uri, max_bytes=max_bytes + 1)
                 if hashlib.sha256(raw).hexdigest() != asset.checksum:
                     raise ValidationError({slot: "Metadata checksum mismatch."})
                 validate_json(raw, slot)
@@ -198,6 +205,7 @@ def prepare_selection(job, data, files, storage=None):
                 continue
             selections[slot] = str(asset.public_id)
         validate_transformer_inputs(selections)
+        validate_calibration_inputs(selections, job.model_flavor)
         if (
             len(assets) + len(staged) > 20_000
             or sum(a.size_bytes for a in assets.values() if a.metadata.get("group") == "metadata")

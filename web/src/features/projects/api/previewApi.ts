@@ -58,6 +58,7 @@ function extractFilesFromForm(form: ModelBuildFormValues): PendingUploadFile[] {
     ["reference_data", form.reference_data_file],
     ["label_mapping", form.label_mapping_file],
     ["transformer", form.transformer_file],
+    ["calibration", form.calibration_file],
     ["metrics", form.metrics_file],
     ["params", form.params_file],
     ["model_insights", form.model_insights_file],
@@ -242,6 +243,7 @@ export async function updatePreview(
 export type PreviewSingleAssetKind =
   | "source_code"
   | "reference_data"
+  | "calibration"
   | "label_mapping"
   | "input_schema"
   | "metrics"
@@ -256,6 +258,7 @@ function getAssetContentType(kind: string, file: File): string {
       return "text/x-python";
     case "reference_data":
       return "text/csv";
+    case "calibration":
     case "label_mapping":
       return "application/json";
     case "input_schema":

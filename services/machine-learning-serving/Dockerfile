@@ -35,6 +35,7 @@ RUN mkdir -p /models /app/libs
 
 ENV PYTHONPATH=/app/libs:/app
 ENV MLOPS_TRANSFORMER_RUNTIME=1
+ENV MLOPS_CALIBRATION_RUNTIME=1
 EXPOSE 5001
 
 CMD ["python", "-m", "src.uvicorn_entrypoint", "src.main:app", "--service", "machine-learning-serving", "--port", "5001", "--workers", "2"]
