@@ -173,3 +173,27 @@ def test_build_backend_passes_transformer_snapshot(backend_name):
     assert data["transformer_filename"] == transformer.name
     assert data["transformer_checksum"] == transformer.checksum
     assert storage.downloaded_uris == [transformer.s3_uri, source.s3_uri]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("backend_name", ["docker", "argo"])
+def test_build_backend_passes_calibration_snapshot(backend_name):
+    build, source = create_build_with_input()
+    calibration = BuildInputAsset.objects.create(
+        build=build,
+        kind="calibration",
+        name="calibration.json",
+        s3_uri="s3://artifact-bucket/build-input/calibration.json",
+        checksum="c" * 64,
+    )
+    storage = RecordingStorage()
+    if backend_name == "docker":
+        docker = RecordingDocker()
+        DockerBuildBackend(docker_client=docker, storage=storage).run(build)
+        data = {key.lower(): value for key, value in docker.environment.items()}
+    else:
+        client = SimpleNamespace(trigger=lambda _url, payload: payload)
+        data = ArgoBuildBackend(client=client, storage=storage).run(build)["response"]
+    assert data["calibration_download_url"] == "https://storage.example/download"
+    assert data["calibration_checksum"] == calibration.checksum
+    assert storage.downloaded_uris == [calibration.s3_uri, source.s3_uri]

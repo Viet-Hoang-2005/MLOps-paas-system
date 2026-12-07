@@ -222,6 +222,11 @@ export const deploymentsVi = {
       jsonTooLarge: "Tệp đính kèm vượt quá kích thước cho phép tối đa {{max}}.",
       jsonFormatError: "Tệp đính kèm phải là tệp .json.",
       transformer: "Chọn transformer (.skops)",
+      calibration: "Hiệu chuẩn xác suất (tùy chọn)",
+      calibrationHint: "Chọn calibration.json và thêm tệp JSON ánh xạ hai nhãn.",
+      calibrationFileError: "Chọn tệp JSON không rỗng, tối đa 16 KiB.",
+      calibrationLabelMappingRequired:
+        "Bắt buộc phải tải lên ánh xạ hai nhãn (.json) khi sử dụng Calibration.",
       transformerHint: "Dùng Transformer scikit-learn đã fit (.skops) và cung cấp schema dữ liệu thô.",
       transformerFileError: "Chọn tệp .skops có dung lượng lớn hơn 0 và tối đa 100 MiB.",
       transformerSchemaRequired: "Bắt buộc phải tải lên Input schema (.json) khi sử dụng Transformer.",

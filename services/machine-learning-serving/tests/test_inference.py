@@ -34,3 +34,52 @@ def test_double_signature_rejects_non_numeric_or_nonfinite(value):
     }
     with pytest.raises(ValueError, match="finite number"):
         run_inference(loaded, {"label": "BENIGN", "Destination Port": value})
+
+
+def test_run_calibrated_inference_platt_scaling_parity(monkeypatch):
+    import importlib.util
+    import math
+    import sys
+    from pathlib import Path
+    import pandas as pd
+    from sklearn.linear_model import LogisticRegression
+    from src.inference import run_calibrated_inference
+
+    cal_path = Path(__file__).resolve().parents[2] / "model-packager" / "src" / "mlops_calibration.py"
+    spec = importlib.util.spec_from_file_location("mlops_calibration", cal_path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    monkeypatch.setitem(sys.modules, "mlops_calibration", mod)
+
+    x = pd.DataFrame({"a": [-2.0, -1.0, 1.0, 2.0], "b": [0.0, 0.5, -0.5, 0.0]})
+    y = np.array([0, 0, 1, 1])
+    estimator = LogisticRegression(class_weight="balanced", random_state=42).fit(x, y)
+
+    slope, intercept = 0.85, -0.25
+    threshold = 0.52
+    version = "v1-" + "b" * 64
+    mapping = {"0": "NO", "1": "<30"}
+    loaded = {
+        "model": estimator,
+        "expected_features": ["a", "b"],
+        "float64_features": ["a", "b"],
+        "label_mapping": mapping,
+        "calibration": {
+            "slope": slope,
+            "intercept": intercept,
+            "decision_threshold": threshold,
+            "calibration_version": version,
+        },
+    }
+
+    sample = {"b": 0.25, "a": 1.5}
+    prediction, confidence, metadata = run_calibrated_inference(loaded, sample)
+    raw_score = float(estimator.decision_function(pd.DataFrame([sample])[["a", "b"]])[0])
+    expected_prob = 1.0 / (1.0 + math.exp(-(slope * raw_score + intercept)))
+
+    assert abs(metadata["positive_class_probability"] - expected_prob) < 1e-5
+    assert metadata["decision_threshold"] == threshold
+    assert metadata["calibration_version"] == version
+    assert metadata["class_mapping"] == mapping
+    assert prediction == ("<30" if expected_prob >= threshold else "NO")
+    assert confidence == round(100 * (expected_prob if expected_prob >= threshold else 1.0 - expected_prob), 2)

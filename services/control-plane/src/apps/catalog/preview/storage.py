@@ -19,6 +19,11 @@ from common.validation.artifacts import (
     validate_reference_data_stream,
     validate_source_code_content,
 )
+from common.validation.calibration import (
+    MAX_CALIBRATION_BYTES,
+    validate_calibration_file,
+    validate_calibration_inputs,
+)
 from common.validation.transformer import validate_transformer_file, validate_transformer_inputs
 from infrastructure.storage import S3Storage
 from infrastructure.storage.paths import project_prefix
@@ -64,6 +69,10 @@ def generate_preview_upload_urls(
                         "reference_data": f"Reference data file must be at most {MAX_REFERENCE_DATA_BYTES // (1024 * 1024)} MiB."
                     }
                 )
+        elif kind == "calibration":
+            validate_calibration_file(filename, size_bytes)
+            if artifact_format == "mlflow_zip" or flavor not in {"pytorch", "sklearn"}:
+                raise ValidationError({"calibration": "Calibration requires a raw PyTorch or scikit-learn model."})
         elif kind == "transformer":
             validate_transformer_file(filename, size_bytes)
             if artifact_format == "mlflow_zip":
@@ -170,6 +179,16 @@ def save_preview(*, project, data, storage=None, require_artifact=False):
                     # For model artifacts (can be multi-GB), do NOT stream over network in web request.
                     # Use client-provided checksum, storage metadata checksum, or fallback to ETag.
                     checksum = item.get("checksum") or stored.checksum or stored.etag.strip('"')
+                elif kind == "calibration":
+                    validate_calibration_file(name, stored.size_bytes)
+                    content = storage.read(s3_uri, max_bytes=MAX_CALIBRATION_BYTES + 1)
+                    validate_calibration_file(name, len(content))
+                    try:
+                        if not isinstance(json.loads(content), dict):
+                            raise ValueError("Expected an object.")
+                    except (ValueError, UnicodeError, RecursionError) as exc:
+                        raise ValidationError({"calibration": "Provide a calibration JSON object."}) from exc
+                    checksum = hashlib.sha256(content).hexdigest()
                 elif kind == "transformer":
                     validate_transformer_file(name, stored.size_bytes)
                     checksum = stored.checksum or stored.etag.strip('"')
@@ -302,10 +321,9 @@ def save_preview(*, project, data, storage=None, require_artifact=False):
 
                 # If replacing existing assets of the same kind, clean up old committed S3 objects
                 replaced_kinds = {kind for kind, _, _ in committed_assets}
-                validate_transformer_inputs(
-                    (set(preview.assets.values_list("kind", flat=True)) - remove) | replaced_kinds,
-                    artifact_format,
-                )
+                kinds = (set(preview.assets.values_list("kind", flat=True)) - remove) | replaced_kinds
+                validate_transformer_inputs(kinds, artifact_format)
+                validate_calibration_inputs(kinds, flavor or preview.flavor, artifact_format)
                 old_assets_to_delete = list(preview.assets.filter(kind__in=replaced_kinds | remove))
                 old_uris = [a.s3_uri for a in old_assets_to_delete if a.s3_uri]
 
@@ -373,7 +391,9 @@ def save_preview(*, project, data, storage=None, require_artifact=False):
             )
         elif require_artifact:
             raise ValidationError({"source_artifact": "A model artifact is required."})
-        validate_transformer_inputs(set(preview.assets.values_list("kind", flat=True)) - remove, artifact_format)
+        kinds = set(preview.assets.values_list("kind", flat=True)) - remove
+        validate_transformer_inputs(kinds, artifact_format)
+        validate_calibration_inputs(kinds, flavor or preview.flavor, artifact_format)
         removed_uris = (
             list(preview.assets.filter(kind__in=remove).exclude(s3_uri="").values_list("s3_uri", flat=True))
             if remove

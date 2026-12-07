@@ -236,10 +236,29 @@ def split_train_test(
     return train_df, test_df
 
 
+def calibration_partitions(df: pd.DataFrame, seed: int) -> dict[str, pd.DataFrame]:
+    splitter = StratifiedGroupKFold(n_splits=6, shuffle=True, random_state=seed)
+    folds = [
+        df.iloc[indices]
+        for _, indices in splitter.split(df, df["readmit_30_days"], groups=df[PATIENT_ID_COLUMN])
+    ]
+    partitions = {
+        "train": pd.concat(folds[:2]), "validation": folds[2], "calibration": folds[3],
+        "report": folds[4], "replay": folds[5],
+    }
+    seen = set()
+    for name, partition in partitions.items():
+        patients = set(partition[PATIENT_ID_COLUMN])
+        if seen & patients or set(partition["readmit_30_days"]) != {0, 1}:
+            raise ValueError(f"Partition {name} must have both classes and disjoint patient IDs.")
+        seen.update(patients)
+    return partitions
+
+
 def main() -> None:
     repo_root = Path(__file__).resolve().parents[1]
-    default_input = repo_root / "models" / "diabetes-logreg" / "data" / "diabetic_data.csv"
-    default_output_dir = repo_root / "models" / "diabetes-logreg" / "data"
+    default_input = repo_root / "data" / "diabetic_data.csv"
+    default_output_dir = repo_root / "data"
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -260,6 +279,7 @@ def main() -> None:
         default=42,
         help="Random seed for StratifiedGroupKFold and row shuffling.",
     )
+    parser.add_argument("--calibration-splits", action="store_true", help="Export separate patient-grouped partitions.")
     args = parser.parse_args()
 
     if not args.input.is_file():
@@ -274,6 +294,14 @@ def main() -> None:
     print(
         f"[Clean] Clean rows: {len(clean_df):,} | Positive rate (<30 days): {clean_df['readmit_30_days'].mean():.4%}"
     )
+
+    if args.calibration_splits:
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+        for name, partition in calibration_partitions(clean_df, args.seed).items():
+            path = args.output_dir / f"{name}.csv"
+            partition[FEATURE_ORDER + [TARGET_COLUMN]].to_csv(path, index=False)
+            print(f"{path}: {len(partition):,} rows, {int(partition['readmit_30_days'].sum()):,} positives")
+        return
 
     train_df, test_df = split_train_test(clean_df, n_splits=5, seed=args.seed)
 

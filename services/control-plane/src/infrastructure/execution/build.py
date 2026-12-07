@@ -18,6 +18,11 @@ def transformer_input(build, storage):
     return storage.presigned_get(asset.s3_uri, 14400), asset.name, asset.checksum
 
 
+def calibration_input(build, storage):
+    asset = build.input_assets.filter(kind="calibration").first()
+    return (storage.presigned_get(asset.s3_uri, 14400), asset.checksum) if asset else ("", "")
+
+
 class ArgoBuildBackend(_ArgoBackend):
     setting_name = "ARGO_BUILD_WEBHOOK_URL"
 
@@ -31,6 +36,7 @@ class ArgoBuildBackend(_ArgoBackend):
         source_uri = getattr(source, "s3_uri", "") or source.uri
         label_mapping_url, label_mapping_filename = label_mapping_input(build, self.storage)
         transformer_url, transformer_name, transformer_checksum = transformer_input(build, self.storage)
+        calibration_url, calibration_checksum = calibration_input(build, self.storage)
         package_uri = (
             f"s3://{self.storage.bucket}/"
             f"{build_prefix(project.owner.tenant_id, project.public_id, build.public_id)}"
@@ -59,6 +65,8 @@ class ArgoBuildBackend(_ArgoBackend):
             "transformer_download_url": transformer_url,
             "transformer_filename": transformer_name,
             "transformer_checksum": transformer_checksum,
+            "calibration_download_url": calibration_url,
+            "calibration_checksum": calibration_checksum,
             "input_schema_download_url": self.storage.presigned_get(
                 build.input_assets.get(kind="input_schema").s3_uri, 14400
             )
@@ -106,6 +114,7 @@ class DockerBuildBackend:
         source_uri = getattr(source, "s3_uri", "") or source.uri
         label_mapping_url, label_mapping_filename = label_mapping_input(build, self.storage)
         transformer_url, transformer_name, transformer_checksum = transformer_input(build, self.storage)
+        calibration_url, calibration_checksum = calibration_input(build, self.storage)
         package_root = build_prefix(project.owner.tenant_id, project.public_id, build.public_id)
         package_uri = f"s3://{self.storage.bucket}/{package_root}/artifacts/model-package.zip"
         build.package_uri = package_uri
@@ -130,6 +139,8 @@ class DockerBuildBackend:
             "TRANSFORMER_DOWNLOAD_URL": transformer_url,
             "TRANSFORMER_FILENAME": transformer_name,
             "TRANSFORMER_CHECKSUM": transformer_checksum,
+            "CALIBRATION_DOWNLOAD_URL": calibration_url,
+            "CALIBRATION_CHECKSUM": calibration_checksum,
             "INPUT_SCHEMA_DOWNLOAD_URL": self.storage.presigned_get(
                 build.input_assets.get(kind="input_schema").s3_uri, 14400
             )

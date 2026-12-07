@@ -62,7 +62,64 @@ async def test_predict_reorders_features_maps_label_and_confidence(monkeypatch):
     body = json.loads(response.body)
     assert body["prediction"] == "attack"
     assert body["confidence"] == 80.0
+    assert body["positive_class_probability"] is None
+    assert body["decision_threshold"] is None
+    assert body["calibration_version"] is None
+    assert body["class_mapping"] == {}
     assert list(model.predict.call_args.args[0].columns) == ["b", "a"]
+
+
+@pytest.mark.asyncio
+async def test_predict_calibrated_sklearn_endpoint_contract(monkeypatch, tmp_path):
+    import importlib.util
+    import sys
+    from pathlib import Path
+    from sklearn.linear_model import LogisticRegression
+    from src import loading
+
+    cal_path = Path(__file__).resolve().parents[2] / "model-packager" / "src" / "mlops_calibration.py"
+    spec = importlib.util.spec_from_file_location("mlops_calibration", cal_path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    monkeypatch.setitem(sys.modules, "mlops_calibration", mod)
+
+    estimator = LogisticRegression(class_weight="balanced", random_state=42).fit(
+        np.array([[-2.0, 0.0], [2.0, 1.0]]), np.array([0, 1])
+    )
+    version = "v1-" + "c" * 64
+    mapping = {"0": "NO", "1": "<30"}
+    (tmp_path / "MLmodel").write_text("flavor: sklearn\n")
+    (tmp_path / "label_mapping.json").write_text(json.dumps(mapping), encoding="utf-8")
+    (tmp_path / "calibration.json").write_text(
+        json.dumps(
+            {
+                "slope": 1.2,
+                "intercept": -0.3,
+                "decision_threshold": 0.4,
+                "calibration_version": version,
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("MLOPS_HAS_CALIBRATION", "1")
+    monkeypatch.setenv("MODEL_VERSION_ID", "m-cal")
+    monkeypatch.setenv("TENANT_ID", "tenant")
+    monkeypatch.setattr(loading, "MODEL_ARTIFACT_DIR", tmp_path)
+    loading.MODEL_CACHE.clear()
+    import mlflow.models
+    import mlflow.sklearn
+
+    monkeypatch.setattr(mlflow.models.Model, "load", lambda *_: type("M", (), {"signature": None})())
+    monkeypatch.setattr(mlflow.sklearn, "load_model", lambda *_: estimator)
+
+    response = await index.predict(index.InferenceRequest(features={"f0": 2.0, "f1": 1.0}))
+    body = json.loads(response.body)
+    assert body["prediction"] == "<30"
+    assert 0.0 <= body["positive_class_probability"] <= 1.0
+    assert body["decision_threshold"] == 0.4
+    assert body["calibration_version"] == version
+    assert body["class_mapping"] == mapping
+    assert body["confidence"] == round(100 * body["positive_class_probability"], 2)
 
 
 @pytest.mark.asyncio

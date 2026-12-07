@@ -52,5 +52,32 @@ Khi gán vào Model Project (`Project assignment`), bạn có thể chọn `mode
 ## Kiểm thử local
 
 ```powershell
-python -m pytest models/diabetes-logreg/training/mlops-paas/tests -q
+python -m pytest models/diabetes-logreg/training/tests -q
 ```
+
+## Calibration & Prediction Contract v1
+
+Tạo các tập CSV tách biệt theo bệnh nhân từ thư mục gốc của repo.
+
+```powershell
+python models/diabetes-logreg/scripts/prepare_diabetes_data.py --calibration-splits --seed 445 --output-dir path/to/workspace/data
+```
+
+Upload bốn CSV bên dưới vào `Input/data/` và khai báo các đường dẫn trong
+`config.json` của Workspace. Dành riêng `replay.csv` cho giai đoạn replay.
+Giữ `class_weight` ở giá trị `"balanced"`.
+
+```json
+{
+  "train_csv": "data/train.csv",
+  "validation_csv": "data/validation.csv",
+  "calibration_csv": "data/calibration.csv",
+  "report_csv": "data/report.csv"
+}
+```
+
+Trong Assign Training Output, chọn `model.joblib`, `label_mapping.json` và
+`calibration.json` từ cùng một job. Cũng có thể upload bộ file này trong Model
+Preview với định dạng Raw Model. Sau đó Build, Register và Deploy Version mới.
+Metadata có Brier score trước và sau hiệu chuẩn trong `training_report.json`
+và biểu đồ `calibration_reliability.png`.

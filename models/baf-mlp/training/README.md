@@ -77,3 +77,17 @@ SM_OUTPUT_DIR/
 ```powershell
 python -m pytest models/baf-mlp/training/tests/test_train.py -q
 ```
+
+## Calibration & Prediction Contract v1
+
+Bật `"calibration_enabled": true` trong `config.json` của Workspace. Với cấu hình
+mặc định, model train trên tháng 0–3, tháng 4 được chia đều theo nhãn và seed cho
+Validation và Calibration, còn tháng 5 dùng để báo cáo. Chính sách
+`threshold_strategy` chọn ngưỡng trên xác suất đã hiệu chuẩn của Validation.
+
+Trong Assign Training Output, chọn `model.pt`, `preprocessor.skops`,
+`input_schema.json`, `label_mapping.json` và `calibration.json` từ cùng một job.
+Cũng có thể upload bộ file này trong Model Preview với định dạng Raw Model. Sau
+đó Build với requirements của model, gồm PyTorch, rồi Register và Deploy
+Version mới. Metadata có Brier score trước và sau
+hiệu chuẩn trong `training_report.json` và biểu đồ `calibration_reliability.png`.

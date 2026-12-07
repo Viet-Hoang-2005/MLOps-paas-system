@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from src.inference import run_inference
+from src.inference import run_calibrated_inference, run_inference
 from src.loading import MODEL_CACHE, load_packaged_model, load_summary
 from src.logging_utils import RequestLoggingMiddleware, configure
 from src.schemas import InferenceRequest
@@ -91,12 +91,22 @@ async def predict(payload: InferenceRequest):
         os.environ.get("MODEL_VERSION", "latest"),
     )
     try:
-        prediction, confidence = run_inference(loaded_model, payload.features)
+        metadata = {
+            "positive_class_probability": None,
+            "decision_threshold": None,
+            "calibration_version": None,
+            "class_mapping": {},
+        }
+        if loaded_model.get("calibration") is not None:
+            prediction, confidence, metadata = run_calibrated_inference(loaded_model, payload.features)
+        else:
+            prediction, confidence = run_inference(loaded_model, payload.features)
         return JSONResponse(
             content={
                 "success": True,
                 "prediction": prediction,
                 "confidence": confidence,
+                **metadata,
                 "tenant_id": os.environ.get("TENANT_ID", "unknown"),
                 "project_id": os.environ.get("PROJECT_ID", "unknown"),
                 "model_version_id": str(model_version_id),
