@@ -329,15 +329,14 @@ def run_drift_analysis(reference_df, production_df, definition):
         reference_df, production_df, common_features, shared_definition, prediction, DRIFT_THRESHOLD
     )
 
-    stat_drifted_feature_names = [column for column in common_features if rows[column]["drift_detected"]]
     prediction_drift = rows[prediction]["drift_detected"] if prediction else None
-    all_drifted_features = sorted(set(stat_drifted_feature_names) | set(missing_features))
     total_expected_count = len(expected_features)
+    stat_drifted_feature_names, all_drifted_features, effective_drift_share, dataset_drift = analysis.feature_drift(
+        rows, common_features, missing_features, total_expected_count, DRIFT_THRESHOLD,
+    )
     total_drifted_count = len(all_drifted_features)
-    effective_drift_share = (total_drifted_count / total_expected_count) if total_expected_count > 0 else 0.0
 
     has_schema_mismatch = len(missing_features) > 0
-    dataset_drift = (effective_drift_share >= DRIFT_THRESHOLD) or has_schema_mismatch
 
     data_quality = {
         "status": "alert" if has_schema_mismatch else ("warning" if high_null_features else "healthy"),

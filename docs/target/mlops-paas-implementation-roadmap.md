@@ -89,6 +89,21 @@ Hai nhánh **2A** và **2B** có thể triển khai song song sau Giai đoạn 1
 
 ### 2A. Replay Engine & Ma trận thực nghiệm RQ1
 
+Replay Engine offline dùng [thiết kế RQ1 v1](../../replay/rq1-design-v1.json)
+và Pilot lock v2. [Hướng dẫn chạy](../../replay/README.md#replay-engine-cho-rq1)
+bao gồm chuẩn bị bundle, chạy Evaluator riêng, chạy từng ô hoặc cả ma trận
+và tổng hợp chênh lệch ghép cặp. Train, Gate và Promote trên fixture là
+các bước mô phỏng. Chất lượng Candidate và thời gian phục hồi được đo khi
+pipeline của giai đoạn 3 sẵn sàng.
+
+Nghiệm thu 2A chạy 630 ô fixture trên ba seed. Smoke Pilot cách ly Replay
+và Evaluator bằng hai container. Cửa sổ đầu của BAF (8.192 prediction) và
+Diabetes (512 prediction) khớp CT Core về pool/rank, CBPE, ATC và Evidently.
+Ở seed Pilot `1701`, BAF S0/S3/S4 đã sẵn sàng. Variant I/II chưa vượt ngưỡng
+input drift của S1. Variant III/IV/V và ca xen kẽ chưa đạt tiêu chí suy giảm
+ghép cặp cho S2/S5. Diabetes có bảy biến thể đủ điều kiện. S1 theo nhóm
+tuổi vượt biên suy giảm cho phép của kịch bản covariate shift.
+
 #### Nguyên tắc thiết kế Replay
 - Phát dữ liệu theo `observed_at` và từng cửa sổ.
 - Dùng khóa mẫu ổn định + seed cố định để gán sẵn nhãn thuộc pool `verify`, `train`, `gate` trước khi mở nhãn.
@@ -161,8 +176,8 @@ theo dõi ở checklist chung bên dưới.
    - **Idempotency:** Retry cùng `idempotency_key` và payload trả kết quả cũ; cùng key nhưng khác payload thì từ chối (`409 Conflict`).
 
 ### Checklist nghiệm thu Giai đoạn 2
-- [ ] **Replay Determinism:** Cùng manifest, seed và config sinh ra chính xác cùng cửa sổ, phân bổ pool, thứ tự yêu cầu và lịch nhãn đến.
-- [ ] **Data Isolation:** Xác minh các pool không giao nhau và chỉ Evaluator mới đọc được toàn bộ ground truth.
+- [x] **Replay Determinism:** Cùng manifest, seed và config sinh ra chính xác cùng cửa sổ, phân bổ pool, thứ tự yêu cầu và lịch nhãn đến trong fixture của cả hai model.
+- [x] **Data Isolation:** Ma trận fixture xác minh các pool không giao nhau, mẫu được yêu cầu thuộc cửa sổ đã chốt và Evaluator giữ ground truth ngoài bundle của runner.
 - [ ] **Concurrency & Ledger Invariant:** Test PostgreSQL với 20 request `reserve` đồng thời, `feedback` trùng, `feedback` quá hạn, retry sau lỗi commit → tổng `held + used` không bao giờ vượt quota và khớp chính xác với số dòng Ledger.
 - [ ] **Snapshot Integrity:** Đọc lại snapshot đã chốt khớp 100% SHA-256 checksum ngay cả khi có prediction event đến muộn.
 

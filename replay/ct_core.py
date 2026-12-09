@@ -19,3 +19,5 @@ newcombe = _module.newcombe
 cbpe_error = _module.cbpe_error
 fit_atc = _module.fit_atc
 atc_error = _module.atc_error
+verify_error = _module.verify_error
+decide_b4 = _module.decide_b4
