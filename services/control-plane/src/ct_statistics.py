@@ -59,3 +59,37 @@ def fit_atc(calibration, decision_threshold):
 
 def atc_error(probabilities, atc_threshold):
     return sum(max(p, 1 - p) < atc_threshold for p in probabilities) / len(probabilities)
+
+
+def verify_error(errors, rows, positives, reference, estimated_error, policy):
+    """Evaluate revealed labels at the currently deployed decision threshold."""
+    if not rows:
+        return {"decision": "HOLD", "reason": "no_labels"}
+    low, high = newcombe(errors, rows, reference["errors"], reference["rows"])
+    disagreement = None if estimated_error is None else abs(estimated_error - errors / rows)
+    if not policy["min_positive_labels"] <= positives < rows:
+        decision, reason = "HOLD", "insufficient_classes"
+    elif low > policy["delta_harm"]:
+        decision, reason = "HARM", "confirmed_harm"
+    elif high <= policy["delta_keep"] and (disagreement is None or disagreement <= policy["tau_disagree"]):
+        decision, reason = "KEEP", "verified_keep"
+    else:
+        decision, reason = "HOLD", "inconclusive"
+    return {"decision": decision, "reason": reason, "interval": [low, high], "disagreement": disagreement}
+
+
+def decide_b4(*, due, round_number, evidence, new_labels, can_request, policy):
+    """Choose the next verification action. The caller owns the budget and labels."""
+    if not round_number:
+        if not due:
+            return "KEEP", "monitoring"
+        return ("REQUEST_LABELS", "round_one") if can_request else ("HOLD", "verify_budget_or_pool_exhausted")
+    disagreement = evidence.get("disagreement")
+    needs_second = evidence["decision"] == "HOLD" or (
+        disagreement is not None and disagreement > policy["tau_disagree"]
+    )
+    if round_number == 1 and needs_second:
+        return ("REQUEST_LABELS", "round_two") if can_request else ("HOLD", "second_round_unavailable")
+    if round_number == 2 and not new_labels:
+        return "HOLD", "second_round_no_feedback"
+    return evidence["decision"], evidence["reason"]
