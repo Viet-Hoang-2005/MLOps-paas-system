@@ -18,6 +18,7 @@ from requests.adapters import HTTPAdapter
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
 from src import analysis, config, data, reporting
+from src import ct_input
 from src.logging_utils import (
     RuntimeLog,
     bind_context,
@@ -44,6 +45,9 @@ PROJECT_ID = os.getenv("PROJECT_ID")
 MODEL_VERSION_ID = os.getenv("MODEL_VERSION_ID")
 MODEL_NAME = os.getenv("MODEL_NAME", PROJECT_ID)
 REFERENCE_DATA_URL = os.getenv("REFERENCE_DATA_URL")
+CT_CURRENT_DATA_URL = os.getenv("CT_CURRENT_DATA_URL")
+CT_CURRENT_SHA256 = os.getenv("CT_CURRENT_SHA256")
+CT_REFERENCE_SHA256 = os.getenv("CT_REFERENCE_SHA256")
 CONTROL_PLANE_INTERNAL_URL = os.getenv("CONTROL_PLANE_INTERNAL_URL", "")
 CONTROL_PLANE_WEBHOOK_URL = os.getenv("CONTROL_PLANE_WEBHOOK_URL", "")
 CONTROL_PLANE_WEBHOOK_SECRET = os.getenv("CONTROL_PLANE_WEBHOOK_SECRET", "super-secret-key")
@@ -118,6 +122,8 @@ def validate_runtime_config():
 
 # 1. Táº£i Reference Data
 def load_reference_data():
+    if CT_CURRENT_DATA_URL:
+        return ct_input.load_reference(REFERENCE_DATA_URL, CT_REFERENCE_SHA256)
     return data.load_reference_data(
         REFERENCE_DATA_URL,
         MODEL_VERSION_ID,
@@ -130,6 +136,8 @@ def load_reference_data():
 
 # 2. Truy váº¥n dá»¯ liá»‡u Production Data
 def load_production_data():
+    if CT_CURRENT_DATA_URL:
+        return ct_input.load_current(CT_CURRENT_DATA_URL, CT_CURRENT_SHA256)
     return data.load_production_data(
         connection_url=URL.create(
             "postgresql+psycopg",
@@ -198,7 +206,7 @@ def get_data_definition(reference_df):
     """Use named model inputs when available and infer types from the reference otherwise."""
     resolved_uri = None
     try:
-        resolved_uri = resolve_model_dir()
+        resolved_uri = None if CT_CURRENT_DATA_URL else resolve_model_dir()
         if resolved_uri:
             try:
                 signature = mlflow.models.get_model_info(resolved_uri).signature
@@ -614,6 +622,12 @@ def _run():
     try:
         reference_df = load_reference_data()
     except Exception as e:
+        if CT_CURRENT_DATA_URL:
+            runtime_log.event(
+                logging.ERROR, "ct_reference_unavailable", "Pinned CT reference could not be read",
+                reason=type(e).__name__,
+            )
+            return 1
         runtime_log.event(
             logging.WARNING,
             "drift_reference_fallback",

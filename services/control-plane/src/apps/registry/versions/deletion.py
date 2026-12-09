@@ -27,6 +27,7 @@ def _check_ct_references(project, version):
     from apps.ct.models.evaluation import EvaluationGate
     from apps.ct.models.evidence import EvidenceWindow
     from apps.ct.models.maintenance import MaintenanceDecision, MaintenanceRun
+    from apps.ct.models.work import CTServingPeriod
 
     # Stored lineage still protects versions when continuous training is disabled.
     if (
@@ -38,6 +39,7 @@ def _check_ct_references(project, version):
     if (
         EvaluationGate.objects.filter(Q(candidate=version) | Q(champion=version)).exists()
         or EvidenceWindow.objects.filter(champion=version).exists()
+        or CTServingPeriod.objects.filter(champion=version).exists()
         or MaintenanceDecision.objects.filter(expected_champion=version).exists()
         or MaintenanceRun.objects.filter(Q(expected_champion=version) | Q(candidate=version)).exists()
     ):

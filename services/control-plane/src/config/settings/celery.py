@@ -7,6 +7,7 @@ from common.env import env, env_int
 from .execution import (
     ACCOUNT_DELETION_PURGE_INTERVAL_SECONDS,
     ARGO_RECONCILE_WEBHOOK_URL,
+    CT_ENABLED,
     DELETION_RECONCILE_INTERVAL_SECONDS,
     DRIFT_EXECUTION_WATCH_ENABLED,
     LOCAL_DEPLOYMENT_WATCH_ENABLED,
@@ -95,6 +96,13 @@ CELERY_BEAT_SCHEDULE = {
         "options": {"queue": "celery", "expires": 3600},
     },
 }
+if CT_ENABLED:
+    CELERY_BEAT_SCHEDULE["ct-scan"] = {
+        "task": "apps.ct.tasks.scan_ct",
+        "schedule": 10,
+        "options": {"expires": 10},
+    }
+
 if LOCAL_DEPLOYMENT_WATCH_ENABLED:
     CELERY_BEAT_SCHEDULE["local-execution-scan"] = {
         "task": "apps.deployment.execution_tasks.scan_local_executions",

@@ -103,6 +103,15 @@ class DockerDriftBackend:
         }
         from .job_containers import start
 
+        if monitor.ct_managed:
+            window = drift_run.evidence_windows.select_related("reference_snapshot", "policy").get()
+            environment.update(
+                CT_CURRENT_DATA_URL=self.storage.presigned_get(window.prediction_manifest_uri, 7200),
+                CT_CURRENT_SHA256=window.prediction_manifest_checksum,
+                CT_REFERENCE_SHA256=window.reference_snapshot.manifest_checksum,
+                MIN_SAMPLES=str(window.policy.config["drift_min_samples"]),
+            )
+
         drift_run.report_html_uri = uris["report.html"]
         drift_run.report_json_uri = uris["report.json"]
         drift_run.summary_uri = uris["summary.json"]

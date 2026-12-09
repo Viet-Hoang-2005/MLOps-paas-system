@@ -9,6 +9,8 @@ class LabelBudget(PublicModel):
 
     project = models.ForeignKey("catalog.ModelProject", on_delete=models.CASCADE, related_name="label_budgets")
     episode_key = models.CharField(max_length=160)
+    seed = models.BigIntegerField(default=0)
+    deadline_at = models.DateTimeField(null=True, blank=True)
     total_quota = models.PositiveIntegerField()
     verify_quota = models.PositiveIntegerField(default=0)
     train_quota = models.PositiveIntegerField(default=0)
@@ -80,6 +82,8 @@ class LabelRequest(PublicModel):
     status = models.CharField(max_length=16, choices=STATUSES, default="pending")
     idempotency_key = models.CharField(max_length=255, unique=True)
     requested_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    evaluator_token_hash = models.CharField(max_length=64, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:

@@ -130,6 +130,20 @@ Hai nhánh **2A** và **2B** có thể triển khai song song sau Giai đoạn 1
 
 ### 2B. Control Plane CT Core (`services/control-plane/src/apps/ct/`)
 
+CT Core trên Docker Compose có hướng dẫn [khởi tạo episode, tạo Evidence
+Window và sử dụng API feedback](../dev/control-plane-ct-core.md). Chế độ
+vận hành dùng cửa sổ UTC. Chế độ Replay dùng khoảng sự kiện theo manifest
+và kích thước đã chốt ở Pilot.
+
+Smoke test trên Docker Compose đã niêm phong 8.192 prediction của BAF-MLP
+và 512 prediction của Diabetes-Logreg. Cả hai snapshot khớp SHA-256 khi đọc
+lại từ MinIO, có kết quả CBPE/ATC và Evidently, và hoàn tất
+`reserve(2) → commit(1) → release(1)` qua API. Prediction được chấm offline
+bằng Champion của Pilot rồi nạp vào PostgreSQL để kiểm thử trực tiếp tầng
+CT. Kiểm thử đồng thời trên PostgreSQL xác nhận 20 yêu cầu reserve không
+thể tiêu vượt quota. Nghiệm thu Replay Engine và Evaluator của 2.A được
+theo dõi ở checklist chung bên dưới.
+
 #### Việc cần làm
 1. **Bổ sung Migration cho Schema mở rộng:**
    - Thêm bảng **`CTOutboxEvent`** (Transactional Outbox cho điều phối CT).

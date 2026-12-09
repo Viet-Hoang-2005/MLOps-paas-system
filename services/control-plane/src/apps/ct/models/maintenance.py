@@ -41,10 +41,10 @@ class MaintenanceDecision(VersionReferenceModel):
 
 class MaintenanceRun(VersionReferenceModel):
     version_reference_fields = ("expected_champion_id", "candidate_id")
-    ACTIVE_STATES = ("awaiting_execution", "running", "awaiting_gate", "awaiting_update")
+    ACTIVE_STATES = ("awaiting_execution", "running", "awaiting_gate", "awaiting_update", "verifying_cutover")
     STATES = tuple(
         (value, value.replace("_", " ").title())
-        for value in (*ACTIVE_STATES, "applied", "failed", "expired", "superseded")
+        for value in (*ACTIVE_STATES, "applied", "failed", "expired", "superseded", "rolled_back")
     )
 
     project = models.ForeignKey("catalog.ModelProject", on_delete=models.CASCADE, related_name="maintenance_runs")
@@ -70,6 +70,9 @@ class MaintenanceRun(VersionReferenceModel):
         "deployment.Deployment", on_delete=models.SET_NULL, null=True, blank=True, related_name="maintenance_runs"
     )
     deadline_at = models.DateTimeField(null=True, blank=True)
+    previous_deployment = models.ForeignKey(
+        "deployment.Deployment", on_delete=models.SET_NULL, null=True, blank=True, related_name="previous_ct_runs"
+    )
     error_message = models.TextField(blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -79,7 +82,9 @@ class MaintenanceRun(VersionReferenceModel):
         constraints = [
             models.UniqueConstraint(
                 fields=["project"],
-                condition=Q(state__in=("awaiting_execution", "running", "awaiting_gate", "awaiting_update")),
+                condition=Q(state__in=(
+                    "awaiting_execution", "running", "awaiting_gate", "awaiting_update", "verifying_cutover"
+                )),
                 name="ct_one_active_run_per_project",
             )
         ]
