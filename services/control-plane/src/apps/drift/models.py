@@ -15,6 +15,7 @@ class DriftMonitor(models.Model):
     last_automatic_trigger_count = models.PositiveBigIntegerField(default=0)
     backend = models.CharField(max_length=30, default="docker")
     is_active = models.BooleanField(default=True)
+    ct_managed = models.BooleanField(default=False)
     deletion_requested = models.BooleanField(default=False)
     deletion_cleanup_due_at = models.DateTimeField(null=True, blank=True, db_index=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)

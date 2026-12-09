@@ -13,3 +13,6 @@ from apps.ct.models.maintenance import MaintenanceDecision as MaintenanceDecisio
 from apps.ct.models.maintenance import MaintenanceRun as MaintenanceRun
 from apps.ct.models.maintenance import MaintenanceStepAttempt as MaintenanceStepAttempt
 from apps.ct.models.policy import MaintenancePolicy as MaintenancePolicy
+from apps.ct.models.work import CTCommandReceipt as CTCommandReceipt
+from apps.ct.models.work import CTOutboxEvent as CTOutboxEvent
+from apps.ct.models.work import CTServingPeriod as CTServingPeriod

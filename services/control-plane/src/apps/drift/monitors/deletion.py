@@ -58,7 +58,7 @@ def _cleanup_drift_run(run: DriftRun, *, storage: S3Storage) -> None:
             run.report_html_uri,
             run.report_json_uri,
             run.summary_uri,
-            run.current_data_uri,
+            run.current_data_uri if not run.monitor.ct_managed else "",
         ):
             if uri and uri.startswith(f"s3://{storage.bucket}/"):
                 storage.delete(uri)
@@ -126,7 +126,7 @@ def cleanup_drift_monitor(monitor: DriftMonitor, *, storage: S3Storage) -> None:
     try:
         prefix = f"{project_prefix(project.owner.tenant_id, project.public_id)}/drift/{monitor.public_id}/"
         storage.delete_prefix(prefix)
-        if in_bucket and not shared:
+        if in_bucket and not shared and not monitor.ct_managed:
             storage.delete(ref_uri)
     except Exception as exc:
         logger.warning("Failed to delete storage for monitor %s", monitor.public_id, exc_info=True)

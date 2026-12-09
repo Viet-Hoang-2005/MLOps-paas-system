@@ -1,0 +1,45 @@
+# Control Plane CT Core
+
+CT Core chạy với PostgreSQL, Celery và MinIO trong Docker Compose. Nó tạo Evidence Window, niêm phong prediction và phân pool, tính CBPE/ATC, chạy Evidently và hạch toán nhãn theo episode. Các quyết định B4 và điều phối Training, Build, Gate, Cutover thuộc giai đoạn 3.
+
+## Bật và cấu hình
+
+1. Áp dụng migration Django. Bật `CT_ENABLED=true` trong môi trường Compose để API, worker và Beat cùng nhận cấu hình. Giữ `DRIFT_EXECUTION_WATCH_ENABLED=true` và build lại image Evidently.
+2. Chuẩn bị một Project đã Deploy đúng Champion của BAF-MLP hoặc Diabetes-Logreg. `configure_ct` đối chiếu checksum calibration của ModelVersion với Pilot lock.
+3. Xuất bundle từ thư mục Pilot và Champion đã được chuẩn bị trong 1.3. Chạy ở môi trường Python tin cậy dùng để chạy Pilot vì công cụ nạp artifact Champion đã xác minh.
+
+```bash
+python -m replay.ct_baseline <pilot-directory> <champion-directory> <output-directory>
+```
+
+Bundle có `manifest.json`, `reference.csv`, `calibration.csv` và `label_mapping.json`. Reference chỉ gồm feature và dự đoán của Champion. Calibration chứa xác suất và nhãn của partition Calibration. Đưa bundle và `replay/pilot-config.lock.json` vào nơi management command trong container đọc được.
+
+```bash
+docker compose exec control-plane python manage.py configure_ct provision \
+  --project <project-uuid> --model baf-mlp --mode live \
+  --lock <container-path>/pilot-config.lock.json \
+  --baseline <container-path>/manifest.json \
+  --episode episode-01 --deadline <future-iso8601-with-timezone> \
+  --seed 1701 --verify 3072 --train 550 --gate 990
+```
+
+Chế độ `live` lấy Champion từ deployment đang phục vụ, mở kỳ thu thập tại lúc kích hoạt và cắt cửa sổ theo mốc UTC. Mặc định `--window-seconds 900` và `--grace-seconds 120`. Khi đổi ModelVersion, kỳ của Champion cũ kết thúc tại thời điểm đổi. Phiên bản mới cần một policy và baseline phù hợp để tiếp tục thu thập. Prediction đến muộn vẫn nằm trong `PredictionRecord` và được thống kê riêng trên chi tiết cửa sổ. Membership và checksum của Evidence đã chốt được giữ nguyên.
+
+Với `--mode replay`, đưa prediction vào `PredictionRecord` qua luồng telemetry hoặc fixture đã xác minh. Dùng `configure_ct register-replay --project <uuid> --manifest <path>` để đăng ký mỗi khoảng UTC `[starts_at, ends_at)`. Manifest dùng `samples` ánh xạ UUID prediction sang khóa mẫu Replay ổn định. Các UUID phải đã tồn tại trong đúng Project, Champion và khoảng thời gian. Kích thước tối đa mỗi cửa sổ lấy từ Pilot lock. Cửa sổ vận hành vượt 20.000 bản ghi hoặc snapshot vượt 64 MiB được đánh dấu không hợp lệ.
+
+## Yêu cầu mở nhãn
+
+Các route của chủ Project dùng JWT và tiền tố `/api/projects/{project_id}/ct/`.
+
+| Method | Path tương đối | Dữ liệu |
+| --- | --- | --- |
+| GET | `evidence-windows/` hoặc `evidence-windows/{window_id}/` | Trạng thái snapshot, estimator và drift. Chi tiết có số prediction đến muộn. |
+| POST | `evidence-windows/{window_id}/label-requests/` | `purpose`, `count`, `round`, `expires_at` |
+| GET | `label-requests/{request_id}/` | Trạng thái request và danh sách item được phép mở |
+| POST | `label-requests/{request_id}/feedback/` | `item_id` và `label` là khóa lớp `"0"` hoặc `"1"` |
+| POST | `label-requests/{request_id}/cancel/` | Giải phóng quota của các item chưa mở |
+| POST | `label-requests/{request_id}/evaluator-token/` | Cấp hoặc thay token giữ ở phía Evaluator đến hết deadline của request |
+
+Reserve, feedback và cancel yêu cầu header `Idempotency-Key`. Evaluator gửi cùng payload feedback đến `/internal/ct/label-requests/{request_id}/feedback/` với `Authorization: Bearer <token>`. Sau khi request hết hạn, JWT của chủ Project vẫn có thể truy vấn request hoặc nhận lại kết quả của feedback đã commit bằng cùng key.
+
+Pilot/Replay chỉ chuyển ID và prediction vào Evidence. Evaluator giữ nhãn Replay riêng và chỉ gửi nhãn cho item được reserve. Các truy vấn dùng nhãn trong Control Plane đi qua service theo từng purpose. Hạ tầng Docker cục bộ phục vụ cho 2.B. Tích hợp runner trên K3s thuộc lượt triển khai production.

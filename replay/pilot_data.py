@@ -15,6 +15,7 @@ from models.dataset_snapshot import (
     snapshot_manifest,
     verify_payload,
 )
+from replay.ct_core import stable_hash
 
 PILOT_FILES = (
     "replay_features.csv", "replay.metadata.csv", "replay_labels.csv",
@@ -25,10 +26,6 @@ BENCHMARK_FILES = ("replay_features.csv", "replay.metadata.csv", "replay_labels.
 
 def json_digest(value: object) -> str:
     return hashlib.sha256(canonical_json(value)).hexdigest()
-
-
-def stable_hash(seed: int, domain: str, key: str) -> int:
-    return int.from_bytes(hashlib.sha256(canonical_json([seed, domain, key])).digest()[:8], "big")
 
 
 def write_json(path: Path, value: object) -> None:

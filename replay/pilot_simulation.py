@@ -6,36 +6,18 @@ import math
 import numpy as np
 import pandas as pd
 
-from replay.pilot_data import stable_hash
+from replay.ct_core import newcombe, pool_and_rank, stable_hash
 
 VARIANTS = ("stable", "covariate", "hidden_harm", "biased_feedback", "delayed_tight", "no_feedback")
 POOLS = ("verify", "train", "gate")
-Z95 = 1.959963984540054
-
-
-def wilson(errors: int, rows: int) -> tuple[float, float]:
-    p = errors / rows
-    denominator = 1 + Z95**2 / rows
-    center = (p + Z95**2 / (2 * rows)) / denominator
-    radius = Z95 * math.sqrt(p * (1 - p) / rows + Z95**2 / (4 * rows**2)) / denominator
-    return max(0., center - radius), min(1., center + radius)
-
-
-def newcombe(errors: int, rows: int, ref_errors: int, ref_rows: int) -> tuple[float, float]:
-    p, q = errors / rows, ref_errors / ref_rows
-    pl, pu = wilson(errors, rows)
-    ql, qu = wilson(ref_errors, ref_rows)
-    return p - q - math.hypot(p - pl, qu - q), p - q + math.hypot(pu - p, q - ql)
-
-
 def assignments(ids: list[str], seed: int, design: dict) -> pd.DataFrame:
     """Hash each ID before evaluation and assign a single pool and rank."""
     hashes = {domain: [stable_hash(seed, domain, key) for key in ids]
-              for domain in ("pool", "rank", "delay", "shift", "feedback")}
-    boundaries = np.cumsum([design["pool_percent"][pool] for pool in POOLS])
-    destination = np.searchsorted(boundaries, [value % 100 for value in hashes["pool"]], side="right")
+              for domain in ("delay", "shift", "feedback")}
+    membership = [pool_and_rank(seed, key, design["pool_percent"]) for key in ids]
     return pd.DataFrame({
-        "pool": np.asarray(POOLS)[destination], "rank": np.array(hashes["rank"], dtype=np.uint64),
+        "pool": [pool for pool, _ in membership],
+        "rank": np.array([rank for _, rank in membership], dtype=np.uint64),
         **{domain: np.array(hashes[domain], dtype=np.uint64)
            for domain in ("delay", "shift", "feedback")},
     })
