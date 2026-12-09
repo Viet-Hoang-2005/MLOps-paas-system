@@ -11,7 +11,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.ct.evidence import event_is_current, materialize_period, seal_window
-from apps.ct.labeling import project_lock, release
+from apps.ct.labeling import enqueue, project_lock, release
 from apps.ct.models import CTOutboxEvent, CTServingPeriod, EvidenceWindow, LabelRequest
 from infrastructure.storage import S3Storage
 
@@ -64,6 +64,18 @@ def process_ct_event(event_id):
 
 
 def handle_event(event):
+    if event.kind == "maintenance":
+        from apps.ct.pipeline import advance
+
+        return advance(event)
+    if event.kind == "cleanup-maintenance":
+        from apps.ct.pipeline import cleanup
+
+        return cleanup(event)
+    if event.kind in {"invalidate-cutover", "invalidate-rollback"}:
+        from apps.ct.pipeline import invalidate
+
+        return invalidate(event)
     if event.kind == "expire-labels":
         request = LabelRequest.objects.filter(window__project_id=event.project_id, public_id=event.aggregate_id).first()
         if request:
@@ -79,6 +91,10 @@ def handle_event(event):
         return seal_window(event, window, storage, timezone.now())
     if event.kind == "analyze-window":
         return analyze_window(event, window)
+    if event.kind == "evaluate-window":
+        from apps.ct.policy import evaluate
+
+        return evaluate(event, window)
     raise ValueError("Unknown CT work kind.")
 
 
@@ -114,6 +130,8 @@ def analyze_window(event, window):
             "reason": run.status if run.status != "completed" else None,
         }
     window.save(update_fields=["drift", "updated_at"])
+    if window.policy.config.get("automation_recipe"):
+        enqueue(project.pk, "evaluate-window", window.public_id)
     return True
 
 

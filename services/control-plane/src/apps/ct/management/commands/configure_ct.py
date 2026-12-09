@@ -19,6 +19,8 @@ class Command(BaseCommand):
         create.add_argument("--seed", required=True, type=int)
         create.add_argument("--window-seconds", default=900, type=int)
         create.add_argument("--grace-seconds", default=120, type=int)
+        create.add_argument("--automation-snapshot")
+        create.add_argument("--automation-recipe")
         replay = actions.add_parser("register-replay")
         replay.add_argument("--project", required=True)
         replay.add_argument("--manifest", required=True)

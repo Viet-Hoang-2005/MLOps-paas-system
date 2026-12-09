@@ -58,10 +58,11 @@ model_registry_engine = (
 )
 
 
-def _fetch_model_version_from_db(version_id: str) -> dict[str, Any] | None:
+def _fetch_model_version_from_db(version_id: str, *, champion: bool = False) -> dict[str, Any] | None:
     if model_registry_engine is None:
         raise RuntimeError("Model registry database is unavailable.")
-    query = text("""
+    selector = "project.public_id = :version_id AND deployment.id IS NOT NULL" if champion else "version.public_id = :version_id"
+    query = text(f"""
         SELECT
             version.public_id AS id,
             version.version,
@@ -86,7 +87,7 @@ def _fetch_model_version_from_db(version_id: str) -> dict[str, Any] | None:
             ORDER BY d.created_at DESC LIMIT 1
         ) AS deployment ON TRUE
         LEFT JOIN deployment_endpoint AS endpoint ON endpoint.deployment_id = deployment.id
-        WHERE version.public_id = :version_id AND project.is_active = TRUE AND project.deletion_state = 'active' AND users.is_active = TRUE
+        WHERE {selector} AND project.is_active = TRUE AND project.deletion_state = 'active' AND users.is_active = TRUE
         LIMIT 1
     """)
     with model_registry_engine.connect() as connection:
@@ -97,6 +98,10 @@ def _fetch_model_version_from_db(version_id: str) -> dict[str, Any] | None:
         key: value.isoformat() if hasattr(value, "isoformat") else str(value) if key in {"id", "project_id"} else value
         for key, value in dict(row).items()
     }
+
+
+def get_project_champion_record(project_id: str, redis_client=None):
+    return _fetch_model_version_from_db(project_id, champion=True)
 
 
 def get_model_version_record(version_id: str, redis_client=None):

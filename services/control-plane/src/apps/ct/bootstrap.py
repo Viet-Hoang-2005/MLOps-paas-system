@@ -8,13 +8,15 @@ from datetime import UTC
 from pathlib import Path
 from uuid import UUID
 
+from django.conf import settings
 from django.core.management.base import CommandError
 from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from apps.catalog.models import ModelProject
-from apps.ct.evidence import MAX_ROWS, create_window, sync_champion
+from apps.ct.datasets import provision_recipe
+from apps.ct.evidence import MAX_ROWS, create_window
 from apps.ct.models import DatasetSnapshot, LabelBudget, MaintenancePolicy
 from apps.production.models import PredictionRecord
 from ct_statistics import POOLS, canonical_json, fit_atc
@@ -113,11 +115,34 @@ def provision(options, *, storage=None):
         "baseline_sha256": sha256(canonical_json(bundle)), "seed": options["seed"],
         "deadline": deadline.isoformat(), "quota": quotas,
     }
+    if options.get("automation_snapshot") or options.get("automation_recipe"):
+        if not options.get("automation_snapshot") or not options.get("automation_recipe"):
+            raise ValueError("Set both automation snapshot and recipe to enable B4.")
+        if (
+            any(getattr(settings, name) != "docker" for name in ("TRAINING_BACKEND", "BUILD_BACKEND", "DEPLOYMENT_BACKEND"))
+            or not settings.LOCAL_DEPLOYMENT_WATCH_ENABLED or not settings.TRAINING_EXECUTION_WATCH_ENABLED
+        ):
+            raise ValueError("B4 automation requires Docker training, builds and deployment observation.")
+        storage = storage or S3Storage()
+        recipe_prefix = f"{project_prefix(project.owner.tenant_id, project.public_id)}/ct/recipes/{checksum}"
+        config["automation_recipe"], config["reference_errors"] = provision_recipe(
+            storage, recipe_prefix, options["automation_snapshot"], options["automation_recipe"],
+            model, config, contents["reference"],
+        )
+        config["gate_limits"] = lock["gate"]
+        config["operations"] = lock["operations"]
     current = project.maintenance_policies.filter(is_active=True).first()
     if current and current.checksum == sha256(canonical_json(config)):
         return current
-    if project.label_budgets.filter(episode_key=options["episode"]).exists():
-        raise ValueError("Episode already exists with a different configuration.")
+    budget = project.label_budgets.filter(episode_key=options["episode"]).first()
+    if budget:
+        automation_keys = {"automation_recipe", "reference_errors", "gate_limits", "operations"}
+        original = {key: value for key, value in config.items() if key not in automation_keys}
+        if (
+            not current or current.config.get("automation_recipe") or not config.get("automation_recipe")
+            or current.checksum != sha256(canonical_json(original))
+        ):
+            raise ValueError("Episode already exists with a different configuration.")
     storage = storage or S3Storage()
     prefix = f"{project_prefix(project.owner.tenant_id, project.public_id)}/ct/baselines/{config['baseline_sha256']}"
     for role, count in (("reference", reference_count), ("calibration", len(calibration))):
@@ -147,11 +172,14 @@ def provision(options, *, storage=None):
     policy = MaintenancePolicy.objects.create(
         project=project, version=version + 1, config=config, checksum=checksum, policy_kind="b4", is_active=True,
     )
-    LabelBudget.objects.create(
-        project=project, episode_key=options["episode"], seed=options["seed"], deadline_at=deadline,
-        total_quota=sum(quotas.values()), **{f"{pool}_quota": value for pool, value in quotas.items()},
-    )
-    sync_champion(project)
+    if budget is None:
+        LabelBudget.objects.create(
+            project=project, episode_key=options["episode"], seed=options["seed"], deadline_at=deadline,
+            total_quota=sum(quotas.values()), **{f"{pool}_quota": value for pool, value in quotas.items()},
+        )
+    from apps.deployment.serving.rollout_tasks import _sync_ct_champion
+
+    _sync_ct_champion(project)
     return policy
 
 
