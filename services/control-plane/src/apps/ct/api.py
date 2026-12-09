@@ -51,6 +51,15 @@ class OwnerEndpoint(APIView):
         return get_object_or_404(LabelRequest.objects.select_related("window"), window__project=project, public_id=request_id)
 
 
+def paginate(view, request, rows, render):
+    from rest_framework.pagination import PageNumberPagination
+
+    paginator = PageNumberPagination()
+    paginator.page_size = 30
+    page = paginator.paginate_queryset(rows, request, view=view)
+    return paginator.get_paginated_response([render(row) for row in page])
+
+
 def evidence_result(window):
     return {
         "id": str(window.public_id), "ordinal": window.ordinal, "champion_id": str(window.champion.public_id),
@@ -65,19 +74,76 @@ class EvidenceListEndpoint(OwnerEndpoint):
     def get(self, request, project_id):
         project = self.project(request, project_id)
         windows = project.evidence_windows.select_related("policy", "champion").order_by("-starts_at", "-pk")
-        from rest_framework.pagination import PageNumberPagination
-
-        paginator = PageNumberPagination()
-        paginator.page_size = 30
-        page = paginator.paginate_queryset(windows, request, view=self)
-        return paginator.get_paginated_response([evidence_result(window) for window in page])
+        return paginate(self, request, windows, evidence_result)
 
 
 class EvidenceDetailEndpoint(OwnerEndpoint):
     def get(self, request, project_id, window_id):
         project = self.project(request, project_id)
         window = get_object_or_404(EvidenceWindow.objects.select_related("policy", "champion"), project=project, public_id=window_id)
-        return Response({**evidence_result(window), "late_count": late_predictions(window).count()})
+        decisions = window.decisions.order_by("evaluation_attempt")
+        return Response({
+            **evidence_result(window), "late_count": late_predictions(window).count(),
+            "decisions": [{
+                "id": row.public_id, "action": row.action, "reason": row.reason_code, "evidence": row.evidence,
+                "labels": {pool: getattr(row, f"{pool}_label_count") for pool in POOLS}, "decided_at": row.decided_at,
+            } for row in decisions],
+        })
+
+
+class LabelRequestListEndpoint(OwnerEndpoint):
+    def get(self, request, project_id):
+        rows = LabelRequest.objects.filter(window__project=self.project(request, project_id)).select_related("window")
+        status = request.query_params.get("status")
+        if status:
+            rows = rows.filter(status=status)
+        return paginate(self, request, rows.order_by("-requested_at", "-pk"), lambda row: {
+            "id": row.public_id, "window_id": row.window.public_id, "status": row.status,
+            "purpose": row.purpose, "requested_count": row.requested_count, "expires_at": row.expires_at,
+        })
+
+
+def run_result(run):
+    result = {
+        "id": run.public_id, "state": run.state, "reason": run.error_message, "decision_id": run.decision.public_id,
+        "window_id": run.decision.window.public_id, "created_at": run.created_at, "completed_at": run.completed_at,
+        "cutover_at": run.cutover_at,
+    }
+    for name in ("training_job", "build", "candidate", "deployment", "previous_deployment",
+                 "expected_deployment", "expected_champion", "dataset_snapshot"):
+        result[f"{name}_id"] = str(value.public_id) if (value := getattr(run, name)) else None
+    return result
+
+
+def maintenance_runs(project):
+    return project.maintenance_runs.select_related(
+        "decision__window", "training_job", "build", "candidate", "deployment", "previous_deployment",
+        "expected_deployment", "expected_champion", "dataset_snapshot",
+    )
+
+
+class MaintenanceRunListEndpoint(OwnerEndpoint):
+    def get(self, request, project_id):
+        rows = maintenance_runs(self.project(request, project_id)).order_by("-created_at", "-pk")
+        return paginate(self, request, rows, run_result)
+
+
+class MaintenanceRunDetailEndpoint(OwnerEndpoint):
+    def get(self, request, project_id, run_id):
+        run = get_object_or_404(maintenance_runs(self.project(request, project_id)), public_id=run_id)
+        gate = getattr(run, "evaluation_gate", None)
+        result = {
+            **run_result(run),
+            "steps": list(run.step_attempts.order_by("pk").values(
+                "public_id", "step", "attempt_number", "status", "started_at", "completed_at",
+            )),
+            "gate": {
+                "id": gate.public_id, "status": gate.status, "reason": gate.reason, "metric": gate.metric_name,
+                "candidate": gate.candidate_value, "champion": gate.champion_value, "margin": gate.margin,
+                "historical": gate.historical_result, "checksum": gate.evidence_checksum,
+            } if gate else None,
+        }
+        return Response(result)
 
 
 class LabelRequestCreateEndpoint(OwnerEndpoint):

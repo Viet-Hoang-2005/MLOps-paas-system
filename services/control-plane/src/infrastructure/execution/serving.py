@@ -155,7 +155,7 @@ class DockerDeploymentBackend:
         endpoint, _ = Endpoint.objects.update_or_create(
             deployment=deployment,
             defaults={
-                "public_url": _version_public_url(deployment.version),
+                "public_url": "" if deployment.is_staging else _version_public_url(deployment.version),
                 "internal_url": internal_url,
                 "runtime_name": container_name,
                 "health_status": "unknown",

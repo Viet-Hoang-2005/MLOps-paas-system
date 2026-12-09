@@ -167,6 +167,8 @@ def invalidate_snapshot(event, window, reason):
         window.status = "invalid"
         window.evidence_issue = reason
         window.save(update_fields=["status", "evidence_issue", "updated_at"])
+        if window.policy.config.get("automation_recipe"):
+            enqueue(project.pk, "evaluate-window", window.public_id)
 
 
 def seal_window(event, window, storage, now):
@@ -221,6 +223,8 @@ def seal_window(event, window, storage, now):
                 atc_error=atc_error(probabilities, config["atc_threshold"]),
             )
             enqueue(project.pk, "analyze-window", window.public_id)
+        elif config.get("automation_recipe"):
+            enqueue(project.pk, "evaluate-window", window.public_id)
         window.save(update_fields=[
             "prediction_manifest_uri", "prediction_manifest_checksum", "sealed_at", "status", "estimator", "updated_at",
         ])

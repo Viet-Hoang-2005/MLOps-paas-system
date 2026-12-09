@@ -53,8 +53,10 @@ services:
       TRAINING_MAX_RUNTIME_SECONDS: ${TRAINING_MAX_RUNTIME_SECONDS:-86400}
       TRAINING_SECRET_ENCRYPTION_KEY: ${TRAINING_SECRET_ENCRYPTION_KEY:-}
       TRAINING_EXECUTION_WATCH_ENABLED: ${TRAINING_EXECUTION_WATCH_ENABLED:-true}
+      LOCAL_DEPLOYMENT_WATCH_ENABLED: ${LOCAL_DEPLOYMENT_WATCH_ENABLED:-true}
       DRIFT_EXECUTION_WATCH_ENABLED: ${DRIFT_EXECUTION_WATCH_ENABLED:-true}
       CT_ENABLED: ${CT_ENABLED:-false}
+      CT_EVALUATION_GATE_IMAGE: ${CT_EVALUATION_GATE_IMAGE:-mlops-paas-evaluation-gate:local}
       EXECUTION_DISPATCH_TIMEOUT_SECONDS: ${EXECUTION_DISPATCH_TIMEOUT_SECONDS:-1800}
       DRIFT_MAX_RUNTIME_SECONDS: ${DRIFT_MAX_RUNTIME_SECONDS:-3600}
       MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-http://control-plane:8000/api/2.0/mlflow}
@@ -125,6 +127,7 @@ services:
       TRAINING_EXECUTION_WATCH_ENABLED: ${TRAINING_EXECUTION_WATCH_ENABLED:-true}
       DRIFT_EXECUTION_WATCH_ENABLED: ${DRIFT_EXECUTION_WATCH_ENABLED:-true}
       CT_ENABLED: ${CT_ENABLED:-false}
+      CT_EVALUATION_GATE_IMAGE: ${CT_EVALUATION_GATE_IMAGE:-mlops-paas-evaluation-gate:local}
       EXECUTION_DISPATCH_TIMEOUT_SECONDS: ${EXECUTION_DISPATCH_TIMEOUT_SECONDS:-1800}
       DRIFT_MAX_RUNTIME_SECONDS: ${DRIFT_MAX_RUNTIME_SECONDS:-3600}
       LOCAL_DEPLOY_READINESS_TIMEOUT_SECONDS: ${LOCAL_DEPLOY_READINESS_TIMEOUT_SECONDS:-90}
@@ -229,7 +232,7 @@ services:
       LOCAL_RUNTIME_METRICS_ENABLED: "true"
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.model-server.rule=PathRegexp(`^/model-versions/[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}/(predict|health)$`)"
+      - "traefik.http.routers.model-server.rule=PathRegexp(`^/model-versions/[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}/(predict|health)$`) || PathRegexp(`^/projects/[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}/champion/(predict|health)$`)"
       - "traefik.http.services.model-server.loadbalancer.server.port=5000"
     depends_on:
       postgres:
@@ -343,6 +346,12 @@ services:
       - mlops_paas_network
 
   # 5. Training Runner (Image Builder)
+  evaluation-gate:
+    profiles: ["ct"]
+    image: ${CT_EVALUATION_GATE_IMAGE:-mlops-paas-evaluation-gate:local}
+    build:
+      context: ./services/evaluation-gate
+
   training-runner:
     build:
       context: ./services/training-runner

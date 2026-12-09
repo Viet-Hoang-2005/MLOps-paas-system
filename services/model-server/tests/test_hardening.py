@@ -69,6 +69,32 @@ RECORD = {
 }
 
 
+@pytest.mark.asyncio
+async def test_champion_route_resolves_fresh_version_and_uses_project_authorization(monkeypatch):
+    project_id = VERSION
+    live = {**RECORD, "project_id": project_id, "project_pk": 12, "access_mode": "private"}
+    calls = []
+
+    def lookup(identifier, *, redis_client):
+        assert identifier == project_id and redis_client is None
+        calls.append(identifier)
+        return live.copy()
+
+    monkeypatch.setattr(index, "get_project_champion_record", lookup)
+    monkeypatch.setattr(index, "verify_project_api_key", lambda key, project: (
+        {"tenant_id": "tenant"} if key == "project-key" and project == 12 else None
+    ))
+    with pytest.raises(HTTPException) as failure:
+        await index.verify_champion_access(project_id, api_key="wrong-key", authorization=None)
+    assert failure.value.status_code == 401
+    first = await index.verify_champion_access(project_id, api_key="project-key", authorization=None)
+    live["id"] = "promoted-version"
+    second = await index.verify_champion_access(project_id, api_key="project-key", authorization=None)
+    assert first["model_record"]["id"] == "version"
+    assert second["model_record"]["id"] == "promoted-version"
+    assert len(calls) == 3
+
+
 async def call_predict():
     request = Request({"type": "http", "headers": []})
     return await index.predict(

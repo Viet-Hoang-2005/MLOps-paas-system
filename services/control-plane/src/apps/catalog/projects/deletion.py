@@ -100,10 +100,16 @@ def run_project_cleanup(project):
 
 
 def _stop_project_jobs(project):
+    from apps.ct.gate import remove as remove_gate
+    from apps.ct.models import MaintenanceStepAttempt
     from apps.drift.models import DriftRun
     from infrastructure.execution import build_backend, deployment_backend, drift_backend, training_backend
 
     confirmed = True
+    for attempt in MaintenanceStepAttempt.objects.filter(
+        run__project=project, backend="docker", step__in=("gate", "baseline"),
+    ).select_related("run__project__owner"):
+        remove_gate(attempt.run, attempt)
     builds = project.builds.filter(
         Q(backend="argo", argo_stop_confirmed_at__isnull=True)
         & (Q(started_at__isnull=False) | Q(execution_deadline_at__isnull=False) | Q(execution_completed_at__isnull=False))

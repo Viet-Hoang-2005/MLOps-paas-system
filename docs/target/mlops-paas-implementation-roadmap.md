@@ -189,6 +189,22 @@ theo dõi ở checklist chung bên dưới.
 
 **Mục tiêu:** Hiện thực hóa bộ não ra quyết định B4 và vòng lặp điều phối khép kín trên Docker Compose từ Evidence → Retrain → Build → Evaluation Gate → Cutover/Rollback an toàn.
 
+[Hướng dẫn vận hành CT tự động](../dev/control-plane-ct-core.md#tự-động-hóa-b4-trên-docker-compose)
+bao gồm cách bật theo Project, thu feedback và truy vết Maintenance Run.
+Trên Docker Compose, fixture có kiểm soát đi hết vòng đến `applied`. Gate
+đo Balanced Accuracy 0,50 cho Champion và 1,00 cho Candidate. Sau cutover,
+cùng URL Champion trả UUID Candidate, baseline mới được kích hoạt và runtime
+cũ được dừng. Fixture dùng cửa sổ xác minh ngắn để kiểm thử. Cấu hình Pilot
+vẫn áp dụng 600 giây xác minh và ngưỡng 120 giây trước rollback.
+Ở lượt kiểm thử lỗi, dừng container Candidate sau cutover làm run chuyển
+sang `rolled_back`. Route Champion trở lại HTTP 200 và trả UUID Version cũ.
+
+BAF S3 chốt sáu cửa sổ, mở 797 nhãn verify và xác nhận suy giảm ở hai cửa
+sổ. Ca này chỉ cấp feedback verify nên dừng ở bước thu Train/Gate. Diabetes
+S5 có nhãn trễ ghi 256 nhãn verify rồi `HOLD` vì bằng chứng còn bất định.
+Biến thể không feedback `HOLD` với 0 nhãn sử dụng. Các lần chạy này là
+nghiệm thu hệ thống và Pilot. Benchmark RQ1 thuộc giai đoạn 4A.
+
 ### 3.1. Verification Engine & Bảng quyết định B4
 
 - **Cách tính suy giảm:** Đo chênh lệch error rate $(e_t - e_{\text{ref}})$ giữa cửa sổ hiện tại và tập `reference` tại **đúng `decision_threshold` đang phục vụ** (tính $e_{\text{ref}}$ ở cùng ngưỡng đó).
@@ -231,7 +247,7 @@ theo dõi ở checklist chung bên dưới.
 
 ### Checklist nghiệm thu Giai đoạn 3
 - [ ] **Parity Logic:** Quyết định của Control Plane và Replay Engine khớp 100% trên bộ fixture chung (các ca biên, thiếu lớp dương, cạn quota, nhãn trễ, trigger từ estimator).
-- [ ] **Local E2E Happy Path:** Chạy trọn vẹn 1 vòng `BAF S5` trên Docker Compose từ Evidence → Train → Build → Gate → Cutover → `applied`.
+- [x] **Local E2E Happy Path:** Fixture có kiểm soát chạy từ Evidence → Train → Build → Gate → Cutover → `applied`. BAF S3 kiểm thử suy giảm ẩn với Transformer. Diabetes S5 kiểm thử nhãn trễ, quota chặt và biến thể không feedback.
 - [ ] **Safety & Failure Cases (Local):** Kiểm chứng đủ 4 tình huống: (1) Gate fail giữ Champion, (2) Candidate không ready không cutover, (3) Lỗi sau cutover tự `rolled_back` về `previous_deployment`, (4) Đổi Champion thủ công giữa chừng khiến run chuyển `superseded`.
 - [ ] **Lineage:** 100% quyết định truy vết được snapshot, policy, ledger, training job, build, gate và deployment.
 

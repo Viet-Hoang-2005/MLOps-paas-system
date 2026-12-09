@@ -44,7 +44,7 @@ class MaintenanceRun(VersionReferenceModel):
     ACTIVE_STATES = ("awaiting_execution", "running", "awaiting_gate", "awaiting_update", "verifying_cutover")
     STATES = tuple(
         (value, value.replace("_", " ").title())
-        for value in (*ACTIVE_STATES, "applied", "failed", "expired", "superseded", "rolled_back")
+        for value in (*ACTIVE_STATES, "applied", "held", "failed", "expired", "superseded", "rolled_back")
     )
 
     project = models.ForeignKey("catalog.ModelProject", on_delete=models.CASCADE, related_name="maintenance_runs")
@@ -70,6 +70,17 @@ class MaintenanceRun(VersionReferenceModel):
         "deployment.Deployment", on_delete=models.SET_NULL, null=True, blank=True, related_name="maintenance_runs"
     )
     deadline_at = models.DateTimeField(null=True, blank=True)
+    expected_deployment = models.ForeignKey(
+        "deployment.Deployment", on_delete=models.SET_NULL, null=True, blank=True, related_name="expected_ct_runs",
+    )
+    build = models.ForeignKey(
+        "deployment.Build", on_delete=models.SET_NULL, null=True, blank=True, related_name="ct_runs",
+    )
+    recipe = models.JSONField(default=dict, blank=True)
+    candidate_baseline = models.JSONField(default=dict, blank=True)
+    cutover_at = models.DateTimeField(null=True, blank=True)
+    unhealthy_since = models.DateTimeField(null=True, blank=True)
+    last_probe_at = models.DateTimeField(null=True, blank=True)
     previous_deployment = models.ForeignKey(
         "deployment.Deployment", on_delete=models.SET_NULL, null=True, blank=True, related_name="previous_ct_runs"
     )
@@ -98,6 +109,8 @@ class MaintenanceStepAttempt(PublicModel):
         ("snapshot", "Snapshot"),
         ("training", "Training"),
         ("build", "Build"),
+        ("staging", "Staging"),
+        ("baseline", "Baseline"),
         ("gate", "Gate"),
         ("update", "Update"),
         ("verify_runtime", "Verify runtime"),

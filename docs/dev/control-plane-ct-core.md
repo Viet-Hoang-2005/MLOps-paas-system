@@ -1,6 +1,6 @@
 # Control Plane CT Core
 
-CT Core chạy với PostgreSQL, Celery và MinIO trong Docker Compose. Nó tạo Evidence Window, niêm phong prediction và phân pool, tính CBPE/ATC, chạy Evidently và hạch toán nhãn theo episode. Các quyết định B4 và điều phối Training, Build, Gate, Cutover thuộc giai đoạn 3.
+CT Core chạy với PostgreSQL, Celery và MinIO trong Docker Compose. Nó tạo Evidence Window, niêm phong prediction và phân pool, tính CBPE/ATC, chạy Evidently và hạch toán nhãn theo episode. Các Project bật tự động hóa có thể đi tiếp qua B4, Training, Build, Gate và Cutover.
 
 ## Bật và cấu hình
 
@@ -43,3 +43,38 @@ Các route của chủ Project dùng JWT và tiền tố `/api/projects/{project
 Reserve, feedback và cancel yêu cầu header `Idempotency-Key`. Evaluator gửi cùng payload feedback đến `/internal/ct/label-requests/{request_id}/feedback/` với `Authorization: Bearer <token>`. Sau khi request hết hạn, JWT của chủ Project vẫn có thể truy vấn request hoặc nhận lại kết quả của feedback đã commit bằng cùng key.
 
 Pilot/Replay chỉ chuyển ID và prediction vào Evidence. Evaluator giữ nhãn Replay riêng và chỉ gửi nhãn cho item được reserve. Các truy vấn dùng nhãn trong Control Plane đi qua service theo từng purpose. Hạ tầng Docker cục bộ phục vụ cho 2.B. Tích hợp runner trên K3s thuộc lượt triển khai production.
+
+## Tự động hóa B4 trên Docker Compose
+
+Build Gate Runner tin cậy bằng `docker compose --profile ct build evaluation-gate`.
+Bật `CT_ENABLED=true` và dùng các watcher Docker cho Training, Build/Deployment
+và Evidently. Từng Project opt-in khi provision bằng hai tham số bổ sung sau.
+
+```bash
+--automation-snapshot /datasets/<snapshot-sha256> \
+--automation-recipe /recipes/baf-mlp/training
+```
+
+Đường dẫn phải đọc được trong container Control Plane. Recipe chứa
+`train.py`, `config.json`, `requirements.txt` và `feature_schema.json`. Dùng
+snapshot có SHA-256 trong Pilot lock, giữ nguyên năm partition đã khóa.
+Control Plane lưu các object riêng theo checksum của nội dung. Training Input
+dùng các partition được phép và nhãn `train` đã mở theo ledger. Gate chỉ đọc
+Gate và Historical Holdout khi so sánh hai Deployment. Sau khi Gate đạt,
+runner tái chấm Reference và Calibration cho Candidate.
+
+- Dò yêu cầu B4 bằng `GET /api/projects/{project_id}/ct/label-requests/?status=pending`.
+  Chủ Project có thể cấp token theo request cho Evaluator và gửi feedback qua
+  endpoint hiện có. Chi tiết Evidence Window ghi quyết định, số nhãn và lý do.
+- Đọc lineage từ `GET /api/projects/{project_id}/ct/maintenance-runs/` và
+  `GET /api/projects/{project_id}/ct/maintenance-runs/{run_id}/`. Chi tiết run
+  ghi Training, Build, Candidate, Deployment, các bước điều phối và kết quả Gate.
+- Gọi `POST /projects/{project_id}/champion/predict` và
+  `GET /projects/{project_id}/champion/health` qua ingress Docker. Hai route
+  dùng quyền Project của Model Server. Response predict và telemetry chỉ đúng
+  Version đã xử lý request. Stage Candidate có endpoint nội bộ để Gate kiểm tra.
+- Trong `verifying_cutover`, Deployment trước được giữ để rollback. Theo Pilot
+  lock, cần 600 giây quan sát khỏe và có thể rollback sau 120 giây lỗi liên tục.
+  Sau `applied`, policy mới dùng baseline Candidate và ngân sách còn lại của
+  episode. Một rollout thủ công sang Version chưa có baseline phù hợp sẽ tạm
+  dừng tạo cửa sổ CT cho Project đó.

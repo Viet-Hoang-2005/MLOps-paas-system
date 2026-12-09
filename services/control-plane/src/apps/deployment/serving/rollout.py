@@ -8,7 +8,7 @@ from common.telemetry.logging import runtime_line
 from infrastructure.execution import deployment_backend
 
 
-def request_deployment(build, backend):
+def request_deployment(build, backend, *, staging=False):
     with transaction.atomic():
         from apps.catalog.models import ModelProject
 
@@ -24,8 +24,12 @@ def request_deployment(build, backend):
             raise ValidationError({"build": "Only a ready build can be deployed."})
         if build.version.deletion_requested:
             raise Conflict("This model version is being deleted.")
-        deployment = Deployment.objects.create(version=build.version, build=build, backend=backend, status="pending")
-        transaction.on_commit(lambda: _enqueue(deployment))
+        if staging and backend != "docker":
+            raise ValidationError({"backend": "CT staging requires Docker."})
+        deployment = Deployment.objects.create(
+            version=build.version, build=build, backend=backend, status="pending", is_staging=staging,
+        )
+        transaction.on_commit(lambda: _enqueue(deployment), robust=staging)
     return deployment
 
 
@@ -40,6 +44,8 @@ def request_stop(deployment):
     with transaction.atomic():
         project = ModelProject.objects.select_for_update().get(pk=deployment.version.project_id)
         deployment = Deployment.objects.select_for_update(of=("self",)).select_related("version").get(pk=deployment.pk)
+        if project.maintenance_runs.filter(state="verifying_cutover", previous_deployment=deployment).exists():
+            raise Conflict("The previous Champion is retained for rollback.")
         claim_deployment_stop(project, deployment)
     return deployment
 

@@ -57,6 +57,7 @@ from src.database import (  # noqa: E402  # Initialize log summaries before data
     _fetch_model_version_from_db,
     cache_summary,
     get_model_version_record,
+    get_project_champion_record,
     invalidate_model_version_cache,
     model_registry_engine,
     verify_project_api_key,
@@ -302,6 +303,23 @@ async def verify_model_access(
     )
 
 
+async def verify_champion_access(
+    project_id: str,
+    api_key: str = Security(api_key_header),
+    authorization: str = Header(None),
+):
+    return await auth_service.authorize_model_access(
+        project_id,
+        api_key,
+        authorization,
+        redis_client=None,
+        get_model_version_record=get_project_champion_record,
+        verify_project_api_key=verify_project_api_key,
+        get_public_key=get_public_key,
+        jwt_module=jwt,
+    )
+
+
 def send_to_redpanda(
     tenant_id: str,
     project_id: str,
@@ -396,6 +414,21 @@ async def model_health(version_id: str, token_payload: dict = Depends(verify_mod
                 "error": "Cannot reach worker pod.",
             },
         )
+
+
+@app.get("/projects/{project_id}/champion/health")
+async def champion_health(token_payload: dict = Depends(verify_champion_access)):
+    return await model_health(str(token_payload["model_record"]["id"]), token_payload)
+
+
+@app.post("/projects/{project_id}/champion/predict")
+async def predict_champion(
+    request: Request,
+    payload: InferenceRequest,
+    background_tasks: BackgroundTasks,
+    token_payload: dict = Depends(verify_champion_access),
+):
+    return await predict(str(token_payload["model_record"]["id"]), request, payload, background_tasks, token_payload)
 
 
 @app.post("/model-versions/{version_id}/predict")
