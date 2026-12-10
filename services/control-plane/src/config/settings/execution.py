@@ -9,6 +9,7 @@ LOCAL_DEPLOYMENT_WATCH_ENABLED = env_bool("LOCAL_DEPLOYMENT_WATCH_ENABLED", Fals
 CT_ENABLED = env_bool("CT_ENABLED", False)
 CT_EVALUATION_GATE_IMAGE = env("CT_EVALUATION_GATE_IMAGE", "mlops-paas-evaluation-gate:local")
 CT_MODEL_SERVER_INTERNAL_URL = env("CT_MODEL_SERVER_INTERNAL_URL", "http://model-server:5000")
+ARGO_CT_GATE_WEBHOOK_URL = env("ARGO_CT_GATE_WEBHOOK_URL", "")
 LOCAL_EXECUTION_POLL_SECONDS = 5
 LOCAL_BUILD_TIMEOUT_SECONDS = env_int("LOCAL_BUILD_TIMEOUT_SECONDS", 43200)
 LOCAL_DEPLOY_READINESS_TIMEOUT_SECONDS = env_int("LOCAL_DEPLOY_READINESS_TIMEOUT_SECONDS", 90)
@@ -64,6 +65,7 @@ def execution_backend_override(name):
 # Component-specific values support gradual migrations; EXECUTION_BACKEND is the normal default.
 BUILD_BACKEND = execution_backend_override("BUILD_BACKEND")
 DEPLOYMENT_BACKEND = execution_backend_override("DEPLOYMENT_BACKEND")
+CT_GATE_BACKEND = DEPLOYMENT_BACKEND
 TRAINING_BACKEND = execution_backend_override("TRAINING_BACKEND")
 if TRAINING_MAX_RUNTIME_SECONDS <= 0 or (TRAINING_BACKEND == "argo" and TRAINING_MAX_RUNTIME_SECONDS > 86400):
     raise ImproperlyConfigured("TRAINING_MAX_RUNTIME_SECONDS must be positive and no more than 86400 for Argo.")

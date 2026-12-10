@@ -3,6 +3,7 @@
 import uuid
 from datetime import timedelta
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
@@ -35,9 +36,16 @@ def run_query():
 
 
 def start_step(run, step):
+    backend = {
+        "training": settings.TRAINING_BACKEND,
+        "build": settings.BUILD_BACKEND,
+        "staging": settings.DEPLOYMENT_BACKEND,
+        "gate": settings.CT_GATE_BACKEND,
+        "baseline": settings.CT_GATE_BACKEND,
+    }.get(step, "control-plane")
     return run.step_attempts.get_or_create(
         step=step, attempt_number=1,
-        defaults={"backend": "docker", "idempotency_key": f"{run.public_id}/{step}/1",
+        defaults={"backend": backend, "idempotency_key": f"{run.public_id}/{step}/1",
                   "started_at": timezone.now(), "status": "running"},
     )[0]
 
@@ -61,6 +69,8 @@ def valid(project, run, event):
 def setup_training(run):
     policy = run.decision.policy.config
     flavor = "pytorch" if policy["model"] == "baf-mlp" else "sklearn"
+    resources = policy.get("training_resources", {"vcpu": 4, "memory_mb": 8192} if flavor == "pytorch"
+                           else {"vcpu": 2, "memory_mb": 4096})
     key = uuid.uuid5(run.public_id, "training/1")
     workspace, _ = TrainingWorkspace.objects.get_or_create(
         public_id=uuid.uuid5(run.public_id, "workspace"),
@@ -69,10 +79,10 @@ def setup_training(run):
     job, _ = TrainingJob.objects.get_or_create(
         run_key=key,
         defaults={
-            "project": run.project, "owner": run.project.owner, "workspace": workspace, "backend": "docker",
+            "project": run.project, "owner": run.project.owner, "workspace": workspace, "backend": settings.TRAINING_BACKEND,
             "storage_layout": "tenant", "entry_point": "train.py", "input_revision": workspace.revision,
-            "model_flavor": flavor, "vcpu": 4 if flavor == "pytorch" else 2,
-            "memory_mb": 8192 if flavor == "pytorch" else 4096, "max_runtime_seconds": 3600,
+            "model_flavor": flavor, **resources,
+            "max_runtime_seconds": min(3600, settings.TRAINING_MAX_RUNTIME_SECONDS),
             "submission_token": uuid.uuid5(run.public_id, "input/1"),
         },
     )
@@ -88,11 +98,18 @@ def prepare_training(event, run, storage):
     from apps.training.resources.local_capacity import require_capacity
 
     job = run.training_job
-    capacity = require_capacity(force=True)
-    preferred = "large" if job.model_flavor == "pytorch" else "medium"
-    profile = next((row for row in capacity["cpu_profiles"] if row["id"] == preferred), capacity["cpu_profiles"][-1])
+    capacity = require_capacity(force=True) if job.backend == "docker" else None
+    if capacity is not None:
+        preferred = "large" if job.model_flavor == "pytorch" else "medium"
+        profile = next((row for row in capacity["cpu_profiles"] if row["id"] == preferred), capacity["cpu_profiles"][-1])
+    else:
+        profile = {"vcpu": job.vcpu, "memory_mb": job.memory_mb}
     prepared = datasets.prepare_run(run, job, storage)
     with transaction.atomic():
+        if job.backend == "argo":
+            from apps.training.resources.quota import lock_owner
+
+            lock_owner(job.owner_id)
         project = project_lock(run.project_id)
         run = MaintenanceRun.objects.select_for_update().get(pk=run.pk)
         if not valid(project, run, event):
@@ -161,7 +178,7 @@ def select_training_outputs(run):
 
 def build_candidate(event, run, storage):
     job = select_training_outputs(run)
-    build, _ = request_training_build(job=job, backend="docker", output_revision=job.output_revision, storage=storage)
+    build, _ = request_training_build(job=job, backend=settings.BUILD_BACKEND, output_revision=job.output_revision, storage=storage)
     with transaction.atomic():
         project = project_lock(run.project_id)
         run = MaintenanceRun.objects.select_for_update().get(pk=run.pk)
@@ -178,7 +195,7 @@ def stage_candidate(project, run):
     if not candidate or candidate.project_id != project.pk or candidate.deletion_requested:
         raise ValueError("The registered Candidate is no longer available.")
     run.candidate = candidate
-    run.deployment = request_deployment(run.build, "docker", staging=True)
+    run.deployment = request_deployment(run.build, settings.DEPLOYMENT_BACKEND, staging=True)
     run.state = "awaiting_gate"
     run.save(update_fields=["candidate", "deployment", "state", "updated_at"])
     complete_step(run, "build", run.build)
@@ -335,7 +352,8 @@ def cleanup(event):
     if not run or run.state in MaintenanceRun.ACTIVE_STATES:
         return True
     for attempt in run.step_attempts.filter(step__in=("gate", "baseline")):
-        gate.remove(run, attempt)
+        if gate.remove(run, attempt) is False:
+            return False
     with transaction.atomic():
         project = project_lock(run.project_id)
         if not event_is_current(event) or project.deletion_state != "active":

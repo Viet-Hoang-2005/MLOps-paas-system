@@ -1,5 +1,7 @@
 import importlib.util
+import hashlib
 import json
+from io import BytesIO
 from pathlib import Path
 
 import pytest
@@ -37,3 +39,34 @@ def test_gate_holds_on_hidden_support_shortfall(monkeypatch):
     monkeypatch.setattr(runner, "score_dataset", lambda *_: ([1, 0], [[(.8, 1), (.2, 0)]] * 2))
     spec = {"gate": {}, "candidate": {}, "champion": {}, "min_rows": 4, "min_positives": 1}
     assert runner.evaluation(None, spec) == {"status": "hold", "reason": "insufficient_gate_support"}
+
+
+def test_argo_runner_loads_scoped_spec_and_writes_uploaded_result_checksum(monkeypatch, tmp_path):
+    spec = {
+        "attempt": "attempt", "candidate": {"version": "candidate"}, "project_id": "project",
+        "operation": "baseline", "result_url": "https://storage/result",
+    }
+    target = tmp_path / "sha256"
+    monkeypatch.setenv("CT_GATE_SPEC_URL", "http://control-plane/spec")
+    monkeypatch.setenv("CT_GATE_SPEC_TOKEN", "scoped-token")
+    monkeypatch.setenv("CT_GATE_CHECKSUM_PATH", str(target))
+
+    def open_spec(request, timeout):
+        assert request.full_url == "http://control-plane/spec"
+        assert request.get_header("Authorization") == "Bearer scoped-token"
+        return BytesIO(json.dumps(spec).encode())
+
+    monkeypatch.setattr(runner.OPENER, "open", open_spec)
+    monkeypatch.setattr(runner, "health", lambda *_: None)
+    monkeypatch.setattr(runner, "baseline", lambda *_: {"status": "scored"})
+    uploaded = []
+
+    def upload(url, *, body, method, timeout):
+        assert url == spec["result_url"]
+        assert method == "PUT"
+        uploaded.append(body)
+
+    monkeypatch.setattr(runner, "exchange", upload)
+    runner.main()
+    assert json.loads(uploaded[0]) == {"status": "scored", "attempt": "attempt", "candidate": "candidate"}
+    assert target.read_text() == hashlib.sha256(uploaded[0]).hexdigest()

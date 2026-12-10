@@ -33,6 +33,9 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: mlops-paas-control-plane
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mlops-paas-celery-worker
       ports:
         - protocol: TCP
           port: 5000

@@ -49,3 +49,9 @@ spec:
       method: POST
       maxPayloadSize: 262144
       authSecret: *webhookAuth
+    ct-gate:
+      port: "12000"
+      endpoint: /ct-gate
+      method: POST
+      maxPayloadSize: 16384
+      authSecret: *webhookAuth

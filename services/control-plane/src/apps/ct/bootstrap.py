@@ -119,10 +119,13 @@ def provision(options, *, storage=None):
         if not options.get("automation_snapshot") or not options.get("automation_recipe"):
             raise ValueError("Set both automation snapshot and recipe to enable B4.")
         if (
-            any(getattr(settings, name) != "docker" for name in ("TRAINING_BACKEND", "BUILD_BACKEND", "DEPLOYMENT_BACKEND"))
-            or not settings.LOCAL_DEPLOYMENT_WATCH_ENABLED or not settings.TRAINING_EXECUTION_WATCH_ENABLED
+            any(getattr(settings, name) != settings.CT_GATE_BACKEND
+                for name in ("TRAINING_BACKEND", "BUILD_BACKEND", "DEPLOYMENT_BACKEND", "DRIFT_BACKEND"))
+            or not settings.TRAINING_EXECUTION_WATCH_ENABLED
+            or (settings.CT_GATE_BACKEND == "docker" and not settings.LOCAL_DEPLOYMENT_WATCH_ENABLED)
+            or (settings.CT_GATE_BACKEND == "argo" and not settings.ARGO_CT_GATE_WEBHOOK_URL)
         ):
-            raise ValueError("B4 automation requires Docker training, builds and deployment observation.")
+            raise ValueError("B4 automation requires matching execution backends and execution observation.")
         storage = storage or S3Storage()
         recipe_prefix = f"{project_prefix(project.owner.tenant_id, project.public_id)}/ct/recipes/{checksum}"
         config["automation_recipe"], config["reference_errors"] = provision_recipe(
@@ -130,13 +133,23 @@ def provision(options, *, storage=None):
             model, config, contents["reference"],
         )
         config["gate_limits"] = lock["gate"]
+        profile = options.get("training_cpu_profile") or ("large" if options["model"] == "baf-mlp" else "medium")
+        if settings.CT_GATE_BACKEND == "argo":
+            from apps.training.resources.options import CPU_PROFILES, validate_resources
+
+            cpu, memory = dict(zip(("small", "medium", "large"), CPU_PROFILES, strict=True))[profile]
+            validate_resources(
+                {"vcpu": cpu, "memory_mb": memory, "max_runtime_seconds": min(3600, settings.TRAINING_MAX_RUNTIME_SECONDS)},
+                static_only=True,
+            )
+            config["training_resources"] = {"vcpu": cpu, "memory_mb": memory}
         config["operations"] = lock["operations"]
     current = project.maintenance_policies.filter(is_active=True).first()
     if current and current.checksum == sha256(canonical_json(config)):
         return current
     budget = project.label_budgets.filter(episode_key=options["episode"]).first()
     if budget:
-        automation_keys = {"automation_recipe", "reference_errors", "gate_limits", "operations"}
+        automation_keys = {"automation_recipe", "reference_errors", "gate_limits", "operations", "training_resources"}
         original = {key: value for key, value in config.items() if key not in automation_keys}
         if (
             not current or current.config.get("automation_recipe") or not config.get("automation_recipe")

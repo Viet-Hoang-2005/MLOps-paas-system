@@ -36,6 +36,10 @@ spec:
           - name: model_version_id
           - name: model_name
           - name: reference_data_url
+          - {name: ct_current_data_url, default: ""}
+          - {name: ct_current_sha256, default: ""}
+          - {name: ct_reference_sha256, default: ""}
+          - {name: min_samples, default: "100"}
           - name: html_s3_uri
           - name: report_json_s3_uri
           - name: summary_json_s3_uri
@@ -66,6 +70,10 @@ spec:
             value: "{{inputs.parameters.model_name}}"
           - name: REFERENCE_DATA_URL
             value: "{{inputs.parameters.reference_data_url}}"
+          - {name: CT_CURRENT_DATA_URL, value: "{{inputs.parameters.ct_current_data_url}}"}
+          - {name: CT_CURRENT_SHA256, value: "{{inputs.parameters.ct_current_sha256}}"}
+          - {name: CT_REFERENCE_SHA256, value: "{{inputs.parameters.ct_reference_sha256}}"}
+          - {name: MIN_SAMPLES, value: "{{inputs.parameters.min_samples}}"}
           - name: DRIFT_THRESHOLD
             value: "0.6"
           - name: HTML_S3_URI

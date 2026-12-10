@@ -1,4 +1,4 @@
-"""Score the same sealed inputs against the exact Docker serving runtimes."""
+"""Score the same sealed inputs against the exact serving runtimes."""
 
 import csv
 import hashlib
@@ -8,6 +8,7 @@ import math
 import os
 from concurrent.futures import ThreadPoolExecutor
 from itertools import groupby, islice
+from pathlib import Path
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 DATA_LIMIT = 128 * 1024**2
@@ -162,7 +163,16 @@ def baseline(pool, spec):
 
 
 def main():
-    spec = json.loads(os.environ["CT_GATE_SPEC"])
+    if spec_url := os.environ.get("CT_GATE_SPEC_URL"):
+        headers = {"Authorization": f"Bearer {os.environ['CT_GATE_SPEC_TOKEN']}"}
+        request = Request(spec_url, headers=headers)
+        with OPENER.open(request, timeout=20) as response:
+            content = response.read(HTTP_LIMIT + 1)
+        if len(content) > HTTP_LIMIT:
+            raise ValueError("Gate spec exceeds the allowed size.")
+        spec = json.loads(content)
+    else:
+        spec = json.loads(os.environ["CT_GATE_SPEC"])
     try:
         health(spec["candidate"], spec["project_id"])
         if spec["operation"] == "gate":
@@ -173,7 +183,10 @@ def main():
         result = {"status": "error", "reason": type(exc).__name__}
     output = canonical({**result, "attempt": spec["attempt"], "candidate": spec["candidate"]["version"]})
     exchange(spec["result_url"], body=output, method="PUT", timeout=60)
-    print(hashlib.sha256(output).hexdigest(), flush=True)
+    checksum = hashlib.sha256(output).hexdigest()
+    if path := os.environ.get("CT_GATE_CHECKSUM_PATH"):
+        Path(path).write_text(checksum, encoding="ascii")
+    print(checksum, flush=True)
 
 
 if __name__ == "__main__":
