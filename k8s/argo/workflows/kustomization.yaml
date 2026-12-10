@@ -8,3 +8,4 @@ resources:
   - deploy
   - training
   - evidently
+  - evaluation-gate

@@ -73,9 +73,23 @@ def project_cleanup_manifest(project):
     return {"container_names": container_names, "job_container_names": jobs, "image_uris": image_uris}
 
 
+def _ct_writes_in_progress(project):
+    from apps.drift.models import DriftRun
+
+    now = timezone.now()
+    return project.ct_outbox_events.filter(completed_at__isnull=True, lease_until__gt=now).exists() or (
+        DriftRun.objects.filter(
+            monitor__version__project=project, monitor__ct_managed=True,
+            execution_check_lease_until__gt=now, status__in=("pending", "queued", "running"),
+        ).exists()
+    )
+
+
 def run_project_cleanup(project):
     if project.deletion_state != "deleting":
         raise ValidationError({"project": "Project deletion is not active."})
+    if _ct_writes_in_progress(project):
+        return {"dispatched": True, "waiting_for_stop": True}
     if not _stop_project_jobs(project):
         return {"dispatched": True, "waiting_for_stop": True}
     if not project.owner.purge_started_at:
@@ -86,10 +100,17 @@ def run_project_cleanup(project):
 
 
 def _stop_project_jobs(project):
+    from apps.ct.gate import remove as remove_gate
+    from apps.ct.models import MaintenanceStepAttempt
     from apps.drift.models import DriftRun
     from infrastructure.execution import build_backend, deployment_backend, drift_backend, training_backend
 
     confirmed = True
+    for attempt in MaintenanceStepAttempt.objects.filter(
+        run__project=project, step__in=("gate", "baseline"),
+    ).select_related("run__project__owner"):
+        if remove_gate(attempt.run, attempt) is False:
+            confirmed = False
     builds = project.builds.filter(
         Q(backend="argo", argo_stop_confirmed_at__isnull=True)
         & (Q(started_at__isnull=False) | Q(execution_deadline_at__isnull=False) | Q(execution_completed_at__isnull=False))
@@ -142,6 +163,8 @@ def finalize_project_deletion(project, *, storage=None):
     """Remove owned objects and DB aggregates, leaving unrelated projects untouched."""
     if project.deletion_state != "deleting":
         raise ValidationError({"project": "Project deletion is not active."})
+    if _ct_writes_in_progress(project):
+        raise ValidationError({"project": "CT work has not stopped. Retry project cleanup."})
     # Cover cleanup tasks queued before the deletion guard was introduced.
     if project.training_jobs.exclude(storage_layout="tenant").exists():
         raise ValidationError({"project": "Project cleanup cannot delete legacy training job history."})
@@ -190,6 +213,7 @@ def finalize_project_deletion(project, *, storage=None):
         ct.LabelLedgerEntry.objects.filter(budget__project=project).delete()
         ct.LabelRequest.objects.filter(window__project=project).delete()
         ct.EvidenceWindow.objects.filter(project=project).delete()
+        ct.CTServingPeriod.objects.filter(policy__project=project).delete()
         ct.DatasetSnapshot.objects.filter(project=project).delete()
         ct.LabelBudget.objects.filter(project=project).delete()
         ct.MaintenancePolicy.objects.filter(project=project).delete()

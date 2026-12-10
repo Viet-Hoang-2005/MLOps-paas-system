@@ -10,6 +10,13 @@ from evidently.metrics import ValueDrift
 from evidently.presets import DataDriftPreset
 
 
+def feature_drift(rows, common_features, missing_features, total_features, threshold):
+    statistical = [name for name in common_features if rows[name]["drift_detected"]]
+    changed = sorted(set(statistical) | set(missing_features))
+    share = len(changed) / total_features if total_features else 0.0
+    return statistical, changed, share, bool(missing_features or share >= threshold)
+
+
 def build_report(reference, current, feature_columns, definition, prediction, threshold):
     columns = [*feature_columns, prediction] if prediction else feature_columns
     metrics = []

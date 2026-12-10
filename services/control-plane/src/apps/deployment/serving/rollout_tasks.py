@@ -20,6 +20,22 @@ logger = logging.getLogger(__name__)
 STOP_CLAIMABLE = {"pending", "deploying", "succeeded", "unconfirmed"}
 
 
+def _sync_ct_champion(project):
+    if settings.CT_ENABLED:
+        from apps.ct.evidence import sync_champion
+        from apps.registry.models import RegistryAlias
+
+        if project.maintenance_policies.filter(is_active=True).exists():
+            if project.active_deployment_id:
+                RegistryAlias.objects.update_or_create(
+                    project=project, name="champion",
+                    defaults={"version_id": project.active_deployment.version_id},
+                )
+            else:
+                RegistryAlias.objects.filter(project=project, name="champion").delete()
+        sync_champion(project)
+
+
 def claim_deployment_stop(project, deployment):
     """Claim the stop under the caller's project and deployment locks.
 
@@ -35,6 +51,7 @@ def claim_deployment_stop(project, deployment):
     if project.active_deployment_id == deployment.pk:
         project.active_deployment = None
         project.save(update_fields=["active_deployment", "updated_at"])
+        _sync_ct_champion(project)
     version_id = str(deployment.version.public_id)
     public_id = str(deployment.public_id)
     transaction.on_commit(lambda: invalidate_model_server_cache(version_id))
@@ -59,14 +76,16 @@ def _mark_deployment_succeeded(deployment):
             status="succeeded", deployed_at=timezone.now(), error_message=""
         )
         Endpoint.objects.filter(deployment=deployment).update(health_status="healthy", last_checked_at=timezone.now())
-        project.active_deployment = deployment
-        project.save(update_fields=["active_deployment", "updated_at"])
-        DriftMonitor.objects.filter(version__project=project).exclude(version_id=deployment.version_id).update(
-            is_active=False
-        )
-        if old_id and old_id != deployment.pk:
-            old = Deployment.objects.select_for_update(of=("self",)).select_related("version").get(pk=old_id)
-            claim_deployment_stop(project, old)
+        if not deployment.is_staging:
+            project.active_deployment = deployment
+            project.save(update_fields=["active_deployment", "updated_at"])
+            _sync_ct_champion(project)
+            DriftMonitor.objects.filter(version__project=project).exclude(version_id=deployment.version_id).update(
+                is_active=False
+            )
+            if old_id and old_id != deployment.pk:
+                old = Deployment.objects.select_for_update(of=("self",)).select_related("version").get(pk=old_id)
+                claim_deployment_stop(project, old)
         version_id = str(deployment.version.public_id)
         transaction.on_commit(lambda: invalidate_model_server_cache(version_id))
         transaction.on_commit(
@@ -227,6 +246,7 @@ def stop_deployment(self, deployment_id):
         if project.active_deployment_id == locked.pk:
             project.active_deployment = None
             project.save(update_fields=["active_deployment", "updated_at"])
+            _sync_ct_champion(project)
     result = deployment_backend(deployment.backend).stop(deployment)
     if deployment.backend == "argo" and (not isinstance(result, dict) or not result.get("confirmed")):
         return "stopping"

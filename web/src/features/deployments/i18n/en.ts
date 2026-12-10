@@ -219,6 +219,11 @@ export const deployEn = {
         "Attachment file exceeds the maximum allowed size of {{max}}.",
       jsonFormatError: "Attachment file must be a .json file.",
       transformer: "Choose transformer (.skops)",
+      calibration: "Calibration (optional)",
+      calibrationHint: "Select calibration.json and supply a binary JSON label mapping.",
+      calibrationFileError: "Select a nonempty JSON file up to 16 KiB.",
+      calibrationLabelMappingRequired:
+        "Binary label mapping (.json) is required when Calibration is uploaded.",
       transformerHint: "Use a fitted scikit-learn transformer (.skops) and provide a raw input schema.",
       transformerFileError: "Select a nonempty .skops file up to 100 MiB.",
       transformerSchemaRequired: "Input schema (.json) is required when a Transformer is uploaded.",

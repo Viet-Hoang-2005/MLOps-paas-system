@@ -1,3 +1,4 @@
+import hashlib
 import json
 import logging
 import os
@@ -35,6 +36,14 @@ from src.logging_utils import (
     log_event,
     reset_context,
     sanitize,
+)
+from src.mlops_calibration import (
+    MAX_BYTES,
+    check_binary_estimator,
+    check_calibration_version,
+    check_pytorch_logit_model,
+    read_calibration,
+    read_class_mapping,
 )
 from src.security import (
     validate_model_package_security,
@@ -227,9 +236,31 @@ def run_build_task(build_id: str, webhook_url: str) -> None:
         schema_url = os.environ.get("INPUT_SCHEMA_DOWNLOAD_URL", "")
         if schema_url:
             download_presigned_file(schema_url, package_dir / "input_schema.json")
-        if label_mapping_download_url:
-            mapping_path = package_dir / Path(label_mapping_filename or "label-mapping.json").name
-            download_presigned_file(label_mapping_download_url, mapping_path)
+        calibration_url = os.environ.get("CALIBRATION_DOWNLOAD_URL", "")
+        calibration_manifest = None
+        if calibration_url:
+            if not label_mapping_download_url:
+                raise ValueError("Calibration requires a binary label_mapping.json.")
+            calibration_path = package_dir / "calibration.json"
+            download_presigned_file(calibration_url, calibration_path, max_bytes=MAX_BYTES)
+            digest = hashlib.sha256(calibration_path.read_bytes()).hexdigest()
+            if digest != os.environ.get("CALIBRATION_CHECKSUM"):
+                raise ValueError("Calibration checksum mismatch.")
+            calibration = read_calibration(calibration_path, flavor)
+            mapping_path = package_dir / "label_mapping.json"
+            download_presigned_file(label_mapping_download_url, mapping_path, max_bytes=MAX_BYTES)
+            mapping = read_class_mapping(mapping_path)
+            check_calibration_version(artifact_path, mapping, calibration)
+            if flavor == "sklearn":
+                check_binary_estimator(model)
+            elif flavor == "pytorch":
+                check_pytorch_logit_model(model)
+            calibration_manifest = {"sha256": digest, "calibration_version": calibration["calibration_version"]}
+        elif label_mapping_download_url:
+            mapping_name = Path(label_mapping_filename or "label-mapping.json").name
+            if mapping_name.lower() == "calibration.json":
+                mapping_name = "label_mapping.json"
+            download_presigned_file(label_mapping_download_url, package_dir / mapping_name)
         transformer = (
             package_transformer(workspace, package_dir, download_presigned_file, flavor=flavor)
             if has_transformer
@@ -245,6 +276,8 @@ def run_build_task(build_id: str, webhook_url: str) -> None:
         }
         if transformer:
             manifest["transformer"] = transformer
+        if calibration_manifest:
+            manifest["calibration"] = calibration_manifest
 
         zip_path = workspace / "model-package.zip"
         runtime_log.detail("Compressing package to zip...")
@@ -334,12 +367,16 @@ def run_test_zip_task(build_id: str, webhook_url: str) -> None:
         runtime_log.detail("Scanning model package security...")
         if os.environ.get("TRANSFORMER_DOWNLOAD_URL"):
             raise ValueError("An external transformer requires a raw model.")
+        if os.environ.get("CALIBRATION_DOWNLOAD_URL"):
+            raise ValueError("Upload a raw model and calibration.json separately.")
         validate_model_package_security(zip_path)
 
         extract_dir = workspace / "extracted"
         runtime_log.detail("Extracting ZIP archive safely...")
         safe_extract_zip(zip_path, extract_dir)
         validate_no_dangerous_binaries(extract_dir)
+        if any(extract_dir.rglob("calibration.json")):
+            raise ValueError("Upload a raw model and calibration.json separately.")
 
         mlmodel_paths = list(extract_dir.rglob("MLmodel"))
         if not mlmodel_paths:

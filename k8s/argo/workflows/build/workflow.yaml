@@ -45,6 +45,8 @@ spec:
       - {name: transformer_download_url, default: ""}
       - {name: transformer_filename, default: ""}
       - {name: transformer_checksum, default: ""}
+      - {name: calibration_download_url, default: ""}
+      - {name: calibration_checksum, default: ""}
   volumeClaimTemplates:
     - metadata:
         name: workspace
@@ -89,6 +91,8 @@ spec:
           - {name: transformer_download_url, default: ""}
           - {name: transformer_filename, default: ""}
           - {name: transformer_checksum, default: ""}
+          - {name: calibration_download_url, default: ""}
+          - {name: calibration_checksum, default: ""}
       steps:
         - - name: prepare-package
             template: prepare-package
@@ -113,6 +117,8 @@ spec:
                 - {name: transformer_download_url, value: "{{inputs.parameters.transformer_download_url}}"}
                 - {name: transformer_filename, value: "{{inputs.parameters.transformer_filename}}"}
                 - {name: transformer_checksum, value: "{{inputs.parameters.transformer_checksum}}"}
+                - {name: calibration_download_url, value: "{{inputs.parameters.calibration_download_url}}"}
+                - {name: calibration_checksum, value: "{{inputs.parameters.calibration_checksum}}"}
         - - name: build-image
             template: build-image
             arguments:
@@ -212,6 +218,8 @@ spec:
           - {name: TRANSFORMER_DOWNLOAD_URL, value: "{{inputs.parameters.transformer_download_url}}"}
           - {name: TRANSFORMER_FILENAME, value: "{{inputs.parameters.transformer_filename}}"}
           - {name: TRANSFORMER_CHECKSUM, value: "{{inputs.parameters.transformer_checksum}}"}
+          - {name: CALIBRATION_DOWNLOAD_URL, value: "{{inputs.parameters.calibration_download_url}}"}
+          - {name: CALIBRATION_CHECKSUM, value: "{{inputs.parameters.calibration_checksum}}"}
           - {name: OUTPUT_UPLOAD_URL, value: "{{inputs.parameters.output_upload_url}}"}
           - {name: CONTROL_PLANE_WEBHOOK_URL, value: "{{inputs.parameters.control_plane_webhook_url}}"}
     - name: build-image

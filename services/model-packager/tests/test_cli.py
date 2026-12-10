@@ -228,6 +228,64 @@ def test_run_build_task_includes_uploaded_label_mapping(monkeypatch, tmp_path):
         assert "model/label_classes_v1.json" in archive.namelist()
 
 
+@pytest.mark.parametrize("label_mapping, message", [
+    ("", "requires a binary label_mapping.json"),
+    ("http://mapping", "Calibration checksum mismatch"),
+])
+def test_run_build_task_rejects_invalid_calibration_input(monkeypatch, tmp_path, label_mapping, message):
+    configure_build(monkeypatch, tmp_path)
+    monkeypatch.setenv("CALIBRATION_DOWNLOAD_URL", "http://calibration")
+    monkeypatch.setenv("CALIBRATION_CHECKSUM", "0" * 64)
+    monkeypatch.setenv("LABEL_MAPPING_DOWNLOAD_URL", label_mapping)
+    stub_package_helpers(monkeypatch)
+    monkeypatch.setattr(cli, "download_presigned_file", lambda url, path, **kwargs: path.write_bytes(ARTIFACT_BYTES))
+
+    with pytest.raises(ValueError, match=message):
+        cli.run_build_task("version", "http://callback")
+    cli.upload_presigned_file.assert_not_called()
+
+
+def test_run_build_task_checks_pytorch_logits_when_calibrated(monkeypatch, tmp_path):
+    import hashlib
+
+    configure_build(monkeypatch, tmp_path, flavor="pytorch")
+    monkeypatch.setenv("SOURCE_ARTIFACT_NAME", "model.pt")
+    mapping = {"0": "Legitimate", "1": "Fraud"}
+    params = {"temperature": 1.5, "decision_threshold": 0.5}
+    identity = json.dumps(
+        {
+            "model_sha256": hashlib.sha256(ARTIFACT_BYTES).hexdigest(),
+            "class_mapping": mapping,
+            "parameters": params,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    cal_bytes = json.dumps({**params, "calibration_version": f"v1-{hashlib.sha256(identity).hexdigest()}"}).encode()
+    map_bytes = json.dumps(mapping).encode("utf-8")
+
+    monkeypatch.setenv("CALIBRATION_DOWNLOAD_URL", "http://calibration")
+    monkeypatch.setenv("CALIBRATION_CHECKSUM", hashlib.sha256(cal_bytes).hexdigest())
+    monkeypatch.setenv("LABEL_MAPPING_DOWNLOAD_URL", "http://mapping")
+    stub_package_helpers(monkeypatch)
+
+    def download(url, path, **kwargs):
+        data = cal_bytes if url == "http://calibration" else map_bytes if url == "http://mapping" else ARTIFACT_BYTES
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+
+    monkeypatch.setattr(cli, "download_presigned_file", download)
+    monkeypatch.setattr(
+        cli,
+        "check_pytorch_logit_model",
+        Mock(side_effect=ValueError("Temperature scaling requires raw PyTorch logits")),
+    )
+
+    with pytest.raises(ValueError, match="raw PyTorch logits"):
+        cli.run_build_task("version", "http://callback")
+    cli.upload_presigned_file.assert_not_called()
+
+
 def test_run_build_task_docker_posts_callback(monkeypatch, tmp_path):
     configure_build(monkeypatch, tmp_path)
     monkeypatch.delenv("BUILD_ENGINE", raising=False)

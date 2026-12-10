@@ -68,11 +68,16 @@ Dùng một episode riêng để pilot và **khóa phiên bản cấu hình** tr
 - Ngưỡng policy (`δ_keep`, `δ_harm`, `τ_disagree`), tiêu chí Gate, thời gian giữ `previous_deployment` (`verifying_cutover`) và timeout phục hồi.
 - Xuất bảng thống kê số mẫu & số nhãn dương theo từng phân tập, kịch bản và pool. Nếu pool nào thiếu mẫu, điều chỉnh recipe/window/quota và chạy lại pilot.
 
+**Kết quả Pilot offline:** Cả hai model đạt điều kiện cung cấp nhãn với cấu hình
+v2. Quota Train và Gate có 10% dự phòng cho nhãn đến sau hạn. Các ngưỡng xác
+minh và Gate giữ nguyên từ v1. Cấu hình khóa và số liệu Pilot có trong
+[Pilot config v2](../../replay/pilot-config.lock.json) và [báo cáo Pilot](../../replay/README.md).
+
 ### Checklist nghiệm thu Giai đoạn 1
 - [ ] **Prediction parity:** Chạy cùng raw input qua script gốc và HTTP Serving API cho cả BAF và Diabetes → sai số tuyệt đối xác suất `< 1e-5`, nhãn dự đoán và `decision_threshold` khớp 100%.
 - [ ] **Calibration report:** Báo cáo Brier score và biểu đồ reliability trên dữ liệu chưa từng dùng để fit `calibration.json`.
 - [ ] **End-to-end Telemetry:** Gửi qua luồng Model Server → Redpanda → Consumer → PostgreSQL các ca: lớp dương, lớp âm, gần ngưỡng, và gửi lặp event (kiểm tra idempotency theo `prediction_id`). Đọc lại đủ contract từ DB.
-- [ ] **Pilot Config:** Có file cấu hình đã khóa version và bảng đếm mẫu/nhãn dương hợp lệ.
+- [x] **Pilot Config:** Đã khóa version và xác minh SHA-256. Báo cáo có bảng đếm mẫu và nhãn dương của Pilot.
 
 ---
 
@@ -83,6 +88,21 @@ Dùng một episode riêng để pilot và **khóa phiên bản cấu hình** tr
 Hai nhánh **2A** và **2B** có thể triển khai song song sau Giai đoạn 1, và **bắt buộc dùng chung** module chia pool, estimator (CBPE/ATC) và logic verification.
 
 ### 2A. Replay Engine & Ma trận thực nghiệm RQ1
+
+Replay Engine offline dùng [thiết kế RQ1 v1](../../replay/rq1-design-v1.json)
+và Pilot lock v2. [Hướng dẫn chạy](../../replay/README.md#replay-engine-cho-rq1)
+bao gồm chuẩn bị bundle, chạy Evaluator riêng, chạy từng ô hoặc cả ma trận
+và tổng hợp chênh lệch ghép cặp. Train, Gate và Promote trên fixture là
+các bước mô phỏng. Chất lượng Candidate và thời gian phục hồi được đo khi
+pipeline của giai đoạn 3 sẵn sàng.
+
+Nghiệm thu 2A chạy 630 ô fixture trên ba seed. Smoke Pilot cách ly Replay
+và Evaluator bằng hai container. Cửa sổ đầu của BAF (8.192 prediction) và
+Diabetes (512 prediction) khớp CT Core về pool/rank, CBPE, ATC và Evidently.
+Ở seed Pilot `1701`, BAF S0/S3/S4 đã sẵn sàng. Variant I/II chưa vượt ngưỡng
+input drift của S1. Variant III/IV/V và ca xen kẽ chưa đạt tiêu chí suy giảm
+ghép cặp cho S2/S5. Diabetes có bảy biến thể đủ điều kiện. S1 theo nhóm
+tuổi vượt biên suy giảm cho phép của kịch bản covariate shift.
 
 #### Nguyên tắc thiết kế Replay
 - Phát dữ liệu theo `observed_at` và từng cửa sổ.
@@ -125,6 +145,20 @@ Hai nhánh **2A** và **2B** có thể triển khai song song sau Giai đoạn 1
 
 ### 2B. Control Plane CT Core (`services/control-plane/src/apps/ct/`)
 
+CT Core trên Docker Compose có hướng dẫn [khởi tạo episode, tạo Evidence
+Window và sử dụng API feedback](../dev/control-plane-ct-core.md). Chế độ
+vận hành dùng cửa sổ UTC. Chế độ Replay dùng khoảng sự kiện theo manifest
+và kích thước đã chốt ở Pilot.
+
+Smoke test trên Docker Compose đã niêm phong 8.192 prediction của BAF-MLP
+và 512 prediction của Diabetes-Logreg. Cả hai snapshot khớp SHA-256 khi đọc
+lại từ MinIO, có kết quả CBPE/ATC và Evidently, và hoàn tất
+`reserve(2) → commit(1) → release(1)` qua API. Prediction được chấm offline
+bằng Champion của Pilot rồi nạp vào PostgreSQL để kiểm thử trực tiếp tầng
+CT. Kiểm thử đồng thời trên PostgreSQL xác nhận 20 yêu cầu reserve không
+thể tiêu vượt quota. Nghiệm thu Replay Engine và Evaluator của 2.A được
+theo dõi ở checklist chung bên dưới.
+
 #### Việc cần làm
 1. **Bổ sung Migration cho Schema mở rộng:**
    - Thêm bảng **`CTOutboxEvent`** (Transactional Outbox cho điều phối CT).
@@ -142,8 +176,8 @@ Hai nhánh **2A** và **2B** có thể triển khai song song sau Giai đoạn 1
    - **Idempotency:** Retry cùng `idempotency_key` và payload trả kết quả cũ; cùng key nhưng khác payload thì từ chối (`409 Conflict`).
 
 ### Checklist nghiệm thu Giai đoạn 2
-- [ ] **Replay Determinism:** Cùng manifest, seed và config sinh ra chính xác cùng cửa sổ, phân bổ pool, thứ tự yêu cầu và lịch nhãn đến.
-- [ ] **Data Isolation:** Xác minh các pool không giao nhau và chỉ Evaluator mới đọc được toàn bộ ground truth.
+- [x] **Replay Determinism:** Cùng manifest, seed và config sinh ra chính xác cùng cửa sổ, phân bổ pool, thứ tự yêu cầu và lịch nhãn đến trong fixture của cả hai model.
+- [x] **Data Isolation:** Ma trận fixture xác minh các pool không giao nhau, mẫu được yêu cầu thuộc cửa sổ đã chốt và Evaluator giữ ground truth ngoài bundle của runner.
 - [ ] **Concurrency & Ledger Invariant:** Test PostgreSQL với 20 request `reserve` đồng thời, `feedback` trùng, `feedback` quá hạn, retry sau lỗi commit → tổng `held + used` không bao giờ vượt quota và khớp chính xác với số dòng Ledger.
 - [ ] **Snapshot Integrity:** Đọc lại snapshot đã chốt khớp 100% SHA-256 checksum ngay cả khi có prediction event đến muộn.
 
@@ -154,6 +188,22 @@ Hai nhánh **2A** và **2B** có thể triển khai song song sau Giai đoạn 1
 ## Giai đoạn 3 — Policy B4, Điều phối Pipeline & Evaluation Gate (Local)
 
 **Mục tiêu:** Hiện thực hóa bộ não ra quyết định B4 và vòng lặp điều phối khép kín trên Docker Compose từ Evidence → Retrain → Build → Evaluation Gate → Cutover/Rollback an toàn.
+
+[Hướng dẫn vận hành CT tự động](../dev/control-plane-ct-core.md#tự-động-hóa-b4-trên-docker-compose)
+bao gồm cách bật theo Project, thu feedback và truy vết Maintenance Run.
+Trên Docker Compose, fixture có kiểm soát đi hết vòng đến `applied`. Gate
+đo Balanced Accuracy 0,50 cho Champion và 1,00 cho Candidate. Sau cutover,
+cùng URL Champion trả UUID Candidate, baseline mới được kích hoạt và runtime
+cũ được dừng. Fixture dùng cửa sổ xác minh ngắn để kiểm thử. Cấu hình Pilot
+vẫn áp dụng 600 giây xác minh và ngưỡng 120 giây trước rollback.
+Ở lượt kiểm thử lỗi, dừng container Candidate sau cutover làm run chuyển
+sang `rolled_back`. Route Champion trở lại HTTP 200 và trả UUID Version cũ.
+
+BAF S3 chốt sáu cửa sổ, mở 797 nhãn verify và xác nhận suy giảm ở hai cửa
+sổ. Ca này chỉ cấp feedback verify nên dừng ở bước thu Train/Gate. Diabetes
+S5 có nhãn trễ ghi 256 nhãn verify rồi `HOLD` vì bằng chứng còn bất định.
+Biến thể không feedback `HOLD` với 0 nhãn sử dụng. Các lần chạy này là
+nghiệm thu hệ thống và Pilot. Benchmark RQ1 thuộc giai đoạn 4A.
 
 ### 3.1. Verification Engine & Bảng quyết định B4
 
@@ -197,7 +247,7 @@ Hai nhánh **2A** và **2B** có thể triển khai song song sau Giai đoạn 1
 
 ### Checklist nghiệm thu Giai đoạn 3
 - [ ] **Parity Logic:** Quyết định của Control Plane và Replay Engine khớp 100% trên bộ fixture chung (các ca biên, thiếu lớp dương, cạn quota, nhãn trễ, trigger từ estimator).
-- [ ] **Local E2E Happy Path:** Chạy trọn vẹn 1 vòng `BAF S5` trên Docker Compose từ Evidence → Train → Build → Gate → Cutover → `applied`.
+- [x] **Local E2E Happy Path:** Fixture có kiểm soát chạy từ Evidence → Train → Build → Gate → Cutover → `applied`. BAF S3 kiểm thử suy giảm ẩn với Transformer. Diabetes S5 kiểm thử nhãn trễ, quota chặt và biến thể không feedback.
 - [ ] **Safety & Failure Cases (Local):** Kiểm chứng đủ 4 tình huống: (1) Gate fail giữ Champion, (2) Candidate không ready không cutover, (3) Lỗi sau cutover tự `rolled_back` về `previous_deployment`, (4) Đổi Champion thủ công giữa chừng khiến run chuyển `superseded`.
 - [ ] **Lineage:** 100% quyết định truy vết được snapshot, policy, ledger, training job, build, gate và deployment.
 

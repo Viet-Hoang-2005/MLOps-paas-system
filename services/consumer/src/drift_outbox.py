@@ -18,7 +18,10 @@ from src.database import (  # noqa: E402  # Initialize log summaries before data
     reschedule_automatic_drift_signal,
 )
 
-CONTROL_PLANE_AUTOMATIC_DRIFT_WEBHOOK_URL = os.environ.get("CONTROL_PLANE_AUTOMATIC_DRIFT_WEBHOOK_URL", "").strip()
+CONTROL_PLANE_INTERNAL_URL = os.environ.get("CONTROL_PLANE_INTERNAL_URL", "").strip().rstrip("/")
+CONTROL_PLANE_AUTOMATIC_DRIFT_WEBHOOK_URL = os.environ.get("CONTROL_PLANE_AUTOMATIC_DRIFT_WEBHOOK_URL", "").strip() or (
+    f"{CONTROL_PLANE_INTERNAL_URL}/internal/webhooks/automatic-drift/" if CONTROL_PLANE_INTERNAL_URL else ""
+)
 WEBHOOK_SECRET = os.environ.get("CONTROL_PLANE_WEBHOOK_SECRET", "")
 OUTBOX_POLL_SECONDS = max(1, int(os.environ.get("AUTOMATIC_DRIFT_OUTBOX_POLL_SECONDS", "5")))
 OUTBOX_BATCH_SIZE = max(1, int(os.environ.get("AUTOMATIC_DRIFT_OUTBOX_BATCH_SIZE", "50")))

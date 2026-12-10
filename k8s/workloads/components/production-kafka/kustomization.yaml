@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+patches:
+  - target:
+      kind: ConfigMap
+      name: mlops-paas-(consumer|model-server)-config
+    patch: |-
+      - op: add
+        path: /data/REDPANDA_BROKERS
+        value: redpanda.mlops-paas-data.svc.cluster.local:9092
+      - op: add
+        path: /data/KAFKA_TOPIC
+        value: mlops_paas_production_data

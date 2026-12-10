@@ -17,6 +17,24 @@ from ..utils import (
 
 
 @pytest.mark.validate
+def validate_production_kafka_config(context: ValidationContext) -> None:
+    kafka_keys = ("REDPANDA_BROKERS", "KAFKA_TOPIC")
+    settings = {}
+    for service in ("consumer", "model-server"):
+        resources = context.render(f"k8s/workloads/overlays/production/{service}")
+        config = find_resource(resources, "ConfigMap", f"mlops-paas-{service}-config")
+        settings[service] = tuple(config["data"][key] for key in kafka_keys)
+        assert all(settings[service])
+        if service == "consumer":
+            deployment = find_resource(resources, "Deployment", "mlops-paas-consumer")
+            pod = deployment["spec"]["template"]["spec"]
+            init = next(container for container in pod["initContainers"] if container["name"] == "init-kafka-topic")
+            assert {"configMapRef": {"name": config["metadata"]["name"]}} in init["envFrom"]
+
+    assert settings["consumer"] == settings["model-server"]
+
+
+@pytest.mark.validate
 def validate_web_service_network_path(context: ValidationContext) -> None:
     web = context.render("k8s/workloads/overlays/production/web")
     tunnel = context.render("k8s/platform/cloudflare")

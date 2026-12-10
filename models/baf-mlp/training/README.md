@@ -77,3 +77,53 @@ SM_OUTPUT_DIR/
 ```powershell
 python -m pytest models/baf-mlp/training/tests/test_train.py -q
 ```
+
+## Calibration & Prediction Contract v1
+
+Bật `"calibration_enabled": true` trong `config.json` của Workspace. Với cấu hình
+mặc định, model train trên tháng 0–3, tháng 4 được chia đều theo nhãn và seed cho
+Validation và Calibration, còn tháng 5 dùng để báo cáo. Chính sách
+`threshold_strategy` chọn ngưỡng trên xác suất đã hiệu chuẩn của Validation.
+
+Trong Assign Training Output, chọn `model.pt`, `preprocessor.skops`,
+`input_schema.json`, `label_mapping.json` và `calibration.json` từ cùng một job.
+Cũng có thể upload bộ file này trong Model Preview với định dạng Raw Model. Sau
+đó Build với requirements của model, gồm PyTorch, rồi Register và Deploy
+Version mới. Metadata có Brier score trước và sau
+hiệu chuẩn trong `training_report.json` và biểu đồ `calibration_reliability.png`.
+## Phân tập CT và huấn luyện lại
+
+Từ thư mục gốc repo, tạo và kiểm tra snapshot từ file Base có đủ tháng 0–7.
+`baf_data.csv` là tên file Base dùng trong cấu trúc dữ liệu mẫu của repo.
+
+```bash
+python models/baf-mlp/scripts/prepare_baf_data.py --ct-splits --input-csv models/baf-mlp/data/baf_data.csv --output-dir local-snapshots
+python models/dataset_snapshot.py verify local-snapshots/<snapshot-sha256>
+```
+
+Đưa `train.py`, `requirements.txt`, `config.json`, `feature_schema.json` từ
+snapshot và bốn CSV dưới đây vào thư mục gốc Workspace. Thêm hoặc chỉnh các khóa sau trong `config.json`.
+
+```json
+{
+  "train_csv": "initial_train.csv",
+  "validation_csv": "validation.csv",
+  "calibration_csv": "calibration.csv",
+  "report_csv": "reference.csv"
+}
+```
+
+Chế độ này nhận cột `Label`, tự bật calibration, và giữ lựa chọn ngưỡng
+`threshold_strategy`. `reference.csv` cũng có thể dùng làm Reference Data
+cho Evidently. Giữ Holdout và nhãn Replay ở ngoài Workspace.
+
+Để chạy lại, chuẩn bị `released.csv` gồm ba cột `sample_id,pool,Label` từ
+các mẫu Replay đã mở nhãn trong pool `train`, rồi chạy từ gốc repo.
+
+```bash
+python models/dataset_snapshot.py retrain local-snapshots/<snapshot-sha256> released.csv retrain.csv
+```
+
+Upload `retrain.csv` và thêm `"retrain_csv": "retrain.csv"` vào config.
+Nếu chạy trực tiếp bằng CLI, có thể truyền `--retrain_csv retrain.csv --calibration_csv calibration.csv`.
+Quy trình kiểm tra đầu vào và đóng gói vẫn chạy qua Training Runner khi dùng Workspace.

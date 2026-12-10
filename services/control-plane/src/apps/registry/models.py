@@ -57,6 +57,7 @@ class ModelArtifact(models.Model):
         ("feature_importance", "Feature Importance"),
         ("input_schema", "Input Schema"),
         ("transformer", "Transformer"),
+        ("calibration", "Calibration"),
     )
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     version = models.ForeignKey(ModelVersion, on_delete=models.CASCADE, related_name="artifacts")

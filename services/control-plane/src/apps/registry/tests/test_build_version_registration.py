@@ -386,3 +386,68 @@ def test_registered_build_cleanup_preserves_live_version_uri(monkeypatch):
         cleanup_registered_build_storage.run(str(build.public_id))
     storage.delete_prefix.assert_not_called()
     assert build.input_assets.get().s3_uri
+
+
+@pytest.mark.django_db
+def test_valid_build_result_and_registration_preserve_calibration():
+    from apps.deployment.builds.registration import expected_build_image, valid_build_result
+
+    user = get_user_model().objects.create_user("reg-cal@example.com", "password123")
+    project = ModelProject.objects.create(owner=user, name="Calibrated Model")
+    build = Build.objects.create(
+        project=project,
+        flavor="pytorch",
+        status="building",
+        package_uri=f"s3://test-bucket/builds/{project.public_id}/model-package.zip",
+    )
+    cal_checksum = "d" * 64
+    cal_version = "v1-" + "f" * 64
+    BuildInputAsset.objects.create(
+        build=build,
+        kind="source_artifact",
+        name="model.pt",
+        s3_uri="s3://test-bucket/model.pt",
+        checksum="a" * 64,
+    )
+    BuildInputAsset.objects.create(
+        build=build,
+        kind="calibration",
+        name="calibration.json",
+        s3_uri="s3://test-bucket/calibration.json",
+        checksum=cal_checksum,
+    )
+    expected_image = expected_build_image(build)
+    base_payload = {
+        "image_uri": expected_image,
+        "image_digest": "sha256:" + "1" * 64,
+        "package_uri": build.package_uri,
+        "package_manifest": {"flavor": "pytorch"},
+    }
+    assert not valid_build_result(build, base_payload, expected_image)
+    assert not valid_build_result(
+        build,
+        {
+            **base_payload,
+            "package_manifest": {"flavor": "pytorch", "calibration": {"sha256": "0" * 64, "calibration_version": cal_version}},
+        },
+        expected_image,
+    )
+    valid_payload = {
+        **base_payload,
+        "package_manifest": {"flavor": "pytorch", "calibration": {"sha256": cal_checksum, "calibration_version": cal_version}},
+    }
+    assert valid_build_result(build, valid_payload, expected_image)
+
+    build.status = "ready"
+    build.image_uri = expected_image
+    build.image_digest = valid_payload["image_digest"]
+    build.save(update_fields=["status", "image_uri", "image_digest"])
+    registered = register_successful_build(
+        build=build,
+        image_uri=expected_image,
+        image_digest=build.image_digest,
+        storage=FakeCopyStorage(),
+        image_registry=FakeImageRegistry(),
+    )
+    artifact = registered.version.artifacts.get(kind="calibration")
+    assert artifact.name == "calibration.json"

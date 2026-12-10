@@ -36,6 +36,18 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: mlops-paas-control-plane
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: mlops-paas-execution
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mlops-paas-evaluation-gate
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: mlops-paas-core
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mlops-paas-celery-worker
       ports:
         - protocol: TCP
           port: 5001

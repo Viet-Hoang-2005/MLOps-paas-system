@@ -46,6 +46,7 @@ BUILD_INPUT_ARTIFACT_KINDS = {
     "feature_importance": "feature_importance",
     "input_schema": "input_schema",
     "transformer": "transformer",
+    "calibration": "calibration",
 }
 
 

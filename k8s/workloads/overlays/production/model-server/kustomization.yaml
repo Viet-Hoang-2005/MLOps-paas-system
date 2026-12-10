@@ -6,6 +6,9 @@ resources:
 - ../../../base/model-server
 - external-secrets.yaml
 
+components:
+- ../../../components/production-kafka
+
 images:
 - name: mlops-paas-model-server
   newName: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-model-server

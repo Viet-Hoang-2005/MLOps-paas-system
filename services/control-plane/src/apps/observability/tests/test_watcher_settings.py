@@ -23,7 +23,6 @@ def test_watch_settings_and_schedules_are_independent(deployment, training, drif
         {
             "PYTHONPATH": str(Path(__file__).resolve().parents[3]),
             "EXECUTION_BACKEND": "docker",
-            "TRAINING_BACKEND": "docker",
             "TRAINING_MAX_RUNTIME_SECONDS": "86400",
             "LOCAL_DEPLOYMENT_WATCH_ENABLED": str(deployment),
             "TRAINING_EXECUTION_WATCH_ENABLED": str(training),
@@ -49,3 +48,33 @@ def test_watch_settings_and_schedules_are_independent(deployment, training, drif
         "deployment_scan": deployment,
         "job_scan": training or drift,
     }
+
+
+@pytest.mark.parametrize("backend", ["docker", "argo"])
+def test_one_backend_selects_execution_defaults(backend):
+    env = os.environ.copy()
+    for key in ("LOCAL_DEPLOYMENT_WATCH_ENABLED", "TRAINING_EXECUTION_WATCH_ENABLED", "DRIFT_EXECUTION_WATCH_ENABLED"):
+        env.pop(key, None)
+    env.update(
+        {
+            "PYTHONPATH": str(Path(__file__).resolve().parents[3]),
+            "EXECUTION_BACKEND": backend,
+            "ARGO_EVENTS_BASE_URL": "http://events:12000/" if backend == "argo" else "",
+            "TRAINING_BACKEND": "argo" if backend == "docker" else "docker",
+            "ARGO_TRAINING_WEBHOOK_URL": "http://old-config/train",
+        }
+    )
+    script = (
+        "import json; from config.settings import base; "
+        "names = ('BUILD_BACKEND', 'DEPLOYMENT_BACKEND', 'TRAINING_BACKEND', 'DRIFT_BACKEND', 'CT_GATE_BACKEND', "
+        "'LOCAL_DEPLOYMENT_WATCH_ENABLED', 'TRAINING_EXECUTION_WATCH_ENABLED', 'DRIFT_EXECUTION_WATCH_ENABLED', "
+        "'ARGO_BUILD_WEBHOOK_URL', 'ARGO_TRAINING_WEBHOOK_URL', 'ARGO_DRIFT_WEBHOOK_URL', "
+        "'ARGO_DEPLOY_WEBHOOK_URL', 'ARGO_CT_GATE_WEBHOOK_URL', 'ARGO_RECONCILE_WEBHOOK_URL'); "
+        "print(json.dumps([getattr(base, name) for name in names]))"
+    )
+    result = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout) == [
+        *([backend] * 5), backend == "docker", True, True,
+        *[f"http://events:12000/{path}" if backend == "argo" else ""
+          for path in ("build", "train", "drift", "deploy", "ct-gate", "reconcile")],
+    ]

@@ -1,3 +1,34 @@
+x-control-plane-execution: &control-plane-execution
+  EXECUTION_BACKEND: ${EXECUTION_BACKEND:-docker}
+  ARGO_EVENTS_BASE_URL: ${ARGO_EVENTS_BASE_URL:-}
+  CT_ENABLED: ${CT_ENABLED:-false}
+
+x-log-format: &log-format
+  LOG_FORMAT: ${LOG_FORMAT:-console}
+
+x-logging: &logging
+  <<: *log-format
+  LOG_SUMMARY_INTERVAL_SECONDS: ${LOG_SUMMARY_INTERVAL_SECONDS:-60}
+
+x-postgres-client: &postgres-client
+  DB_USER: ${DB_USER:-postgres}
+  DB_PASSWORD: ${DB_PASSWORD}
+  DB_NAME: ${DB_NAME:-mlops_paas_db}
+  DB_SCHEMA: ${DB_SCHEMA:-control_plane}
+
+x-s3-client: &s3-client
+  AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+  AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+  MINIO_ROOT_USER: ${MINIO_ROOT_USER:-}
+  MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
+  AWS_BUCKET_NAME: ${AWS_BUCKET_NAME:-mlops-paas-artifacts}
+  AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-ap-southeast-1}
+  AWS_S3_ENDPOINT_URL: ${AWS_S3_ENDPOINT_URL:-}
+
+x-kafka: &kafka
+  REDPANDA_BROKERS: ${REDPANDA_BROKERS:-redpanda:9092}
+  KAFKA_TOPIC: ${KAFKA_TOPIC:-mlops_paas_production_data}
+
 services:
   # 1. Django Control Plane
   control-plane:
@@ -9,10 +40,9 @@ services:
     ports:
       - "8000:8000"
     environment:
+      <<: [*control-plane-execution, *logging, *postgres-client, *s3-client]
       PYTHONUNBUFFERED: 1
       PYTHONPATH: /app/src
-      LOG_FORMAT: ${LOG_FORMAT:-console}
-      LOG_SUMMARY_INTERVAL_SECONDS: ${LOG_SUMMARY_INTERVAL_SECONDS:-60}
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
       JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:-}
       DJANGO_SETTINGS_MODULE: config.settings.local
@@ -24,43 +54,24 @@ services:
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-False}
       DB_HOST_RW: ${DB_HOST_RW:-postgres}
       DB_HOST_RO: ${DB_HOST_RO:-postgres}
-      DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD}
       DB_PORT: ${DB_PORT:-5432}
-      DB_NAME: ${DB_NAME:-mlops_paas_db}
-      DB_SCHEMA: ${DB_SCHEMA:-control_plane}
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis-cache:6379/0
-      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD}@redis-queue:6379/0
-      CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD}@redis-queue:6379/0
       EMAIL_HOST_USER: ${EMAIL_HOST_USER}
       EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD}
       GOOGLE_OAUTH2_CLIENT_ID: ${GOOGLE_OAUTH2_CLIENT_ID}
       GITHUB_OAUTH2_CLIENT_ID: ${GITHUB_OAUTH2_CLIENT_ID}
       GITHUB_OAUTH2_CLIENT_SECRET: ${GITHUB_OAUTH2_CLIENT_SECRET}
-      GITHUB_OAUTH_REDIRECT_URI: ${GITHUB_OAUTH_REDIRECT_URI:-http://localhost:5173/oauth/github/callback}
-      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
-      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
-      AWS_BUCKET_NAME: ${AWS_BUCKET_NAME:-mlops-paas-artifacts}
-      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-ap-southeast-1}
-      AWS_S3_ENDPOINT_URL: ${AWS_S3_ENDPOINT_URL:-}
       AWS_S3_PUBLIC_ENDPOINT_URL: ${AWS_S3_PUBLIC_ENDPOINT_URL:-}
       TRAINING_ENABLED: ${TRAINING_ENABLED:-true}
       TRAINING_GPU_ENABLED: ${TRAINING_GPU_ENABLED:-true}
-      TRAINING_GPU_COUNTS: ${TRAINING_GPU_COUNTS:-1}
       TRAINING_MAX_RUNTIME_SECONDS: ${TRAINING_MAX_RUNTIME_SECONDS:-86400}
       TRAINING_SECRET_ENCRYPTION_KEY: ${TRAINING_SECRET_ENCRYPTION_KEY:-}
-      TRAINING_EXECUTION_WATCH_ENABLED: ${TRAINING_EXECUTION_WATCH_ENABLED:-true}
-      DRIFT_EXECUTION_WATCH_ENABLED: ${DRIFT_EXECUTION_WATCH_ENABLED:-true}
+      CT_EVALUATION_GATE_IMAGE: ${CT_EVALUATION_GATE_IMAGE:-mlops-paas-evaluation-gate:local}
       EXECUTION_DISPATCH_TIMEOUT_SECONDS: ${EXECUTION_DISPATCH_TIMEOUT_SECONDS:-1800}
       DRIFT_MAX_RUNTIME_SECONDS: ${DRIFT_MAX_RUNTIME_SECONDS:-3600}
-      MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-http://control-plane:8000/api/2.0/mlflow}
-      MLFLOW_EXPERIMENT_NAME: ${MLFLOW_EXPERIMENT_NAME:-mlops-paas-training}
       MODEL_SERVER_PUBLIC_URL: ${MODEL_SERVER_PUBLIC_URL:-http://localhost:5002}
-      MODEL_SERVER_INTERNAL_URL: ${MODEL_SERVER_INTERNAL_URL:-http://traefik:5000}
-      MODEL_PACKAGER_URL: ${MODEL_PACKAGER_URL:-http://model-packager:7000}
+      MODEL_SERVER_INTERNAL_URL: ${MODEL_SERVER_INTERNAL_URL:-http://model-server:5000}
       CONTROL_PLANE_INTERNAL_URL: ${CONTROL_PLANE_INTERNAL_URL:-http://control-plane:8000}
       CONTROL_PLANE_WEBHOOK_SECRET: ${CONTROL_PLANE_WEBHOOK_SECRET}
       DOCKER_NETWORK_NAME: ${DOCKER_NETWORK_NAME:-mlops_paas_network}
@@ -92,37 +103,21 @@ services:
     image: mlops-paas-control-plane
     restart: unless-stopped
     environment:
+      <<: [*control-plane-execution, *logging, *postgres-client, *s3-client]
       PYTHONUNBUFFERED: 1
       PYTHONPATH: /app/src
-      LOG_FORMAT: ${LOG_FORMAT:-console}
-      LOG_SUMMARY_INTERVAL_SECONDS: ${LOG_SUMMARY_INTERVAL_SECONDS:-60}
       DJANGO_SETTINGS_MODULE: config.settings.local
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-django-insecure-local-dev-change-me}
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY}
       JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY}
       DB_HOST_RW: ${DB_HOST_RW:-postgres}
       DB_HOST_RO: ${DB_HOST_RO:-postgres}
-      DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD}
       DB_PORT: ${DB_PORT:-5432}
-      DB_NAME: ${DB_NAME:-mlops_paas_db}
-      DB_SCHEMA: ${DB_SCHEMA:-control_plane}
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis-cache:6379/0
-      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD}@redis-queue:6379/0
-      CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD}@redis-queue:6379/0
       REDPANDA_BROKERS: ${REDPANDA_BROKERS:-redpanda:9092}
-      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
-      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
-      AWS_BUCKET_NAME: ${AWS_BUCKET_NAME:-mlops-paas-artifacts}
-      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-ap-southeast-1}
-      AWS_S3_ENDPOINT_URL: ${AWS_S3_ENDPOINT_URL:-}
       AWS_S3_PUBLIC_ENDPOINT_URL: ${AWS_S3_PUBLIC_ENDPOINT_URL:-}
-      EXECUTION_BACKEND: ${EXECUTION_BACKEND:-docker}
-      TRAINING_EXECUTION_WATCH_ENABLED: ${TRAINING_EXECUTION_WATCH_ENABLED:-true}
-      DRIFT_EXECUTION_WATCH_ENABLED: ${DRIFT_EXECUTION_WATCH_ENABLED:-true}
+      CT_EVALUATION_GATE_IMAGE: ${CT_EVALUATION_GATE_IMAGE:-mlops-paas-evaluation-gate:local}
       EXECUTION_DISPATCH_TIMEOUT_SECONDS: ${EXECUTION_DISPATCH_TIMEOUT_SECONDS:-1800}
       DRIFT_MAX_RUNTIME_SECONDS: ${DRIFT_MAX_RUNTIME_SECONDS:-3600}
       LOCAL_DEPLOY_READINESS_TIMEOUT_SECONDS: ${LOCAL_DEPLOY_READINESS_TIMEOUT_SECONDS:-90}
@@ -130,12 +125,10 @@ services:
       TRAINING_SECRET_ENCRYPTION_KEY: ${TRAINING_SECRET_ENCRYPTION_KEY:-}
       TRAINING_ENABLED: ${TRAINING_ENABLED:-true}
       TRAINING_GPU_ENABLED: ${TRAINING_GPU_ENABLED:-true}
-      TRAINING_GPU_COUNTS: ${TRAINING_GPU_COUNTS:-1}
       CONTROL_PLANE_INTERNAL_URL: ${CONTROL_PLANE_INTERNAL_URL:-http://control-plane:8000}
       CONTROL_PLANE_WEBHOOK_SECRET: ${CONTROL_PLANE_WEBHOOK_SECRET}
-      MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-http://control-plane:8000/api/2.0/mlflow}
       MODEL_SERVER_PUBLIC_URL: ${MODEL_SERVER_PUBLIC_URL:-http://localhost:5002}
-      MODEL_SERVER_INTERNAL_URL: ${MODEL_SERVER_INTERNAL_URL:-http://traefik:5000}
+      MODEL_SERVER_INTERNAL_URL: ${MODEL_SERVER_INTERNAL_URL:-http://model-server:5000}
       DOCKER_NETWORK_NAME: ${DOCKER_NETWORK_NAME:-mlops_paas_network}
       ACCOUNT_DELETION_RETENTION_DAYS: ${ACCOUNT_DELETION_RETENTION_DAYS:-30}
       ACCOUNT_DELETION_PURGE_BATCH_SIZE: ${ACCOUNT_DELETION_PURGE_BATCH_SIZE:-20}
@@ -163,26 +156,16 @@ services:
     image: mlops-paas-control-plane
     restart: unless-stopped
     environment:
+      <<: [*control-plane-execution, *logging, *postgres-client]
       PYTHONUNBUFFERED: 1
       PYTHONPATH: /app/src
-      LOG_FORMAT: ${LOG_FORMAT:-console}
-      LOG_SUMMARY_INTERVAL_SECONDS: ${LOG_SUMMARY_INTERVAL_SECONDS:-60}
       DJANGO_SETTINGS_MODULE: config.settings.health
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-django-insecure-local-dev-change-me}
       DB_HOST_RW: ${DB_HOST_RW:-postgres}
       DB_HOST_RO: ${DB_HOST_RO:-postgres}
-      DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD}
       DB_PORT: ${DB_PORT:-5432}
-      DB_NAME: ${DB_NAME:-mlops_paas_db}
-      DB_SCHEMA: ${DB_SCHEMA:-control_plane}
-      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD}@redis-queue:6379/0
-      CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD}@redis-queue:6379/0
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis-cache:6379/0
-      LOCAL_DEPLOYMENT_WATCH_ENABLED: ${LOCAL_DEPLOYMENT_WATCH_ENABLED:-true}
-      TRAINING_EXECUTION_WATCH_ENABLED: ${TRAINING_EXECUTION_WATCH_ENABLED:-true}
-      DRIFT_EXECUTION_WATCH_ENABLED: ${DRIFT_EXECUTION_WATCH_ENABLED:-true}
       ACCOUNT_DELETION_PURGE_INTERVAL_SECONDS: ${ACCOUNT_DELETION_PURGE_INTERVAL_SECONDS:-3600}
     volumes:
       - ./services/control-plane:/app
@@ -209,24 +192,17 @@ services:
     ports:
       - "5001:5000"
     environment:
+      <<: [*logging, *postgres-client, *kafka]
       PYTHONUNBUFFERED: 1
-      LOG_FORMAT: ${LOG_FORMAT:-console}
-      LOG_SUMMARY_INTERVAL_SECONDS: ${LOG_SUMMARY_INTERVAL_SECONDS:-60}
       DB_HOST_RO: postgres
       DB_PORT: 5432
-      DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD}
-      DB_NAME: ${DB_NAME:-mlops_paas_db}
-      CONTROL_PLANE_DB_SCHEMA: ${DB_SCHEMA:-control_plane}
-      REDPANDA_BROKERS: ${REDPANDA_BROKERS:-redpanda:9092}
-      KAFKA_TOPIC: ${KAFKA_TOPIC:-mlops_paas_production_data}
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis-cache:6379/0
-      JWKS_URL: http://control-plane:8000/api/auth/.well-known/jwks.json
+      CONTROL_PLANE_INTERNAL_URL: http://control-plane:8000
       LOCAL_RUNTIME_METRICS_ENABLED: "true"
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.model-server.rule=PathRegexp(`^/model-versions/[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}/(predict|health)$`)"
+      - "traefik.http.routers.model-server.rule=PathRegexp(`^/model-versions/[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}/(predict|health)$`) || PathRegexp(`^/projects/[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}/champion/(predict|health)$`)"
       - "traefik.http.services.model-server.loadbalancer.server.port=5000"
     depends_on:
       postgres:
@@ -247,8 +223,7 @@ services:
       dockerfile: Dockerfile
     image: mlops-paas-machine-learning-serving:latest
     environment:
-      LOG_FORMAT: ${LOG_FORMAT:-console}
-      LOG_SUMMARY_INTERVAL_SECONDS: ${LOG_SUMMARY_INTERVAL_SECONDS:-60}
+      <<: *logging
     restart: "no"
     command:
       - python
@@ -266,7 +241,7 @@ services:
       dockerfile: Dockerfile
     image: mlops-paas-deep-learning-serving:latest
     environment:
-      LOG_FORMAT: ${LOG_FORMAT:-console}
+      <<: *log-format
     restart: "no"
     command:
       - python
@@ -315,8 +290,8 @@ services:
         from src.logging_utils import configure, log_event;
         log_event(configure('model-packager'), 'INFO', 'image.ready', 'Runtime image ready for dynamic execution')
     environment:
+      <<: *log-format
       PYTHONUNBUFFERED: 1
-      LOG_FORMAT: ${LOG_FORMAT:-console}
     networks:
       - mlops_paas_network
 
@@ -334,12 +309,18 @@ services:
         from src.logging_utils import configure, log_event;
         log_event(configure('evidently'), 'INFO', 'image.ready', 'Runtime image ready for dynamic execution')
     environment:
+      <<: *log-format
       PYTHONUNBUFFERED: 1
-      LOG_FORMAT: ${LOG_FORMAT:-console}
     networks:
       - mlops_paas_network
 
   # 5. Training Runner (Image Builder)
+  evaluation-gate:
+    profiles: ["ct"]
+    image: ${CT_EVALUATION_GATE_IMAGE:-mlops-paas-evaluation-gate:local}
+    build:
+      context: ./services/evaluation-gate
+
   training-runner:
     build:
       context: ./services/training-runner
@@ -353,7 +334,7 @@ services:
         from src.logging_utils import configure, log_event;
         log_event(configure('training-runner'), 'INFO', 'image.ready', 'Runtime image ready for dynamic execution')
     environment:
-      LOG_FORMAT: ${LOG_FORMAT:-console}
+      <<: *log-format
     networks:
       - mlops_paas_network
 
@@ -436,7 +417,7 @@ services:
           --if-not-exists \
           --partitions "$$KAFKA_TOPIC_PARTITIONS" \
           --replicas 1 \
-          -X brokers=redpanda:9092; do
+          -X brokers="$$REDPANDA_BROKERS"; do
           echo "Waiting for Redpanda Kafka API to become ready..."
           sleep 2
         done
@@ -445,11 +426,11 @@ services:
             --if-not-exists \
             --partitions 1 \
             --replicas 1 \
-            -X brokers=redpanda:9092
+            -X brokers="$$REDPANDA_BROKERS"
         fi
     environment:
-      KAFKA_TOPIC: ${KAFKA_TOPIC:-mlops_paas_production_data}
-      KAFKA_DLQ_TOPIC: ${KAFKA_DLQ_TOPIC-mlops_paas_production_data.dlq}
+      <<: *kafka
+      KAFKA_DLQ_TOPIC: ${KAFKA_DLQ_TOPIC-${KAFKA_TOPIC:-mlops_paas_production_data}.dlq}
       KAFKA_TOPIC_PARTITIONS: ${KAFKA_TOPIC_PARTITIONS:-3}
     depends_on:
       redpanda:
@@ -467,24 +448,17 @@ services:
     image: mlops-paas-consumer
     restart: unless-stopped
     environment:
+      <<: [*logging, *postgres-client, *kafka]
       PYTHONUNBUFFERED: 1
-      LOG_FORMAT: ${LOG_FORMAT:-console}
-      LOG_SUMMARY_INTERVAL_SECONDS: ${LOG_SUMMARY_INTERVAL_SECONDS:-60}
       DB_HOST_RW: ${DB_HOST_RW:-postgres}
       DB_HOST_RO: ${DB_HOST_RO:-postgres}
-      DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD}
       DB_PORT: ${DB_PORT:-5432}
-      DB_NAME: ${DB_NAME:-mlops_paas_db}
-      DB_SCHEMA: ${DB_SCHEMA:-control_plane}
-      REDPANDA_BROKERS: ${REDPANDA_BROKERS:-redpanda:9092}
-      KAFKA_TOPIC: ${KAFKA_TOPIC:-mlops_paas_production_data}
-      KAFKA_DLQ_TOPIC: ${KAFKA_DLQ_TOPIC-mlops_paas_production_data.dlq}
+      KAFKA_DLQ_TOPIC: ${KAFKA_DLQ_TOPIC-${KAFKA_TOPIC:-mlops_paas_production_data}.dlq}
       KAFKA_TOPIC_RETRY_SECONDS: ${KAFKA_TOPIC_RETRY_SECONDS:-5}
       KAFKA_BATCH_SIZE: ${KAFKA_BATCH_SIZE:-500}
       KAFKA_DB_RETRY_INITIAL_SECONDS: ${KAFKA_DB_RETRY_INITIAL_SECONDS:-5}
       KAFKA_DB_RETRY_MAX_SECONDS: ${KAFKA_DB_RETRY_MAX_SECONDS:-60}
-      CONTROL_PLANE_AUTOMATIC_DRIFT_WEBHOOK_URL: ${CONTROL_PLANE_AUTOMATIC_DRIFT_WEBHOOK_URL:-http://control-plane:8000/internal/webhooks/automatic-drift/}
+      CONTROL_PLANE_INTERNAL_URL: ${CONTROL_PLANE_INTERNAL_URL:-http://control-plane:8000}
       CONTROL_PLANE_WEBHOOK_SECRET: ${CONTROL_PLANE_WEBHOOK_SECRET:-super-secret-key}
       AUTOMATIC_DRIFT_OUTBOX_POLL_SECONDS: ${AUTOMATIC_DRIFT_OUTBOX_POLL_SECONDS:-5}
       AUTOMATIC_DRIFT_OUTBOX_BATCH_SIZE: ${AUTOMATIC_DRIFT_OUTBOX_BATCH_SIZE:-50}
@@ -567,15 +541,9 @@ services:
     image: mlops-paas-control-plane
     restart: "no"
     environment:
+      <<: *s3-client
       PYTHONUNBUFFERED: 1
       PYTHONPATH: /app/src
-      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
-      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
-      AWS_BUCKET_NAME: ${AWS_BUCKET_NAME:-mlops-paas-artifacts}
-      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-ap-southeast-1}
-      AWS_S3_ENDPOINT_URL: ${AWS_S3_ENDPOINT_URL:-}
     volumes:
       - ./services/control-plane:/app
     command: ["python", "-m", "infrastructure.storage.init_minio"]

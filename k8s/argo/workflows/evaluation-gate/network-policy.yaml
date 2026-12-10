@@ -1,0 +1,47 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: np-mlops-paas-evaluation-gate
+  namespace: mlops-paas-execution
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: mlops-paas-evaluation-gate
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - ipBlock: {cidr: 10.43.0.1/32}
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [169.254.169.254/32, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        - {protocol: TCP, port: 443}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [169.254.169.254/32]
+      ports:
+        - {protocol: TCP, port: 6443}
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: mlops-paas-core}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: mlops-paas-control-plane}
+      ports:
+        - {protocol: TCP, port: 8000}
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: mlops-paas-serving}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: mlops-paas-model-serving}
+      ports:
+        - {protocol: TCP, port: 5001}
+        - {protocol: TCP, port: 5002}

@@ -1,11 +1,20 @@
 from django.core.exceptions import ImproperlyConfigured
 
-from common.env import env, env_bool, env_int, env_list
+from common.env import env, env_bool, env_int
 
 RUNTIME_HEALTH_INTERVAL_SECONDS = 15
 RUNTIME_HEALTH_STALE_SECONDS = 45
 
-LOCAL_DEPLOYMENT_WATCH_ENABLED = env_bool("LOCAL_DEPLOYMENT_WATCH_ENABLED", False)
+EXECUTION_BACKEND = str(env("EXECUTION_BACKEND", "docker")).strip().lower()
+if EXECUTION_BACKEND not in {"docker", "argo"}:
+    raise ImproperlyConfigured("EXECUTION_BACKEND must be either 'docker' or 'argo'")
+
+BUILD_BACKEND = DEPLOYMENT_BACKEND = TRAINING_BACKEND = DRIFT_BACKEND = CT_GATE_BACKEND = EXECUTION_BACKEND
+
+LOCAL_DEPLOYMENT_WATCH_ENABLED = EXECUTION_BACKEND == "docker" and env_bool("LOCAL_DEPLOYMENT_WATCH_ENABLED", True)
+CT_ENABLED = env_bool("CT_ENABLED", False)
+CT_EVALUATION_GATE_IMAGE = env("CT_EVALUATION_GATE_IMAGE", "mlops-paas-evaluation-gate:local")
+MODEL_SERVER_INTERNAL_URL = str(env("MODEL_SERVER_INTERNAL_URL", "http://model-server:5000")).rstrip("/")
 LOCAL_EXECUTION_POLL_SECONDS = 5
 LOCAL_BUILD_TIMEOUT_SECONDS = env_int("LOCAL_BUILD_TIMEOUT_SECONDS", 43200)
 LOCAL_DEPLOY_READINESS_TIMEOUT_SECONDS = env_int("LOCAL_DEPLOY_READINESS_TIMEOUT_SECONDS", 90)
@@ -33,35 +42,18 @@ TRAINING_CPU_MEDIUM_WEEKLY_SECONDS = env_int("TRAINING_CPU_MEDIUM_WEEKLY_SECONDS
 TRAINING_CPU_LARGE_WEEKLY_SECONDS = env_int("TRAINING_CPU_LARGE_WEEKLY_SECONDS", 86400)
 TRAINING_GPU_T4_WEEKLY_SECONDS = env_int("TRAINING_GPU_T4_WEEKLY_SECONDS", 86400)
 TRAINING_GPU_A10G_WEEKLY_SECONDS = env_int("TRAINING_GPU_A10G_WEEKLY_SECONDS", 43200)
-DRIFT_EXECUTION_WATCH_ENABLED = env_bool("DRIFT_EXECUTION_WATCH_ENABLED", False)
-TRAINING_EXECUTION_WATCH_ENABLED = env_bool("TRAINING_EXECUTION_WATCH_ENABLED", False)
+DRIFT_EXECUTION_WATCH_ENABLED = env_bool("DRIFT_EXECUTION_WATCH_ENABLED", True)
+TRAINING_EXECUTION_WATCH_ENABLED = env_bool("TRAINING_EXECUTION_WATCH_ENABLED", True)
 EXECUTION_DISPATCH_TIMEOUT_SECONDS = env_int("EXECUTION_DISPATCH_TIMEOUT_SECONDS", 1800)
 EXECUTION_CHECK_LEASE_SECONDS = env_int("EXECUTION_CHECK_LEASE_SECONDS", 300)
 EXECUTION_OBSERVATION_TOKEN_TTL_SECONDS = env_int(
     "EXECUTION_OBSERVATION_TOKEN_TTL_SECONDS", EXECUTION_CHECK_LEASE_SECONDS
 )
 DRIFT_MAX_RUNTIME_SECONDS = env_int("DRIFT_MAX_RUNTIME_SECONDS", 3600)
-ARGO_RECONCILE_WEBHOOK_URL = env("ARGO_RECONCILE_WEBHOOK_URL", "")
 
 MODEL_SERVER_PUBLIC_URL = str(env("MODEL_SERVER_PUBLIC_URL", "http://localhost:5002")).rstrip("/")
 MODEL_RUNTIME_NAMESPACE = str(env("MODEL_RUNTIME_NAMESPACE", "mlops-paas-serving")).strip()
 DOCKER_NETWORK_NAME = env("DOCKER_NETWORK_NAME", "mlops_paas_network")
-EXECUTION_BACKEND = str(env("EXECUTION_BACKEND", "docker")).strip().lower()
-if EXECUTION_BACKEND not in {"docker", "argo"}:
-    raise ImproperlyConfigured("EXECUTION_BACKEND must be either 'docker' or 'argo'")
-
-
-def execution_backend_override(name):
-    value = (env(name, "") or EXECUTION_BACKEND).strip().lower()
-    if value not in {"docker", "argo"}:
-        raise ImproperlyConfigured(f"{name} must be either 'docker' or 'argo'")
-    return value
-
-
-# Component-specific values support gradual migrations; EXECUTION_BACKEND is the normal default.
-BUILD_BACKEND = execution_backend_override("BUILD_BACKEND")
-DEPLOYMENT_BACKEND = execution_backend_override("DEPLOYMENT_BACKEND")
-TRAINING_BACKEND = execution_backend_override("TRAINING_BACKEND")
 if TRAINING_MAX_RUNTIME_SECONDS <= 0 or (TRAINING_BACKEND == "argo" and TRAINING_MAX_RUNTIME_SECONDS > 86400):
     raise ImproperlyConfigured("TRAINING_MAX_RUNTIME_SECONDS must be positive and no more than 86400 for Argo.")
 if any(
@@ -74,7 +66,6 @@ if any(
     )
 ):
     raise ImproperlyConfigured("Training weekly quotas must not be negative.")
-DRIFT_BACKEND = execution_backend_override("DRIFT_BACKEND")
 TRAINING_ENABLED = str(env("TRAINING_ENABLED", "true")).lower() in {
     "1",
     "true",
@@ -87,10 +78,17 @@ TRAINING_GPU_ENABLED = str(env("TRAINING_GPU_ENABLED", "true")).lower() in {
     "yes",
     "on",
 }
-TRAINING_GPU_COUNTS = tuple(
-    int(value) for value in env_list("TRAINING_GPU_COUNTS", "1") if value.strip().isdigit() and int(value) > 0
-)
-ARGO_BUILD_WEBHOOK_URL = env("ARGO_BUILD_WEBHOOK_URL", "")
-ARGO_TRAINING_WEBHOOK_URL = env("ARGO_TRAINING_WEBHOOK_URL", "")
-ARGO_DRIFT_WEBHOOK_URL = env("ARGO_DRIFT_WEBHOOK_URL", "")
-ARGO_DEPLOY_WEBHOOK_URL = env("ARGO_DEPLOY_WEBHOOK_URL", "")
+TRAINING_GPU_COUNTS = (1,)
+ARGO_EVENTS_BASE_URL = str(env("ARGO_EVENTS_BASE_URL", "")).strip().rstrip("/")
+
+
+def _argo_webhook(path):
+    return f"{ARGO_EVENTS_BASE_URL}/{path}" if ARGO_EVENTS_BASE_URL else ""
+
+
+ARGO_BUILD_WEBHOOK_URL = _argo_webhook("build")
+ARGO_TRAINING_WEBHOOK_URL = _argo_webhook("train")
+ARGO_DRIFT_WEBHOOK_URL = _argo_webhook("drift")
+ARGO_DEPLOY_WEBHOOK_URL = _argo_webhook("deploy")
+ARGO_CT_GATE_WEBHOOK_URL = _argo_webhook("ct-gate")
+ARGO_RECONCILE_WEBHOOK_URL = _argo_webhook("reconcile")

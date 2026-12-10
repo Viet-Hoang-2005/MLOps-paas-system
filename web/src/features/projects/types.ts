@@ -182,6 +182,7 @@ export interface BuildInputForm {
   artifact_format: ModelArtifactFormat;
   label_mapping_file?: File | null;
   transformer_file?: File | null;
+  calibration_file?: File | null;
   metrics_file?: File | null;
   params_file?: File | null;
   model_insights_file?: File | null;
@@ -203,6 +204,7 @@ export type ModelBuildInputAssetKind =
   | "training_output"
   | "label_mapping"
   | "transformer"
+  | "calibration"
   | "metrics"
   | "params"
   | "model_insights"

@@ -234,7 +234,14 @@ async def test_health_proxy_success_and_failure(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_predict_proxy_success_and_background_event(monkeypatch):
+@pytest.mark.parametrize("calibrated", [False, True])
+async def test_predict_proxy_success_and_background_event(monkeypatch, calibrated):
+    metadata = {
+        "positive_class_probability": 0.91 if calibrated else None,
+        "decision_threshold": 0.8 if calibrated else None,
+        "calibration_version": "v1-" + "a" * 64 if calibrated else None,
+        "class_mapping": {"0": "safe", "1": "attack"} if calibrated else {},
+    }
     record = {
         "id": "version",
         "project_id": "project",
@@ -252,6 +259,7 @@ async def test_predict_proxy_success_and_background_event(monkeypatch):
                 payload={
                     "prediction": "attack",
                     "confidence": 91.0,
+                    **(metadata if calibrated else {}),
                     "engine": "machine-learning-serving",
                 }
             )
@@ -270,6 +278,9 @@ async def test_predict_proxy_success_and_background_event(monkeypatch):
     assert "prediction_id" in body
     uuid.UUID(body["prediction_id"])
     assert len(tasks.tasks) == 1
+    assert {field: body[field] for field in metadata} == metadata
+    assert tasks.tasks[0].kwargs["calibration"] == metadata
+    assert tasks.tasks[0].kwargs["prediction_id"] == body["prediction_id"]
 
 
 @pytest.mark.asyncio
