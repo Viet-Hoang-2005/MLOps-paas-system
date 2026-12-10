@@ -125,7 +125,7 @@ def probe_gateway(run):
     token["tenant_id"] = str(run.project.owner.tenant_id)
     token.set_exp(lifetime=timedelta(seconds=30))
     response = requests.get(
-        f"{settings.CT_MODEL_SERVER_INTERNAL_URL}/projects/{run.project.public_id}/champion/health",
+        f"{settings.MODEL_SERVER_INTERNAL_URL}/projects/{run.project.public_id}/champion/health",
         headers={"Authorization": f"Bearer {token}"}, timeout=(3, 10), allow_redirects=False,
     )
     payload = response.json()

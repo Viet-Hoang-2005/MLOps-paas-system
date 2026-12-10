@@ -26,7 +26,6 @@ DB_PASSWORD = os.environ.get("DB_PASSWORD")
 DB_PORT = os.environ.get("DB_PORT", "5432")
 DB_NAME = os.environ.get("DB_NAME", "mlops_paas_db")
 DB_HOST_RW = os.environ.get("DB_HOST_RW", "postgres")
-DB_HOST_RO = os.environ.get("DB_HOST_RO", "postgres")
 DB_SCHEMA = os.environ.get("DB_SCHEMA", "control_plane")
 if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", DB_SCHEMA):
     raise RuntimeError("DB_SCHEMA must be a simple PostgreSQL identifier.")
@@ -70,7 +69,6 @@ def create_engine_safe(host: str, label: str):
 
 
 engine_rw = create_engine_safe(DB_HOST_RW, "Read Write")
-engine_ro = create_engine_safe(DB_HOST_RO, "Read Only")
 
 
 def init_db():

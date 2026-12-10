@@ -64,7 +64,19 @@ spec:
                 - ALL
           image: docker.redpanda.com/redpandadata/redpanda:v26.2.2
           command: ["/bin/sh", "-c"]
-          args: ["rpk topic create mlops_paas_production_data mlops_paas_production_data.dlq -p 6 --brokers redpanda.mlops-paas-data.svc.cluster.local:9092 || true"]
+          args:
+            - |
+              set -e
+              : "${KAFKA_TOPIC:?Set KAFKA_TOPIC}" "${REDPANDA_BROKERS:?Set REDPANDA_BROKERS}"
+              for topic in "$KAFKA_TOPIC" "${KAFKA_DLQ_TOPIC-$KAFKA_TOPIC.dlq}"; do
+                [ -n "$topic" ] || continue
+                rpk topic describe "$topic" --brokers "$REDPANDA_BROKERS" >/dev/null 2>&1 ||
+                  rpk topic create "$topic" -p 6 --brokers "$REDPANDA_BROKERS" ||
+                  rpk topic describe "$topic" --brokers "$REDPANDA_BROKERS" >/dev/null
+              done
+          envFrom:
+            - configMapRef:
+                name: mlops-paas-consumer-config
           env:
             - name: HOME
               value: /tmp

@@ -119,13 +119,11 @@ def provision(options, *, storage=None):
         if not options.get("automation_snapshot") or not options.get("automation_recipe"):
             raise ValueError("Set both automation snapshot and recipe to enable B4.")
         if (
-            any(getattr(settings, name) != settings.CT_GATE_BACKEND
-                for name in ("TRAINING_BACKEND", "BUILD_BACKEND", "DEPLOYMENT_BACKEND", "DRIFT_BACKEND"))
-            or not settings.TRAINING_EXECUTION_WATCH_ENABLED
+            not settings.TRAINING_EXECUTION_WATCH_ENABLED
             or (settings.CT_GATE_BACKEND == "docker" and not settings.LOCAL_DEPLOYMENT_WATCH_ENABLED)
             or (settings.CT_GATE_BACKEND == "argo" and not settings.ARGO_CT_GATE_WEBHOOK_URL)
         ):
-            raise ValueError("B4 automation requires matching execution backends and execution observation.")
+            raise ValueError("B4 automation requires execution observation and an Argo Events URL when using Argo.")
         storage = storage or S3Storage()
         recipe_prefix = f"{project_prefix(project.owner.tenant_id, project.public_id)}/ct/recipes/{checksum}"
         config["automation_recipe"], config["reference_errors"] = provision_recipe(
