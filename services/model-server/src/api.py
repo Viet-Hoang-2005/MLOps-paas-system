@@ -63,7 +63,8 @@ from src.database import (  # noqa: E402  # Initialize log summaries before data
     verify_project_api_key,
 )
 
-JWKS_URL = os.environ.get("JWKS_URL", "http://control-plane:8000/api/auth/.well-known/jwks.json")
+CONTROL_PLANE_INTERNAL_URL = os.environ.get("CONTROL_PLANE_INTERNAL_URL", "http://control-plane:8000").rstrip("/")
+JWKS_URL = os.environ.get("JWKS_URL") or f"{CONTROL_PLANE_INTERNAL_URL}/api/auth/.well-known/jwks.json"
 REDPANDA_BROKERS = os.environ.get("REDPANDA_BROKERS", "redpanda:9092")
 KAFKA_TOPIC = os.environ.get("KAFKA_TOPIC", "mlops_paas_production_data")
 REDIS_URL = os.environ.get("REDIS_URL", "redis://redis-cache:6379/0")

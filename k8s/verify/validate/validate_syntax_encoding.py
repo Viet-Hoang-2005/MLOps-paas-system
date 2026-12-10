@@ -51,10 +51,11 @@ def validate_kubernetes_resource_structure(all_k8s_yaml_files: list[Path]) -> No
         for idx, doc in enumerate(docs):
             if not isinstance(doc, dict):
                 continue
-            # Check Kustomization
-            if doc.get("kind") == "Kustomization":
+            # Kustomize inputs do not require Kubernetes resource metadata.
+            kind = doc.get("kind")
+            if kind in ("Kustomization", "Component") and file_path.name == "kustomization.yaml":
                 if not doc.get("apiVersion"):
-                    errors.append(f"{file_path} doc #{idx}: Kustomization missing apiVersion")
+                    errors.append(f"{file_path} doc #{idx}: {kind} missing apiVersion")
                 continue
 
             # If it's a Kubernetes manifest

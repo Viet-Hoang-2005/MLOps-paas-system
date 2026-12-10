@@ -4,7 +4,7 @@ CT Core chạy với PostgreSQL, Celery và MinIO trong Docker Compose. Nó tạ
 
 ## Bật và cấu hình
 
-1. Áp dụng migration Django. Bật `CT_ENABLED=true` trong môi trường Compose để API, worker và Beat cùng nhận cấu hình. Giữ `DRIFT_EXECUTION_WATCH_ENABLED=true` và build lại image Evidently.
+1. Áp dụng migration Django. Bật `CT_ENABLED=true` trong môi trường Compose để API, worker và Beat cùng nhận cấu hình. Watcher Training, Drift và Deployment Docker bật mặc định. Build lại image Evidently.
 2. Chuẩn bị một Project đã Deploy đúng Champion của BAF-MLP hoặc Diabetes-Logreg. `configure_ct` đối chiếu checksum calibration của ModelVersion với Pilot lock.
 3. Xuất bundle từ thư mục Pilot và Champion đã được chuẩn bị trong 1.3. Chạy ở môi trường Python tin cậy dùng để chạy Pilot vì công cụ nạp artifact Champion đã xác minh.
 
@@ -87,6 +87,9 @@ và staging dùng WorkflowTemplate hiện có. WorkflowTemplate
 `mlops-paas-evaluation-gate-template` chạy cả Gate và bước chuẩn bị baseline.
 Runner lấy spec qua API nội bộ bằng token theo attempt. Control Plane đọc
 SHA-256 từ output của Workflow rồi kiểm tra kết quả trên S3.
+
+`EXECUTION_BACKEND=argo` áp dụng cho toàn bộ các bước thực thi. Control Plane
+tạo các URL gửi sự kiện từ `ARGO_EVENTS_BASE_URL` trong ConfigMap.
 
 1. Khi dựng cụm, promote image Control Plane, Model Server, Evidently và
    Evaluation Gate có hỗ trợ CT. CD thay tag `bootstrap` của Gate bằng tag
