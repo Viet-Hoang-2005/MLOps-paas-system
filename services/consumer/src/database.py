@@ -26,7 +26,6 @@ DB_PASSWORD = os.environ.get("DB_PASSWORD")
 DB_PORT = os.environ.get("DB_PORT", "5432")
 DB_NAME = os.environ.get("DB_NAME", "mlops_paas_db")
 DB_HOST_RW = os.environ.get("DB_HOST_RW", "postgres")
-DB_HOST_RO = os.environ.get("DB_HOST_RO", "postgres")
 DB_SCHEMA = os.environ.get("DB_SCHEMA", "control_plane")
 if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", DB_SCHEMA):
     raise RuntimeError("DB_SCHEMA must be a simple PostgreSQL identifier.")
@@ -70,7 +69,6 @@ def create_engine_safe(host: str, label: str):
 
 
 engine_rw = create_engine_safe(DB_HOST_RW, "Read Write")
-engine_ro = create_engine_safe(DB_HOST_RO, "Read Only")
 
 
 def init_db():
@@ -150,6 +148,10 @@ def _records(frame: pd.DataFrame) -> list[dict]:
                 "features": json.dumps(_clean_json(row.get("features") or {}), allow_nan=False),
                 "prediction": "" if row.get("prediction") is None else _clean_text(row["prediction"]),
                 "confidence": _finite_or_none(row.get("confidence")),
+                "positive_class_probability": _finite_or_none(row.get("positive_class_probability")),
+                "decision_threshold": _finite_or_none(row.get("decision_threshold")),
+                "calibration_version": _clean_text(row.get("calibration_version") or ""),
+                "class_mapping": json.dumps(row.get("class_mapping") or {}, allow_nan=False),
                 "latency_ms": _finite_or_none(row.get("latency_ms")),
                 "request_id": _clean_text(row.get("request_id") or ""),
             }
@@ -161,9 +163,11 @@ PREDICTION_INSERT = text(
     f"""
     INSERT INTO {PREDICTION_TABLE}
         (public_id, project_id, model_version_id, observed_at, features, prediction, confidence,
-         class_mapping, calibration_version, latency_ms, request_id, created_at)
+         positive_class_probability, decision_threshold, class_mapping, calibration_version,
+         latency_ms, request_id, created_at)
     SELECT CAST(:public_id AS uuid), project.id, version.id, :observed_at, CAST(:features AS jsonb),
-           :prediction, :confidence, '{{}}'::jsonb, '', :latency_ms, :request_id, NOW()
+           :prediction, :confidence, :positive_class_probability, :decision_threshold,
+           CAST(:class_mapping AS jsonb), :calibration_version, :latency_ms, :request_id, NOW()
     FROM {VERSION_TABLE} version
     INNER JOIN {PROJECT_TABLE} project ON project.id = version.project_id
     WHERE version.public_id = CAST(:model_version_id AS uuid)

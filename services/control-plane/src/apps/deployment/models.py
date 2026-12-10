@@ -97,6 +97,7 @@ class BuildInputAsset(models.Model):
         ("feature_importance", "Feature Importance"),
         ("input_schema", "Input Schema"),
         ("transformer", "Transformer"),
+        ("calibration", "Calibration"),
     )
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
@@ -132,6 +133,7 @@ class Deployment(ExecutionWatch):
     build = models.ForeignKey(Build, on_delete=models.PROTECT, related_name="deployments")
     backend = models.CharField(max_length=30, default="docker")
     status = models.CharField(max_length=30, choices=Status.choices, default=Status.PENDING)
+    is_staging = models.BooleanField(default=False)
     celery_task_id = models.CharField(max_length=255, blank=True, db_index=True)
     external_deployment_id = models.CharField(max_length=255, blank=True)
     error_message = models.TextField(blank=True)

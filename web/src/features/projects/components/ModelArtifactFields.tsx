@@ -157,6 +157,8 @@ export function ModelArtifactFields({
     setField("source_artifact", null);
     if (format === "mlflow_zip") {
       onRemoveAsset?.("transformer");
+      onRemoveAsset?.("calibration");
+      setField("calibration_file", null);
       setField("transformer_file", null);
       setField("label_mapping_file", null);
       setField("metrics_file", null);
@@ -176,6 +178,14 @@ export function ModelArtifactFields({
   const hasTransformerAssets = Boolean(existingAssets?.transformer);
   const missingTransformerSchema =
     hasTransformer && !hasInputSchema && !readOnly;
+  const hasCalibration = Boolean(
+    form.calibration_file || existingAssets?.calibration,
+  );
+  const hasLabelMapping = Boolean(
+    form.label_mapping_file || existingAssets?.label_mapping,
+  );
+  const missingCalibrationLabelMapping =
+    hasCalibration && !hasLabelMapping && !readOnly;
 
   const hasAdvancedAssets = Boolean(
     existingAssets &&
@@ -184,7 +194,8 @@ export function ModelArtifactFields({
       existingAssets.metrics ||
       existingAssets.params ||
       existingAssets.model_insights ||
-      existingAssets.feature_importance),
+      existingAssets.feature_importance ||
+      existingAssets.calibration),
   );
 
   const maxSizeBytes =
@@ -251,6 +262,10 @@ export function ModelArtifactFields({
           disabled={readOnly}
           onChange={(value) => {
             setField("flavor", value);
+            if (value !== form.flavor) {
+              onRemoveAsset?.("calibration");
+              setField("calibration_file", null);
+            }
             if (form.source_artifact) {
               const newMax =
                 MAX_SOURCE_ARTIFACT_BYTES[value][form.artifact_format];
@@ -407,13 +422,46 @@ export function ModelArtifactFields({
             </details>
 
             <details
-              open={hasAdvancedAssets ? true : undefined}
+              open={
+                hasAdvancedAssets || missingCalibrationLabelMapping
+                  ? true
+                  : undefined
+              }
               className="space-y-4 rounded-surface border border-border p-4"
             >
               <summary className="cursor-pointer text-style-body-strong">
                 {t("advancedArtifacts")}
               </summary>
               <div className="grid gap-4 md:grid-cols-2">
+                {(form.flavor === "pytorch" || form.flavor === "sklearn") && (
+                  <FileDropzone
+                    accept=".json"
+                    disabled={readOnly}
+                    title={
+                      form.calibration_file?.name ||
+                      existingAssets?.calibration ||
+                      t("uploadFlow.build.calibration")
+                    }
+                    subtitle={t("uploadFlow.build.calibrationHint")}
+                    hasFile={hasCalibration}
+                    onRemove={() => {
+                      onRemoveAsset?.("calibration");
+                      setField("calibration_file", null);
+                    }}
+                    onChange={(file) => {
+                      if (
+                        file &&
+                        (!file.name.toLowerCase().endsWith(".json") ||
+                          !file.size ||
+                          file.size > 16 * 1024)
+                      ) {
+                        toast.error(t("uploadFlow.build.calibrationFileError"));
+                        return;
+                      }
+                      setField("calibration_file", file);
+                    }}
+                  />
+                )}
                 <FileDropzone
                   accept=".json"
                   disabled={readOnly}
@@ -426,9 +474,7 @@ export function ModelArtifactFields({
                     "uploadFlow.build.attachments.labelMappingSubtitle",
                   )}
                   hint={t("uploadFlow.build.attachments.labelMappingIndicators")}
-                  hasFile={Boolean(
-                    form.label_mapping_file || existingAssets?.label_mapping,
-                  )}
+                  hasFile={hasLabelMapping}
                   onRemove={() => {
                     onRemoveAsset?.("label_mapping");
                     setField("label_mapping_file", null);
@@ -439,6 +485,14 @@ export function ModelArtifactFields({
                 />
                 {renderInputSchemaDropzone(false)}
               </div>
+              {missingCalibrationLabelMapping ? (
+                <Callout
+                  variant="warning"
+                  description={t(
+                    "uploadFlow.build.calibrationLabelMappingRequired",
+                  )}
+                />
+              ) : null}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <FileDropzone
                 accept=".json"

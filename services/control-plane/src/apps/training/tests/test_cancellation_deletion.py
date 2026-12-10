@@ -62,7 +62,7 @@ def test_delete_active_job_marks_cancelling_and_enqueues_once(monkeypatch, djang
 
 
 @pytest.mark.django_db
-def test_delete_terminal_job_enqueues_cleanup_and_tenant_isolation(monkeypatch, django_capture_on_commit_callbacks):
+def test_delete_terminal_job_enqueues_runtime_confirmation_and_is_tenant_scoped(monkeypatch, django_capture_on_commit_callbacks):
     owner, job = training_job()
     stranger = get_user_model().objects.create_user("stranger@example.com", "password123")
     client = APIClient()
@@ -71,7 +71,7 @@ def test_delete_terminal_job_enqueues_cleanup_and_tenant_isolation(monkeypatch, 
 
     queued = []
     monkeypatch.setattr(
-        job_service.delete_training_job,
+        job_service.cancel_training_job,
         "delay",
         lambda job_id: queued.append(job_id),
     )
@@ -82,6 +82,9 @@ def test_delete_terminal_job_enqueues_cleanup_and_tenant_isolation(monkeypatch, 
     assert response.status_code == 202
     assert response.data["deletion_pending"] is True
     assert queued == [str(job.public_id)]
+    job.refresh_from_db()
+    assert job.observation_status == "cleanup_pending"
+    assert delete_training_job.run(str(job.public_id)) == "waiting-for-runtime-cleanup"
 
 
 @pytest.mark.django_db
@@ -119,12 +122,14 @@ def test_delete_job_quiesces_and_cleans_terminal_builds(monkeypatch, django_capt
     )
     client = APIClient()
     client.force_authenticate(owner)
-    monkeypatch.setattr(job_service.delete_training_job, "delay", lambda _id: SimpleNamespace(id="task-1"))
+    monkeypatch.setattr(job_service.cancel_training_job, "delay", lambda _id: SimpleNamespace(id="task-1"))
 
     with django_capture_on_commit_callbacks(execute=True):
         response = client.delete(f"/api/training-jobs/{job.public_id}/")
 
     assert response.status_code == 202
+    # This test starts Build cleanup after the Training runtime has been confirmed stopped.
+    TrainingJob.objects.filter(pk=job.pk).update(observation_status="ok", execution_stop_requested=False)
     storage = Mock()
     runtime_stop = Mock(side_effect=RuntimeError("runner still active"))
     image_cleanup = Mock()

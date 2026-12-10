@@ -32,6 +32,7 @@ def request_automatic_drift_runs(model_version_id: str) -> int:
                 version__deletion_requested=False,
                 deletion_requested=False,
                 is_active=True,
+                ct_managed=False,
                 version__project__active_deployment__version__public_id=model_version_id,
             ).order_by("pk")
         )

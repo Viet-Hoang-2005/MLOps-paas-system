@@ -1,5 +1,6 @@
 """Tests for Diabetes-Logreg MLOps-PaaS training workspace script."""
 
+import hashlib
 import importlib.util
 import json
 import shutil
@@ -16,6 +17,21 @@ FOLDER = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("diabetes_paas_trainer", FOLDER / "train.py")
 trainer = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(trainer)
+
+
+def test_balanced_threshold_breaks_ties_by_lower_fpr_then_higher_threshold():
+    labels = np.array([1, 0, 1, 0])
+    probabilities = np.array([0.8, 0.6, 0.4, 0.2])
+    assert trainer.select_balanced_threshold(labels, probabilities) == 0.8
+    assert trainer.select_balanced_threshold(labels, np.full(4, 0.5)) == 1
+
+
+def test_platt_fit_uses_the_observed_class_prior():
+    scores = np.array([-3, -2, -1, 0, 0, 1, 2, 3], dtype=float)
+    labels = np.array([0, 0, 0, 0, 0, 1, 0, 1])
+    slope, intercept = trainer.fit_platt(scores, labels)
+    assert slope > 0
+    assert trainer.expit(slope * scores + intercept).mean() == pytest.approx(labels.mean(), abs=1e-6)
 
 
 def _synthetic_frame(rows: int = 120, seed: int = 42) -> pd.DataFrame:
@@ -77,6 +93,48 @@ def workspace(tmp_path, monkeypatch):
     monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
     monkeypatch.chdir(tmp_path)
     return root, config, frame
+
+
+@pytest.mark.parametrize("mode", ["initial", "retrain", "duplicate", "missing", "invalid_schema", "one_class"])
+def test_prepared_training(workspace, tmp_path, mode):
+    root, config, frame = workspace
+    frame["time_in_hospital"] += 20 * frame["Label"].eq(trainer.CLASSES[1])
+    partitions = {
+        "train": frame.iloc[:40], "retrain": frame.iloc[:50], "validation": frame.iloc[50:70],
+        "calibration": frame.iloc[70:95], "report": frame.iloc[95:],
+    }
+    if mode == "invalid_schema":
+        partitions["report"] = partitions["report"].assign(patient_nbr=1)
+    if mode == "one_class":
+        partitions["report"] = partitions["report"].loc[lambda part: part["Label"].eq(trainer.CLASSES[0])]
+    for role, partition in partitions.items():
+        partition.to_csv(root / f"{role}.csv", index=False)
+    config.update(
+        train_csv="train.csv", validation_csv="validation.csv", report_csv="report.csv",
+        calibration_csv="calibration.csv",
+    )
+    args = []
+    if mode == "retrain":
+        config["retrain_csv"] = "absent.csv"
+        config["calibration_csv"] = "absent.csv"
+        args = ["--retrain_csv", "retrain.csv", "--calibration_csv", "calibration.csv"]
+    if mode == "duplicate":
+        config["report_csv"] = "calibration.csv"
+    if mode == "missing":
+        config["report_csv"] = None
+    (root / "config.json").write_text(json.dumps(config), encoding="utf-8")
+    errors = {"duplicate": "distinct CSV", "missing": "together", "invalid_schema": "CSV schema",
+              "one_class": "two populated target classes"}
+    if mode in errors:
+        with pytest.raises((ValueError, trainer.TrainingError), match=errors[mode]):
+            trainer.main(args)
+        return
+    trainer.main(args)
+    report = json.loads((tmp_path / "output" / "training_report.json").read_bytes())
+    assert report["training_mode"] == mode
+    role = "retrain" if mode == "retrain" else "train"
+    assert report["input_partitions"][role]["sha256"] == hashlib.sha256((root / f"{role}.csv").read_bytes()).hexdigest()
+    assert (tmp_path / "output" / "calibration.json").is_file()
 
 
 def test_schema_has_20_distinct_features():

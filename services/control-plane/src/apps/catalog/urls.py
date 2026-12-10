@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import include, path
 
 from apps.catalog.preview.api import (
     PreviewAttributesEndpoint,
@@ -13,6 +13,7 @@ from apps.observability.runtime.api import ProductionDataEndpoint, RuntimeMetric
 from apps.registry.versions.api import ProjectVersionListEndpoint
 
 urlpatterns = [
+    path("<uuid:project_id>/ct/", include("apps.ct.urls")),
     path("", ModelProjectListCreateEndpoint.as_view(), name="model-list"),
     path("preview/upload-urls/", ProjectCreateUploadUrlsEndpoint.as_view(), name="project-create-upload-urls"),
     path("<uuid:project_id>/", ModelProjectDetailEndpoint.as_view(), name="model-detail"),

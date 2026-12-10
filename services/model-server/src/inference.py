@@ -42,3 +42,28 @@ def parse_worker_prediction(
             conf = None
 
     return pred, conf, engine
+
+
+def prediction_metadata(data: Any) -> dict[str, Any]:
+    """Normalize the optional binary calibration contract from a serving worker."""
+    fallback = {
+        "positive_class_probability": None,
+        "decision_threshold": None,
+        "calibration_version": None,
+        "class_mapping": {},
+    }
+    if not isinstance(data, dict):
+        return fallback
+    probability = data.get("positive_class_probability")
+    threshold = data.get("decision_threshold")
+    version = data.get("calibration_version")
+    mapping = data.get("class_mapping")
+    if not (
+        all(type(value) in (float, int) and 0 <= value <= 1 for value in (probability, threshold))
+        and isinstance(version, str) and 0 < len(version) <= 80
+        and isinstance(mapping, dict) and set(mapping) == {"0", "1"}
+        and all(isinstance(label, str) and label.strip() for label in mapping.values())
+        and mapping["0"] != mapping["1"]
+    ):
+        return fallback
+    return {key: data[key] for key in fallback}

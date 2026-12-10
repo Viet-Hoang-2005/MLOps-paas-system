@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "pilot_lock_sha256": "6f46e48efcc0f63b69c7ff5708af22d5034fb14ce8add32cc137da8e91de95cc",
+  "clock_start": "2020-01-01T00:00:00Z",
+  "seconds_per_sample": 1,
+  "fixture_windows": 6,
+  "diabetes_specialty_shift_windows": 1,
+  "drift_threshold": 0.6,
+  "drift_min_samples": 100,
+  "evidently_version": "0.7.23",
+  "scenarios": {
+    "baf-mlp": {
+      "S0": ["base"],
+      "S1": ["variant-I", "variant-II"],
+      "S2": ["variant-III", "variant-IV", "variant-V", "alternating"],
+      "S3": ["age"],
+      "S4": ["age"],
+      "S5": ["variant-III", "variant-IV", "variant-V", "alternating", "no-feedback"]
+    },
+    "diabetes-logreg": {
+      "S0": ["base"],
+      "S1": ["age", "emergency"],
+      "S2": ["specialty"],
+      "S3": ["age"],
+      "S4": ["age"],
+      "S5": ["specialty", "no-feedback"]
+    }
+  },
+  "ablations": ["no-audit", "one-round", "quota-half", "quota-one-half"]
+}

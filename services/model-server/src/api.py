@@ -3,6 +3,7 @@ import os
 import time
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from typing import Any
 
 import httpx
@@ -30,7 +31,7 @@ from starlette.datastructures import Headers
 
 from src import auth as auth_service
 from src.events import publish_inference_event
-from src.inference import parse_worker_prediction
+from src.inference import parse_worker_prediction, prediction_metadata
 from src.jwks_cache import JwksKeyCache
 from src.logging_utils import (
     RequestLoggingMiddleware,
@@ -56,12 +57,14 @@ from src.database import (  # noqa: E402  # Initialize log summaries before data
     _fetch_model_version_from_db,
     cache_summary,
     get_model_version_record,
+    get_project_champion_record,
     invalidate_model_version_cache,
     model_registry_engine,
     verify_project_api_key,
 )
 
-JWKS_URL = os.environ.get("JWKS_URL", "http://control-plane:8000/api/auth/.well-known/jwks.json")
+CONTROL_PLANE_INTERNAL_URL = os.environ.get("CONTROL_PLANE_INTERNAL_URL", "http://control-plane:8000").rstrip("/")
+JWKS_URL = os.environ.get("JWKS_URL") or f"{CONTROL_PLANE_INTERNAL_URL}/api/auth/.well-known/jwks.json"
 REDPANDA_BROKERS = os.environ.get("REDPANDA_BROKERS", "redpanda:9092")
 KAFKA_TOPIC = os.environ.get("KAFKA_TOPIC", "mlops_paas_production_data")
 REDIS_URL = os.environ.get("REDIS_URL", "redis://redis-cache:6379/0")
@@ -301,6 +304,23 @@ async def verify_model_access(
     )
 
 
+async def verify_champion_access(
+    project_id: str,
+    api_key: str = Security(api_key_header),
+    authorization: str = Header(None),
+):
+    return await auth_service.authorize_model_access(
+        project_id,
+        api_key,
+        authorization,
+        redis_client=None,
+        get_model_version_record=get_project_champion_record,
+        verify_project_api_key=verify_project_api_key,
+        get_public_key=get_public_key,
+        jwt_module=jwt,
+    )
+
+
 def send_to_redpanda(
     tenant_id: str,
     project_id: str,
@@ -312,6 +332,9 @@ def send_to_redpanda(
     latency_ms: float | None = None,
     status_code: int = 200,
     request_id: str | None = None,
+    *,
+    calibration: dict | None = None,
+    observed_at: datetime | None = None,
 ):
     return publish_inference_event(
         kafka_producer,
@@ -323,6 +346,8 @@ def send_to_redpanda(
         features_dict,
         prediction_result,
         prediction_id=prediction_id,
+        calibration=calibration,
+        observed_at=observed_at,
         confidence=confidence,
         latency_ms=latency_ms,
         status_code=status_code,
@@ -390,6 +415,21 @@ async def model_health(version_id: str, token_payload: dict = Depends(verify_mod
                 "error": "Cannot reach worker pod.",
             },
         )
+
+
+@app.get("/projects/{project_id}/champion/health")
+async def champion_health(token_payload: dict = Depends(verify_champion_access)):
+    return await model_health(str(token_payload["model_record"]["id"]), token_payload)
+
+
+@app.post("/projects/{project_id}/champion/predict")
+async def predict_champion(
+    request: Request,
+    payload: InferenceRequest,
+    background_tasks: BackgroundTasks,
+    token_payload: dict = Depends(verify_champion_access),
+):
+    return await predict(str(token_payload["model_record"]["id"]), request, payload, background_tasks, token_payload)
 
 
 @app.post("/model-versions/{version_id}/predict")
@@ -479,8 +519,10 @@ async def _predict(
                 error_detail = response.text
             return JSONResponse(status_code=response.status_code, content=error_detail)
 
+        worker_result = response.json()
+        calibration = prediction_metadata(worker_result)
         prediction_result, confidence, engine = parse_worker_prediction(
-            response.json(),
+            worker_result,
             model_record.get("flavor"),
         )
 
@@ -498,6 +540,8 @@ async def _predict(
             features_dict,
             prediction_result,
             prediction_id=prediction_id,
+            calibration=calibration,
+            observed_at=datetime.now(timezone.utc),
             confidence=confidence,
             latency_ms=latency_ms,
             status_code=200,
@@ -511,6 +555,7 @@ async def _predict(
                 "id": prediction_id,
                 "prediction": prediction_result,
                 "confidence": confidence,
+                **calibration,
                 "tenant_id": tenant_id,
                 "project_id": project_id,
                 "model_version_id": resolved_model_version_id,

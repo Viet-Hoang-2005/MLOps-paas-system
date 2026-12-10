@@ -2,6 +2,8 @@ from django.contrib import admin
 from django.urls import include, path
 
 from apps.deployment.builds.callbacks import BuildWebhookEndpoint
+from apps.ct.api import EvaluatorFeedbackEndpoint
+from apps.ct.argo_gate import GateObservationEndpoint, GateSpecEndpoint
 from apps.deployment.serving.callbacks import DeploymentWebhookEndpoint
 from apps.deployment.urls import build_patterns, deployment_patterns
 from apps.drift.runs.callbacks import (
@@ -22,6 +24,9 @@ from apps.training.jobs.callbacks import (
 from common.api.csv_uploads import CSVUploadURLEndpoint
 
 urlpatterns = [
+    path("internal/ct/label-requests/<uuid:request_id>/feedback/", EvaluatorFeedbackEndpoint.as_view()),
+    path("internal/ct/gate-attempts/<uuid:attempt_id>/spec/", GateSpecEndpoint.as_view()),
+    path("internal/executions/ct-gate/<uuid:attempt_id>/observations/", GateObservationEndpoint.as_view()),
     path("internal/executions/<str:kind>/<uuid:public_id>/observations/", ExecutionObservationEndpoint.as_view()),
     path("internal/executions/<str:kind>/<uuid:public_id>/stops/", ArgoRuntimeStopEndpoint.as_view()),
     path("admin/", admin.site.urls),

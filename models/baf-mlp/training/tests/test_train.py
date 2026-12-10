@@ -87,6 +87,60 @@ def workspace(tmp_path, monkeypatch):
     return root, config, frame
 
 
+def test_temperature_scaling_requires_both_classes():
+    with pytest.raises(trainer.TrainingError, match="both label classes"):
+        trainer.fit_temperature(np.array([-2.0, 2.0]), np.array([0, 0]))
+    logits = np.array([-9.0, 9.0, -4.5, 4.5, -2.0, 2.0])
+    labels = np.array([0, 1, 1, 0, 0, 1])
+    temperature = trainer.fit_temperature(logits, labels)
+    signed = np.where(labels == 1, -logits, logits)
+    assert temperature > 1
+    assert np.logaddexp(0, signed / temperature).mean() < np.logaddexp(0, signed).mean()
+
+
+@pytest.mark.parametrize("mode", ["initial", "retrain", "duplicate", "missing", "invalid_schema", "one_class"])
+def test_prepared_training(workspace, tmp_path, mode):
+    root, config, frame = workspace
+    schema = json.loads((root / "feature_schema.json").read_text(encoding="utf-8"))
+    features = schema["feature_order"]
+    for role, months in {
+        "train": [0, 1], "retrain": [0, 1, 2], "validation": [3], "calibration": [4], "report": [5],
+    }.items():
+        part = frame.loc[frame["month"].isin(months), [*features, "fraud_bool"]].rename(
+            columns={"fraud_bool": "Label"},
+        )
+        if role == "report" and mode == "invalid_schema":
+            part = part.drop(columns=features[0])
+        if role == "report" and mode == "one_class":
+            part = part.loc[part["Label"].eq(0)]
+        part.to_csv(root / f"{role}.csv", index=False)
+    config.update(
+        train_csv="train.csv", validation_csv="validation.csv", report_csv="report.csv",
+        calibration_csv="calibration.csv",
+    )
+    args = []
+    if mode == "retrain":
+        config["calibration_csv"] = "absent.csv"
+        args = ["--retrain_csv", "retrain.csv", "--calibration_csv", "calibration.csv"]
+    if mode == "duplicate":
+        config["report_csv"] = "calibration.csv"
+    if mode == "missing":
+        config["report_csv"] = None
+    (root / "config.json").write_text(json.dumps(config), encoding="utf-8")
+    errors = {"duplicate": "distinct CSV", "missing": "together", "invalid_schema": "CSV schema",
+              "one_class": "both classes"}
+    if mode in errors:
+        with pytest.raises((ValueError, trainer.TrainingError), match=errors[mode]):
+            trainer.main(args)
+        return
+    trainer.main(args)
+    report = json.loads((tmp_path / "output" / "training_report.json").read_bytes())
+    assert report["training_mode"] == mode
+    role = "retrain" if mode == "retrain" else "train"
+    assert report["input_partitions"][role]["sha256"] == hashlib.sha256((root / f"{role}.csv").read_bytes()).hexdigest()
+    assert (tmp_path / "output" / "calibration.json").is_file()
+
+
 def test_feature_schema_matches_30_baf_features():
     num, cat, order = trainer.load_schema(FOLDER, "feature_schema.json")
     assert len(num) == 25

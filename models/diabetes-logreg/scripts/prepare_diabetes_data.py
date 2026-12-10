@@ -6,11 +6,17 @@ both training_data.csv (80%) and test_data.csv (20%).
 """
 
 import argparse
+import json
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import StratifiedGroupKFold
+
+MODEL_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(MODEL_ROOT.parent))
+from dataset_snapshot import seal, sha256
 
 NUMERIC_FEATURES = [
     "time_in_hospital",
@@ -236,10 +242,62 @@ def split_train_test(
     return train_df, test_df
 
 
-def main() -> None:
-    repo_root = Path(__file__).resolve().parents[1]
-    default_input = repo_root / "models" / "diabetes-logreg" / "data" / "diabetic_data.csv"
-    default_output_dir = repo_root / "models" / "diabetes-logreg" / "data"
+def calibration_partitions(df: pd.DataFrame, seed: int) -> dict[str, pd.DataFrame]:
+    splitter = StratifiedGroupKFold(n_splits=6, shuffle=True, random_state=seed)
+    folds = [
+        df.iloc[indices]
+        for _, indices in splitter.split(df, df["readmit_30_days"], groups=df[PATIENT_ID_COLUMN])
+    ]
+    partitions = {
+        "train": pd.concat(folds[:2]), "validation": folds[2], "calibration": folds[3],
+        "report": folds[4], "replay": folds[5],
+    }
+    seen = set()
+    for name, partition in partitions.items():
+        patients = set(partition[PATIENT_ID_COLUMN])
+        if seen & patients or set(partition["readmit_30_days"]) != {0, 1}:
+            raise ValueError(f"Partition {name} must have both classes and disjoint patient IDs.")
+        seen.update(patients)
+    return partitions
+
+
+def prepare_ct_snapshot(clean_df: pd.DataFrame, input_csv: Path, output_dir: Path, seed: int) -> Path:
+    schema_path = MODEL_ROOT / "training" / "feature_schema.json"
+    if json.loads(schema_path.read_bytes())["feature_order"] != FEATURE_ORDER:
+        raise ValueError("Diabetes preprocessing and feature_schema.json disagree on feature order.")
+    if "encounter_id" not in clean_df or "patient_nbr" not in clean_df:
+        raise ValueError("Diabetes CT requires encounter_id and patient_nbr.")
+    clean_df = clean_df.copy()
+    encounter_ids = clean_df["encounter_id"].astype("string").str.strip()
+    patients = clean_df[PATIENT_ID_COLUMN].astype("string")
+    if encounter_ids.isna().any() or encounter_ids.eq("").any() or encounter_ids.duplicated().any():
+        raise ValueError("Diabetes encounter IDs must be present and unique.")
+    if patients.isna().any() or patients.eq("").any() or not patients.eq(patients.str.strip()).all():
+        raise ValueError("Diabetes patient IDs must be present.")
+    clean_df["sample_id"] = "diabetes-uci:" + encounter_ids
+
+    parts = calibration_partitions(clean_df, seed)
+    report = parts["report"]
+    splitter = StratifiedGroupKFold(n_splits=2, shuffle=True, random_state=seed)
+    holdout_idx, reference_idx = next(
+        splitter.split(report, report["readmit_30_days"], groups=report[PATIENT_ID_COLUMN])
+    )
+    return seal(
+        output_dir,
+        source={"dataset": "diabetes-uci", "file": input_csv.name, "sha256": sha256(input_csv)},
+        partitions={
+            "initial_train": parts["train"], "validation": parts["validation"],
+            "calibration": parts["calibration"], "reference": report.iloc[reference_idx],
+            "historical_holdout": report.iloc[holdout_idx], "replay": parts["replay"].sample(frac=1, random_state=seed),
+        },
+        schema_path=schema_path, seed=seed, recipe="diabetes-patient-v1",
+        metadata_columns=[PATIENT_ID_COLUMN], positive_label=POSITIVE_LABEL,
+    )
+
+
+def main(argv=None) -> None:
+    default_input = MODEL_ROOT / "data" / "diabetic_data.csv"
+    default_output_dir = MODEL_ROOT / "data"
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -257,10 +315,14 @@ def main() -> None:
     parser.add_argument(
         "--seed",
         type=int,
-        default=42,
+        default=None,
         help="Random seed for StratifiedGroupKFold and row shuffling.",
     )
-    args = parser.parse_args()
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--calibration-splits", action="store_true", help="Export separate patient-grouped partitions.")
+    modes.add_argument("--ct-splits", action="store_true", help="Seal patient-grouped partitions for CT.")
+    args = parser.parse_args(argv)
+    seed = args.seed if args.seed is not None else (445 if args.ct_splits else 42)
 
     if not args.input.is_file():
         raise FileNotFoundError(f"Input CSV not found: {args.input}")
@@ -275,7 +337,19 @@ def main() -> None:
         f"[Clean] Clean rows: {len(clean_df):,} | Positive rate (<30 days): {clean_df['readmit_30_days'].mean():.4%}"
     )
 
-    train_df, test_df = split_train_test(clean_df, n_splits=5, seed=args.seed)
+    if args.ct_splits:
+        print(prepare_ct_snapshot(clean_df, args.input, args.output_dir, seed))
+        return
+
+    if args.calibration_splits:
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+        for name, partition in calibration_partitions(clean_df, seed).items():
+            path = args.output_dir / f"{name}.csv"
+            partition[FEATURE_ORDER + [TARGET_COLUMN]].to_csv(path, index=False)
+            print(f"{path}: {len(partition):,} rows, {int(partition['readmit_30_days'].sum()):,} positives")
+        return
+
+    train_df, test_df = split_train_test(clean_df, n_splits=5, seed=seed)
 
     output_columns = FEATURE_ORDER + [TARGET_COLUMN]
     args.output_dir.mkdir(parents=True, exist_ok=True)

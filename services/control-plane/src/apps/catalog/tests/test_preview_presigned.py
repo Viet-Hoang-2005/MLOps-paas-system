@@ -55,6 +55,44 @@ def test_transformer_preview_requires_raw_schema_and_freezes_build_input(project
     assert storage.read(snapshot.s3_uri) == b"preprocessor"
 
 
+def test_calibration_preview_requires_binary_raw_model_and_freezes_build_input(project):
+    from apps.deployment.builds.submission import request_preview_build
+
+    storage = MemoryStorage()
+    prefix = f"staging/{project_prefix(project.owner.tenant_id, project.public_id)}/preview/calibration-test"
+    artifacts = {}
+    for kind, name, payload in (
+        ("source_artifact", "model.pt", b"model"),
+        ("label_mapping", "label_mapping.json", b'{"0":"Legitimate","1":"Fraud"}'),
+        (
+            "calibration",
+            "calibration.json",
+            b'{"temperature":1.5,"decision_threshold":0.5,"calibration_version":"v1-' + b"a" * 64 + b'"}',
+        ),
+    ):
+        stored = storage.put(f"{prefix}/{kind}/{name}", SimpleUploadedFile(name, payload))
+        artifacts[kind] = {"kind": kind, "name": name, "s3_uri": stored.uri}
+    with pytest.raises(ValidationError, match="label mapping"):
+        save_preview(
+            project=project,
+            data={"flavor": "pytorch", "assets": [artifacts["source_artifact"], artifacts["calibration"]]},
+            storage=storage,
+        )
+    preview = save_preview(
+        project=project,
+        data={"flavor": "pytorch", "assets": list(artifacts.values())},
+        storage=storage,
+    )
+    build = request_preview_build(project=project, revision=preview.revision, backend="docker", storage=storage)
+    snapshot = build.input_assets.get(kind="calibration")
+    assert snapshot.name == "calibration.json"
+    with pytest.raises(ValidationError, match="label mapping"):
+        save_preview(project=project, data={"remove_assets": ["label_mapping"]}, storage=storage)
+    save_preview(project=project, data={"remove_assets": ["calibration"]}, storage=storage)
+    assert not project.preview.assets.filter(kind="calibration").exists()
+    assert b"temperature" in storage.read(snapshot.s3_uri)
+
+
 @pytest.mark.django_db
 def test_generate_preview_upload_urls_for_existing_project(project, owner, stranger, monkeypatch):
     project.preview.flavor = "sklearn"

@@ -6,6 +6,8 @@ import uuid
 from datetime import date, datetime, timezone
 from typing import Any
 
+from src.inference import prediction_metadata
+
 
 def to_serializable(obj: Any) -> Any:
     """Convert NumPy scalars/arrays, tensors, dates, and UUIDs for JSON serialization."""
@@ -33,6 +35,8 @@ def publish_inference_event(
     prediction: Any,
     *,
     prediction_id: str | None = None,
+    calibration: dict | None = None,
+    observed_at: datetime | None = None,
     confidence: float | None = None,
     latency_ms: float | None = None,
     status_code: int = 200,
@@ -54,13 +58,17 @@ def publish_inference_event(
             except (ValueError, TypeError):
                 conf_val = None
 
+        timestamp = (observed_at or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat()
         payload = {
+            "schema_version": 1,
             "id": record_id,
             "prediction_id": record_id,
             "tenant_id": tenant_id,
             "project_id": project_id,
             "model_version_id": model_version_id,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": timestamp,
+            "observed_at": timestamp,
+            **prediction_metadata(calibration),
             "features": features,
             "prediction": prediction,
             "confidence": conf_val,

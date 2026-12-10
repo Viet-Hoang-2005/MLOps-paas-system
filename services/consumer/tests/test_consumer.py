@@ -71,6 +71,28 @@ def test_prediction_batch_keeps_only_owned_schema_fields():
     assert "tenant_id" not in frame and "status_code" not in frame
 
 
+def test_prediction_batch_preserves_calibration_and_legacy_defaults():
+    legacy = record().payload
+    metadata = {
+        "positive_class_probability": 0.0,
+        "decision_threshold": 0.73,
+        "calibration_version": "v1-" + "a" * 64,
+        "class_mapping": {"0": "safe", "1": "attack"},
+    }
+    event = {
+        **legacy,
+        **metadata,
+        "schema_version": 1,
+        "prediction_id": "00000000-0000-0000-0000-000000000004",
+        "observed_at": "2026-01-01T00:00:01.123456+00:00",
+    }
+    frame = main.build_prediction_records_dataframe([record(legacy), record(event)])
+    assert frame.loc[0, "class_mapping"] == {}
+    assert frame.loc[1, list(metadata)].to_dict() == metadata
+    assert frame.loc[1, "public_id"] == event["prediction_id"]
+    assert frame.loc[1, "observed_at"].isoformat() == event["observed_at"]
+
+
 def test_prediction_batch_excludes_failed_or_featureless_events():
     frame = main.build_prediction_records_dataframe(
         [

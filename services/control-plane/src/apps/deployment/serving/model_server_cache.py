@@ -8,7 +8,7 @@ from infrastructure.redis import redis_client
 logger = logging.getLogger(__name__)
 
 
-def invalidate_model_server_cache(version_public_id: Optional[str]) -> bool:
+def invalidate_model_server_cache(version_public_id: Optional[str], *, retry_errors: bool = False) -> bool:
     """Invalidate the model-server routing cache in Redis (database 1).
 
     This ensures that when a deployment succeeds, is stopped, or fails,
@@ -25,6 +25,8 @@ def invalidate_model_server_cache(version_public_id: Optional[str]) -> bool:
             logger.info("Invalidated model-server cache for version %s", version_public_id)
         return bool(deleted)
     except RedisError as exc:
+        if retry_errors:
+            raise
         logger.warning(
             "Failed to invalidate model-server Redis cache for %s: %s",
             version_public_id,

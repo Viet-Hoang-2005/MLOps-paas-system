@@ -67,11 +67,13 @@ ARGO_WEBHOOK_EVENTS = {
     "drift",
     "train",
     "reconcile",
+    "ct-gate",
 }
 ARGO_WORKFLOW_TEMPLATES = {
     "build": "mlops-paas-model-packager-template",
     "deploy": "mlops-paas-model-server-deploy-template",
     "evidently": "mlops-paas-evidently-template",
+    "ct-gate": "mlops-paas-evaluation-gate-template",
     "training": "mlops-paas-training-pipeline-template",
     "operations-submit": "mlops-paas-job-submit-template",
     "operations-reconcile": "mlops-paas-job-reconcile-template",

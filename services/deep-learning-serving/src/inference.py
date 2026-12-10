@@ -149,3 +149,21 @@ def run_inference(
         decision_threshold,
     )
     return prediction, model_version_id, confidence
+
+
+def run_calibrated_inference(model, payload, transformer, calibration, mapping):
+    from mlops_calibration import calibrated_prediction
+
+    frame, version_id = input_frame(payload)
+    if len(frame) != 1:
+        raise ValueError("Calibrated prediction requires exactly one input row.")
+    if transformer is not None:
+        frame = transformer.transform(frame, tensor=True)
+    prediction_rows = _to_rows(model.predict(frame))
+    if len(prediction_rows) != 1:
+        raise RuntimeError("Binary PyTorch calibration requires exactly one output row.")
+    score = prediction_rows[0]
+    if isinstance(score, list) and len(score) == 1:
+        score = score[0]
+    prediction, confidence, metadata = calibrated_prediction(score, calibration, mapping)
+    return prediction, version_id, confidence, metadata

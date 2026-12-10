@@ -6,7 +6,7 @@ from typing import Any
 import bentoml
 import mlflow.pyfunc
 from bentoml.exceptions import BadInput
-from src.inference import run_inference
+from src.inference import run_calibrated_inference, run_inference
 from src.loading import (
     load_decision_threshold,
     load_env_decision_threshold,
@@ -45,6 +45,7 @@ class DeepLearningModelService:
         configure("deep-learning-serving")
         get_logger("bentoml._internal.server.http_app").addFilter(_keep_bentoml_operational_log)
         self.transformer = None
+        self.calibration = None
         self.label_mapping = None
         self.decision_threshold = load_env_decision_threshold()
         try:
@@ -52,10 +53,17 @@ class DeepLearningModelService:
             try:
                 source_dir = model_artifact_dir()
                 mlflow_dir = resolve_mlflow_model_dir(source_dir)
-                self.label_mapping = load_label_mapping(source_dir, mlflow_dir)
-                self.decision_threshold = load_decision_threshold(source_dir, mlflow_dir)
+                if os.getenv("MLOPS_HAS_CALIBRATION") == "1":
+                    from mlops_calibration import read_calibration, read_class_mapping
+
+                    self.calibration = read_calibration(mlflow_dir / "calibration.json", "pytorch")
+                    self.label_mapping = read_class_mapping(mlflow_dir / "label_mapping.json")
+                else:
+                    self.label_mapping = load_label_mapping(source_dir, mlflow_dir)
+                    self.decision_threshold = load_decision_threshold(source_dir, mlflow_dir)
             except FileNotFoundError:
-                pass
+                if os.getenv("MLOPS_HAS_CALIBRATION") == "1":
+                    raise
             if os.getenv("MLOPS_HAS_TRANSFORMER") == "1":
                 from mlops_transformer import load_baked_transformer
 
@@ -76,13 +84,24 @@ class DeepLearningModelService:
         if self.model is None:
             raise RuntimeError("Model failed to load at startup")
         try:
-            prediction, payload_version_id, confidence = run_inference(
-                self.model,
-                payload,
-                self.transformer,
-                label_mapping=self.label_mapping,
-                decision_threshold=self.decision_threshold,
-            )
+            metadata = {
+                "positive_class_probability": None,
+                "decision_threshold": None,
+                "calibration_version": None,
+                "class_mapping": {},
+            }
+            if getattr(self, "calibration", None) is not None:
+                prediction, payload_version_id, confidence, metadata = run_calibrated_inference(
+                    self.model, payload, self.transformer, self.calibration, self.label_mapping
+                )
+            else:
+                prediction, payload_version_id, confidence = run_inference(
+                    self.model,
+                    payload,
+                    self.transformer,
+                    label_mapping=self.label_mapping,
+                    decision_threshold=self.decision_threshold,
+                )
         except ValueError as exc:
             if self.transformer is None:
                 raise
@@ -94,6 +113,7 @@ class DeepLearningModelService:
             "success": True,
             "prediction": prediction,
             "confidence": confidence,
+            **metadata,
             "project_id": os.environ.get("PROJECT_ID", "unknown"),
             "model_version_id": str(model_version_id),
             "engine": "deep-learning-serving",

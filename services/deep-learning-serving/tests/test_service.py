@@ -121,3 +121,80 @@ def test_predict_applies_softmax_and_label_mapping_for_multiclass_logits(monkeyp
     result = service.predict({"features": {"x": 1.0}})
     assert result["prediction"] == "b"
     assert result["confidence"] > 80.0
+    assert result["positive_class_probability"] is None
+    assert result["decision_threshold"] is None
+    assert result["calibration_version"] is None
+    assert result["class_mapping"] == {}
+
+
+def _install_mlops_calibration(monkeypatch):
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    cal_path = Path(__file__).resolve().parents[2] / "model-packager" / "src" / "mlops_calibration.py"
+    spec = importlib.util.spec_from_file_location("mlops_calibration", cal_path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    monkeypatch.setitem(sys.modules, "mlops_calibration", mod)
+
+
+def test_predict_calibrated_pytorch_temperature_scaling_and_parity(monkeypatch, tmp_path):
+    import json
+    import math
+    import numpy as np
+
+    _install_mlops_calibration(monkeypatch)
+    version = "v1-" + "a" * 64
+    temperature = 2.0
+    threshold = 0.65
+    mapping = {"0": "Legitimate", "1": "Fraud"}
+    (tmp_path / "MLmodel").write_text("x")
+    (tmp_path / "label_mapping.json").write_text(json.dumps(mapping), encoding="utf-8")
+    (tmp_path / "calibration.json").write_text(
+        json.dumps(
+            {
+                "temperature": temperature,
+                "decision_threshold": threshold,
+                "calibration_version": version,
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(loading, "MODEL_ARTIFACT_DIR", tmp_path)
+    monkeypatch.setenv("MLOPS_HAS_CALIBRATION", "1")
+
+    logit_low, logit_high = 0.4, 2.0
+    model = Mock()
+    model.predict.side_effect = [
+        np.array([[logit_low]], dtype=np.float32),
+        np.array([[logit_high]], dtype=np.float32),
+    ]
+    service = make_service(monkeypatch, model)
+
+    low = service.predict({"features": {"a": 1.0}})
+    high = service.predict({"features": {"a": 2.0}})
+
+    expected_low = 1.0 / (1.0 + math.exp(-logit_low / temperature))
+    expected_high = 1.0 / (1.0 + math.exp(-logit_high / temperature))
+    assert low["prediction"] == "Legitimate"
+    assert abs(low["positive_class_probability"] - expected_low) < 1e-5
+    assert low["confidence"] == round(100 * (1.0 - expected_low), 2)
+    assert low["decision_threshold"] == threshold
+    assert low["calibration_version"] == version
+    assert low["class_mapping"] == mapping
+
+    assert high["prediction"] == "Fraud"
+    assert abs(high["positive_class_probability"] - expected_high) < 1e-5
+    assert high["confidence"] == round(100 * expected_high, 2)
+
+
+def test_calibrated_service_refuses_to_start_when_calibration_missing(monkeypatch, tmp_path):
+    _install_mlops_calibration(monkeypatch)
+    (tmp_path / "MLmodel").write_text("x")
+    (tmp_path / "label_mapping.json").write_text('{"0": "Legitimate", "1": "Fraud"}', encoding="utf-8")
+    monkeypatch.setattr(loading, "MODEL_ARTIFACT_DIR", tmp_path)
+    monkeypatch.setenv("MLOPS_HAS_CALIBRATION", "1")
+
+    service = make_service(monkeypatch, Mock())
+    assert service.model is None

@@ -18,6 +18,7 @@ from requests.adapters import HTTPAdapter
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
 from src import analysis, config, data, reporting
+from src import ct_input
 from src.logging_utils import (
     RuntimeLog,
     bind_context,
@@ -44,6 +45,9 @@ PROJECT_ID = os.getenv("PROJECT_ID")
 MODEL_VERSION_ID = os.getenv("MODEL_VERSION_ID")
 MODEL_NAME = os.getenv("MODEL_NAME", PROJECT_ID)
 REFERENCE_DATA_URL = os.getenv("REFERENCE_DATA_URL")
+CT_CURRENT_DATA_URL = os.getenv("CT_CURRENT_DATA_URL")
+CT_CURRENT_SHA256 = os.getenv("CT_CURRENT_SHA256")
+CT_REFERENCE_SHA256 = os.getenv("CT_REFERENCE_SHA256")
 CONTROL_PLANE_INTERNAL_URL = os.getenv("CONTROL_PLANE_INTERNAL_URL", "")
 CONTROL_PLANE_WEBHOOK_URL = os.getenv("CONTROL_PLANE_WEBHOOK_URL", "")
 CONTROL_PLANE_WEBHOOK_SECRET = os.getenv("CONTROL_PLANE_WEBHOOK_SECRET", "super-secret-key")
@@ -118,6 +122,8 @@ def validate_runtime_config():
 
 # 1. Táº£i Reference Data
 def load_reference_data():
+    if CT_CURRENT_DATA_URL:
+        return ct_input.load_reference(REFERENCE_DATA_URL, CT_REFERENCE_SHA256)
     return data.load_reference_data(
         REFERENCE_DATA_URL,
         MODEL_VERSION_ID,
@@ -130,6 +136,8 @@ def load_reference_data():
 
 # 2. Truy váº¥n dá»¯ liá»‡u Production Data
 def load_production_data():
+    if CT_CURRENT_DATA_URL:
+        return ct_input.load_current(CT_CURRENT_DATA_URL, CT_CURRENT_SHA256)
     return data.load_production_data(
         connection_url=URL.create(
             "postgresql+psycopg",
@@ -198,7 +206,7 @@ def get_data_definition(reference_df):
     """Use named model inputs when available and infer types from the reference otherwise."""
     resolved_uri = None
     try:
-        resolved_uri = resolve_model_dir()
+        resolved_uri = None if CT_CURRENT_DATA_URL else resolve_model_dir()
         if resolved_uri:
             try:
                 signature = mlflow.models.get_model_info(resolved_uri).signature
@@ -321,15 +329,14 @@ def run_drift_analysis(reference_df, production_df, definition):
         reference_df, production_df, common_features, shared_definition, prediction, DRIFT_THRESHOLD
     )
 
-    stat_drifted_feature_names = [column for column in common_features if rows[column]["drift_detected"]]
     prediction_drift = rows[prediction]["drift_detected"] if prediction else None
-    all_drifted_features = sorted(set(stat_drifted_feature_names) | set(missing_features))
     total_expected_count = len(expected_features)
+    stat_drifted_feature_names, all_drifted_features, effective_drift_share, dataset_drift = analysis.feature_drift(
+        rows, common_features, missing_features, total_expected_count, DRIFT_THRESHOLD,
+    )
     total_drifted_count = len(all_drifted_features)
-    effective_drift_share = (total_drifted_count / total_expected_count) if total_expected_count > 0 else 0.0
 
     has_schema_mismatch = len(missing_features) > 0
-    dataset_drift = (effective_drift_share >= DRIFT_THRESHOLD) or has_schema_mismatch
 
     data_quality = {
         "status": "alert" if has_schema_mismatch else ("warning" if high_null_features else "healthy"),
@@ -614,6 +621,12 @@ def _run():
     try:
         reference_df = load_reference_data()
     except Exception as e:
+        if CT_CURRENT_DATA_URL:
+            runtime_log.event(
+                logging.ERROR, "ct_reference_unavailable", "Pinned CT reference could not be read",
+                reason=type(e).__name__,
+            )
+            return 1
         runtime_log.event(
             logging.WARNING,
             "drift_reference_fallback",

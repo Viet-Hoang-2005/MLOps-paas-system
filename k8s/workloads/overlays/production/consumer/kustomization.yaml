@@ -6,6 +6,9 @@ resources:
 - ../../../base/consumer
 - external-secrets.yaml
 
+components:
+- ../../../components/production-kafka
+
 images:
 - name: mlops-paas-consumer
   newName: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-consumer
