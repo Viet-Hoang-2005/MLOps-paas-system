@@ -78,3 +78,33 @@ runner tái chấm Reference và Calibration cho Candidate.
   Sau `applied`, policy mới dùng baseline Candidate và ngân sách còn lại của
   episode. Một rollout thủ công sang Version chưa có baseline phù hợp sẽ tạm
   dừng tạo cửa sổ CT cho Project đó.
+
+## CT trên K3s Production
+
+Control Plane điều phối B4 qua PostgreSQL và Celery. Evidently đọc các
+snapshot đã niêm phong. Training chạy qua Argo và Kubeflow Trainer. Build
+và staging dùng WorkflowTemplate hiện có. WorkflowTemplate
+`mlops-paas-evaluation-gate-template` chạy cả Gate và bước chuẩn bị baseline.
+Runner lấy spec qua API nội bộ bằng token theo attempt. Control Plane đọc
+SHA-256 từ output của Workflow rồi kiểm tra kết quả trên S3.
+
+1. Khi dựng cụm, promote image Control Plane, Model Server, Evidently và
+   Evaluation Gate có hỗ trợ CT. CD thay tag `bootstrap` của Gate bằng tag
+   theo commit khi build và promote lần đầu. Sync GitOps và kiểm tra Job
+   migration đã áp dụng `ct.0005_gate_workflow_observation`.
+2. Bật `CT_ENABLED=true` ở ConfigMap Production cho API, worker và Beat.
+   Cấu hình một Project demo bằng lệnh `configure_ct provision` ở trên.
+   Có thể thêm `--training-cpu-profile small|medium|large` để chốt tài nguyên
+   theo Project. Mặc định BAF dùng large, Diabetes dùng medium. Quota
+   Training của chủ Project vẫn áp dụng.
+3. Tạo Evidence và gửi phản hồi nhãn hợp lệ. Theo dõi run từ Training đến
+   Gate, xác minh Candidate chưa nhận traffic trong lúc staging, rồi kiểm
+   tra `model_version_id` qua cùng URL `/projects/{project_id}/champion/predict`
+   trước và sau cutover.
+4. Tái hiện mất callback, worker restart và lỗi runtime sau cutover trên
+   Project demo. Ghi run ID, Workflow UID, thời điểm phát hiện lỗi, thời điểm
+   Champion phục hồi và kết quả predict. Dùng các lượt trên cụm để đo MTTR
+   và nghiệm thu RQ2.
+
+Các kiểm tra tĩnh chạy bằng `pytest k8s/verify/validate -q`. Bộ này kiểm tra
+manifest đã render và mô phỏng trạng thái Workflow trong Kubernetes API.

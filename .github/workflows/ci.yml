@@ -40,6 +40,8 @@ jobs:
               - 'services/model-packager/**'
             evidently:
               - 'services/evidently/**'
+            evaluation_gate:
+              - 'services/evaluation-gate/**'
             model_server:
               - 'services/model-server/**'
             machine_learning_serving:
@@ -79,6 +81,7 @@ jobs:
               "consumer": "${{ steps.filter.outputs.consumer }}" == "true",
               "packager": "${{ steps.filter.outputs.packager }}" == "true",
               "evidently": "${{ steps.filter.outputs.evidently }}" == "true",
+              "evaluation_gate": "${{ steps.filter.outputs.evaluation_gate }}" == "true",
               "model_server": "${{ steps.filter.outputs.model_server }}" == "true",
               "machine_learning_serving": "${{ steps.filter.outputs.machine_learning_serving }}" == "true",
               "deep_learning_serving": "${{ steps.filter.outputs.deep_learning_serving }}" == "true",
@@ -90,12 +93,13 @@ jobs:
               "consumer": {"name": "Redpanda Consumer", "id": "consumer", "context": "services/consumer", "dockerfile": "services/consumer/Dockerfile", "image": "mlops-paas-consumer"},
               "packager": {"name": "Model Packager", "id": "packager", "context": "services/model-packager", "dockerfile": "services/model-packager/Dockerfile", "image": "mlops-paas-model-packager"},
               "evidently": {"name": "Evidently Drift", "id": "evidently", "context": "services/evidently", "dockerfile": "services/evidently/Dockerfile", "image": "mlops-paas-evidently"},
+              "evaluation_gate": {"name": "Evaluation Gate", "id": "evaluation_gate", "context": "services/evaluation-gate", "dockerfile": "services/evaluation-gate/Dockerfile", "image": "mlops-paas-evaluation-gate"},
               "model_server": {"name": "Model Server", "id": "model_server", "context": "services/model-server", "dockerfile": "services/model-server/Dockerfile", "image": "mlops-paas-model-server"},
               "machine_learning_serving": {"name": "Machine Learning Serving", "id": "machine_learning_serving", "context": "services/machine-learning-serving", "dockerfile": "services/machine-learning-serving/Dockerfile", "image": "mlops-paas-machine-learning-serving"},
               "deep_learning_serving": {"name": "Deep Learning Serving", "id": "deep_learning_serving", "context": "services/deep-learning-serving", "dockerfile": "services/deep-learning-serving/Dockerfile", "image": "mlops-paas-deep-learning-serving"},
               "training_runner": {"name": "Training Runner", "id": "training_runner", "context": "services/training-runner", "dockerfile": "services/training-runner/Dockerfile", "image": "mlops-paas-training-runner"}
           }
-          backend_keys = ["control_plane", "consumer", "packager", "evidently", "model_server", "machine_learning_serving", "deep_learning_serving", "training_runner"]
+          backend_keys = ["control_plane", "consumer", "packager", "evidently", "evaluation_gate", "model_server", "machine_learning_serving", "deep_learning_serving", "training_runner"]
           unit_keys = ["frontend", *backend_keys]
           quality_targets = [configs[k] for k, value in changed.items() if value or (k != "frontend" and shared_quality)]
           unit_test_targets = [configs[k] for k in unit_keys if changed[k] or (k != "frontend" and shared_tests)]
@@ -382,7 +386,9 @@ jobs:
         if: matrix.target.id != 'frontend'
         working-directory: ${{ matrix.target.context }}
         run: |
-          if [ -f requirements-test.txt ]; then
+          if [ "${{ matrix.target.id }}" = evaluation_gate ]; then
+            pip install -r ../requirements-test.txt
+          elif [ -f requirements-test.txt ]; then
             pip install -r requirements.txt -r requirements-test.txt
           else
             pip install -r requirements.txt -r ../requirements-test.txt
@@ -404,7 +410,13 @@ jobs:
         if: matrix.target.id != 'control_plane' && matrix.target.id != 'frontend'
         continue-on-error: true
         working-directory: ${{ matrix.target.context }}
-        run: python -m pytest tests --junitxml=test-results.xml --cov=src --cov-report=term-missing --cov-report=xml --cov-fail-under=70
+        run: |
+          if [ "${{ matrix.target.id }}" = evaluation_gate ]; then
+            python -m pytest tests --junitxml=test-results.xml --cov=. --cov-report=
+            python -m coverage xml --include=runner.py
+          else
+            python -m pytest tests --junitxml=test-results.xml --cov=src --cov-report=term-missing --cov-report=xml --cov-fail-under=70
+          fi
       - name: Write unit test summary
         if: always()
         working-directory: ${{ matrix.target.context }}
@@ -812,6 +824,7 @@ jobs:
               ("consumer", "Redpanda Consumer"),
               ("packager", "Model Packager"),
               ("evidently", "Evidently Drift"),
+              ("evaluation_gate", "Evaluation Gate"),
               ("model_server", "Model Server"),
               ("machine_learning_serving", "Machine Learning Serving"),
               ("deep_learning_serving", "Deep Learning Serving"),

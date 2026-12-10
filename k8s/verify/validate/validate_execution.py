@@ -49,7 +49,7 @@ def validate_argo_events_security(context: ValidationContext) -> None:
             "key": "token",
         }:
             errors.append(f"Argo webhook {event} must use dedicated authSecret argo-events-webhook-server:token")
-        expected_limit = 16384 if event == "reconcile" else 262144
+        expected_limit = 16384 if event in {"reconcile", "ct-gate"} else 262144
         if webhook.get("maxPayloadSize") != expected_limit:
             errors.append(f"Argo webhook {event} must enforce {expected_limit} byte payload limit")
 
@@ -451,6 +451,22 @@ def validate_workflow_operations_task(context: ValidationContext) -> None:
     )["status"] == "completed"
     assert job_ops.reconcile(FakeApi({}), dep_payload)["status"] == "not_found"
 
+    gate_payload = {**build_payload, "kind": "ct-gate", "run_id": dep_payload["resource_id"]}
+    name, labels = job_ops.identity(gate_payload, "ct-gate")
+    path = job_ops.workflow_path(name)
+    uid, checksum = "44444444-4444-4444-4444-444444444444", "a" * 64
+    workflow = {
+        "metadata": {"uid": uid, "labels": labels},
+        "spec": {"workflowTemplateRef": {"name": "mlops-paas-evaluation-gate-template"}},
+        "status": {"phase": "Succeeded", "outputs": {"parameters": [{"name": "result-sha256", "value": checksum}]}},
+    }
+    assert job_ops.reconcile(FakeApi({path: workflow}), gate_payload) == {
+        "status": "completed", "workflow_uid": uid, "sha256": checksum,
+    }
+    assert job_ops.reconcile(FakeApi({path: workflow}), {**gate_payload, "stop": True}) == {
+        "status": "stopped", "workflow_uid": uid, "tombstone": False,
+    }
+
 
 @pytest.mark.validate
 def validate_workflow_rbac_isolation(context: ValidationContext) -> None:
@@ -508,6 +524,7 @@ def validate_workflow_network_policies(context: ValidationContext) -> None:
         ("mlops-paas-serving", "np-mlops-paas-serving"),
         ("mlops-paas-execution", "np-mlops-paas-deploy-execution"),
         ("mlops-paas-execution", "np-mlops-paas-evidently"),
+        ("mlops-paas-execution", "np-mlops-paas-evaluation-gate"),
         ("mlops-paas-training", "np-mlops-paas-training"),
         ("mlops-paas-execution", "np-mlops-paas-training-execution"),
         ("mlops-paas-execution", "np-mlops-paas-job-operations"),

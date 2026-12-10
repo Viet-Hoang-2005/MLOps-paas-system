@@ -107,9 +107,10 @@ def _stop_project_jobs(project):
 
     confirmed = True
     for attempt in MaintenanceStepAttempt.objects.filter(
-        run__project=project, backend="docker", step__in=("gate", "baseline"),
+        run__project=project, step__in=("gate", "baseline"),
     ).select_related("run__project__owner"):
-        remove_gate(attempt.run, attempt)
+        if remove_gate(attempt.run, attempt) is False:
+            confirmed = False
     builds = project.builds.filter(
         Q(backend="argo", argo_stop_confirmed_at__isnull=True)
         & (Q(started_at__isnull=False) | Q(execution_deadline_at__isnull=False) | Q(execution_completed_at__isnull=False))

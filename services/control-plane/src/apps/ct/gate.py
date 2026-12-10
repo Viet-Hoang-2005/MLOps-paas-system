@@ -1,4 +1,4 @@
-"""Trusted Docker Gate dispatch and verified result collection."""
+"""Gate dispatch and verified result collection."""
 
 import json
 import math
@@ -40,10 +40,12 @@ def descriptor(deployment, storage):
     config = json.loads(raw)
     dl = is_dl_flavor(version.flavor)
     name = f"deploy-{deployment.public_id}"
-    if deployment.endpoint.runtime_name != name or deployment.backend != "docker":
-        raise ValueError("Gate must target the exact Docker runtime of this deployment.")
+    host = name if deployment.backend == "docker" else f"{name}-svc.{settings.MODEL_RUNTIME_NAMESPACE}.svc.cluster.local"
+    url = f"http://{host}:{5002 if dl else 5001}"
+    if deployment.endpoint.runtime_name != name or deployment.endpoint.internal_url != url:
+        raise ValueError("Gate must target the exact runtime of this deployment.")
     return {
-        "url": f"http://{name}:{5002 if dl else 5001}", "dl": dl, "version": str(version.public_id),
+        "url": url, "dl": dl, "version": str(version.public_id),
         "threshold": config["decision_threshold"], "calibration": config["calibration_version"],
     }
 
@@ -71,6 +73,10 @@ def specification(run, attempt, storage):
 
 
 def inspect_or_dispatch(run, attempt, storage, client=None):
+    if attempt.backend == "argo":
+        from apps.ct.argo_gate import inspect_or_dispatch as inspect_argo
+
+        return inspect_argo(run, attempt, storage)
     docker = client or DockerClient()
     expected_labels = labels(run, attempt)
     name = container_name(attempt)
@@ -103,6 +109,11 @@ def inspect_or_dispatch(run, attempt, storage, client=None):
     if state["Status"] != "exited" or state["ExitCode"]:
         return container.id, {"status": "error", "reason": "gate_runtime_failed"}, ""
     claimed = container.logs(tail=1).decode().strip()
+    result = read_result(run, attempt, storage, claimed)
+    return container.id, result, claimed
+
+
+def read_result(run, attempt, storage, claimed):
     if not re.fullmatch(r"[a-f0-9]{64}", claimed):
         raise ValueError("Gate result checksum is missing.")
     uri = result_uri(run, attempt, storage)
@@ -113,10 +124,14 @@ def inspect_or_dispatch(run, attempt, storage, client=None):
         or result.get("candidate") != str(run.candidate.public_id)
     ):
         raise ValueError("Gate result checksum or attempt identity mismatch.")
-    return container.id, result, claimed
+    return result
 
 
 def remove(run, attempt, docker=None):
+    if attempt.backend == "argo":
+        from apps.ct.argo_gate import stop
+
+        return stop(run, attempt)
     from docker.errors import NotFound
 
     client = docker or DockerClient()

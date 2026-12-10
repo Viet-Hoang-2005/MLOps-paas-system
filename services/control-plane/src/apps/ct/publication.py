@@ -110,7 +110,7 @@ def cutover(event, run):
     deployment.endpoint.save(update_fields=["public_url", "updated_at"])
     point(project, deployment)
     run.step_attempts.get_or_create(
-        step="update", attempt_number=1, defaults={"backend": "docker", "idempotency_key": f"{run.public_id}/update/1",
+        step="update", attempt_number=1, defaults={"backend": "control-plane", "idempotency_key": f"{run.public_id}/update/1",
                                                  "status": "succeeded", "completed_at": run.cutover_at},
     )
     enqueue(project.pk, "invalidate-cutover", run.public_id)
@@ -191,7 +191,7 @@ def apply_observation(event, observed, healthy, previous_ok):
     previous_probe = run.last_probe_at
     step, _ = run.step_attempts.get_or_create(
         step="verify_runtime", attempt_number=1,
-        defaults={"backend": "docker", "idempotency_key": f"{run.public_id}/verify_runtime/1", "status": "running"},
+        defaults={"backend": "control-plane", "idempotency_key": f"{run.public_id}/verify_runtime/1", "status": "running"},
     )
     run.last_probe_at = now
     if not healthy:

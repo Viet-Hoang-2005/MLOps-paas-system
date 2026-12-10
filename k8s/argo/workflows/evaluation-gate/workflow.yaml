@@ -1,0 +1,69 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: mlops-paas-evaluation-gate-template
+  namespace: mlops-paas-execution
+spec:
+  serviceAccountName: argo-workflow-basic-sa
+  imagePullSecrets:
+    - name: harbor-registry-dockerconfig
+  entrypoint: evaluate
+  activeDeadlineSeconds: 3600
+  ttlStrategy:
+    secondsAfterCompletion: 604800
+  podGC:
+    strategy: OnPodCompletion
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    fsGroup: 65532
+    seccompProfile: {type: RuntimeDefault}
+  podMetadata:
+    labels:
+      app.kubernetes.io/name: mlops-paas-evaluation-gate
+      app.kubernetes.io/part-of: mlops-paas
+      app.kubernetes.io/component: evaluator
+      app.kubernetes.io/managed-by: argo-workflows
+      mlops-paas.io/domain: execution
+      mlops-paas.io/ct-attempt-id: "{{workflow.parameters.resource_id}}"
+      mlops-paas.io/ct-run-id: "{{workflow.parameters.run_id}}"
+      mlops-paas.io/project-id: "{{workflow.parameters.project_id}}"
+      mlops-paas.io/tenant-id: "{{workflow.parameters.tenant_id}}"
+  arguments:
+    parameters:
+      - {name: resource_id}
+      - {name: run_id}
+      - {name: project_id}
+      - {name: tenant_id}
+      - {name: spec_url}
+      - {name: spec_token}
+  volumes:
+    - name: result
+      emptyDir: {sizeLimit: 1Mi}
+  templates:
+    - name: evaluate
+      nodeSelector: {workload-type: worker}
+      outputs:
+        parameters:
+          - name: result-sha256
+            globalName: result-sha256
+            valueFrom: {path: /result/sha256}
+      container:
+        # CD writes the commit SHA on the first Gate image build.
+        image: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-evaluation-gate:bootstrap
+        command: [python, /app/runner.py]
+        imagePullPolicy: IfNotPresent
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: [ALL]}
+        env:
+          - {name: CT_GATE_SPEC_URL, value: "{{workflow.parameters.spec_url}}"}
+          - {name: CT_GATE_SPEC_TOKEN, value: "{{workflow.parameters.spec_token}}"}
+          - {name: CT_GATE_CHECKSUM_PATH, value: /result/sha256}
+        volumeMounts:
+          - {name: result, mountPath: /result}
+        resources:
+          requests: {cpu: 100m, memory: 256Mi}
+          limits: {cpu: "1", memory: 1Gi}

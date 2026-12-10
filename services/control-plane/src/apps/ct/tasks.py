@@ -112,7 +112,7 @@ def analyze_window(event, window):
     elif not window.drift_run_id:
         monitor, _ = DriftMonitor.objects.get_or_create(
             version_id=window.champion_id, name=f"ct:{window.policy.public_id}", ct_managed=True,
-            defaults={"is_active": False, "reference_uri": window.reference_snapshot.manifest_uri, "backend": "docker"},
+            defaults={"is_active": False, "reference_uri": window.reference_snapshot.manifest_uri, "backend": settings.DRIFT_BACKEND},
         )
         run = request_run(monitor, f"ct:{window.public_id}")
         run.current_data_uri = window.prediction_manifest_uri

@@ -1,10 +1,11 @@
 from datetime import timedelta
 from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
 from django.utils import timezone
 
-from apps.ct import gate, pipeline, policy, publication
+from apps.ct import argo_gate, gate, pipeline, policy, publication
 from apps.ct.labeling import enqueue, submit_feedback
 from apps.ct.models import DatasetSnapshot, EvaluationGate, MaintenanceRun
 from apps.ct.tasks import claim
@@ -66,6 +67,41 @@ def make_candidate(case, old):
 def claimed(case, kind, identifier):
     event = enqueue(case.project.pk, kind, identifier)
     return claim(event.pk)
+
+
+@pytest.mark.django_db
+def test_argo_gate_observation_is_scoped_and_terminal(case, client):
+    run = make_candidate(case, setup(case))
+    attempt = run.step_attempts.create(
+        step="gate", attempt_number=1, backend="argo", idempotency_key=f"{run.public_id}/gate/1",
+    )
+    endpoint = f"/internal/executions/ct-gate/{attempt.public_id}/observations/"
+    uid = str(uuid4())
+    digest = "a" * 64
+
+    def deliver(status, workflow_uid=uid, purpose="observe"):
+        return client.post(endpoint, {"status": status, "workflow_uid": workflow_uid, "sha256": digest},
+                           content_type="application/json",
+                           HTTP_AUTHORIZATION=f"Bearer {argo_gate._token(attempt, purpose)}")
+
+    assert deliver("running", purpose="spec").status_code == 403
+    assert deliver("running").json()["status"] == "accepted"
+    assert deliver("completed", str(uuid4())).json()["status"] == "ignored"
+    assert deliver("completed").json()["status"] == "accepted"
+    assert deliver("running").json()["status"] == "ignored"
+    attempt.refresh_from_db()
+    verified = {"status": "scored"}
+    with patch("apps.ct.gate.read_result", return_value=verified) as verify:
+        assert argo_gate.inspect_or_dispatch(run, attempt, None) == (uid, verified, digest)
+        verify.assert_called_once_with(run, attempt, None, digest)
+
+    with patch("apps.ct.argo_gate._observe") as observe:
+        assert gate.remove(run, attempt) is False
+        observe.assert_called_once_with(run, attempt, stop_requested=True)
+    assert deliver("stopped").status_code == 403
+    assert deliver("stopped", purpose="stop").json()["status"] == "accepted"
+    attempt.refresh_from_db()
+    assert gate.remove(run, attempt) is True
 
 
 @pytest.mark.django_db

@@ -9,6 +9,18 @@ from infrastructure.storage import S3Storage
 from infrastructure.storage.paths import drift_run_prefix
 
 
+def _ct_inputs(run, storage):
+    if not run.monitor.ct_managed:
+        return {}
+    window = run.evidence_windows.select_related("reference_snapshot", "policy").get()
+    return {
+        "CT_CURRENT_DATA_URL": storage.presigned_get(window.prediction_manifest_uri, 7200),
+        "CT_CURRENT_SHA256": window.prediction_manifest_checksum,
+        "CT_REFERENCE_SHA256": window.reference_snapshot.manifest_checksum,
+        "MIN_SAMPLES": str(window.policy.config["drift_min_samples"]),
+    }
+
+
 class ArgoDriftBackend(_ArgoBackend):
     setting_name = "ARGO_DRIFT_WEBHOOK_URL"
 
@@ -39,6 +51,7 @@ class ArgoDriftBackend(_ArgoBackend):
         )
         return self.trigger(
             {
+                **{key.lower(): value for key, value in _ct_inputs(drift_run, self.storage).items()},
                 "job_id": str(drift_run.public_id),
                 "max_runtime_seconds": settings.DRIFT_MAX_RUNTIME_SECONDS,
                 "dispatch_timeout_seconds": settings.EXECUTION_DISPATCH_TIMEOUT_SECONDS,
@@ -103,14 +116,7 @@ class DockerDriftBackend:
         }
         from .job_containers import start
 
-        if monitor.ct_managed:
-            window = drift_run.evidence_windows.select_related("reference_snapshot", "policy").get()
-            environment.update(
-                CT_CURRENT_DATA_URL=self.storage.presigned_get(window.prediction_manifest_uri, 7200),
-                CT_CURRENT_SHA256=window.prediction_manifest_checksum,
-                CT_REFERENCE_SHA256=window.reference_snapshot.manifest_checksum,
-                MIN_SAMPLES=str(window.policy.config["drift_min_samples"]),
-            )
+        environment.update(_ct_inputs(drift_run, self.storage))
 
         drift_run.report_html_uri = uris["report.html"]
         drift_run.report_json_uri = uris["report.json"]

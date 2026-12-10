@@ -84,7 +84,7 @@ spec:
   entryPoints:
     - web
   routes:
-    - match: Host(`mlops-nids-nt114.id.vn`) && PathRegexp(`^/model-versions/[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}/(predict|health)$`)
+    - match: Host(`mlops-nids-nt114.id.vn`) && PathRegexp(`^/(model-versions/[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}|projects/[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}/champion)/(predict|health)$`)
       kind: Rule
       services:
         - name: mlops-paas-model-server

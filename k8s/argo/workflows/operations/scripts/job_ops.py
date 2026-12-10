@@ -49,7 +49,8 @@ def workflow_path(name=""):
 def identity(payload, kind):
     id_field = {"build": "build_id", "deployment": "deployment_id"}.get(kind, "job_id")
     resource_id = payload.get("resource_id", payload.get(id_field, ""))
-    resource_label = {"build": "build", "training": "training-job", "drift": "drift-run", "deployment": "deployment"}.get(kind)
+    resource_label = {"build": "build", "training": "training-job", "drift": "drift-run", "deployment": "deployment",
+                      "ct-gate": "ct-attempt"}.get(kind)
     if not resource_label or not re.fullmatch(UUID, resource_id):
         raise ValueError("Invalid execution identity.")
     if not (re.fullmatch(UUID, payload["project_id"]) or (kind == "training" and payload["project_id"] == "")) or not re.fullmatch("T-" + UUID, payload["tenant_id"]):
@@ -59,6 +60,10 @@ def identity(payload, kind):
         "mlops-paas.io/project-id": payload["project_id"],
         f"mlops-paas.io/{resource_label}-id": resource_id,
     }
+    if kind == "ct-gate":
+        if not re.fullmatch(UUID, payload.get("run_id", "")):
+            raise ValueError("Invalid Gate run identity.")
+        labels["mlops-paas.io/ct-run-id"] = payload["run_id"]
     prefix = "deploy" if kind == "deployment" else kind
     return f"{prefix}-{resource_id}", labels
 
@@ -90,6 +95,15 @@ def runtime_times(pods, kind):
 
 def submit(api, payload, kind):
     name, labels = identity(payload, kind)
+    if kind == "ct-gate":
+        url = urllib.parse.urlsplit(payload["spec_url"])
+        if (
+            url.scheme != "http"
+            or url.netloc not in {"mlops-paas-control-plane:8000", "mlops-paas-control-plane.mlops-paas-core.svc.cluster.local:8000"}
+            or url.path != f"/internal/ct/gate-attempts/{payload['resource_id']}/spec/"
+            or url.query or url.fragment
+        ):
+            raise ValueError("Invalid Gate spec destination.")
     existing = api.request("GET", workflow_path(name))
     if existing:
         verify(existing, labels)
@@ -99,6 +113,7 @@ def submit(api, payload, kind):
         "training": "mlops-paas-training-pipeline-template",
         "drift": "mlops-paas-evidently-template",
         "deployment": "mlops-paas-model-server-deploy-template",
+        "ct-gate": "mlops-paas-evaluation-gate-template",
     }[kind]
     workflow = {
         "apiVersion": "argoproj.io/v1alpha1", "kind": "Workflow",
@@ -321,9 +336,23 @@ def reconcile(api, payload):
         # If the workflow reached a terminal phase and all runtime resources are gone
         # without ever recording a container start time, the runtime never started.
         never_started = (never_started or phase in {"Succeeded", "Failed", "Error"}) and not result.get("started_at")
+        if kind == "ct-gate":
+            return {
+                "status": "stopped", "workflow_uid": workflow["metadata"]["uid"],
+                "tombstone": workflow["spec"]["workflowTemplateRef"]["name"] == "mlops-paas-job-tombstone-template",
+            }
         return {**result, "status": "stopped", "never_started": never_started}
     condition = training_condition(job)
     phase = (workflow or {}).get("status", {}).get("phase")
+    if kind == "ct-gate":
+        if not workflow:
+            return {"status": "not_found"}
+        output = {"workflow_uid": workflow["metadata"]["uid"]}
+        if phase == "Succeeded":
+            parameters = workflow["status"].get("outputs", {}).get("parameters", [])
+            checksum = next((p.get("value", "") for p in parameters if p["name"] == "result-sha256"), "")
+            return {**output, "status": "completed", "sha256": checksum}
+        return {**output, "status": "failed" if phase in {"Failed", "Error"} else "running"}
     if condition == "failed":
         return {**result, "status": "failed", "error": "TrainJob failed."}
     if kind == "deployment":
@@ -371,6 +400,8 @@ def main():
                 observation = reconcile(api, payload)
     except (RuntimeError, ValueError, KeyError, TypeError, OSError):
         observation = {"status": "error", "error": "Argo observation unavailable."}
+    if payload["kind"] == "ct-gate" and payload.get("stop") and observation["status"] != "stopped":
+        return
     request = urllib.request.Request(payload["callback_url"], method="POST", data=json.dumps(observation).encode(),
         headers={"Authorization": f"Bearer {payload['callback_token']}", "Content-Type": "application/json"})
     with urllib.request.urlopen(request, timeout=20 if payload["kind"] in {"build", "deployment"} and not stop_callback else 5) as response:

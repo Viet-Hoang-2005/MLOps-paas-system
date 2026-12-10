@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.management.base import BaseCommand, CommandError
+from rest_framework.exceptions import ValidationError
 
 from apps.ct.bootstrap import command_error, provision, read_json, register_replay
 
@@ -21,6 +22,7 @@ class Command(BaseCommand):
         create.add_argument("--grace-seconds", default=120, type=int)
         create.add_argument("--automation-snapshot")
         create.add_argument("--automation-recipe")
+        create.add_argument("--training-cpu-profile", choices=("small", "medium", "large"))
         replay = actions.add_parser("register-replay")
         replay.add_argument("--project", required=True)
         replay.add_argument("--manifest", required=True)
@@ -28,13 +30,15 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if not settings.CT_ENABLED:
             raise CommandError("Enable CT_ENABLED before configuring an episode.")
-        if settings.DRIFT_BACKEND != "docker" or not settings.DRIFT_EXECUTION_WATCH_ENABLED:
-            raise CommandError("CT requires the Docker drift backend with DRIFT_EXECUTION_WATCH_ENABLED.")
+        if not settings.DRIFT_EXECUTION_WATCH_ENABLED:
+            raise CommandError("CT requires DRIFT_EXECUTION_WATCH_ENABLED.")
         try:
             if options["action"] == "provision":
                 record = provision(options)
             else:
                 record = register_replay(options["project"], read_json(options["manifest"]))
+        except ValidationError as exc:
+            raise CommandError(f"Invalid CT training resources: {exc.detail}") from exc
         except (ValueError, TypeError, KeyError, OSError, ObjectDoesNotExist) as exc:
             raise command_error(exc) from exc
         self.stdout.write(str(record.public_id))

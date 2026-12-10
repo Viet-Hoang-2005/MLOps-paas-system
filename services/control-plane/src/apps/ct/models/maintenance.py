@@ -130,6 +130,7 @@ class MaintenanceStepAttempt(PublicModel):
     attempt_number = models.PositiveSmallIntegerField()
     backend = models.CharField(max_length=30)
     workflow_uid = models.CharField(max_length=255, blank=True)
+    workflow_observation = models.JSONField(default=dict, blank=True)
     workload_uid = models.CharField(max_length=255, blank=True)
     status = models.CharField(max_length=16, choices=STATUSES, default="pending")
     idempotency_key = models.CharField(max_length=255, unique=True)
