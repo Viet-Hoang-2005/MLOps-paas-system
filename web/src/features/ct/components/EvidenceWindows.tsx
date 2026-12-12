@@ -9,12 +9,13 @@ import type {
   LabelPurpose,
   WindowDecision,
 } from "@/features/ct/types";
+import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { Badge } from "@/shared/components/Badge";
 import { Callout } from "@/shared/components/Callout";
 import { Card, CardContent } from "@/shared/components/Card";
 import { PageBody } from "@/shared/components/PageBody";
 import { Table } from "@/shared/components/Table";
-import { formatDateTime, formatNumber } from "@/shared/i18n/formatters";
+import { formatNumber } from "@/shared/i18n/formatters";
 import {
   CtContent,
   CtDetailLink,
@@ -67,9 +68,8 @@ export function EvidenceWindows({
   projectId,
   ...route
 }: CtListRoute & { projectId: string }) {
-  const { t, i18n } = useTranslation("ct");
+  const { t, date, number } = useCtFormatters();
   const query = useEvidenceWindows(projectId, route.page);
-  const date = (value: string) => formatDateTime(value, i18n.language);
   const columns: ColumnDef<EvidenceWindow>[] = [
     {
       id: "ordinal",
@@ -77,8 +77,8 @@ export function EvidenceWindows({
       cell: ({ row: { original } }) => (
         <CtDetailLink to={route.detailLink(original.id)}>
           {t("windows.withPolicy", {
-            number: formatNumber(original.ordinal, i18n.language),
-            policy: formatNumber(original.policy_version, i18n.language),
+            number: number(original.ordinal),
+            policy: number(original.policy_version),
           })}
         </CtDetailLink>
       ),
@@ -102,7 +102,7 @@ export function EvidenceWindows({
     {
       id: "samples",
       header: t("windows.samples"),
-      cell: ({ row }) => formatNumber(row.original.sample_count, i18n.language),
+      cell: ({ row }) => number(row.original.sample_count),
     },
     {
       id: "estimate",
@@ -117,8 +117,7 @@ export function EvidenceWindows({
     {
       id: "sealed",
       header: t("windows.sealed"),
-      cell: ({ row }) =>
-        row.original.sealed_at ? date(row.original.sealed_at) : "—",
+      cell: ({ row }) => date(row.original.sealed_at),
     },
   ];
   return (
@@ -139,11 +138,8 @@ export function EvidenceWindowDetail({
   projectId: string;
   id: string;
 }) {
-  const { t, i18n } = useTranslation("ct");
+  const { t, date, number } = useCtFormatters();
   const query = useEvidenceWindow(projectId, id);
-  const date = (value: string | null) =>
-    value ? formatDateTime(value, i18n.language) : "—";
-  const number = (value: number) => formatNumber(value, i18n.language);
   const columns: ColumnDef<WindowDecision>[] = [
     {
       id: "action",
@@ -196,14 +192,7 @@ export function EvidenceWindowDetail({
                   [t("fields.checksum"), <CtId value={window.checksum} />],
                   [t("windows.estimator"), <Estimator window={window} />],
                   [t("windows.drift"), <Drift window={window} />],
-                  [
-                    t("windows.driftScore"),
-                    window.drift.drift_score == null
-                      ? "—"
-                      : formatNumber(window.drift.drift_score, i18n.language, {
-                          maximumFractionDigits: 6,
-                        }),
-                  ],
+                  [t("windows.driftScore"), number(window.drift.drift_score)],
                 ]}
               />
               {window.reason && (

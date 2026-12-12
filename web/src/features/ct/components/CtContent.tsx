@@ -157,12 +157,12 @@ export function CtStatusBadge({ status }: { status: CtStatus }) {
   );
 }
 
-export function CtId({ value }: { value: string | null }) {
-  return value ? (
+export function CtId({ value, to }: { value: string | null; to?: string }) {
+  if (!value) return "—";
+  const code = (
     <code className="break-all text-style-code-sm">{value}</code>
-  ) : (
-    "—"
   );
+  return to ? <CtDetailLink to={to}>{code}</CtDetailLink> : code;
 }
 
 export function CtDetailLink({
