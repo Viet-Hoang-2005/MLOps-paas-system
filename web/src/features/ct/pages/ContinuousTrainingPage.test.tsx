@@ -205,7 +205,7 @@ describe("Continuous Training page", () => {
       await screen.findByRole("button", { name: "Show all requests" }),
     );
     expect(
-      await screen.findByRole("link", { name: "request-id" }),
+      await screen.findByRole("link", { name: /Verification.*request-id/ }),
     ).toHaveAttribute("href", root + "?tab=labels&status=all&id=request-id");
     expect(ctApi.requests).toHaveBeenLastCalledWith(
       "project",
@@ -215,6 +215,20 @@ describe("Continuous Training page", () => {
     );
   });
 
+  it("shows matching sample and prediction IDs once for a fulfilled request", async () => {
+    vi.mocked(ctApi.request).mockResolvedValue({
+      ...request,
+      status: "fulfilled",
+      items: [
+        { ...request.items[0], prediction_id: "sample-1", status: "revealed" },
+      ],
+    });
+    renderCt("?tab=labels&id=request-id");
+    expect(await screen.findByText("Sample key / Prediction ID")).toBeVisible();
+    expect(screen.getAllByText("sample-1")).toHaveLength(1);
+    expect(screen.queryByText("Actions")).not.toBeInTheDocument();
+  });
+
   it("disables actions when the deadline passes before the pending status updates", async () => {
     vi.mocked(ctApi.request).mockResolvedValue({
       ...request,
@@ -222,6 +236,7 @@ describe("Continuous Training page", () => {
     });
     renderCt("?tab=labels&id=request-id");
     expect(await screen.findByText("Pending")).toBeVisible();
+    expect(screen.getByText("prediction-id")).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Issue evaluator token" }),
     ).toBeDisabled();

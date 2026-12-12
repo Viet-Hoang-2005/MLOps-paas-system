@@ -19,6 +19,7 @@ import { formatNumber } from "@/shared/i18n/formatters";
 import {
   CtContent,
   CtDetailLink,
+  CtHeading,
   CtId,
   CtList,
   CtMetadata,
@@ -76,12 +77,24 @@ export function EvidenceWindows({
       header: t("windows.ordinal"),
       cell: ({ row: { original } }) => (
         <CtDetailLink to={route.detailLink(original.id)}>
-          {t("windows.withPolicy", {
-            number: number(original.ordinal),
-            policy: number(original.policy_version),
-          })}
+          <span className="inline-block min-w-24 text-style-body-strong">
+            {t("windows.withPolicy", {
+              number: number(original.ordinal),
+              policy: number(original.policy_version),
+            })}
+          </span>
         </CtDetailLink>
       ),
+    },
+    {
+      id: "status",
+      header: t("fields.status"),
+      cell: ({ row }) => <CtStatusBadge status={row.original.status} />,
+    },
+    {
+      id: "samples",
+      header: t("fields.samples"),
+      cell: ({ row }) => number(row.original.sample_count),
     },
     {
       id: "range",
@@ -93,16 +106,6 @@ export function EvidenceWindows({
           {date(original.ends_at)}
         </div>
       ),
-    },
-    {
-      id: "status",
-      header: t("fields.status"),
-      cell: ({ row }) => <CtStatusBadge status={row.original.status} />,
-    },
-    {
-      id: "samples",
-      header: t("windows.samples"),
-      cell: ({ row }) => number(row.original.sample_count),
     },
     {
       id: "estimate",
@@ -173,32 +176,35 @@ export function EvidenceWindowDetail({
       {(window) => (
         <>
           <PageBody
-            title={t("windows.number", { number: number(window.ordinal) })}
+            title={
+              <CtHeading
+                title={t("windows.withPolicy", {
+                  number: number(window.ordinal),
+                  policy: number(window.policy_version),
+                })}
+                status={window.status}
+              />
+            }
           >
             <div className="space-y-4 p-5">
               <CtMetadata
                 fields={[
-                  [
-                    t("fields.status"),
-                    <CtStatusBadge status={window.status} />,
-                  ],
                   [t("windows.starts"), date(window.starts_at)],
                   [t("windows.ends"), date(window.ends_at)],
                   [t("windows.sealed"), date(window.sealed_at)],
-                  [t("windows.samples"), number(window.sample_count)],
+                  [t("fields.samples"), number(window.sample_count)],
                   [t("windows.late"), number(window.late_count)],
-                  [t("windows.policy"), number(window.policy_version)],
-                  [t("fields.champion"), <CtId value={window.champion_id} />],
-                  [t("fields.checksum"), <CtId value={window.checksum} />],
                   [t("windows.estimator"), <Estimator window={window} />],
                   [t("windows.drift"), <Drift window={window} />],
                   [t("windows.driftScore"), number(window.drift.drift_score)],
+                  [t("fields.champion"), <CtId value={window.champion_id} />],
+                  [t("fields.checksum"), <CtId value={window.checksum} />],
                 ]}
               />
               {window.reason && (
                 <Callout
                   variant="warning"
-                  title={t("fields.reason")}
+                  descriptionClassName="wrap-anywhere"
                   description={t(`reasons.${window.reason}`, {
                     defaultValue: window.reason,
                   })}
