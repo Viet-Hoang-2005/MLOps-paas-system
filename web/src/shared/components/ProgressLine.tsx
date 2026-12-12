@@ -49,10 +49,10 @@ export function ProgressLine({ steps, className }: ProgressLineProps) {
         return (
           <li
             key={step.id}
-            className={`relative flex ${isLast ? "flex-none" : "flex-1"} flex-col`}
+            className={`relative flex ${isLast ? "flex-none" : "flex-1"} flex-col @max-xl:basis-full @max-xl:flex-row @max-xl:items-center @max-xl:gap-3`}
             aria-current={step.state === "active" ? "step" : undefined}
           >
-            <div className="flex w-full items-center">
+            <div className="flex w-full items-center @max-xl:w-auto">
               <span
                 className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 transition-all ${stepTone[step.state]}`}
               >
@@ -66,11 +66,11 @@ export function ProgressLine({ steps, className }: ProgressLineProps) {
               </span>
               {!isLast && (
                 <span
-                  className={`mx-2 h-1 flex-1 rounded-full ${finished ? "bg-success" : "bg-border"}`}
+                  className={`mx-2 h-1 flex-1 rounded-full @max-xl:hidden ${finished ? "bg-success" : "bg-border"}`}
                 />
               )}
             </div>
-            <div className="mt-4 w-36 pr-4">
+            <div className="mt-4 w-36 pr-4 @max-xl:mt-0 @max-xl:w-auto @xl:pr-0">
               <span className="text-style-body-strong text-color-foreground">
                 {step.label}
               </span>

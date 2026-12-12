@@ -13,12 +13,13 @@ function formatAnsiColor(color: string | null | undefined): string | undefined {
   const trimmed = color.trim();
   if (
     trimmed.startsWith("#") ||
-    trimmed.startsWith("rgb(") ||
+    trimmed.startsWith("rgb(") || // color-ignore: Preserve RGB and RGBA values from ANSI logs.
     trimmed.startsWith("rgba(") ||
     trimmed.startsWith("var(")
   ) {
     return trimmed;
   }
+  // color-ignore: Anser supplies runtime RGB channels for terminal output.
   return `rgb(${trimmed})`;
 }
 

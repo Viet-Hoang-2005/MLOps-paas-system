@@ -1,0 +1,354 @@
+import type { ColumnDef } from "@tanstack/react-table";
+import { BrainCircuit, Box, GitBranch, ShieldCheck } from "lucide-react";
+import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
+import {
+  useMaintenanceRun,
+  useMaintenanceRuns,
+  usePreviousDeployment,
+  useRunTrainingJob,
+} from "@/features/ct/hooks/useCtQueries";
+import { activeRun, ctStatusTone, type CtStatus } from "@/features/ct/status";
+import type {
+  MaintenanceRun,
+  MaintenanceRunDetail,
+  MaintenanceStep,
+  StepName,
+} from "@/features/ct/types";
+import {
+  buildDeploymentPath,
+  runDeploymentPath,
+} from "@/features/deployments/navigation";
+import { Callout } from "@/shared/components/Callout";
+import { Card, CardContent } from "@/shared/components/Card";
+import { PageBody } from "@/shared/components/PageBody";
+import {
+  ProgressLine,
+  type ProgressLineState,
+} from "@/shared/components/ProgressLine";
+import { Table } from "@/shared/components/Table";
+import {
+  CtContent,
+  CtDetailLink,
+  CtHeading,
+  CtId,
+  CtList,
+  CtMetadata,
+  CtStatusBadge,
+  type CtListRoute,
+} from "./CtContent";
+
+const stages: { id: string; icon: typeof Box; steps: StepName[] }[] = [
+  { id: "training", icon: BrainCircuit, steps: ["snapshot", "training"] },
+  { id: "build", icon: Box, steps: ["build", "staging"] },
+  { id: "gate", icon: ShieldCheck, steps: ["gate", "baseline"] },
+  { id: "cutover", icon: GitBranch, steps: ["update", "verify_runtime"] },
+];
+
+const progressState: Partial<Record<CtStatus, ProgressLineState>> = {
+  dispatched: "active",
+  running: "active",
+  succeeded: "completed",
+  pass: "completed",
+  skipped: "skipped",
+  failed: "failed",
+  cancelled: "cancelled",
+  hold: "skipped",
+  unknown: "skipped",
+  fail: "failed",
+  error: "failed",
+  rolled_back: "failed",
+  verifying_cutover: "active",
+};
+
+export function MaintenanceRuns({
+  projectId,
+  ...route
+}: CtListRoute & { projectId: string }) {
+  const { t, date } = useCtFormatters();
+  const query = useMaintenanceRuns(projectId, route.page);
+  const columns: ColumnDef<MaintenanceRun>[] = [
+    {
+      id: "run",
+      header: t("runs.created"),
+      cell: ({ row: { original } }) => (
+        <CtDetailLink to={route.detailLink(original.id)} id={original.id}>
+          {date(original.created_at)}
+        </CtDetailLink>
+      ),
+    },
+    {
+      id: "state",
+      header: t("fields.status"),
+      cell: ({ row }) => <CtStatusBadge status={row.original.state} />,
+    },
+    {
+      id: "completed",
+      header: t("runs.completed"),
+      cell: ({ row }) => date(row.original.completed_at),
+    },
+    {
+      id: "cutover",
+      header: t("runs.cutoverAt"),
+      cell: ({ row }) => date(row.original.cutover_at),
+    },
+  ];
+  return (
+    <CtList
+      {...route}
+      query={query}
+      columns={columns}
+      emptyTitle={t("runs.emptyTitle")}
+      emptyDescription={t("runs.emptyDescription")}
+    />
+  );
+}
+
+export function MaintenanceRunDetails({
+  projectId,
+  id,
+}: {
+  projectId: string;
+  id: string;
+}) {
+  const query = useMaintenanceRun(projectId, id);
+  return (
+    <CtContent query={query}>
+      {(run) => <RunDetails projectId={projectId} run={run} />}
+    </CtContent>
+  );
+}
+
+function RunDetails({
+  projectId,
+  run,
+}: {
+  projectId: string;
+  run: MaintenanceRunDetail;
+}) {
+  const { t, date, number } = useCtFormatters();
+  const job = useRunTrainingJob(run.training_job_id);
+  const previous = usePreviousDeployment(run.previous_deployment_id);
+  const { gate } = run;
+  const reason = (code: string) => {
+    if (code === "gate_passed") return t("runs.gatePassed");
+    if (code === "minimum_primary_improvement" && gate?.margin != null)
+      return t("runs.insufficientImprovement", { margin: number(gate.margin) });
+    return t(`reasons.${code}`, { defaultValue: code });
+  };
+  const columns: ColumnDef<MaintenanceStep>[] = [
+    {
+      id: "step",
+      header: t("runs.step"),
+      cell: ({ row }) => t(`step.${row.original.step}`),
+    },
+    {
+      id: "attempt",
+      header: t("runs.attempt"),
+      cell: ({ row }) => number(row.original.attempt_number),
+    },
+    {
+      id: "status",
+      header: t("fields.status"),
+      cell: ({ row }) => <CtStatusBadge status={row.original.status} />,
+    },
+    {
+      id: "started",
+      header: t("runs.started"),
+      cell: ({ row }) => date(row.original.started_at),
+    },
+    {
+      id: "completed",
+      header: t("runs.completed"),
+      cell: ({ row }) => date(row.original.completed_at),
+    },
+  ];
+
+  const active = activeRun(run);
+  const progress = stages.map(({ id, icon, steps }) => {
+    const attempt = run.steps.findLast((attempt) =>
+      steps.includes(attempt.step),
+    );
+    let status: CtStatus = attempt?.status ?? (active ? "pending" : "skipped");
+    if (
+      id === "gate" &&
+      gate &&
+      ["fail", "hold", "error"].includes(gate.status)
+    ) {
+      status = gate.status;
+    } else if (
+      id === "cutover" &&
+      (run.state === "verifying_cutover" || run.state === "rolled_back")
+    ) {
+      status = run.state;
+    } else if (!active && (status === "running" || status === "dispatched")) {
+      status = run.state === "failed" ? "failed" : "unknown";
+    }
+    let timestamp = attempt?.completed_at ?? attempt?.started_at;
+    if (id === "gate" && gate?.status === "pass" && status === "succeeded") {
+      status = "pass";
+      timestamp = run.steps.findLast(
+        (step) => step.step === "gate",
+      )?.completed_at;
+    }
+    if (
+      id === "cutover" &&
+      run.cutover_at &&
+      (run.state === "applied" || run.state === "verifying_cutover")
+    )
+      timestamp = run.cutover_at;
+    return {
+      id,
+      label: t(`stage.${id}`),
+      icon,
+      state: progressState[status] ?? "pending",
+      helper: t(`status.${status}`),
+      timestamp: timestamp ? date(timestamp) : undefined,
+    };
+  });
+
+  return (
+    <>
+      <PageBody title={<CtHeading title={t("runs.run")} status={run.state} />}>
+        <div className="space-y-4 p-5">
+          {run.reason && (
+            <Callout
+              variant={ctStatusTone[run.state] ?? "neutral"}
+              descriptionClassName="wrap-anywhere"
+              description={reason(run.reason)}
+            />
+          )}
+          <ProgressLine
+            steps={progress}
+            className="@container min-w-0 flex-wrap gap-y-3"
+          />
+          <CtMetadata
+            fields={[
+              [t("runs.created"), date(run.created_at)],
+              [t("runs.cutoverAt"), date(run.cutover_at)],
+              [t("runs.completed"), date(run.completed_at)],
+            ]}
+          />
+        </div>
+      </PageBody>
+      <Card>
+        <CardContent className="space-y-4">
+          <CtHeading title={t("runs.gate")} status={gate?.status} />
+          {gate ? (
+            <>
+              {gate.reason && gate.reason !== run.reason && (
+                <p className="wrap-anywhere text-style-body text-color-foreground">
+                  {reason(gate.reason)}
+                </p>
+              )}
+              <CtMetadata
+                fields={[
+                  [t("runs.metric"), gate.metric || "—"],
+                  [t("fields.candidate"), number(gate.candidate)],
+                  [t("fields.champion"), number(gate.champion)],
+                  [t("runs.margin"), number(gate.margin)],
+                  [
+                    t("runs.historicalCandidate"),
+                    number(gate.historical.candidate?.primary),
+                  ],
+                  [
+                    t("runs.historicalChampion"),
+                    number(gate.historical.champion?.primary),
+                  ],
+                ]}
+              />
+            </>
+          ) : (
+            <p className="text-style-body text-color-muted-foreground">
+              {t("runs.noGate")}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent className="space-y-3">
+          <h2 className="text-style-heading">{t("runs.pipeline")}</h2>
+          <Table
+            data={run.steps}
+            getRowId={(row) => row.public_id}
+            columns={columns}
+            emptyMessage={t("runs.noSteps")}
+          />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent className="space-y-4">
+          <h2 className="text-style-heading">{t("runs.references")}</h2>
+          <CtMetadata
+            fields={[
+              [t("fields.id"), <CtId value={run.id} />],
+              [
+                t("labels.window"),
+                <CtId
+                  value={run.window_id}
+                  to={`?id=${encodeURIComponent(run.window_id)}`}
+                />,
+              ],
+              [t("fields.candidate"), <CtId value={run.candidate_id} />],
+              [
+                t("runs.job"),
+                <CtId
+                  value={run.training_job_id}
+                  to={
+                    job.data?.workspace_id
+                      ? `/dashboard/training/workspaces/${job.data.workspace_id}/job/${job.data.id}`
+                      : undefined
+                  }
+                />,
+              ],
+              [
+                t("runs.build"),
+                <CtId
+                  value={run.build_id}
+                  to={
+                    run.build_id
+                      ? buildDeploymentPath({
+                          projectId,
+                          buildId: run.build_id,
+                        })
+                      : undefined
+                  }
+                />,
+              ],
+              [
+                t("runs.deployment"),
+                <CtId
+                  value={run.deployment_id}
+                  to={
+                    run.deployment_id && run.build_id
+                      ? runDeploymentPath(
+                          projectId,
+                          run.build_id,
+                          run.deployment_id,
+                        )
+                      : undefined
+                  }
+                />,
+              ],
+              [
+                t("runs.previous"),
+                <CtId
+                  value={run.previous_deployment_id}
+                  to={
+                    previous.data?.build_id
+                      ? runDeploymentPath(
+                          projectId,
+                          previous.data.build_id,
+                          previous.data.id,
+                        )
+                      : undefined
+                  }
+                />,
+              ],
+              [t("runs.gateChecksum"), <CtId value={gate?.checksum ?? null} />],
+            ]}
+          />
+        </CardContent>
+      </Card>
+    </>
+  );
+}
