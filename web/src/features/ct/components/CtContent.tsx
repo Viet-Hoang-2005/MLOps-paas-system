@@ -1,0 +1,191 @@
+import type { ReactNode } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
+import { CtDisabledError, isCtNotFound } from "@/features/ct/api/ctApi";
+import { ctStatusTone, type CtStatus } from "@/features/ct/status";
+import { getApiErrorMessage } from "@/shared/api/errors";
+import { Badge } from "@/shared/components/Badge";
+import { Button } from "@/shared/components/Button";
+import { Callout } from "@/shared/components/Callout";
+import { InfoItem } from "@/shared/components/InfoItem";
+import { Loading } from "@/shared/components/Loading";
+import { StatePanel } from "@/shared/components/StatePanel";
+import { Table } from "@/shared/components/Table";
+import type { Paginated } from "@/shared/types";
+
+export interface CtListRoute {
+  page: number;
+  setPage: (page: number) => void;
+  detailLink: (id: string) => string;
+}
+
+interface CtQuery<T> {
+  data: T | undefined;
+  error: unknown;
+  isFetching: boolean;
+  refetch: () => Promise<unknown>;
+}
+
+export function CtContent<T>({
+  query,
+  onMissingPage,
+  children,
+}: {
+  query: CtQuery<T>;
+  onMissingPage?: () => void;
+  children: (data: T) => ReactNode;
+}) {
+  const { t } = useTranslation("ct");
+  const { t: common } = useTranslation("common");
+  const { data, error } = query;
+  const retry = () => void query.refetch();
+
+  if (error instanceof CtDisabledError) {
+    return (
+      <StatePanel
+        title={t("disabled.title")}
+        description={t("disabled.description")}
+      />
+    );
+  }
+  if (isCtNotFound(error)) {
+    return (
+      <StatePanel
+        title={t("missing.title")}
+        description={t("missing.description")}
+        action={
+          onMissingPage && (
+            <Button variant="secondary" onClick={onMissingPage}>
+              {t("missing.firstPage")}
+            </Button>
+          )
+        }
+      />
+    );
+  }
+  if (data === undefined) {
+    return error ? (
+      <StatePanel
+        kind="error"
+        title={t("error.title")}
+        description={getApiErrorMessage(error, t("error.description"))}
+        onRetry={retry}
+      />
+    ) : (
+      <Loading className="min-h-64" />
+    );
+  }
+  return (
+    <>
+      {error && (
+        <Callout
+          variant="warning"
+          title={t("error.refresh")}
+          description={getApiErrorMessage(error, t("error.description"))}
+          action={
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={query.isFetching}
+              onClick={retry}
+            >
+              {common("actions.retry")}
+            </Button>
+          }
+        />
+      )}
+      {children(data)}
+    </>
+  );
+}
+
+export function CtList<T extends { id: string }>({
+  query,
+  columns,
+  page,
+  setPage,
+  emptyTitle,
+  emptyDescription,
+}: Omit<CtListRoute, "detailLink"> & {
+  query: CtQuery<Paginated<T>>;
+  columns: ColumnDef<T>[];
+  emptyTitle: string;
+  emptyDescription: string;
+}) {
+  return (
+    <CtContent
+      query={query}
+      onMissingPage={page > 1 ? () => setPage(1) : undefined}
+    >
+      {(data) =>
+        data.results.length ? (
+          <Table
+            data={data.results}
+            getRowId={(row) => row.id}
+            columns={columns}
+            page={page}
+            pageSize={30}
+            totalCount={data.count}
+            onPageChange={setPage}
+          />
+        ) : (
+          <StatePanel title={emptyTitle} description={emptyDescription} />
+        )
+      }
+    </CtContent>
+  );
+}
+
+export function CtStatusBadge({ status }: { status: CtStatus }) {
+  const { t } = useTranslation("ct");
+  return (
+    <Badge variant={ctStatusTone[status] ?? "neutral"}>
+      {t(`status.${status}`, { defaultValue: t("status.unknown") })}
+    </Badge>
+  );
+}
+
+export function CtId({ value }: { value: string | null }) {
+  return value ? (
+    <code className="break-all text-style-code-sm">{value}</code>
+  ) : (
+    "—"
+  );
+}
+
+export function CtDetailLink({
+  to,
+  children,
+}: {
+  to: string;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      className="rounded-compact text-color-primary underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring"
+      to={to}
+    >
+      {children}
+    </Link>
+  );
+}
+
+export function CtMetadata({
+  fields,
+}: {
+  fields: [label: string, value: ReactNode][];
+}) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {fields.map(([label, value]) => (
+        <InfoItem
+          key={label}
+          label={label}
+          value={value}
+          valueClassName="text-style-body-strong break-all"
+        />
+      ))}
+    </div>
+  );
+}

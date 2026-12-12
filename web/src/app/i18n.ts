@@ -2,6 +2,8 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import { authEn } from "@/features/auth/i18n/en";
 import { deployEn } from "@/features/deployments/i18n/en";
+import { ctEn } from "@/features/ct/i18n/en";
+import { ctVi } from "@/features/ct/i18n/vi";
 import { catalogEn } from "@/features/projects/i18n/en";
 import { driftEn } from "@/features/monitoring/i18n/en";
 import { notificationsEn } from "@/features/notifications/i18n/en";
@@ -61,6 +63,7 @@ export const resources = {
     monitoring: monitoringVi,
     evolution: evolutionVi,
     overview: overviewVi,
+    ct: ctVi,
   },
   en: {
     common: commonEn,
@@ -73,6 +76,7 @@ export const resources = {
     settings: settingsEn,
     notifications: notificationsEn,
     overview: overviewEn,
+    ct: ctEn,
   },
 } as const;
 
