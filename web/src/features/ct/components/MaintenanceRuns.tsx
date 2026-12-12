@@ -29,6 +29,7 @@ import { Table } from "@/shared/components/Table";
 import {
   CtContent,
   CtDetailLink,
+  CtHeading,
   CtId,
   CtList,
   CtMetadata,
@@ -68,10 +69,10 @@ export function MaintenanceRuns({
   const columns: ColumnDef<MaintenanceRun>[] = [
     {
       id: "run",
-      header: t("runs.run"),
+      header: t("runs.created"),
       cell: ({ row: { original } }) => (
-        <CtDetailLink to={route.detailLink(original.id)}>
-          <CtId value={original.id} />
+        <CtDetailLink to={route.detailLink(original.id)} id={original.id}>
+          {date(original.created_at)}
         </CtDetailLink>
       ),
     },
@@ -79,11 +80,6 @@ export function MaintenanceRuns({
       id: "state",
       header: t("fields.status"),
       cell: ({ row }) => <CtStatusBadge status={row.original.state} />,
-    },
-    {
-      id: "created",
-      header: t("runs.created"),
-      cell: ({ row }) => date(row.original.created_at),
     },
     {
       id: "completed",
@@ -212,15 +208,79 @@ function RunDetails({
 
   return (
     <>
-      <PageBody title={t("runs.run")}>
+      <PageBody title={<CtHeading title={t("runs.run")} status={run.state} />}>
         <div className="space-y-4 p-5">
+          {run.reason && (
+            <Callout
+              variant={ctStatusTone[run.state] ?? "neutral"}
+              descriptionClassName="wrap-anywhere"
+              description={reason(run.reason)}
+            />
+          )}
+          <ProgressLine
+            steps={progress}
+            className="@container min-w-0 flex-wrap gap-y-3"
+          />
+          <CtMetadata
+            fields={[
+              [t("runs.created"), date(run.created_at)],
+              [t("runs.cutoverAt"), date(run.cutover_at)],
+              [t("runs.completed"), date(run.completed_at)],
+            ]}
+          />
+        </div>
+      </PageBody>
+      <Card>
+        <CardContent className="space-y-4">
+          <CtHeading title={t("runs.gate")} status={gate?.status} />
+          {gate ? (
+            <>
+              {gate.reason && gate.reason !== run.reason && (
+                <p className="wrap-anywhere text-style-body text-color-foreground">
+                  {reason(gate.reason)}
+                </p>
+              )}
+              <CtMetadata
+                fields={[
+                  [t("runs.metric"), gate.metric || "—"],
+                  [t("fields.candidate"), number(gate.candidate)],
+                  [t("fields.champion"), number(gate.champion)],
+                  [t("runs.margin"), number(gate.margin)],
+                  [
+                    t("runs.historicalCandidate"),
+                    number(gate.historical.candidate?.primary),
+                  ],
+                  [
+                    t("runs.historicalChampion"),
+                    number(gate.historical.champion?.primary),
+                  ],
+                ]}
+              />
+            </>
+          ) : (
+            <p className="text-style-body text-color-muted-foreground">
+              {t("runs.noGate")}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent className="space-y-3">
+          <h2 className="text-style-heading">{t("runs.pipeline")}</h2>
+          <Table
+            data={run.steps}
+            getRowId={(row) => row.public_id}
+            columns={columns}
+            emptyMessage={t("runs.noSteps")}
+          />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent className="space-y-4">
+          <h2 className="text-style-heading">{t("runs.references")}</h2>
           <CtMetadata
             fields={[
               [t("fields.id"), <CtId value={run.id} />],
-              [t("fields.status"), <CtStatusBadge status={run.state} />],
-              [t("runs.created"), date(run.created_at)],
-              [t("runs.completed"), date(run.completed_at)],
-              [t("runs.cutoverAt"), date(run.cutover_at)],
               [
                 t("labels.window"),
                 <CtId
@@ -228,6 +288,7 @@ function RunDetails({
                   to={`?id=${encodeURIComponent(run.window_id)}`}
                 />,
               ],
+              [t("fields.candidate"), <CtId value={run.candidate_id} />],
               [
                 t("runs.job"),
                 <CtId
@@ -253,7 +314,6 @@ function RunDetails({
                   }
                 />,
               ],
-              [t("fields.candidate"), <CtId value={run.candidate_id} />],
               [
                 t("runs.deployment"),
                 <CtId
@@ -284,71 +344,9 @@ function RunDetails({
                   }
                 />,
               ],
+              [t("runs.gateChecksum"), <CtId value={gate?.checksum ?? null} />],
             ]}
           />
-          {run.reason && (
-            <Callout
-              variant={ctStatusTone[run.state] ?? "neutral"}
-              title={t("fields.reason")}
-              description={reason(run.reason)}
-            />
-          )}
-        </div>
-      </PageBody>
-      <Card>
-        <CardContent className="space-y-4">
-          <h2 className="text-style-heading">{t("runs.pipeline")}</h2>
-          <div className="overflow-x-auto pb-3">
-            <ProgressLine steps={progress} />
-          </div>
-          <Table
-            data={run.steps}
-            getRowId={(row) => row.public_id}
-            columns={columns}
-            emptyMessage={t("runs.noSteps")}
-          />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent className="space-y-4">
-          <h2 className="text-style-heading">{t("runs.gate")}</h2>
-          {gate ? (
-            <>
-              <CtMetadata
-                fields={[
-                  [t("fields.status"), <CtStatusBadge status={gate.status} />],
-                  [t("runs.metric"), gate.metric || "—"],
-                  [t("fields.candidate"), number(gate.candidate)],
-                  [t("fields.champion"), number(gate.champion)],
-                  [t("runs.margin"), number(gate.margin)],
-                  [
-                    t("runs.historicalCandidate"),
-                    number(gate.historical.candidate?.primary),
-                  ],
-                  [
-                    t("runs.historicalChampion"),
-                    number(gate.historical.champion?.primary),
-                  ],
-                  [t("fields.checksum"), <CtId value={gate.checksum} />],
-                ]}
-              />
-              {gate.reason && gate.reason !== run.reason && (
-                <Callout
-                  variant={
-                    gate.status === "fail" || gate.status === "error"
-                      ? "danger"
-                      : "neutral"
-                  }
-                  title={t("fields.reason")}
-                  description={reason(gate.reason)}
-                />
-              )}
-            </>
-          ) : (
-            <p className="text-style-body text-color-muted-foreground">
-              {t("runs.noGate")}
-            </p>
-          )}
         </CardContent>
       </Card>
     </>

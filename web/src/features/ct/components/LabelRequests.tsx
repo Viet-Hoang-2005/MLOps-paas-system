@@ -28,6 +28,7 @@ import { toast } from "@/shared/lib/toastStore";
 import {
   CtContent,
   CtDetailLink,
+  CtHeading,
   CtId,
   CtList,
   CtMetadata,
@@ -55,15 +56,10 @@ export function LabelRequests({
       id: "id",
       header: t("labels.request"),
       cell: ({ row: { original } }) => (
-        <CtDetailLink to={route.detailLink(original.id)}>
-          <CtId value={original.id} />
+        <CtDetailLink to={route.detailLink(original.id)} id={original.id}>
+          {t(`purpose.${original.purpose}`)}
         </CtDetailLink>
       ),
-    },
-    {
-      id: "purpose",
-      header: t("labels.purpose"),
-      cell: ({ row }) => t(`purpose.${row.original.purpose}`),
     },
     {
       id: "status",
@@ -72,7 +68,7 @@ export function LabelRequests({
     },
     {
       id: "count",
-      header: t("labels.requested"),
+      header: t("fields.samples"),
       cell: ({ row }) => number(row.original.requested_count),
     },
     {
@@ -186,23 +182,32 @@ function RequestItems({
     feedback.reset();
   }
 
+  const sameKey = request.items.every(
+    (item) => item.sample_key === item.prediction_id,
+  );
   const columns: ColumnDef<LabelItem>[] = [
     {
       id: "sample",
-      header: t("labels.sample"),
+      header: t(sameKey ? "labels.samplePrediction" : "labels.sample"),
       cell: ({ row }) => <CtId value={row.original.sample_key} />,
     },
-    {
+  ];
+  if (!sameKey)
+    columns.push({
       id: "prediction",
       header: t("labels.prediction"),
       cell: ({ row }) => <CtId value={row.original.prediction_id} />,
-    },
-    {
-      id: "status",
-      header: t("fields.status"),
-      cell: ({ row }) => <CtStatusBadge status={row.original.status} />,
-    },
-    {
+    });
+  columns.push({
+    id: "status",
+    header: t("fields.status"),
+    cell: ({ row }) => <CtStatusBadge status={row.original.status} />,
+  });
+  if (
+    request.status === "pending" &&
+    request.items.some((item) => item.status === "reserved")
+  ) {
+    columns.push({
       id: "actions",
       header: t("fields.actions"),
       cell: ({ row: { original } }) =>
@@ -222,26 +227,27 @@ function RequestItems({
             {t("labels.addLabel")}
           </Button>
         ) : null,
-    },
-  ];
+    });
+  }
 
   return (
     <>
       <PageBody
         title={
-          <h2 ref={heading} tabIndex={-1} className="text-style-heading">
-            {t("labels.request")}
-          </h2>
+          <CtHeading
+            ref={heading}
+            title={t("labels.request")}
+            status={request.status}
+          />
         }
       >
         <div className="space-y-4 p-5">
           <CtMetadata
             fields={[
-              [t("fields.id"), <CtId value={request.id} />],
-              [t("fields.status"), <CtStatusBadge status={request.status} />],
               [t("labels.purpose"), t(`purpose.${request.purpose}`)],
               [t("labels.round"), number(request.round)],
               [t("labels.expires"), date(request.expires_at)],
+              [t("fields.id"), <CtId value={request.id} />],
               [
                 t("labels.window"),
                 <CtId
@@ -249,6 +255,7 @@ function RequestItems({
                   to={`?id=${encodeURIComponent(request.window_id)}`}
                 />,
               ],
+              [t("labels.requested"), number(request.items.length)],
             ]}
           />
           {request.status === "pending" && (

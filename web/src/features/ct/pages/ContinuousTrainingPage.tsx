@@ -99,7 +99,7 @@ function CtProject({ projectId }: { projectId: string }) {
   };
 
   return (
-    <div className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-6 tabular-nums">
       <PageHeader
         title={t("title")}
         actions={<ProjectPageSelect />}
@@ -108,6 +108,7 @@ function CtProject({ projectId }: { projectId: string }) {
       />
       <PageTabs
         bordered
+        tabClassName="max-sm:px-1"
         tabs={tabs.map((item) => ({
           label: t(`tabs.${item}`),
           isActive: tab === item,

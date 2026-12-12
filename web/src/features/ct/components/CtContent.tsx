@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -157,10 +157,29 @@ export function CtStatusBadge({ status }: { status: CtStatus }) {
   );
 }
 
+export function CtHeading({
+  title,
+  status,
+  ref,
+}: {
+  title: string;
+  status?: CtStatus;
+  ref?: Ref<HTMLHeadingElement>;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <h2 ref={ref} tabIndex={-1} className="text-style-heading">
+        {title}
+      </h2>
+      {status && <CtStatusBadge status={status} />}
+    </div>
+  );
+}
+
 export function CtId({ value, to }: { value: string | null; to?: string }) {
   if (!value) return "—";
   const code = (
-    <code className="break-all text-style-code-sm">{value}</code>
+    <code className="wrap-anywhere text-style-code-sm">{value}</code>
   );
   return to ? <CtDetailLink to={to}>{code}</CtDetailLink> : code;
 }
@@ -168,16 +187,23 @@ export function CtId({ value, to }: { value: string | null; to?: string }) {
 export function CtDetailLink({
   to,
   children,
+  id,
 }: {
   to: string;
   children: ReactNode;
+  id?: string;
 }) {
   return (
     <Link
-      className="rounded-compact text-color-primary underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring"
+      className="inline-block rounded-compact text-color-primary underline underline-offset-2 hover:no-underline focus-visible:ring-2 focus-visible:ring-ring"
       to={to}
     >
       {children}
+      {id && (
+        <code className="block min-w-36 wrap-anywhere text-style-code-sm text-color-muted-foreground">
+          {id}
+        </code>
+      )}
     </Link>
   );
 }
@@ -188,13 +214,13 @@ export function CtMetadata({
   fields: [label: string, value: ReactNode][];
 }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
       {fields.map(([label, value]) => (
         <InfoItem
           key={label}
           label={label}
           value={value}
-          valueClassName="text-style-body-strong break-all"
+          valueClassName="text-style-body-strong wrap-anywhere"
         />
       ))}
     </div>
