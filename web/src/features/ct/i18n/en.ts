@@ -61,6 +61,10 @@ export const ctEn = {
       "Evidence windows appear when the project starts collecting predictions.",
   },
   reasons: {
+    candidate_health_timeout:
+      "The candidate did not recover in time. Traffic switched back to the previous deployment.",
+    rollback_target_unavailable:
+      "The candidate did not recover in time and the previous deployment was unavailable for rollback.",
     firstRound: "First round of verification",
     secondRound: "Second round of verification",
     inconclusive:
@@ -85,7 +89,10 @@ export const ctEn = {
     filter: "Request status",
     all: "All statuses",
     emptyTitle: "No label requests",
-    emptyDescription: "There are no label requests matching this filter.",
+    emptyDescription: "Requests appear when an evidence window needs labels.",
+    noMatches: "No requests match this status",
+    filteredDescription: "Choose another status or view all label requests.",
+    showAll: "Show all requests",
     window: "Evidence window",
     prediction: "Prediction ID",
     sample: "Sample key",

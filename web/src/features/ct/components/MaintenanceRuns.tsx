@@ -7,7 +7,7 @@ import {
   usePreviousDeployment,
   useRunTrainingJob,
 } from "@/features/ct/hooks/useCtQueries";
-import { activeRun, type CtStatus } from "@/features/ct/status";
+import { activeRun, ctStatusTone, type CtStatus } from "@/features/ct/status";
 import type {
   MaintenanceRun,
   MaintenanceRunDetail,
@@ -146,7 +146,7 @@ function RunDetails({
     if (code === "gate_passed") return t("runs.gatePassed");
     if (code === "minimum_primary_improvement" && gate?.margin != null)
       return t("runs.insufficientImprovement", { margin: number(gate.margin) });
-    return code;
+    return t(`reasons.${code}`, { defaultValue: code });
   };
   const columns: ColumnDef<MaintenanceStep>[] = [
     {
@@ -303,7 +303,7 @@ function RunDetails({
           />
           {run.reason && (
             <Callout
-              variant={run.state === "failed" ? "danger" : "neutral"}
+              variant={ctStatusTone[run.state] ?? "neutral"}
               title={t("fields.reason")}
               description={reason(run.reason)}
             />

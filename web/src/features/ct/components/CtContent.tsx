@@ -107,11 +107,13 @@ export function CtList<T extends { id: string }>({
   setPage,
   emptyTitle,
   emptyDescription,
+  emptyAction,
 }: Omit<CtListRoute, "detailLink"> & {
   query: CtQuery<Paginated<T>>;
   columns: ColumnDef<T>[];
   emptyTitle: string;
   emptyDescription: string;
+  emptyAction?: ReactNode;
 }) {
   return (
     <CtContent
@@ -125,12 +127,18 @@ export function CtList<T extends { id: string }>({
             getRowId={(row) => row.id}
             columns={columns}
             page={page}
-            pageSize={30}
+            pageSize={
+              page === 1 && data.count === data.results.length ? undefined : 30
+            }
             totalCount={data.count}
             onPageChange={setPage}
           />
         ) : (
-          <StatePanel title={emptyTitle} description={emptyDescription} />
+          <StatePanel
+            title={emptyTitle}
+            description={emptyDescription}
+            action={emptyAction}
+          />
         )
       }
     </CtContent>
@@ -140,7 +148,10 @@ export function CtList<T extends { id: string }>({
 export function CtStatusBadge({ status }: { status: CtStatus }) {
   const { t } = useTranslation("ct");
   return (
-    <Badge variant={ctStatusTone[status] ?? "neutral"}>
+    <Badge
+      className="whitespace-nowrap text-color-foreground"
+      variant={ctStatusTone[status] ?? "neutral"}
+    >
       {t(`status.${status}`, { defaultValue: t("status.unknown") })}
     </Badge>
   );

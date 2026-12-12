@@ -146,8 +146,11 @@ describe("Continuous Training page", () => {
       results: [{ ...window, status: "decided" }],
       count: 1,
     });
-    await user.click(screen.getByRole("button", { name: "Evidence windows" }));
+    const windows = screen.getByRole("button", { name: "Evidence windows" });
+    windows.focus();
+    await user.keyboard("{Enter}");
     expect(await screen.findByText("Decided")).toBeVisible();
+    expect(windows).toHaveFocus();
   });
 
   it("shows the localized disabled state for a disabled CT endpoint", async () => {
@@ -159,6 +162,17 @@ describe("Continuous Training page", () => {
       }),
     ).toBeVisible();
     expect(ctApi.windows).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps pagination available when the list total is unknown", async () => {
+    vi.mocked(ctApi.windows).mockResolvedValue({ results: [window] });
+    const { user } = renderCt();
+    await user.click(await screen.findByRole("button", { name: "Next" }));
+    expect(ctApi.windows).toHaveBeenLastCalledWith(
+      "project",
+      2,
+      expect.any(AbortSignal),
+    );
   });
 
   it("explains why verification is unavailable after a policy change", async () => {
@@ -177,6 +191,28 @@ describe("Continuous Training page", () => {
     });
     renderCt("?id=evidence-id", "vi");
     expect(await screen.findByText(/Đã hết hạn mức xác minh/)).toBeVisible();
+  });
+
+  it("clears the status and page when opening all requests from a filtered empty list", async () => {
+    vi.mocked(ctApi.requests)
+      .mockResolvedValueOnce({ count: 0, results: [] })
+      .mockResolvedValue({
+        count: 1,
+        results: [{ ...request, requested_count: 1 }],
+      });
+    const { user } = renderCt("?tab=labels&status=expired&page=2");
+    await user.click(
+      await screen.findByRole("button", { name: "Show all requests" }),
+    );
+    expect(
+      await screen.findByRole("link", { name: "request-id" }),
+    ).toHaveAttribute("href", root + "?tab=labels&status=all&id=request-id");
+    expect(ctApi.requests).toHaveBeenLastCalledWith(
+      "project",
+      1,
+      "all",
+      expect.any(AbortSignal),
+    );
   });
 
   it("disables actions when the deadline passes before the pending status updates", async () => {
@@ -376,6 +412,22 @@ describe("Continuous Training page", () => {
     expect(screen.getByText("0,520357")).toBeVisible();
     expect(screen.getByText("Thất bại")).toBeVisible();
     expect(within(progress).getByText("Không đạt")).toBeVisible();
+  });
+
+  it("explains a rollback separately from the passed evaluation gate", async () => {
+    vi.mocked(ctApi.run).mockResolvedValue({
+      ...run,
+      state: "rolled_back",
+      reason: "candidate_health_timeout",
+      gate: { ...run.gate, status: "pass", reason: "gate_passed" },
+    });
+    renderCt("?tab=runs&id=run-id", "vi");
+    const progress = await screen.findByRole("list");
+    expect(
+      within(progress).getByText("Đã khôi phục phiên bản trước"),
+    ).toBeVisible();
+    expect(within(progress).getByText("Đạt")).toBeVisible();
+    expect(screen.getByText(/chuyển về bản triển khai trước/)).toBeVisible();
   });
 
   it("uses the gate and cutover times instead of the later baseline and verification times", async () => {

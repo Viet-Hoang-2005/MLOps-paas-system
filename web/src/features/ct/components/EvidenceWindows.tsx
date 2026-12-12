@@ -52,7 +52,10 @@ function Drift({ window }: { window: EvidenceWindow }) {
   const { status, has_drift } = window.drift;
   if (status === "completed" && typeof has_drift === "boolean") {
     return (
-      <Badge variant={has_drift ? "warning" : "success"}>
+      <Badge
+        className="text-color-foreground"
+        variant={has_drift ? "warning" : "success"}
+      >
         {t(has_drift ? "windows.driftDetected" : "windows.noDrift")}
       </Badge>
     );

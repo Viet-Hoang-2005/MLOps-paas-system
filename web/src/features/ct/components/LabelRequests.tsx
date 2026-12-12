@@ -105,8 +105,21 @@ export function LabelRequests({
         {...route}
         query={query}
         columns={columns}
-        emptyTitle={t("labels.emptyTitle")}
-        emptyDescription={t("labels.emptyDescription")}
+        emptyTitle={t(
+          status === "all" ? "labels.emptyTitle" : "labels.noMatches",
+        )}
+        emptyDescription={t(
+          status === "all"
+            ? "labels.emptyDescription"
+            : "labels.filteredDescription",
+        )}
+        emptyAction={
+          status !== "all" && (
+            <Button variant="secondary" onClick={() => setStatus("all")}>
+              {t("labels.showAll")}
+            </Button>
+          )
+        }
       />
     </>
   );
@@ -283,7 +296,7 @@ function RequestItems({
             columns={columns}
             emptyMessage={t("labels.noItems")}
             page={page}
-            pageSize={pageSize}
+            pageSize={request.items.length > pageSize ? pageSize : undefined}
             totalCount={request.items.length}
             onPageChange={setPage}
           />
