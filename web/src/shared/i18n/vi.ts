@@ -37,6 +37,7 @@ export const commonVi = {
     driftMonitoring: "Giám sát",
     modelTraining: "Huấn luyện",
     modelEvolution: "Phiên bản",
+    continuousTraining: "Huấn luyện liên tục",
     management: "Dự án mô hình",
     apiKeys: "Khóa API",
     notification: "Thông báo",
