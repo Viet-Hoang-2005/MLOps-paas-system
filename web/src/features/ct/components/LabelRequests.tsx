@@ -1,6 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { useRef, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { useLabelActions } from "@/features/ct/hooks/useLabelActions";
 import {
   useLabelRequest,
@@ -23,7 +24,6 @@ import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
 import { PageBody } from "@/shared/components/PageBody";
 import { Select } from "@/shared/components/Select";
 import { Table } from "@/shared/components/Table";
-import { formatDateTime, formatNumber } from "@/shared/i18n/formatters";
 import { toast } from "@/shared/lib/toastStore";
 import {
   CtContent,
@@ -48,7 +48,7 @@ export function LabelRequests({
   status: Filter;
   setStatus: (status: Filter) => void;
 }) {
-  const { t, i18n } = useTranslation("ct");
+  const { t, date, number } = useCtFormatters();
   const query = useLabelRequests(projectId, route.page, status);
   const columns: ColumnDef<LabelRequestRow>[] = [
     {
@@ -73,16 +73,12 @@ export function LabelRequests({
     {
       id: "count",
       header: t("labels.requested"),
-      cell: ({ row }) =>
-        formatNumber(row.original.requested_count, i18n.language),
+      cell: ({ row }) => number(row.original.requested_count),
     },
     {
       id: "expires",
       header: t("labels.expires"),
-      cell: ({ row }) =>
-        row.original.expires_at
-          ? formatDateTime(row.original.expires_at, i18n.language)
-          : "—",
+      cell: ({ row }) => date(row.original.expires_at),
     },
   ];
 
@@ -155,7 +151,7 @@ function RequestItems({
   request: LabelRequestDetail;
   updatedAt: number;
 }) {
-  const { t, i18n } = useTranslation("ct");
+  const { t, date, number } = useCtFormatters();
   const { t: common } = useTranslation("common");
   const { feedback, cancel } = useLabelActions(projectId, request.id);
   const [selectedItemId, setSelectedItemId] = useState<string>();
@@ -244,20 +240,14 @@ function RequestItems({
               [t("fields.id"), <CtId value={request.id} />],
               [t("fields.status"), <CtStatusBadge status={request.status} />],
               [t("labels.purpose"), t(`purpose.${request.purpose}`)],
-              [t("labels.round"), formatNumber(request.round, i18n.language)],
-              [
-                t("labels.expires"),
-                request.expires_at
-                  ? formatDateTime(request.expires_at, i18n.language)
-                  : "—",
-              ],
+              [t("labels.round"), number(request.round)],
+              [t("labels.expires"), date(request.expires_at)],
               [
                 t("labels.window"),
-                <CtDetailLink
+                <CtId
+                  value={request.window_id}
                   to={`?id=${encodeURIComponent(request.window_id)}`}
-                >
-                  <CtId value={request.window_id} />
-                </CtDetailLink>,
+                />,
               ],
             ]}
           />

@@ -1,6 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { BrainCircuit, Box, GitBranch, ShieldCheck } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import {
   useMaintenanceRun,
   useMaintenanceRuns,
@@ -26,7 +26,6 @@ import {
   type ProgressLineState,
 } from "@/shared/components/ProgressLine";
 import { Table } from "@/shared/components/Table";
-import { formatDateTime, formatNumber } from "@/shared/i18n/formatters";
 import {
   CtContent,
   CtDetailLink,
@@ -64,10 +63,8 @@ export function MaintenanceRuns({
   projectId,
   ...route
 }: CtListRoute & { projectId: string }) {
-  const { t, i18n } = useTranslation("ct");
+  const { t, date } = useCtFormatters();
   const query = useMaintenanceRuns(projectId, route.page);
-  const date = (value: string | null) =>
-    value ? formatDateTime(value, i18n.language) : "—";
   const columns: ColumnDef<MaintenanceRun>[] = [
     {
       id: "run",
@@ -132,15 +129,9 @@ function RunDetails({
   projectId: string;
   run: MaintenanceRunDetail;
 }) {
-  const { t, i18n } = useTranslation("ct");
+  const { t, date, number } = useCtFormatters();
   const job = useRunTrainingJob(run.training_job_id);
   const previous = usePreviousDeployment(run.previous_deployment_id);
-  const date = (value: string | null) =>
-    value ? formatDateTime(value, i18n.language) : "—";
-  const number = (value?: number | null) =>
-    value == null
-      ? "—"
-      : formatNumber(value, i18n.language, { maximumFractionDigits: 6 });
   const { gate } = run;
   const reason = (code: string) => {
     if (code === "gate_passed") return t("runs.gatePassed");
@@ -176,12 +167,12 @@ function RunDetails({
     },
   ];
 
+  const active = activeRun(run);
   const progress = stages.map(({ id, icon, steps }) => {
     const attempt = run.steps.findLast((attempt) =>
       steps.includes(attempt.step),
     );
-    let status: CtStatus =
-      attempt?.status ?? (activeRun(run) ? "pending" : "skipped");
+    let status: CtStatus = attempt?.status ?? (active ? "pending" : "skipped");
     if (
       id === "gate" &&
       gate &&
@@ -193,10 +184,7 @@ function RunDetails({
       (run.state === "verifying_cutover" || run.state === "rolled_back")
     ) {
       status = run.state;
-    } else if (
-      !activeRun(run) &&
-      (status === "running" || status === "dispatched")
-    ) {
+    } else if (!active && (status === "running" || status === "dispatched")) {
       status = run.state === "failed" ? "failed" : "unknown";
     }
     let timestamp = attempt?.completed_at ?? attempt?.started_at;
@@ -235,69 +223,66 @@ function RunDetails({
               [t("runs.cutoverAt"), date(run.cutover_at)],
               [
                 t("labels.window"),
-                <CtDetailLink to={`?id=${encodeURIComponent(run.window_id)}`}>
-                  <CtId value={run.window_id} />
-                </CtDetailLink>,
+                <CtId
+                  value={run.window_id}
+                  to={`?id=${encodeURIComponent(run.window_id)}`}
+                />,
               ],
               [
                 t("runs.job"),
-                job.data?.workspace_id ? (
-                  <CtDetailLink
-                    to={`/dashboard/training/workspaces/${job.data.workspace_id}/job/${job.data.id}`}
-                  >
-                    <CtId value={job.data.id} />
-                  </CtDetailLink>
-                ) : (
-                  <CtId value={run.training_job_id} />
-                ),
+                <CtId
+                  value={run.training_job_id}
+                  to={
+                    job.data?.workspace_id
+                      ? `/dashboard/training/workspaces/${job.data.workspace_id}/job/${job.data.id}`
+                      : undefined
+                  }
+                />,
               ],
               [
                 t("runs.build"),
-                run.build_id ? (
-                  <CtDetailLink
-                    to={buildDeploymentPath({
-                      projectId,
-                      buildId: run.build_id,
-                    })}
-                  >
-                    <CtId value={run.build_id} />
-                  </CtDetailLink>
-                ) : (
-                  "—"
-                ),
+                <CtId
+                  value={run.build_id}
+                  to={
+                    run.build_id
+                      ? buildDeploymentPath({
+                          projectId,
+                          buildId: run.build_id,
+                        })
+                      : undefined
+                  }
+                />,
               ],
               [t("fields.candidate"), <CtId value={run.candidate_id} />],
               [
                 t("runs.deployment"),
-                run.deployment_id && run.build_id ? (
-                  <CtDetailLink
-                    to={runDeploymentPath(
-                      projectId,
-                      run.build_id,
-                      run.deployment_id,
-                    )}
-                  >
-                    <CtId value={run.deployment_id} />
-                  </CtDetailLink>
-                ) : (
-                  <CtId value={run.deployment_id} />
-                ),
+                <CtId
+                  value={run.deployment_id}
+                  to={
+                    run.deployment_id && run.build_id
+                      ? runDeploymentPath(
+                          projectId,
+                          run.build_id,
+                          run.deployment_id,
+                        )
+                      : undefined
+                  }
+                />,
               ],
               [
                 t("runs.previous"),
-                previous.data?.build_id ? (
-                  <CtDetailLink
-                    to={runDeploymentPath(
-                      projectId,
-                      previous.data.build_id,
-                      previous.data.id,
-                    )}
-                  >
-                    <CtId value={previous.data.id} />
-                  </CtDetailLink>
-                ) : (
-                  <CtId value={run.previous_deployment_id} />
-                ),
+                <CtId
+                  value={run.previous_deployment_id}
+                  to={
+                    previous.data?.build_id
+                      ? runDeploymentPath(
+                          projectId,
+                          previous.data.build_id,
+                          previous.data.id,
+                        )
+                      : undefined
+                  }
+                />,
               ],
             ]}
           />
