@@ -61,6 +61,10 @@ export const ctVi = {
       "Cửa sổ bằng chứng xuất hiện khi dự án bắt đầu thu thập dự đoán.",
   },
   reasons: {
+    candidate_health_timeout:
+      "Mô hình ứng viên không phục hồi kịp thời. Hệ thống đã chuyển về bản triển khai trước.",
+    rollback_target_unavailable:
+      "Mô hình ứng viên không phục hồi kịp thời và bản triển khai trước không khả dụng để khôi phục.",
     firstRound: "Vòng xác minh đầu tiên",
     secondRound: "Vòng xác minh thứ hai",
     inconclusive: "Chưa đủ bằng chứng để kết luận tỷ lệ lỗi có tăng hay không",
@@ -85,7 +89,12 @@ export const ctVi = {
     filter: "Trạng thái yêu cầu",
     all: "Mọi trạng thái",
     emptyTitle: "Chưa có yêu cầu gán nhãn",
-    emptyDescription: "Không có yêu cầu gán nhãn phù hợp với bộ lọc.",
+    emptyDescription:
+      "Yêu cầu sẽ xuất hiện khi một cửa sổ bằng chứng cần nhãn.",
+    noMatches: "Không có yêu cầu ở trạng thái này",
+    filteredDescription:
+      "Chọn trạng thái khác hoặc xem tất cả yêu cầu gán nhãn.",
+    showAll: "Xem tất cả yêu cầu",
     window: "Cửa sổ bằng chứng",
     prediction: "Mã dự đoán",
     sample: "Khóa mẫu",

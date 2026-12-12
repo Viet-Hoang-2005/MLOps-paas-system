@@ -67,12 +67,9 @@ export function PageTabs({
               key={key}
               type="button"
               aria-current={tab.isActive ? "page" : undefined}
-              onClick={(e) => {
-                e.currentTarget.blur();
-                tab.onClick?.();
-              }}
+              onClick={tab.onClick}
               className={cn(
-                "inline-flex h-10 items-center justify-center gap-2 border-b-2 px-3 text-style-body-strong transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-10 items-center justify-center gap-2 border-b-2 px-3 text-style-body-strong transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 tab.isActive
                   ? "border-primary text-color-primary"
                   : "border-transparent text-color-muted-foreground hover:border-border hover:text-color-foreground",
