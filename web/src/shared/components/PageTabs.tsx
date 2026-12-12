@@ -66,6 +66,7 @@ export function PageTabs({
             <button
               key={key}
               type="button"
+              aria-current={tab.isActive ? "page" : undefined}
               onClick={(e) => {
                 e.currentTarget.blur();
                 tab.onClick?.();
