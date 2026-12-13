@@ -12,6 +12,7 @@ export const namespaces = [
   "settings",
   "notifications",
   "overview",
+  "ct",
 ] as const;
 
 export type Namespace = (typeof namespaces)[number];

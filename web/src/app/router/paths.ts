@@ -8,6 +8,8 @@ export const routes = {
   monitoring: "/dashboard/monitoring",
   training: "/dashboard/training",
   evolution: "/dashboard/evolution",
+  ct: "/dashboard/ct",
+  projectCt: (id: string) => `/dashboard/projects/${encodeURIComponent(id)}/ct`,
   notifications: "/dashboard/notifications",
   profile: "/dashboard/settings/profile",
   apiKeys: "/dashboard/api-keys",

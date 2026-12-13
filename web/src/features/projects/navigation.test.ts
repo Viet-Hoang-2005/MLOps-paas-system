@@ -8,6 +8,7 @@ describe("Projects Navigation - projectSelectionPath", () => {
     "monitoring",
     "training",
     "evolution",
+    "ct",
   ] as const;
 
   it("should preserve active section when switching projects from an existing project path", () => {
