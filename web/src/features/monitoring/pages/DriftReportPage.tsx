@@ -4,7 +4,9 @@ import type { DriftColumnReport } from "@/features/monitoring/types";
 import { Badge } from "@/shared/components/Badge";
 import { Button } from "@/shared/components/Button";
 import { CardSummary } from "@/shared/components/Card";
+import { Loading } from "@/shared/components/Loading";
 import { PageHeader } from "@/shared/components/PageHeader";
+import { Placeholder } from "@/shared/components/Placeholder";
 import { Search } from "@/shared/components/Search";
 import { Select } from "@/shared/components/Select";
 import { Table } from "@/shared/components/Table";
@@ -17,7 +19,6 @@ import {
   Download,
   Eye,
   Gauge,
-  Loader2,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -164,14 +165,9 @@ export default function DriftReportPage() {
       <PageHeader title={t("reportPage.title")} back></PageHeader>
 
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center py-24 text-color-muted-foreground">
-          <Loader2 className="w-8 h-8 animate-spin mb-3" />
-          <p className="text-style-body">{t("reportPage.loading")}</p>
-        </div>
+        <Loading size="lg" text={t("reportPage.loading")} className="py-24" />
       ) : error || !data ? (
-        <div className="rounded-surface border border-border bg-surface p-8 text-center text-color-danger">
-          {t("reportPage.loadFailed")}
-        </div>
+        <Placeholder variant="error" description={t("reportPage.loadFailed")} />
       ) : (
         <>
           {/* Top 4 KPI Summary Cards */}

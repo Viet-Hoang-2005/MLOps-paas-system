@@ -68,13 +68,16 @@ function RunDeploymentContent({
           variant="info"
           title={t("workflow.registering")}
           description={t("workflow.registrationInProgress")}
+          action={
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => navigate(buildDeploymentPath({ projectId, buildId }))}
+            >
+              {t("workflow.openBuild")}
+            </Button>
+          }
         />
-        <Button
-          variant="secondary"
-          onClick={() => navigate(buildDeploymentPath({ projectId, buildId }))}
-        >
-          {t("workflow.openBuild")}
-        </Button>
       </div>
     );
   }
@@ -98,13 +101,16 @@ function RunDeploymentContent({
                   ? run.build.data.registration_error
                   : t("workflow.registeredBuildRequired")
           }
+          action={
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => navigate(buildDeploymentPath({ projectId, buildId }))}
+            >
+              {t("workflow.openBuild")}
+            </Button>
+          }
         />
-        <Button
-          variant="secondary"
-          onClick={() => navigate(buildDeploymentPath({ projectId, buildId }))}
-        >
-          {t("workflow.openBuild")}
-        </Button>
       </div>
     );
   }

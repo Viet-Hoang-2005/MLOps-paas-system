@@ -1,6 +1,7 @@
 import { getApiErrorMessage } from "@/shared/api/errors";
-import BaseDialog from "@/shared/components/BaseDialog";
+import { BaseDialog } from "@/shared/components/BaseDialog";
 import { Button } from "@/shared/components/Button";
+import { Callout } from "@/shared/components/Callout";
 import { Input } from "@/shared/components/Input";
 import { Picker } from "@/shared/components/Picker";
 import { TextArea } from "@/shared/components/TextArea";
@@ -59,12 +60,36 @@ function EditMetadataDialogContent({
   };
 
   return (
-    <BaseDialog title={t("workflow.editMetadata")} onClose={onClose}>
-      <form onSubmit={handleSubmit} className="space-y-4">
+    <BaseDialog
+      title={t("workflow.editMetadata")}
+      onClose={onClose}
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={onClose}
+            disabled={loading}
+          >
+            {tCommon("actions.cancel")}
+          </Button>
+          <Button
+            type="submit"
+            form="edit-metadata-form"
+            loading={loading}
+            disabled={!name.trim() || loading}
+          >
+            {tCommon("actions.save")}
+          </Button>
+        </>
+      }
+    >
+      <form id="edit-metadata-form" onSubmit={handleSubmit} className="space-y-4">
         {error ? (
-          <p role="alert" className="text-color-danger text-style-body">
-            {getApiErrorMessage(error, t("workflow.failed"))}
-          </p>
+          <Callout
+            variant="danger"
+            description={getApiErrorMessage(error, t("workflow.failed"))}
+          />
         ) : null}
         <Input
           id="project-name"
@@ -98,23 +123,6 @@ function EditMetadataDialogContent({
             },
           ]}
         />
-        <div className="mt-6 flex justify-end gap-3 pt-2">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={onClose}
-            disabled={loading}
-          >
-            {tCommon("actions.cancel")}
-          </Button>
-          <Button
-            type="submit"
-            loading={loading}
-            disabled={!name.trim() || loading}
-          >
-            {tCommon("actions.save")}
-          </Button>
-        </div>
       </form>
     </BaseDialog>
   );

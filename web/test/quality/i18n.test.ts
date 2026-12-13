@@ -327,7 +327,7 @@ describe("Frontend i18n Quality and Completeness", () => {
         if (
           ts.isJsxElement(current) &&
           ts.isIdentifier(current.openingElement.tagName) &&
-          ["code", "pre"].includes(current.openingElement.tagName.text)
+          ["code", "pre", "CodeBlock"].includes(current.openingElement.tagName.text)
         ) {
           return true;
         }

@@ -1,4 +1,9 @@
-import { forwardRef, useId, type TextareaHTMLAttributes } from "react";
+import {
+  forwardRef,
+  useId,
+  type ReactNode,
+  type TextareaHTMLAttributes,
+} from "react";
 import { cn } from "@/shared/lib/cn";
 
 export interface TextAreaProps extends Omit<
@@ -8,6 +13,7 @@ export interface TextAreaProps extends Omit<
   label?: string;
   error?: string;
   helperText?: string;
+  icon?: ReactNode;
   minHeight?: string;
   onChange?: (value: string) => void;
 }
@@ -19,6 +25,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
       label,
       error,
       helperText,
+      icon,
       minHeight = "min-h-24",
       className,
       onChange,
@@ -39,21 +46,32 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
             {label}
           </label>
         )}
-        <textarea
-          ref={ref}
-          id={inputId}
-          aria-invalid={Boolean(error) || undefined}
-          aria-describedby={error || helperText ? messageId : undefined}
-          onChange={(event) => onChange?.(event.target.value)}
-          className={cn(
-            minHeight,
-            "w-full resize-y rounded-control border border-input bg-surface px-4 py-3 text-style-body text-color-foreground shadow-control outline-none transition-colors placeholder:text-color-muted-foreground hover:border-input-hover focus:border-ring focus:ring-2 focus:ring-ring/20 disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-disabled disabled:text-color-foreground-disabled disabled:hover:border-border",
-            error &&
-              "border-danger hover:border-danger focus:border-danger focus:ring-danger/20",
-            className,
+        <div className="relative">
+          {icon && (
+            <span
+              className="pointer-events-none absolute left-4 top-3.5 text-color-muted-foreground"
+              aria-hidden="true"
+            >
+              {icon}
+            </span>
           )}
-          {...props}
-        />
+          <textarea
+            ref={ref}
+            id={inputId}
+            aria-invalid={Boolean(error) || undefined}
+            aria-describedby={error || helperText ? messageId : undefined}
+            onChange={(event) => onChange?.(event.target.value)}
+            className={cn(
+              minHeight,
+              "w-full resize-y rounded-control border border-input bg-surface px-4 py-3 text-style-body text-color-foreground shadow-control outline-none transition-colors placeholder:text-color-muted-foreground hover:border-input-hover focus:border-ring focus:ring-2 focus:ring-ring/20 disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-disabled disabled:text-color-foreground-disabled disabled:hover:border-border",
+              icon && "pl-11",
+              error &&
+                "border-danger hover:border-danger focus:border-danger focus:ring-danger/20",
+              className,
+            )}
+            {...props}
+          />
+        </div>
         {(error || helperText) && (
           <span
             id={messageId}

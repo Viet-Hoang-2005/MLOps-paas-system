@@ -109,7 +109,7 @@ export function Callout({
         {title && (
           <h5
             className={cn(
-              "text-style-heading-line-height text-color-foreground",
+              "text-style-heading text-color-foreground",
               titleClassName,
             )}
           >

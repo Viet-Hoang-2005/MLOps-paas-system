@@ -29,6 +29,7 @@ import type { Build } from "@/features/projects/types";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Badge } from "@/shared/components/Badge";
 import { Button } from "@/shared/components/Button";
+import { Callout } from "@/shared/components/Callout";
 import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
 import { PageHeader } from "@/shared/components/PageHeader";
 import { Select, type SelectOption } from "@/shared/components/Select";
@@ -79,9 +80,9 @@ export default function DeploymentPage() {
       accessorKey: "id",
       header: t("workflow.buildId"),
       cell: ({ row }) => (
-        <button
-          type="button"
-          className="text-color-primary hover:underline"
+        <Button
+          variant="link"
+          size="inline"
           onClick={() =>
             navigate(
               buildDeploymentPath({
@@ -92,7 +93,7 @@ export default function DeploymentPage() {
           }
         >
           {row.original.id}
-        </button>
+        </Button>
       ),
     },
     {
@@ -168,8 +169,7 @@ export default function DeploymentPage() {
             {isDeployableBuild(build, build.project_id) && (
               <Button
                 size="icon"
-                variant="secondary"
-                border={false}
+                variant="ghost"
                 icon={<Play className="h-4 w-4" />}
                 title={t("workflow.openRunDeployment")}
                 aria-label={t("workflow.openRunDeployment")}
@@ -180,8 +180,7 @@ export default function DeploymentPage() {
             )}
             <Button
               size="icon"
-              variant="secondary"
-              border={false}
+              variant="ghost"
               icon={<RotateCcw className="h-4 w-4" />}
               disabled={actionPending || !canRebuild(build)}
               title={t("workflow.rebuild")}
@@ -194,9 +193,9 @@ export default function DeploymentPage() {
             />
             <Button
               size="icon"
-              variant="danger"
-              border={false}
+              variant="ghost"
               icon={<Trash2 className="h-4 w-4" />}
+              className="text-color-danger hover:text-color-danger-hover"
               loading={build.deletion_state === "deleting"}
               disabled={actionPending || !canDeleteBuild(build)}
               title={
@@ -300,12 +299,13 @@ export default function DeploymentPage() {
       </div>
 
       {(builds.error || project.error) && (
-        <p role="alert">
-          {getApiErrorMessage(
+        <Callout
+          variant="danger"
+          description={getApiErrorMessage(
             builds.error || project.error,
             t("workflow.failed"),
           )}
-        </p>
+        />
       )}
       <Table
         columns={columns}
@@ -313,12 +313,13 @@ export default function DeploymentPage() {
         loading={builds.isLoading}
       />
       {Boolean(rebuild.error || remove.error) && !action && (
-        <p role="alert" className="text-color-danger">
-          {getApiErrorMessage(
+        <Callout
+          variant="danger"
+          description={getApiErrorMessage(
             rebuild.error || remove.error,
             t("workflow.buildActionFailed"),
           )}
-        </p>
+        />
       )}
       <ConfirmDialog
         open={Boolean(action)}
@@ -338,12 +339,13 @@ export default function DeploymentPage() {
               )}
             </p>
             {Boolean(rebuild.error || remove.error) && (
-              <p role="alert" className="text-color-danger">
-                {getApiErrorMessage(
+              <Callout
+                variant="danger"
+                description={getApiErrorMessage(
                   rebuild.error || remove.error,
                   t("workflow.buildActionFailed"),
                 )}
-              </p>
+              />
             )}
           </div>
         }

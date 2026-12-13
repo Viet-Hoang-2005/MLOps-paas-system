@@ -28,4 +28,23 @@ describe("Button", () => {
     expect(link).toHaveAttribute("href", "/dashboard/projects");
     expect(screen.getByTestId("btn-icon")).toBeInTheDocument();
   });
+
+  it("supports link variant with inline size and ghost variant without background", () => {
+    renderWithProviders(
+      <>
+        <Button variant="link" size="inline">
+          View record
+        </Button>
+        <Button variant="ghost" size="icon" aria-label="Ghost action" />
+      </>,
+    );
+
+    const linkBtn = screen.getByRole("button", { name: "View record" });
+    expect(linkBtn.className).toContain("text-color-primary");
+    expect(linkBtn.className).toContain("p-0");
+
+    const ghostBtn = screen.getByRole("button", { name: "Ghost action" });
+    expect(ghostBtn.className).toContain("bg-transparent");
+    expect(ghostBtn.className).toContain("border-transparent");
+  });
 });

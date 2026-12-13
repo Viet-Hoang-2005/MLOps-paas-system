@@ -102,8 +102,7 @@ export const InputPassword = forwardRef<HTMLInputElement, InputProps>(
     const toggleButton = (
       <Button
         size="icon"
-        variant="secondary"
-        border={false}
+        variant="ghost"
         onClick={togglePasswordVisibility}
         aria-label={actionLabel}
         title={actionLabel}

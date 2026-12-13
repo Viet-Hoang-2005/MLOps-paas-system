@@ -1,8 +1,9 @@
 import { ArrowLeft } from "lucide-react";
-import React, { isValidElement, type ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/shared/components/Button";
+import { cn } from "@/shared/lib/cn";
 
 export interface BackProps {
   title?: ReactNode;
@@ -26,7 +27,7 @@ export function Back({
   const navigate = useNavigate();
   const { t } = useTranslation("common");
 
-  const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleClick = (e: MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     if (onBack) {
       onBack();
@@ -49,45 +50,32 @@ export function Back({
     return (
       <Button
         size="icon"
-        variant="secondary"
+        variant="ghost"
         icon={<ArrowLeft className="h-5 w-5" />}
-        border={false}
         onClick={handleClick}
         aria-label={ariaLabel}
         title={tooltip}
+        className={className}
       />
     );
   }
 
-  if (isValidElement(title)) {
-    return (
-      <div className={`flex items-center gap-2 ${className}`}>
-        <button
-          type="button"
-          onClick={handleClick}
-          className="h-8 w-8 inline-flex items-center justify-center rounded-control text-color-muted-foreground hover:text-color-foreground hover:bg-muted transition-colors cursor-pointer"
-          aria-label={ariaLabel}
-          title={tooltip}
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-        {title}
-      </div>
-    );
-  }
-
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="inline"
+      icon={<ArrowLeft className="h-4 w-4" />}
       onClick={handleClick}
-      className={`inline-flex items-center gap-2 text-style-body text-color-muted-foreground hover:text-color-foreground font-medium transition-colors cursor-pointer ${className}`}
       aria-label={ariaLabel}
       title={tooltip}
+      className={cn(
+        "gap-2 font-medium hover:bg-transparent active:bg-transparent",
+        className,
+      )}
     >
-      <ArrowLeft className="h-4 w-4" />
       {title !== undefined && title !== null && (
         <span className={titleClassName}>{title}</span>
       )}
-    </button>
+    </Button>
   );
 }

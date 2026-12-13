@@ -27,7 +27,9 @@ import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Button } from "@/shared/components/Button";
 import { Callout } from "@/shared/components/Callout";
+import { Card } from "@/shared/components/Card";
 import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
+import { Loading } from "@/shared/components/Loading";
 import { PageHeader } from "@/shared/components/PageHeader";
 import { PageTabs } from "@/shared/components/PageTabs";
 import { toast } from "@/shared/lib/toastStore";
@@ -196,7 +198,9 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
           title={t("workspace.title")}
           actions={<ProjectPageSelect />}
         />
-        <p role="status">{t("workspace.loading")}</p>
+        <Placeholder>
+          <Loading size="lg" text={t("workspace.loading")} />
+        </Placeholder>
       </div>
     );
   }
@@ -208,12 +212,11 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
           title={t("workspace.title")}
           actions={<ProjectPageSelect />}
         />
-        <div role="alert" className="space-y-3">
-          <p>{getApiErrorMessage(state.error, t("workspace.loadFailed"))}</p>
-          <Button variant="secondary" onClick={() => void state.refresh()}>
-            {t("actions.retry", { ns: "common" })}
-          </Button>
-        </div>
+        <Placeholder
+          variant="error"
+          description={getApiErrorMessage(state.error, t("workspace.loadFailed"))}
+          onRetry={() => void state.refresh()}
+        />
       </div>
     );
   }
@@ -275,34 +278,36 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
           )}
 
           {!state.selected ? (
-            <p role="alert">{t("workspace.notFound")}</p>
+            <Placeholder variant="error" description={t("workspace.notFound")} />
           ) : state.selected.deletion_requested ? (
-            <p role="status">
-              {t("workspace.deletingVersion", {
-                version: state.selected.version,
-              })}
-            </p>
+            <Placeholder>
+              <Loading
+                size="md"
+                text={t("workspace.deletingVersion", {
+                  version: state.selected.version,
+                })}
+              />
+            </Placeholder>
           ) : state.detail.error && !version ? (
-            <div role="alert" className="space-y-3">
-              <p>
-                {getApiErrorMessage(
-                  state.detail.error,
-                  t("workspace.loadFailed"),
-                )}
-              </p>
-              <Button
-                variant="secondary"
-                onClick={() => void state.detail.refetch()}
-              >
-                {t("actions.retry", { ns: "common" })}
-              </Button>
-            </div>
+            <Placeholder
+              variant="error"
+              description={getApiErrorMessage(
+                state.detail.error,
+                t("workspace.loadFailed"),
+              )}
+              onRetry={() => void state.detail.refetch()}
+            />
           ) : !version ? (
-            <p role="status">{t("workspace.loading")}</p>
+            <Placeholder>
+              <Loading size="lg" text={t("workspace.loading")} />
+            </Placeholder>
           ) : (
             <>
-              {/* Heading section */}
-              <section className="shrink-0 space-y-4 rounded-surface border border-border bg-surface p-6 shadow-control">
+              <Card
+                as="section"
+                padding="lg"
+                className="shrink-0 space-y-4 shadow-control"
+              >
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-2 min-w-0 flex-1">
                     <h1 className="text-style-page-title text-color-foreground">
@@ -358,24 +363,25 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
                 </div>
 
                 {state.builds.error && (
-                  <div role="alert" className="pt-2">
-                    <p className="text-color-danger text-style-caption">
-                      {getApiErrorMessage(
-                        state.builds.error,
-                        t("workspace.loadFailed"),
-                      )}
-                    </p>
-                  </div>
+                  <Callout
+                    variant="danger"
+                    description={getApiErrorMessage(
+                      state.builds.error,
+                      t("workspace.loadFailed"),
+                    )}
+                  />
                 )}
                 {!state.builds.isLoading && !state.deployableBuild && (
                   <p className="text-style-caption text-color-muted-foreground">
                     {t("workspace.deploymentUnavailable")}
                   </p>
                 )}
-              </section>
+              </Card>
 
-              {/* Body Card wrapping PageTabs and Tab Contents with its own scrollbar */}
-              <section className="flex-1 min-h-0 rounded-surface border border-border bg-surface flex flex-col overflow-hidden shadow-control">
+              <Card
+                as="section"
+                className="flex min-h-0 flex-1 flex-col overflow-hidden shadow-control"
+              >
                 {/* Page Tabs Header */}
                 <div className="border-b border-border px-6 pt-2 shrink-0 bg-surface">
                   <PageTabs
@@ -451,16 +457,18 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
                     />
                   )}
                 </div>
-              </section>
+              </Card>
             </>
           )}
         </div>
 
-        {/* Outermost right: Vertical Version Lineage */}
         {!state.loading &&
           !blocked &&
           (state.versions.data?.length ?? 0) > 0 && (
-            <aside className="custom-scrollbar w-full lg:w-20 shrink-0 self-stretch rounded-surface border border-border bg-surface py-5 px-2 flex flex-col items-center overflow-x-auto lg:overflow-y-auto overscroll-contain shadow-control">
+            <Card
+              as="aside"
+              className="custom-scrollbar flex w-full shrink-0 flex-col items-center self-stretch overflow-x-auto overscroll-contain px-2 py-5 shadow-control lg:w-20 lg:overflow-y-auto"
+            >
               <VersionLineage
                 versions={state.versions.data!}
                 selectedId={state.selected?.id}
@@ -469,7 +477,7 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
                 onSelect={select}
                 orientation="vertical"
               />
-            </aside>
+            </Card>
           )}
       </div>
 

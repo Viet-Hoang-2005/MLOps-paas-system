@@ -1,5 +1,6 @@
 import { Badge } from "@/shared/components/Badge";
 import { Button } from "@/shared/components/Button";
+import { Card } from "@/shared/components/Card";
 import { cn } from "@/shared/lib/cn";
 import {
   Activity,
@@ -82,10 +83,10 @@ export const NotificationItemComponent: React.FC<NotificationItemProps> = ({
   const timeDisplay = formatTimeAgo(notification.created_at, i18n.language);
 
   return (
-    <div
+    <Card
       onClick={handleCardClick}
       className={cn(
-        "group relative flex cursor-pointer items-start gap-3 rounded-surface border border-border bg-surface text-color-foreground transition-all duration-150 hover:border-primary/40 hover:bg-surface-hover/60",
+        "group relative flex cursor-pointer items-start gap-3 transition-all duration-150 hover:border-primary/40 hover:bg-surface-hover/60",
         isCompact ? "p-3" : "p-4",
       )}
     >
@@ -165,13 +166,12 @@ export const NotificationItemComponent: React.FC<NotificationItemProps> = ({
             </Badge>
           </div>
 
-          {/* Quick Item Actions */}
-          <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
+          <div className="flex items-center gap-1 opacity-80 transition-opacity group-hover:opacity-100">
             {onMarkRead && (
               <Button
-                variant="secondary"
+                variant="ghost"
                 size="icon"
-                border={false}
+                icon={<Check className="h-4 w-4" />}
                 disabled={notification.is_read}
                 title={
                   notification.is_read
@@ -189,29 +189,26 @@ export const NotificationItemComponent: React.FC<NotificationItemProps> = ({
                     onMarkRead(notification.id);
                   }
                 }}
-              >
-                <Check className="h-4 w-4" />
-              </Button>
+              />
             )}
 
             {onDelete && (
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-7 w-7 text-color-foreground-muted hover:text-color-danger"
+                icon={<Trash2 className="h-4 w-4" />}
+                className="h-7 w-7 text-color-muted-foreground hover:text-color-danger"
                 title={t("actions.delete")}
                 aria-label={t("actions.delete")}
                 onClick={(e) => {
                   e.stopPropagation();
                   onDelete(notification.id);
                 }}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+              />
             )}
           </div>
         </div>
       </div>
-    </div>
+    </Card>
   );
 };

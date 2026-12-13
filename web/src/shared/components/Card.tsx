@@ -1,11 +1,33 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
 
-export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+export interface CardProps extends HTMLAttributes<HTMLElement> {
+  as?: "div" | "section" | "aside" | "article";
+  padding?: "none" | "sm" | "md" | "lg";
+  elevated?: boolean;
+}
+
+const paddingClasses: Record<NonNullable<CardProps["padding"]>, string> = {
+  none: "",
+  sm: "p-4",
+  md: "p-5",
+  lg: "p-6",
+};
+
+export function Card({
+  as = "div",
+  padding = "none",
+  elevated = false,
+  className,
+  ...props
+}: CardProps) {
+  const Component = as;
   return (
-    <div
+    <Component
       className={cn(
         "rounded-surface border border-border bg-surface text-color-foreground",
+        paddingClasses[padding],
+        elevated && "shadow-card",
         className,
       )}
       {...props}
@@ -50,12 +72,14 @@ export function CardSummary({
   helper,
   icon,
   tone = "default",
+  className,
 }: {
   label: string;
   value: ReactNode;
   helper?: string;
   icon?: ReactNode;
   tone?: "default" | "success" | "warning" | "error" | "info";
+  className?: string;
 }) {
   const iconColor =
     tone === "success"
@@ -69,7 +93,7 @@ export function CardSummary({
             : "text-color-muted-foreground";
 
   return (
-    <div className="rounded-surface border border-border bg-surface p-4">
+    <Card padding="sm" className={className}>
       <div className="flex items-center justify-between">
         <p className="text-style-overline uppercase text-color-muted-foreground">
           {label}
@@ -84,12 +108,12 @@ export function CardSummary({
       </p>
       {helper && (
         <p
-          className="mt-1 text-style-caption text-color-muted-foreground truncate"
+          className="mt-1 truncate text-style-caption text-color-muted-foreground"
           title={helper}
         >
           {helper}
         </p>
       )}
-    </div>
+    </Card>
   );
 }

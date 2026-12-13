@@ -7,10 +7,12 @@ import {
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Badge } from "@/shared/components/Badge";
 import { Button } from "@/shared/components/Button";
+import { Card } from "@/shared/components/Card";
 import { CodeViewer } from "@/shared/components/CodeViewer";
 import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
 import { Loading } from "@/shared/components/Loading";
 import { Placeholder } from "@/shared/components/Placeholder";
+import { useAvailableHeight } from "@/shared/hooks/useAvailableHeight";
 import { toast } from "@/shared/lib/toastStore";
 import {
   Download,
@@ -59,7 +61,7 @@ export function CodeOverviewPage({
   const navigate = useNavigate();
   const [editorContainerEl, setEditorContainerEl] =
     useState<HTMLDivElement | null>(null);
-  const [editorHeight, setEditorHeight] = useState<number>(450);
+  const editorHeight = useAvailableHeight(editorContainerEl);
 
   const initialCode = isPreview ? previewSource.data || "" : source.data || "";
   const [editedCode, setEditedCode] = useState<string | null>(null);
@@ -132,42 +134,6 @@ export function CodeOverviewPage({
     saveRef.current = handleSave;
   });
 
-  useEffect(() => {
-    if (!editorContainerEl) return;
-
-    const updateHeight = () => {
-      const rect = editorContainerEl.getBoundingClientRect();
-      const mainEl = document.getElementById("main-content");
-      const mainPaddingBottom = mainEl
-        ? parseFloat(window.getComputedStyle(mainEl).paddingBottom) || 24
-        : 24;
-      const sectionEl = editorContainerEl.closest("section");
-      const sectionPaddingBottom = sectionEl
-        ? parseFloat(window.getComputedStyle(sectionEl).paddingBottom) || 24
-        : 24;
-      const bottomSpacing = mainPaddingBottom + sectionPaddingBottom + 4;
-      const available = window.innerHeight - rect.top - bottomSpacing;
-      setEditorHeight(Math.max(250, Math.floor(available)));
-    };
-
-    updateHeight();
-    window.addEventListener("resize", updateHeight);
-
-    const mainEl = document.getElementById("main-content");
-    let observer: ResizeObserver | null = null;
-    if (mainEl && typeof ResizeObserver !== "undefined") {
-      observer = new ResizeObserver(() => {
-        updateHeight();
-      });
-      observer.observe(mainEl);
-    }
-
-    return () => {
-      window.removeEventListener("resize", updateHeight);
-      observer?.disconnect();
-    };
-  }, [editorContainerEl]);
-
   if (isPreview ? previewSource.isLoading : source.isLoading) {
     return (
       <Placeholder role="tabpanel" className="flex-1 min-h-105">
@@ -182,11 +148,12 @@ export function CodeOverviewPage({
 
   if ((isPreview ? previewSource.isError : source.isError) && !hasCode) {
     return (
-      <Placeholder role="tabpanel" className="flex-1 min-h-105">
-        <p role="alert" className="text-style-body text-color-danger">
-          {t("workflow.failed")}
-        </p>
-      </Placeholder>
+      <Placeholder
+        variant="error"
+        role="tabpanel"
+        className="min-h-105 flex-1"
+        description={t("workflow.failed")}
+      />
     );
   }
 
@@ -218,9 +185,11 @@ export function CodeOverviewPage({
   }
 
   return (
-    <section
+    <Card
+      as="section"
+      padding="lg"
       role="tabpanel"
-      className="flex flex-1 flex-col space-y-5 rounded-surface border border-border bg-surface p-6"
+      className="flex flex-1 flex-col space-y-5"
     >
       {isPreview ? (
         hasCode ? (
@@ -359,7 +328,7 @@ export function CodeOverviewPage({
         onConfirm={handleDelete}
         onCancel={() => setDeleteOpen(false)}
       />
-    </section>
+    </Card>
   );
 }
 

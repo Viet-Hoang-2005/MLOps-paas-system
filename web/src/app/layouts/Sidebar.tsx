@@ -1,6 +1,7 @@
 import { routes } from "@/app/router/paths";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
+import { Button } from "@/shared/components/Button";
 import { cn } from "@/shared/lib/cn";
 import {
   Bell,
@@ -230,14 +231,13 @@ export default function Sidebar({
           <span className="text-style-body text-color-muted-foreground">
             {t("navigation.managementGroup")}
           </span>
-          <button
-            type="button"
+          <Button
+            size="icon"
+            variant="ghost"
+            icon={<X className="h-5 w-5" />}
             onClick={onCloseMobile}
-            className="flex h-10 w-10 items-center justify-center rounded-surface text-color-muted-foreground hover:bg-muted hover:text-color-foreground"
             aria-label={t("actions.closeNavigation")}
-          >
-            <X className="h-5 w-5" />
-          </button>
+          />
         </div>
 
         <div
@@ -256,10 +256,12 @@ export default function Sidebar({
           >
             {t("navigation.managementGroup")}
           </span>
-          <button
-            type="button"
+          <Button
+            size="icon"
+            variant="ghost"
+            icon={<Menu className="h-5 w-5" />}
             onClick={handleToggle}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-surface text-color-muted-foreground hover:bg-muted hover:text-color-foreground"
+            className="shrink-0"
             aria-label={
               narrowExpanded ||
               (!collapsed &&
@@ -268,9 +270,7 @@ export default function Sidebar({
                 ? t("actions.collapseSidebar")
                 : t("actions.expandSidebar")
             }
-          >
-            <Menu className="h-5 w-5" />
-          </button>
+          />
         </div>
 
         <nav

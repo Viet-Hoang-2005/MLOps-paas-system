@@ -8,26 +8,19 @@ import {
 import type { ModelVersion } from "@/features/projects/types";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
+import { Card } from "@/shared/components/Card";
 import { CodeViewer } from "@/shared/components/CodeViewer";
-import { FileDropzone } from "@/shared/components/FileDropzone";
 import { Loading } from "@/shared/components/Loading";
 import { Placeholder } from "@/shared/components/Placeholder";
+import { StagedFileDropzone } from "@/shared/components/StagedFileDropzone";
 import { Title } from "@/shared/components/Title";
 import { toast } from "@/shared/lib/toastStore";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Code, Download, Lock, Upload } from "lucide-react";
+import { Code, Download, Lock } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 const MAX_SOURCE_CODE_BYTES = 5 * 1024 * 1024; // 5 MB
-
-function formatBytes(bytes?: number): string {
-  if (bytes === undefined || bytes === null) return "—";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
 
 export interface CodeEvolutionPageProps {
   projectId: string;
@@ -172,7 +165,11 @@ export function CodeEvolutionPage({
   }
 
   return (
-    <section className="flex flex-col flex-1 min-h-0 h-full w-full rounded-surface border border-border bg-surface p-6 space-y-6">
+    <Card
+      as="section"
+      padding="lg"
+      className="flex h-full min-h-0 w-full flex-1 flex-col space-y-6"
+    >
       <div className="shrink-0">
         <Title
           icon={<Code className="h-5 w-5 text-color-primary" />}
@@ -186,55 +183,28 @@ export function CodeEvolutionPage({
         />
       </div>
 
-      <div className="flex flex-col flex-1 min-h-0 w-full space-y-4">
-        <FileDropzone
-          accept=".py"
-          title={t(
-            "workspace.dragSourceCode",
-            "Drag & drop Python file (.py) or browse",
-          )}
-          subtitle={t("workspace.maxSourceSize", "Supported: .py, max 5MB")}
-          hint={t(
-            "workspace.supplementalHint",
-            "File will become immutable once registered.",
-          )}
-          onChange={handleFileChange}
-          hasFile={Boolean(stagedFile)}
-          className="w-full flex-1 min-h-48"
-        />
-
-        {stagedFile && (
-          <div className="shrink-0 flex items-center justify-between rounded-surface border border-border bg-muted/30 p-4">
-            <div className="min-w-0 pr-4">
-              <p className="truncate font-mono text-style-body-sm font-semibold text-color-foreground">
-                {stagedFile.name}
-              </p>
-              <p className="text-style-caption text-color-muted-foreground">
-                {formatBytes(stagedFile.size)}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setStagedFile(null)}
-              >
-                {t("actions.clear", { ns: "common" })}
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                icon={<Upload className="h-4 w-4" />}
-                loading={uploadMutation.isPending}
-                onClick={() => uploadMutation.mutate()}
-              >
-                {t("workspace.upload")}
-              </Button>
-            </div>
-          </div>
+      <StagedFileDropzone
+        accept=".py"
+        title={t(
+          "workspace.dragSourceCode",
+          "Drag & drop Python file (.py) or browse",
         )}
-      </div>
-    </section>
+        subtitle={t("workspace.maxSourceSize", "Supported: .py, max 5MB")}
+        hint={t(
+          "workspace.supplementalHint",
+          "File will become immutable once registered.",
+        )}
+        stagedFile={stagedFile}
+        onSelectFile={handleFileChange}
+        onClearFile={() => setStagedFile(null)}
+        onUpload={() => uploadMutation.mutate()}
+        uploading={uploadMutation.isPending}
+        clearLabel={t("actions.clear", { ns: "common" })}
+        uploadLabel={t("workspace.upload")}
+        className="min-h-0 w-full flex-1"
+        dropzoneClassName="w-full flex-1 min-h-48"
+      />
+    </Card>
   );
 }
 

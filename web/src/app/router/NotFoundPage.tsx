@@ -12,6 +12,7 @@ export default function NotFoundPage() {
   return (
     <Placeholder
       role="alert"
+      headingAs="h1"
       icon={<FileQuestion className="h-6 w-6" />}
       title={t("errors.notFoundTitle")}
       description={t("errors.notFoundDescription")}

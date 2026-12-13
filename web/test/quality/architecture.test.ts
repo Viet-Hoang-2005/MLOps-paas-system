@@ -107,4 +107,56 @@ describe("Frontend Architecture Boundaries", () => {
     );
     expect(cycleMessages).toEqual([]);
   });
+
+  it("should respect layer boundaries (shared UI/lib/hooks -> no features/app; api/lib -> no components/pages)", () => {
+    const boundaryErrors: string[] = [];
+
+    for (const [moduleId, dependencies] of graph) {
+      if (
+        moduleId.startsWith("shared/components/") ||
+        moduleId.startsWith("shared/hooks/") ||
+        moduleId.startsWith("shared/lib/")
+      ) {
+        for (const dep of dependencies) {
+          if (dep.startsWith("features/") || dep.startsWith("app/")) {
+            boundaryErrors.push(`${moduleId} must not import ${dep}`);
+          }
+        }
+      }
+
+      const featureApiOrLib = moduleId.match(
+        /^features\/([^/]+)\/(?:api|lib)\//,
+      );
+      if (featureApiOrLib) {
+        for (const dep of dependencies) {
+          if (/^features\/[^/]+\/(?:components|pages)\//.test(dep)) {
+            boundaryErrors.push(`${moduleId} must not import UI module ${dep}`);
+          }
+        }
+      }
+    }
+
+    expect(boundaryErrors).toEqual([]);
+  });
+
+  it("should not leave orphan component files with zero importers", () => {
+    const inboundCount = new Map<string, number>();
+    for (const dependencies of graph.values()) {
+      for (const dep of dependencies) {
+        inboundCount.set(dep, (inboundCount.get(dep) ?? 0) + 1);
+      }
+    }
+
+    const orphans: string[] = [];
+    for (const moduleId of modules.keys()) {
+      const isComponentFile =
+        moduleId.startsWith("shared/components/") ||
+        /^features\/[^/]+\/components\//.test(moduleId);
+      if (isComponentFile && (inboundCount.get(moduleId) ?? 0) === 0) {
+        orphans.push(`Unused component module: ${moduleId}`);
+      }
+    }
+
+    expect(orphans).toEqual([]);
+  });
 });

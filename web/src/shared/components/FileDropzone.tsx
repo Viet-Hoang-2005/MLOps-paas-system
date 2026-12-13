@@ -101,13 +101,12 @@ export function FileDropzone({
         <Button
           type="button"
           size="icon"
-          variant="secondary"
-          border={false}
+          variant="ghost"
           icon={<X className="h-4 w-4" />}
           onClick={handleRemove}
           title={removeTitle}
           aria-label={removeTitle}
-          className="absolute top-2.5 right-2.5 z-10 h-7 w-7 p-0 hover:bg-transparent hover:border-transparent active:bg-transparent"
+          className="absolute top-2.5 right-2.5 z-10 h-7 w-7 p-0 hover:bg-transparent active:bg-transparent"
         />
       )}
 

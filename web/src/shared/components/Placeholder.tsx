@@ -1,4 +1,7 @@
+import { AlertCircle, RefreshCw } from "lucide-react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/shared/components/Button";
 import { cn } from "@/shared/lib/cn";
 
 export interface PlaceholderProps {
@@ -10,6 +13,10 @@ export interface PlaceholderProps {
   additionalClassName?: string;
   className?: string;
   role?: string;
+  variant?: "empty" | "error";
+  compact?: boolean;
+  headingAs?: "h1" | "h2";
+  onRetry?: () => void;
   children?: ReactNode;
 }
 
@@ -22,20 +29,53 @@ export function Placeholder({
   additionalClassName,
   className,
   role,
+  variant = "empty",
+  compact = false,
+  headingAs = "h2",
+  onRetry,
   children,
 }: PlaceholderProps) {
+  const { t } = useTranslation("common");
+  const isError = variant === "error";
+  const resolvedRole = role ?? (isError ? "alert" : undefined);
+  const resolvedIcon =
+    icon ?? (isError ? <AlertCircle className="h-6 w-6" /> : null);
+  const resolvedAction =
+    action ??
+    (onRetry ? (
+      <Button
+        variant="secondary"
+        size={compact ? "sm" : "md"}
+        icon={<RefreshCw className="h-4 w-4" />}
+        onClick={onRetry}
+      >
+        {t("actions.retry")}
+      </Button>
+    ) : null);
+
+  const HeadingTag = headingAs;
+
   return (
     <section
-      role={role}
+      role={resolvedRole}
       className={cn(
-        "flex flex-1 flex-col rounded-surface border border-dashed border-border bg-surface px-8 py-10",
+        "flex flex-col rounded-surface border border-dashed border-border bg-surface",
+        compact ? "px-5 py-6" : "flex-1 px-8 py-10",
         className,
       )}
     >
       <div className="flex flex-1 flex-col items-center justify-center text-center">
-        {icon && (
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-surface bg-muted text-color-foreground">
-            {icon}
+        {resolvedIcon && (
+          <div
+            className={cn(
+              "mb-3 flex items-center justify-center rounded-surface",
+              compact ? "h-10 w-10" : "h-12 w-12",
+              isError
+                ? "bg-danger-subtle text-color-danger"
+                : "bg-muted text-color-foreground",
+            )}
+          >
+            {resolvedIcon}
           </div>
         )}
         {additional &&
@@ -59,17 +99,32 @@ export function Placeholder({
             </div>
           ))}
         {title && (
-          <h1 className="mb-3 text-style-page-title font-bold text-color-foreground">
+          <HeadingTag
+            className={cn(
+              compact
+                ? "mb-1.5 text-style-heading text-color-foreground"
+                : "mb-3 text-style-page-title font-bold text-color-foreground",
+            )}
+          >
             {title}
-          </h1>
+          </HeadingTag>
         )}
         {description && (
-          <p className="max-w-lg text-style-body text-color-muted-foreground">
+          <p
+            className={cn(
+              "max-w-lg text-style-body",
+              isError && !title
+                ? "text-color-danger"
+                : "text-color-muted-foreground",
+            )}
+          >
             {description}
           </p>
         )}
         {children}
-        {action && <div className="mt-6">{action}</div>}
+        {resolvedAction && (
+          <div className={compact ? "mt-4" : "mt-6"}>{resolvedAction}</div>
+        )}
       </div>
     </section>
   );

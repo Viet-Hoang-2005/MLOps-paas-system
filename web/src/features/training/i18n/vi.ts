@@ -1,4 +1,7 @@
 export const trainingVi = {
+  "directoryTree": {
+    "fileFolderName": "Tên tệp hoặc thư mục"
+  },
   "quotaProfiles": {
     "cpu_small": "CPU Small",
     "cpu_medium": "CPU Medium",

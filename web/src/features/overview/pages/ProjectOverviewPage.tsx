@@ -24,9 +24,12 @@ import {
   updateModelProject,
 } from "@/shared/api/catalogApi";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Badge } from "@/shared/components/Badge";
 import { Button } from "@/shared/components/Button";
+import { Callout } from "@/shared/components/Callout";
+import { Card } from "@/shared/components/Card";
 import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
+import { Loading } from "@/shared/components/Loading";
+import { ModelStatusBadge } from "@/shared/components/ModelStatusBadge";
 import { PageHeader } from "@/shared/components/PageHeader";
 import { PageTabs } from "@/shared/components/PageTabs";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -168,51 +171,40 @@ export default function ProjectOverviewPage() {
 
   if (project.isError && !model)
     return (
-      <div className="space-y-6">
+      <div className="flex flex-1 flex-col space-y-6">
         <PageHeader title={t("pageTitle")} actions={<ProjectPageSelect />} />
-        <p role="alert">
-          {getApiErrorMessage(project.error, t("workflow.failed"))}
-        </p>
+        <Placeholder
+          variant="error"
+          description={getApiErrorMessage(project.error, t("workflow.failed"))}
+          onRetry={() => void project.refetch()}
+        />
       </div>
     );
 
   if (!model)
     return (
-      <div className="space-y-6">
+      <div className="flex flex-1 flex-col space-y-6">
         <PageHeader title={t("pageTitle")} actions={<ProjectPageSelect />} />
-        <p role="status">{t("statuses.loading", { ns: "common" })}</p>
+        <Placeholder>
+          <Loading size="lg" text={t("statuses.loading", { ns: "common" })} />
+        </Placeholder>
       </div>
     );
-
-  const deletionState = model.deletion_state;
-  const lifecycleStatus = model.lifecycle_status ?? "preview";
-  const statusKey =
-    deletionState && deletionState !== "active"
-      ? deletionState
-      : lifecycleStatus;
-
-  const statusVariant =
-    deletionState === "delete_failed"
-      ? "danger"
-      : deletionState === "deleting"
-        ? "warning"
-        : lifecycleStatus === "running"
-          ? "success"
-          : "neutral";
 
   return (
     <div className="flex w-full flex-1 flex-col space-y-6">
       <PageHeader title={t("pageTitle")} actions={<ProjectPageSelect />} />
-      <section className="space-y-4 rounded-surface border border-border bg-surface p-6">
+      <Card as="section" padding="lg" className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-style-page-title text-color-foreground">
                 {model.name}
               </h1>
-              <Badge variant={statusVariant}>
-                {t(`workflow.${statusKey}`)}
-              </Badge>
+              <ModelStatusBadge
+                deletionState={model.deletion_state}
+                lifecycleStatus={model.lifecycle_status}
+              />
             </div>
             <p className="text-color-muted-foreground">
               {model.description || t("fields.noDescription", { ns: "common" })}
@@ -246,48 +238,48 @@ export default function ProjectOverviewPage() {
           </div>
         </div>
         {model.deletion_state === "delete_failed" && (
-          <p role="alert" className="text-color-danger">
-            {t("workflow.deletionFailed")} {model.deletion_error}
-          </p>
+          <Callout
+            variant="danger"
+            description={`${t("workflow.deletionFailed")} ${model.deletion_error ?? ""}`.trim()}
+          />
         )}
-      </section>
+      </Card>
 
-      <div className="border-b border-border">
-        <PageTabs
-          tabs={[
-            {
-              label: t("workflow.deployment"),
-              icon: Box,
-              isActive: tab === "deployment",
-              onClick: () => setParams({ tab: "deployment" }),
-            },
-            {
-              label: t("workflow.attributes"),
-              icon: SlidersHorizontal,
-              isActive: tab === "attributes",
-              onClick: () => setParams({ tab: "attributes" }),
-            },
-            {
-              label: t("workflow.code"),
-              icon: Code,
-              isActive: tab === "code",
-              onClick: () => setParams({ tab: "code" }),
-            },
-            {
-              label: t("workflow.data"),
-              icon: FileSpreadsheet,
-              isActive: tab === "data",
-              onClick: () => setParams({ tab: "data" }),
-            },
-            {
-              label: t("fields.information", { ns: "common" }),
-              icon: Info,
-              isActive: tab === "information",
-              onClick: () => setParams({ tab: "information" }),
-            },
-          ]}
-        />
-      </div>
+      <PageTabs
+        bordered
+        tabs={[
+          {
+            label: t("workflow.deployment"),
+            icon: Box,
+            isActive: tab === "deployment",
+            onClick: () => setParams({ tab: "deployment" }),
+          },
+          {
+            label: t("workflow.attributes"),
+            icon: SlidersHorizontal,
+            isActive: tab === "attributes",
+            onClick: () => setParams({ tab: "attributes" }),
+          },
+          {
+            label: t("workflow.code"),
+            icon: Code,
+            isActive: tab === "code",
+            onClick: () => setParams({ tab: "code" }),
+          },
+          {
+            label: t("workflow.data"),
+            icon: FileSpreadsheet,
+            isActive: tab === "data",
+            onClick: () => setParams({ tab: "data" }),
+          },
+          {
+            label: t("fields.information", { ns: "common" }),
+            icon: Info,
+            isActive: tab === "information",
+            onClick: () => setParams({ tab: "information" }),
+          },
+        ]}
+      />
 
       {tab === "deployment" && (
         <DeploymentOverviewPage
@@ -397,9 +389,10 @@ export default function ProjectOverviewPage() {
         onCancel={() => setDeleting(false)}
       />
       {remove.isError && (
-        <p role="alert">
-          {getApiErrorMessage(remove.error, t("workflow.failed"))}
-        </p>
+        <Callout
+          variant="danger"
+          description={getApiErrorMessage(remove.error, t("workflow.failed"))}
+        />
       )}
       <EditMetadataDialog
         open={editMetadataOpen}

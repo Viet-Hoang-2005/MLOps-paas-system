@@ -1,4 +1,7 @@
 export const trainingEn = {
+  "directoryTree": {
+    "fileFolderName": "File or folder name"
+  },
   "quotaProfiles": {
     "cpu_small": "CPU Small",
     "cpu_medium": "CPU Medium",

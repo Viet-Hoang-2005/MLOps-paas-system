@@ -25,16 +25,18 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button } from "@/shared/components/Button";
+import { Card } from "@/shared/components/Card";
 import { Placeholder } from "@/shared/components/Placeholder";
 import { Loading } from "@/shared/components/Loading";
 import BaseDialog from "@/shared/components/BaseDialog";
 import { Input } from "@/shared/components/Input";
-import { DirectoryTree } from "@/shared/components/DirectoryTree";
+import { DirectoryTree } from "./DirectoryTree";
 import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
 import { PageTabs } from "@/shared/components/PageTabs";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { toast } from "@/shared/lib/toastStore";
-import { InputFileDialog, type InputFileSelection } from "./InputFileDialog";
+import { InputFileDialog } from "./InputFileDialog";
+import type { InputFileSelection } from "@/features/training/types";
 import { HelpDialog } from "./HelpDialog";
 import { FileViewer } from "./FileViewer";
 import {
@@ -584,7 +586,7 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
     if (loadedScope.current !== scope) loadedScope.current = scope;
 
     return (
-      <div className="rounded-surface border border-border bg-surface overflow-hidden shadow-control">
+      <Card className="overflow-hidden shadow-control">
         {/* Top Header Toolbar */}
         <div className="grid border-b border-border bg-surface md:grid-cols-[minmax(0,1fr)_18rem]">
           {/* Left Column (Editor Header): File Name on left, Action Buttons on right */}
@@ -917,17 +919,20 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
               <div className="flex items-center gap-1">
                 {activeTab === "input" ? (
                   <>
-                    <button
-                      type="button"
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      icon={<FilePlus className="h-4 w-4" />}
                       onClick={() => setDialog("new")}
                       title={t("workspace.fileDialog.create")}
+                      aria-label={t("workspace.fileDialog.create")}
                       disabled={readOnly || busy}
-                      className="rounded-surface p-1.5 text-color-foreground hover:bg-surface-hover disabled:opacity-30 disabled:pointer-events-none"
-                    >
-                      <FilePlus className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
+                      className="h-7 w-7 text-color-foreground"
+                    />
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      icon={<FolderPlus className="h-4 w-4" />}
                       onClick={() => {
                         setEditingFolder(null);
                         setFolderName("");
@@ -936,13 +941,14 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
                         setDialog("folder");
                       }}
                       title={t("studio.newFolder")}
+                      aria-label={t("studio.newFolder")}
                       disabled={readOnly || busy}
-                      className="rounded-surface p-1.5 text-color-foreground hover:bg-surface-hover disabled:opacity-30 disabled:pointer-events-none"
-                    >
-                      <FolderPlus className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
+                      className="h-7 w-7 text-color-foreground"
+                    />
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      icon={<PenLine className="h-4 w-4" />}
                       onClick={() => {
                         if (!selected || !file) return;
                         if (file.kind === "folder") {
@@ -954,53 +960,53 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
                       title={t("studio.edit")}
                       aria-label={t("studio.edit")}
                       disabled={readOnly || busy || !selected || !file}
-                      className="rounded-surface p-1.5 text-color-foreground hover:bg-surface-hover disabled:opacity-30 disabled:pointer-events-none"
-                    >
-                      <PenLine className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
+                      className="h-7 w-7 text-color-foreground"
+                    />
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      icon={<Download className="h-4 w-4" />}
                       onClick={() => void task(download, false)}
                       title={t("actions.download", { ns: "common" })}
                       aria-label={t("actions.download", { ns: "common" })}
                       disabled={busy || !canDownloadInput}
-                      className="rounded-surface p-1.5 text-color-foreground hover:bg-surface-hover disabled:opacity-30 disabled:pointer-events-none"
-                    >
-                      <Download className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
+                      className="h-7 w-7 text-color-foreground"
+                    />
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      icon={<Trash2 className="h-4 w-4" />}
                       onClick={() => setDeleting(true)}
                       title={t("actions.delete", { ns: "common" })}
+                      aria-label={t("actions.delete", { ns: "common" })}
                       disabled={readOnly || busy || !selected}
-                      className="rounded-surface p-1.5 text-color-danger hover:bg-surface-hover disabled:opacity-30 disabled:pointer-events-none"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                      className="h-7 w-7 text-color-danger hover:text-color-danger-hover"
+                    />
                   </>
                 ) : (
                   <>
-                    <button
-                      type="button"
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      icon={<Download className="h-4 w-4" />}
                       onClick={() =>
                         void task(() => handleDownloadOutput(), false)
                       }
                       title={t("actions.download", { ns: "common" })}
                       aria-label={t("actions.download", { ns: "common" })}
                       disabled={busy || !canDownloadOutput}
-                      className="rounded-surface p-1.5 text-color-foreground hover:bg-surface-hover disabled:opacity-30 disabled:pointer-events-none"
-                    >
-                      <Download className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
+                      className="h-7 w-7 text-color-foreground"
+                    />
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      icon={<Trash2 className="h-4 w-4" />}
                       onClick={() => setDeletingOutputs(true)}
                       title={t("actions.delete", { ns: "common" })}
+                      aria-label={t("actions.delete", { ns: "common" })}
                       disabled={busy || !outputs.length}
-                      className="rounded-surface p-1.5 text-color-danger hover:bg-surface-hover disabled:opacity-30 disabled:pointer-events-none"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                      className="h-7 w-7 text-color-danger hover:text-color-danger-hover"
+                    />
                   </>
                 )}
               </div>
@@ -1291,7 +1297,7 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
 
         {/* Help Guide Dialog */}
         {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}
-      </div>
+      </Card>
     );
   },
 );
@@ -1299,10 +1305,7 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
 export function WorkspaceEditorLoading() {
   const { t } = useTranslation("training");
   return (
-    <div
-      className="overflow-hidden rounded-surface border border-border bg-surface"
-      aria-busy="true"
-    >
+    <Card className="overflow-hidden" aria-busy="true">
       <div className="h-14 border-b border-border" />
       <div className="grid min-h-125 md:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-h-64 items-center justify-center">
@@ -1312,6 +1315,6 @@ export function WorkspaceEditorLoading() {
           <Loading size="lg" text={t("statuses.loading", { ns: "common" })} />
         </div>
       </div>
-    </div>
+    </Card>
   );
 }

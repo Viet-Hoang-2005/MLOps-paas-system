@@ -6,6 +6,7 @@ import {
 import { Badge } from "@/shared/components/Badge";
 import { Button } from "@/shared/components/Button";
 import { CardSummary } from "@/shared/components/Card";
+import { Loading } from "@/shared/components/Loading";
 import { Placeholder } from "@/shared/components/Placeholder";
 import { Table } from "@/shared/components/Table";
 import { Title } from "@/shared/components/Title";
@@ -65,16 +66,17 @@ export function MonitoringEvolutionPage({
       accessorKey: "id",
       header: t("workspace.runId", "Run ID"),
       cell: ({ row }) => (
-        <button
-          type="button"
-          className="text-color-primary font-mono hover:underline disabled:text-color-muted-foreground disabled:no-underline font-medium"
+        <Button
+          variant="link"
+          size="inline"
+          className="font-mono font-medium disabled:no-underline"
           disabled={
             row.original.status !== "completed" || !row.original.report_html_uri
           }
           onClick={() => handleViewReport(row.original.id)}
         >
           {row.original.id}
-        </button>
+        </Button>
       ),
     },
     {
@@ -162,14 +164,18 @@ export function MonitoringEvolutionPage({
 
   if (isLoadingJobs) {
     return (
-      <div className="rounded-surface border border-border bg-surface p-12 text-center text-color-muted-foreground">
-        {t("workspace.loading", "Loading...")}
-      </div>
+      <Placeholder className="min-h-80">
+        <Loading size="lg" text={t("workspace.loading", "Loading...")} />
+      </Placeholder>
     );
   }
 
   if (activeJob?.deletion_requested) {
-    return <p role="status">{tCommon("statuses.deleting")}</p>;
+    return (
+      <Placeholder className="min-h-80">
+        <Loading size="md" text={tCommon("statuses.deleting")} />
+      </Placeholder>
+    );
   }
 
   if (!activeJob) {

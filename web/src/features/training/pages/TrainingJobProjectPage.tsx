@@ -10,6 +10,10 @@ import { Badge } from "@/shared/components/Badge";
 import { TextArea } from "@/shared/components/TextArea";
 import { Picker } from "@/shared/components/Picker";
 import { Callout } from "@/shared/components/Callout";
+import { Card } from "@/shared/components/Card";
+import { Loading } from "@/shared/components/Loading";
+import { Placeholder } from "@/shared/components/Placeholder";
+import { getJobStatusVariant } from "@/features/training/lib/status";
 import type { TrainingJob } from "@/features/training/types";
 import {
   assignTrainingProject,
@@ -32,28 +36,6 @@ import { PageHeader } from "@/shared/components/PageHeader";
 import { Button } from "@/shared/components/Button";
 import { getApiErrorMessage } from "@/shared/api/errors";
 
-const getJobStatusVariant = (
-  status: string,
-): "success" | "primary" | "info" | "warning" | "danger" | "neutral" => {
-  switch (status) {
-    case "completed":
-      return "success";
-    case "failed":
-      return "danger";
-    case "running":
-    case "uploading":
-      return "primary";
-    case "cancelling":
-    case "cancelled":
-      return "warning";
-    case "pending":
-    case "queued":
-      return "info";
-    default:
-      return "neutral";
-  }
-};
-
 export default function TrainingJobProjectPage() {
   const { workspaceId = "", jobId = "" } = useParams();
   const navigate = useNavigate();
@@ -66,21 +48,26 @@ export default function TrainingJobProjectPage() {
     navigate(`/dashboard/training/workspaces/${workspaceId}/job/${jobId}`);
   const job = query.data;
   return (
-    <section className="space-y-5">
+    <section className="flex flex-1 flex-col space-y-5">
       <PageHeader title={t("studio.assignProject")} back onBack={back} />
       {query.isError ? (
-        <div role="alert">
-          <p>{getApiErrorMessage(query.error, t("studio.failed"))}</p>
-          <Button onClick={() => void query.refetch()}>
-            {t("studio.reload")}
-          </Button>
-        </div>
+        <Placeholder
+          variant="error"
+          description={getApiErrorMessage(query.error, t("studio.failed"))}
+          action={
+            <Button variant="secondary" onClick={() => void query.refetch()}>
+              {t("studio.reload")}
+            </Button>
+          }
+        />
       ) : !job ? (
-        <p role="status">{t("statuses.loading", { ns: "common" })}</p>
+        <Placeholder>
+          <Loading size="lg" text={t("statuses.loading", { ns: "common" })} />
+        </Placeholder>
       ) : job.status !== "completed" ||
         !job.output_available ||
         job.deletion_pending ? (
-        <p>{t("studio.noOutput")}</p>
+        <Placeholder description={t("studio.noOutput")} />
       ) : (
         <TrainingJobProjectForm key={job.id} job={job} />
       )}
@@ -328,7 +315,7 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
   }
   return (
     <div className="space-y-6">
-      <div className="space-y-8 rounded-surface border border-border bg-surface p-6 shadow-control">
+      <Card padding="lg" className="space-y-8 shadow-control">
         {/* Group 1: Training Run Source */}
         <section className="space-y-4">
           <Title
@@ -780,7 +767,7 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
             {t("studio.reload")}
           </Button>
         )}
-      </div>
+      </Card>
 
       <div className="grid grid-cols-2 gap-4">
         <Button

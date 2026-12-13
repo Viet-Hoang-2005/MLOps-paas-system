@@ -25,30 +25,39 @@ export function Picker<T extends string | number>({
   disabled = false,
 }: PickerProps<T>) {
   const content = (
-    <div className={cn("grid gap-4 sm:grid-cols-2", className)}>
-      {options.map((option) => (
-        <button
-          key={String(option.value)}
-          type="button"
-          disabled={disabled}
-          onClick={() => onChange(option.value)}
-          className={cn(
-            "rounded-control border p-4 text-left transition-colors",
-            value === option.value
-              ? "border-primary bg-primary-subtle text-color-foreground"
-              : "border-border bg-surface text-color-foreground hover:border-primary",
-            disabled &&
-              "cursor-not-allowed opacity-60 hover:border-border pointer-events-none",
-          )}
-        >
-          <span className="text-style-heading">{option.title}</span>
-          {option.description && (
-            <p className="mt-2 text-style-body text-color-muted-foreground">
-              {option.description}
-            </p>
-          )}
-        </button>
-      ))}
+    <div
+      role="radiogroup"
+      aria-label={typeof title === "string" ? title : undefined}
+      className={cn("grid gap-4 sm:grid-cols-2", className)}
+    >
+      {options.map((option) => {
+        const selected = value === option.value;
+        return (
+          <button
+            key={String(option.value)}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            disabled={disabled}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              "rounded-control border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              selected
+                ? "border-primary bg-primary-subtle text-color-foreground"
+                : "border-border bg-surface text-color-foreground hover:border-primary",
+              disabled &&
+                "pointer-events-none cursor-not-allowed opacity-60 hover:border-border",
+            )}
+          >
+            <span className="text-style-heading">{option.title}</span>
+            {option.description && (
+              <p className="mt-2 text-style-body text-color-muted-foreground">
+                {option.description}
+              </p>
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 

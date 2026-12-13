@@ -1,9 +1,16 @@
-import { Button } from "@/shared/components/Button";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Bell, CheckCheck, Loader2 } from "lucide-react";
+import { Bell, CheckCheck } from "lucide-react";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
+import { Badge } from "@/shared/components/Badge";
+import { Button } from "@/shared/components/Button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/shared/components/DropdownMenu";
+import { Loading } from "@/shared/components/Loading";
+import { Placeholder } from "@/shared/components/Placeholder";
 import {
   useDeleteNotification,
   useMarkAllNotificationsRead,
@@ -30,8 +37,8 @@ export const NotificationDropdown: React.FC = () => {
   const notifications = listData?.results ?? [];
 
   return (
-    <DropdownMenu.Root open={open} onOpenChange={setOpen}>
-      <DropdownMenu.Trigger asChild>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger asChild>
         <Button
           size="icon"
           variant="secondary"
@@ -46,86 +53,69 @@ export const NotificationDropdown: React.FC = () => {
             </span>
           )}
         </Button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="end"
-          sideOffset={8}
-          className="z-50 w-100 sm:w-110 rounded-surface border border-border bg-surface p-0 shadow-overlay outline-hidden animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2"
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between border-b border-border px-4 py-3">
-            <div className="flex items-center gap-2">
-              <span className="text-style-overline uppercase text-color-muted-foreground">
-                {t("title")}
-              </span>
-              {unreadCount > 0 && (
-                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-style-caption-strong text-color-primary">
-                  {unreadCount} {t("status.unreadCount")}
-                </span>
-              )}
-            </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              border={false}
-              disabled={unreadCount === 0 || isMarkingAll}
-              onClick={() => markAllRead()}
-            >
-              <CheckCheck className="h-3.5 w-3.5" />
-              <span>{t("actions.markAllAsRead")}</span>
-            </Button>
-          </div>
-
-          {/* List Content */}
-          <div className="max-h-95 overflow-y-auto p-2 flex flex-col gap-1.5 divide-y-0">
-            {isLoading ? (
-              <div className="flex items-center justify-center py-8 text-color-foreground-muted gap-2 text-style-body">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span>{t("status.loading")}</span>
-              </div>
-            ) : notifications.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-8 text-center px-4">
-                <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-muted text-color-foreground-muted">
-                  <Bell className="h-5 w-5" />
-                </div>
-                <p className="text-style-body-strong text-color-foreground">
-                  {t("status.emptyTitle")}
-                </p>
-                <p className="text-style-caption text-color-foreground-muted mt-0.5">
-                  {t("status.emptyDescription")}
-                </p>
-              </div>
-            ) : (
-              notifications.map((item) => (
-                <NotificationItemComponent
-                  key={item.id}
-                  notification={item}
-                  isCompact
-                  onMarkRead={(id) => markRead(id)}
-                  onDelete={(id) => deleteItem(id)}
-                  onCloseDropdown={() => setOpen(false)}
-                />
-              ))
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-100 p-0 outline-hidden sm:w-110 animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2">
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <div className="flex items-center gap-2">
+            <span className="text-style-overline uppercase text-color-muted-foreground">
+              {t("title")}
+            </span>
+            {unreadCount > 0 && (
+              <Badge variant="primary">
+                {unreadCount} {t("status.unreadCount")}
+              </Badge>
             )}
           </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<CheckCheck className="h-3.5 w-3.5" />}
+            disabled={unreadCount === 0 || isMarkingAll}
+            onClick={() => markAllRead()}
+          >
+            {t("actions.markAllAsRead")}
+          </Button>
+        </div>
 
-          {/* Footer View All Link */}
-          <div className="border-t border-border p-2">
-            <Button
-              variant="secondary"
-              fullWidth
-              className="h-9 justify-center"
-              onClick={() => {
-                setOpen(false);
-                navigate("/dashboard/notifications");
-              }}
-            >
-              {t("actions.viewAll")}
-            </Button>
-          </div>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+        <div className="flex max-h-95 flex-col gap-1.5 overflow-y-auto p-2">
+          {isLoading ? (
+            <Loading size="sm" text={t("status.loading")} className="py-8" />
+          ) : notifications.length === 0 ? (
+            <Placeholder
+              compact
+              icon={<Bell className="h-5 w-5" />}
+              title={t("status.emptyTitle")}
+              description={t("status.emptyDescription")}
+              className="border-0 bg-transparent"
+            />
+          ) : (
+            notifications.map((item) => (
+              <NotificationItemComponent
+                key={item.id}
+                notification={item}
+                isCompact
+                onMarkRead={(id) => markRead(id)}
+                onDelete={(id) => deleteItem(id)}
+                onCloseDropdown={() => setOpen(false)}
+              />
+            ))
+          )}
+        </div>
+
+        <div className="border-t border-border p-2">
+          <Button
+            variant="secondary"
+            fullWidth
+            className="h-9 justify-center"
+            onClick={() => {
+              setOpen(false);
+              navigate("/dashboard/notifications");
+            }}
+          >
+            {t("actions.viewAll")}
+          </Button>
+        </div>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 };

@@ -136,9 +136,6 @@ export const commonEn = {
     zoom: "Zoom",
     use: "Use avatar",
   },
-  directoryTree: {
-    fileFolderName: "File or folder name",
-  },
   session: {
     changed:
       "Your sign-in session changed. Check the active account before trying again.",
@@ -166,6 +163,22 @@ export const commonEn = {
     inputSchemaHint: "Upload a JSON Schema defining expected model inputs.",
     insightsTitle: "Model Insights",
     insightsHint: "Upload a JSON file containing model insights.",
+    registeredSource: "Registered snapshot",
+    supplementalSource: "Supplemental upload",
+    removeAttribute: "Remove",
+    removeFeatureImportance: "Remove feature importance",
+    removeHyperparameters: "Remove hyperparameters",
+    removeLabelMapping: "Remove label mapping",
+    copySchema: "Copy JSON Schema",
+    schemaCopied: "Schema copied to clipboard.",
+    schemaField: "Field",
+    schemaType: "Type",
+    schemaRequired: "Required",
+    schemaDescription: "Description",
+    viewRawJson: "View raw JSON",
+    totalFeatures: "Total features",
+    showAllFeatures: "Show all ({{count}})",
+    showTopFeatures: "Show top {{count}}",
   },
   pagination: {
     previous: "Previous",

@@ -1,9 +1,7 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, Copy } from "lucide-react";
-import BaseDialog from "@/shared/components/BaseDialog";
+import { BaseDialog } from "@/shared/components/BaseDialog";
 import { Button } from "@/shared/components/Button";
-import { toast } from "@/shared/lib/toastStore";
+import { CodeBlock } from "@/shared/components/CodeBlock";
 
 export interface HelpDialogProps {
   onClose: () => void;
@@ -76,28 +74,25 @@ output_dir = Path(os.environ["SM_OUTPUT_DIR"])
 export function HelpDialog({ onClose }: HelpDialogProps) {
   const { t, i18n } = useTranslation("training");
   const isVi = i18n.language.startsWith("vi");
-  const [copied, setCopied] = useState(false);
-
-  async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(getHelpPythonSnippet(isVi));
-      setCopied(true);
-      toast.success(t("studio.copied"));
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Fallback
-    }
-  }
 
   return (
     <BaseDialog
       title={t("studio.helpDialogTitle")}
       className="w-[min(94vw,48rem)]"
       onClose={onClose}
+      footer={
+        <Button variant="secondary" onClick={onClose}>
+          {t("actions.close", { ns: "common" })}
+        </Button>
+      }
     >
-      <div className="space-y-5">
-        <div className="relative overflow-hidden rounded-surface border border-terminal-border bg-terminal">
-          <pre className="custom-scrollbar overflow-x-auto p-4 font-mono text-style-code text-color-terminal-foreground">
+      <CodeBlock
+        tone="terminal"
+        copyValue={getHelpPythonSnippet(isVi)}
+        copyToastMessage={t("studio.copied")}
+        copyLabel={t("studio.copyCode")}
+        preClassName="max-h-none"
+      >
             <span className="text-color-syntax-keyword">import</span>{" "}
             <span className="text-color-syntax-variable">os</span>
             {"\n"}
@@ -221,27 +216,7 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
             {"\n    "}
             <span className="text-color-syntax-property">encoding</span>=
             <span className="text-color-syntax-string">"utf-8"</span>,{"\n"})
-          </pre>
-          <button
-            type="button"
-            onClick={() => void handleCopy()}
-            className="absolute right-3 top-3 rounded-compact bg-terminal-header p-2 text-color-terminal-muted shadow-control ring-1 ring-terminal-border transition-colors hover:bg-terminal-border hover:text-color-terminal-foreground active:bg-terminal-muted"
-            title={t("studio.copyCode")}
-          >
-            {copied ? (
-              <Check className="h-4 w-4 text-color-success" />
-            ) : (
-              <Copy className="h-4 w-4" />
-            )}
-          </button>
-        </div>
-
-        <div className="flex justify-end pt-2">
-          <Button variant="secondary" onClick={onClose}>
-            {t("actions.close", { ns: "common" })}
-          </Button>
-        </div>
-      </div>
+      </CodeBlock>
     </BaseDialog>
   );
 }

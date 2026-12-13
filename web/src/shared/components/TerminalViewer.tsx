@@ -232,7 +232,7 @@ export interface TerminalButtonProps extends Omit<
   icon?: ReactNode;
 }
 
-export function TerminalButton({
+function TerminalButton({
   type = "button",
   variant,
   tone,
@@ -273,9 +273,6 @@ export function TerminalButton({
     </button>
   );
 }
-
-export type TerminalActionButtonProps = TerminalButtonProps;
-export const TerminalActionButton = TerminalButton;
 
 export interface TerminalActionItem {
   label: ReactNode;
@@ -361,7 +358,7 @@ export function TerminalViewer({
     >
       <div className="flex min-h-13 shrink-0 items-center border-b border-terminal-border bg-terminal-header px-4 py-3">
         <Terminal className="mr-2 h-4 w-4 shrink-0 text-color-terminal-muted" />
-        <span className="truncate font-mono text-style-code-lg text-color-terminal-foreground">
+        <span className="truncate font-mono text-style-body-strong text-color-terminal-foreground">
           {title ?? t("terminal.title")}
         </span>
         {badge && <div className="ml-2.5 flex items-center">{badge}</div>}
@@ -429,6 +426,3 @@ export function TerminalViewer({
     </div>
   );
 }
-
-TerminalViewer.Button = TerminalButton;
-TerminalViewer.ActionButton = TerminalActionButton;

@@ -199,4 +199,70 @@ describe("Frontend Design Tokens - Integrity & Elevation", () => {
 
     expect(failures).toEqual([]);
   });
+
+  it("should only reference defined text-style-* typography utilities", () => {
+    const themeBlock = tokensCss.slice(tokensCss.indexOf("@theme inline"));
+    const definedTextStyles = new Set(
+      [...themeBlock.matchAll(/--text-style-([a-z0-9-]+)\s*:/g)]
+        .map((m) => m[1])
+        .filter((name) => !name.includes("--")),
+    );
+
+    const sourceFiles: string[] = [];
+    const visitDirectory = (directory: string) => {
+      for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+        const absolute = path.join(directory, entry.name);
+        if (entry.isDirectory()) {
+          visitDirectory(absolute);
+        } else if (
+          /\.(ts|tsx)$/.test(entry.name) &&
+          !/\.test\./.test(entry.name)
+        ) {
+          sourceFiles.push(absolute);
+        }
+      }
+    };
+    visitDirectory(sourceRoot);
+
+    const textStylePattern =
+      /(?:^|[\s"'`])(?:[a-z-]+:)*text-style-([a-z0-9-]+)(?=$|[\s"'`])/g;
+    const failures: string[] = [];
+
+    for (const file of sourceFiles) {
+      const source = fs.readFileSync(file, "utf8");
+      const sourceFile = ts.createSourceFile(
+        file,
+        source,
+        ts.ScriptTarget.Latest,
+        true,
+        file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+      );
+
+      const walk = (node: ts.Node) => {
+        if (
+          ts.isStringLiteral(node) ||
+          ts.isNoSubstitutionTemplateLiteral(node) ||
+          ts.isTemplateHead(node) ||
+          ts.isTemplateMiddle(node) ||
+          ts.isTemplateTail(node)
+        ) {
+          const start = node.getStart(sourceFile);
+          textStylePattern.lastIndex = 0;
+          for (const match of node.text.matchAll(textStylePattern)) {
+            if (definedTextStyles.has(match[1])) continue;
+            const loc = sourceFile.getLineAndCharacterOfPosition(
+              start + (match.index ?? 0),
+            );
+            failures.push(
+              `${path.relative(process.cwd(), file)}:${loc.line + 1}:${loc.character + 1} undefined typography token: "text-style-${match[1]}"`,
+            );
+          }
+        }
+        ts.forEachChild(node, walk);
+      };
+      walk(sourceFile);
+    }
+
+    expect(failures).toEqual([]);
+  });
 });

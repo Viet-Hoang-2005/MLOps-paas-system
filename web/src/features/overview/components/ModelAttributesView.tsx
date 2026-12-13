@@ -1,7 +1,15 @@
 import type { ModelAttributesResponse } from "@/shared/api/catalogApi";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { toast } from "@/shared/lib/toastStore";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import { CodeBlock } from "@/shared/components/CodeBlock";
+import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
+import { FeatureImportanceCard } from "@/shared/components/model-attributes/FeatureImportanceCard";
+import { HyperparametersCard } from "@/shared/components/model-attributes/HyperparametersCard";
+import { InputSchemaCard } from "@/shared/components/model-attributes/InputSchemaCard";
+import { InsightsCard } from "@/shared/components/model-attributes/InsightsCard";
+import { LabelMappingCard } from "@/shared/components/model-attributes/LabelMappingCard";
+import { MetricsCard } from "@/shared/components/model-attributes/MetricsCard";
+import { Title } from "@/shared/components/Title";
+import { toast } from "@/shared/lib/toastStore";
 import {
   removePreviewAsset,
   type PreviewSingleAssetKind,
@@ -9,14 +17,20 @@ import {
 import { overviewQueryKeys } from "@/features/overview/queryKeys";
 import { previewKeys } from "@/features/projects/hooks/usePreview";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import {
+  BarChart3,
+  Gauge,
+  Layers,
+  ListTree,
+  SlidersHorizontal,
+  Table as TableIcon,
+} from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { MetricsCard } from "./MetricsCard";
-import { HyperparametersCard } from "./HyperparametersCard";
-import { FeatureImportanceCard } from "./FeatureImportanceCard";
-import { LabelMappingCard } from "./LabelMappingCard";
-import { InputSchemaCard } from "./InputSchemaCard";
-import { InsightsCard } from "./InsightsCard";
+import {
+  AttributeDropzoneCard,
+  AttributeMissingVersionCard,
+} from "./AttributeEmptyStateCards";
 
 export interface ModelAttributesViewProps {
   attributes?: ModelAttributesResponse | null;
@@ -32,6 +46,7 @@ export function ModelAttributesView({
   isPreview = false,
 }: ModelAttributesViewProps) {
   const { t } = useTranslation("overview");
+  const { t: tCommon } = useTranslation("common");
   const client = useQueryClient();
   const [removingAttribute, setRemovingAttribute] = useState<{
     kind: PreviewSingleAssetKind;
@@ -77,10 +92,35 @@ export function ModelAttributesView({
     return attributes?.artifacts?.find((a) => a.kind === kind)?.name;
   };
 
+  const renderEmptyState = (
+    kind: PreviewSingleAssetKind,
+    title: string,
+    hint: string,
+    icon: ReactNode,
+  ) =>
+    isPreview ? (
+      <AttributeDropzoneCard
+        kind={kind}
+        accept=".json"
+        title={title}
+        hint={hint}
+        icon={icon}
+        projectId={projectId}
+        onSuccess={handleRefresh}
+      />
+    ) : (
+      <AttributeMissingVersionCard
+        title={title}
+        hint={t("workflow.missingAttributeInVersionHint")}
+        icon={icon}
+        projectId={projectId}
+        versionId={versionId}
+      />
+    );
+
   return (
     <div role="tabpanel" className="space-y-6">
-      {/* Row 1 (2 cols): Feature Importance (50%) + Label Mapping (50%) */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-stretch">
+      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
         <FeatureImportanceCard
           featureImportance={featureImportance}
           insights={insights}
@@ -89,86 +129,108 @@ export function ModelAttributesView({
             getArtifactFilename("feature_importance") ||
             getArtifactFilename("insights")
           }
-          projectId={projectId}
-          versionId={versionId}
-          isPreview={isPreview}
-          onRequestRemove={() =>
-            setRemovingAttribute({
-              kind: "feature_importance",
-              title: t("modelAttributes.featureImportanceTitle", { ns: "common" }),
-            })
+          onRequestRemove={
+            isPreview
+              ? () =>
+                  setRemovingAttribute({
+                    kind: "feature_importance",
+                    title: tCommon("modelAttributes.featureImportanceTitle"),
+                  })
+              : undefined
           }
-          onRefresh={handleRefresh}
+          emptyState={renderEmptyState(
+            "feature_importance",
+            tCommon("modelAttributes.featureImportanceTitle"),
+            tCommon("modelAttributes.featureImportanceHint"),
+            <BarChart3 className="h-5 w-5 text-color-primary" />,
+          )}
         />
         <LabelMappingCard
           labelMapping={labelMapping}
           filename={
             labelMapping?.filename || getArtifactFilename("label_mapping")
           }
-          projectId={projectId}
-          versionId={versionId}
-          isPreview={isPreview}
-          onRequestRemove={() =>
-            setRemovingAttribute({
-              kind: "label_mapping",
-              title: t("modelAttributes.labelMappingTitle", { ns: "common" }),
-            })
+          onRequestRemove={
+            isPreview
+              ? () =>
+                  setRemovingAttribute({
+                    kind: "label_mapping",
+                    title: tCommon("modelAttributes.labelMappingTitle"),
+                  })
+              : undefined
           }
-          onRefresh={handleRefresh}
+          emptyState={renderEmptyState(
+            "label_mapping",
+            tCommon("modelAttributes.labelMappingTitle"),
+            tCommon("modelAttributes.labelMappingHint"),
+            <ListTree className="h-5 w-5 text-color-primary" />,
+          )}
         />
       </div>
 
-      {/* Row 2 (2 cols): Evaluation Metrics (50%) + Hyperparameters (50%) */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-stretch">
+      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
         <MetricsCard
           metrics={metrics}
           summarySources={attributes?.summary_sources?.metrics}
           filename={getArtifactFilename("metrics")}
-          projectId={projectId}
-          versionId={versionId}
-          isPreview={isPreview}
-          onRequestRemove={() =>
-            setRemovingAttribute({
-              kind: "metrics",
-              title: t("modelAttributes.metricsTitle", { ns: "common" }),
-            })
+          onRequestRemove={
+            isPreview
+              ? () =>
+                  setRemovingAttribute({
+                    kind: "metrics",
+                    title: tCommon("modelAttributes.metricsTitle"),
+                  })
+              : undefined
           }
-          onRefresh={handleRefresh}
+          emptyState={renderEmptyState(
+            "metrics",
+            tCommon("modelAttributes.metricsTitle"),
+            tCommon("modelAttributes.metricsHint"),
+            <Gauge className="h-5 w-5 text-color-primary" />,
+          )}
         />
         <HyperparametersCard
           params={params}
           summarySources={attributes?.summary_sources?.params}
           filename={getArtifactFilename("params")}
-          projectId={projectId}
-          versionId={versionId}
-          isPreview={isPreview}
-          onRequestRemove={() =>
-            setRemovingAttribute({
-              kind: "params",
-              title: t("modelAttributes.paramsTitle", { ns: "common" }),
-            })
+          onRequestRemove={
+            isPreview
+              ? () =>
+                  setRemovingAttribute({
+                    kind: "params",
+                    title: tCommon("modelAttributes.paramsTitle"),
+                  })
+              : undefined
           }
-          onRefresh={handleRefresh}
+          emptyState={renderEmptyState(
+            "params",
+            tCommon("modelAttributes.paramsTitle"),
+            tCommon("modelAttributes.paramsHint"),
+            <SlidersHorizontal className="h-5 w-5 text-color-primary" />,
+          )}
         />
       </div>
 
-      {/* Row 3 (1 col - Full Width 100%): Input Schema */}
       <InputSchemaCard
         inputSchema={inputSchema}
         filename={inputSchema?.filename || getArtifactFilename("input_schema")}
-        projectId={projectId}
-        versionId={versionId}
-        isPreview={isPreview}
-        onRequestRemove={() =>
-          setRemovingAttribute({
-            kind: "input_schema",
-            title: t("modelAttributes.inputSchemaTitle", { ns: "common" }),
-          })
+        onRequestRemove={
+          isPreview
+            ? () =>
+                setRemovingAttribute({
+                  kind: "input_schema",
+                  title: tCommon("modelAttributes.inputSchemaTitle"),
+                })
+            : undefined
         }
-        onRefresh={handleRefresh}
+        emptyState={renderEmptyState(
+          "input_schema",
+          tCommon("modelAttributes.inputSchemaTitle"),
+          tCommon("modelAttributes.inputSchemaHint"),
+          <TableIcon className="h-5 w-5 text-color-primary" />,
+        )}
       />
 
-      {/* Row 4 (1 col - Full Width 100%): Model Insights */}
       <InsightsCard
         insights={insights}
         summarySource={attributes?.summary_sources?.model_insights}
@@ -176,41 +238,41 @@ export function ModelAttributesView({
           getArtifactFilename("model_insights") ||
           getArtifactFilename("insights")
         }
-        projectId={projectId}
-        versionId={versionId}
-        isPreview={isPreview}
-        onRequestRemove={() =>
-          setRemovingAttribute({
-            kind: "model_insights",
-            title: t("modelAttributes.insightsTitle", { ns: "common" }),
-          })
+        onRequestRemove={
+          isPreview
+            ? () =>
+                setRemovingAttribute({
+                  kind: "model_insights",
+                  title: tCommon("modelAttributes.insightsTitle"),
+                })
+            : undefined
         }
-        onRefresh={handleRefresh}
+        emptyState={renderEmptyState(
+          "model_insights",
+          tCommon("modelAttributes.insightsTitle"),
+          tCommon("modelAttributes.insightsHint"),
+          <Layers className="h-5 w-5 text-color-primary" />,
+        )}
       />
 
-      {/* Supplemental summaries (registered source) */}
       {(["model_insights", "feature_importance"] as const).map((kind) =>
         attributes?.summary_sources?.[kind] === "registered" &&
         attributes.supplemental_summaries?.[kind] !== undefined ? (
           <section key={kind} className="space-y-3">
-            <h3 className="text-style-heading text-color-foreground">
-              {t(
+            <Title
+              title={`${tCommon(
                 kind === "model_insights"
                   ? "modelAttributes.insightsTitle"
                   : "modelAttributes.featureImportanceTitle",
-                { ns: "common" },
-              )}
-              {" · "}
-              {t("workflow.supplementalSource")}
-            </h3>
-            <pre className="max-h-80 overflow-auto rounded-surface border border-border bg-muted p-4 font-mono text-style-caption text-color-foreground">
+              )} · ${tCommon("modelAttributes.supplementalSource")}`}
+            />
+            <CodeBlock>
               {JSON.stringify(attributes.supplemental_summaries[kind], null, 2)}
-            </pre>
+            </CodeBlock>
           </section>
         ) : null,
       )}
 
-      {/* Confirm remove attribute dialog */}
       <ConfirmDialog
         open={Boolean(removingAttribute)}
         title={t("workflow.removeAttributeConfirmTitle", {
