@@ -4,6 +4,8 @@ import { controlPlaneURL } from "@/shared/api/config";
 import type { Paginated } from "@/shared/types";
 import type {
   BinaryLabel,
+  ConfigurationInput,
+  CtConfiguration,
   CtOverview,
   EvidenceDetail,
   EvidenceWindow,
@@ -31,7 +33,7 @@ export class CtDisabledError extends Error {}
 
 const ctURL = (
   projectId: string,
-  collection: Collection | "overview" | "label-budgets",
+  collection: Collection | "overview" | "label-budgets" | "configuration",
   id?: string,
   action?: string,
 ) =>
@@ -41,7 +43,7 @@ const ctURL = (
 
 async function summary<T>(
   projectId: string,
-  collection: "overview" | "label-budgets",
+  collection: "overview" | "label-budgets" | "configuration",
   episode: string | undefined,
   signal: AbortSignal,
 ): Promise<T> {
@@ -104,6 +106,20 @@ async function detail<T>(
 }
 
 export const ctApi = {
+  configuration: (projectId: string, signal: AbortSignal) =>
+    summary<CtConfiguration>(projectId, "configuration", undefined, signal),
+  configure: async (
+    projectId: string,
+    input: ConfigurationInput,
+    key: string,
+  ) =>
+    (
+      await apiClient.put<{ version: number; episode: string }>(
+        ctURL(projectId, "configuration"),
+        input,
+        { headers: { "Idempotency-Key": key } },
+      )
+    ).data,
   overview: (
     projectId: string,
     episode: string | undefined,

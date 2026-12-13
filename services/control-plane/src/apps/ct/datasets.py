@@ -43,7 +43,7 @@ def csv_reader(data, columns):
     return reader
 
 
-def provision_recipe(storage, prefix, source, recipe, locked, config, reference_predictions):
+def provision_recipe(storage, prefix, source, recipe, locked, config, reference_predictions, *, recipe_id=None):
     source, recipe = Path(source), Path(recipe)
     manifest = (source / "manifest.json").read_bytes()
     if checksum(manifest) != locked["snapshot_id"]:
@@ -72,7 +72,9 @@ def provision_recipe(storage, prefix, source, recipe, locked, config, reference_
             if not rows:
                 raise ValueError("The labeled Reference is empty.")
             reference_errors = {"rows": rows, "errors": errors}
-        inputs[role] = {**store(storage, prefix, name, content, "text/csv"), "rows": data["partitions"][role]["rows"]}
+        count = data["partitions"][role]["rows"]
+        if storage is not None:
+            inputs[role] = {**store(storage, prefix, name, content, "text/csv"), "rows": count}
     files = {}
     for name in RECIPE_FILES:
         path = recipe / name
@@ -81,7 +83,13 @@ def provision_recipe(storage, prefix, source, recipe, locked, config, reference_
         content = path.read_bytes()
         if name == "feature_schema.json" and checksum(content) != locked["champion"]["feature_schema_sha256"]:
             raise ValueError("Recipe schema differs from the locked Champion.")
-        files[name] = store(storage, prefix, name, content)
+        files[name] = content
+    if recipe_id is not None and checksum(canonical_json({k: checksum(v) for k, v in files.items()})) != recipe_id:
+        raise ValueError("Recipe checksum differs from the operator catalog.")
+    if storage is not None:
+        files = {name: store(storage, prefix, name, value) for name, value in files.items()}
+    else:
+        files = {}
     return {"inputs": inputs, "files": files, "source_snapshot_id": locked["snapshot_id"]}, reference_errors
 
 

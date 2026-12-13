@@ -1,5 +1,5 @@
 // Replay RQ1 prepare + run (both models, fixture S3, seed 1701), then summarize. Only API IDs added to the selected rows.
-import type { BenchmarkResults } from "./types";
+import type { BenchmarkResults, ReplayBundle, ReplaySession } from "./types";
 export const results: BenchmarkResults = {
   benchmark: {
     id: "report",
@@ -234,3 +234,33 @@ export const results: BenchmarkResults = {
   filters: {},
 };
 export const { benchmark } = results;
+
+const source = {
+  project_id: "project-diabetes",
+  project_name: "Diabetes demo",
+  model: "diabetes-logreg",
+  episode_key: "episode/1",
+  checksum: "a".repeat(64),
+  scenario: "S3",
+  seed: 1701,
+  variant: "age",
+  total_windows: 12,
+  policy_version: 4,
+  source_kind: "fixture",
+};
+export const bundle: ReplayBundle = { ...source, id: "bundle-A", issues: [] };
+export const replay: ReplaySession = {
+  ...source,
+  id: "replay-A",
+  bundle_id: bundle.id,
+  mode: "step",
+  state: "paused",
+  version: 8,
+  cursor: 3,
+  allowed_actions: ["advance", "stop"],
+  wait_reason: null,
+  deadline_at: "2026-12-16T02:15:00Z",
+  window_id: "window-3",
+  run_id: "run-3",
+  error: null,
+};

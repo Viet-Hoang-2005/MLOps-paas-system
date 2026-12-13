@@ -1,8 +1,9 @@
 from django.urls import path
 
-from apps.ct import api, overview
+from apps.ct import api, configuration, overview
 
 urlpatterns = [
+    path("configuration/", configuration.ConfigurationEndpoint.as_view()),
     path("overview/", overview.OverviewEndpoint.as_view()),
     path("label-budgets/", overview.LabelBudgetsEndpoint.as_view()),
     path("quality-history/", api.QualityHistoryEndpoint.as_view()),

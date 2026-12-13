@@ -6,6 +6,7 @@ const project = (projectId: string) => [...all, projectId] as const;
 export const ctQueryKeys = {
   all,
   project,
+  configuration: (id: string) => [...project(id), "configuration"] as const,
   overview: (id: string, episode?: string) =>
     [...project(id), "overview", episode] as const,
   budgets: (id: string, episode: string) =>

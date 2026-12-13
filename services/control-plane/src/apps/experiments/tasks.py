@@ -1,0 +1,250 @@
+"""Recover replay progress from CT records, including after lost Celery deliveries."""
+
+from datetime import timedelta
+
+from celery import shared_task
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+
+from apps.catalog.models import ModelProject
+from apps.ct.labeling import release
+from apps.ct.models import MaintenanceRun
+
+from .models import REPLAY_TERMINAL, ReplaySession
+from .replay_sessions import cancel_requests, check_selection, pending_requests, snapshot
+
+INVALID_INPUT = "The pinned input, policy, Champion or budget is no longer valid."
+
+
+@shared_task(ignore_result=True)
+def scan_replays():
+    if not settings.CT_ENABLED:
+        return
+    due = (
+        ReplaySession.objects.exclude(state__in=REPLAY_TERMINAL)
+        .filter(
+            project__is_active=True,
+            project__deletion_state="active",
+        )
+        .order_by("checked_at", "pk")
+    )
+    for session_id in list(due.values_list("public_id", flat=True)[:50]):
+        reconcile_replay.delay(str(session_id))
+
+
+@transaction.atomic
+def register(session):
+    from .replay_input import register_next
+
+    window = register_next(session)
+    if window is None:
+        session.wait_reason = "Waiting for prediction telemetry."
+        return
+    if (
+        window.project_id != session.project_id
+        or window.policy_id != session.policy_id
+        or window.budget_id != session.budget_id
+        or window.champion_id != session.policy.config["champion_pk"]
+        or session.windows.filter(pk=window.pk).exists()
+    ):
+        raise ValueError
+    session.windows.add(window)
+    session.current_window = window
+    session.latest_window_id = window.public_id
+    session.run_id = None
+    session.wait_reason = "Waiting for CT evidence."
+
+
+def cutover_deadline(run):
+    limits = run.decision.policy.config["operations"]
+    if run.unhealthy_since:
+        return run.unhealthy_since + timedelta(seconds=limits["recovery_timeout_seconds"])
+    attempt = run.step_attempts.filter(step="verify_runtime").first()
+    if attempt and attempt.started_at:
+        return attempt.started_at + timedelta(seconds=limits["previous_deployment_retention_seconds"])
+    return None
+
+
+def maintenance_pending(session):
+    if not session.current_window_id:
+        return False
+    run = session.project.maintenance_runs.filter(decision__window=session.current_window).first()
+    if not run:
+        return False
+    session.run_id = run.public_id
+    if run.state in MaintenanceRun.ACTIVE_STATES:
+        session.wait_reason = f"Waiting for CT maintenance ({run.state})."
+        session.deadline_at = cutover_deadline(run) if run.state == "verifying_cutover" else run.deadline_at
+        return True
+    if (
+        session.project.ct_outbox_events.filter(
+            kind="cleanup-maintenance", aggregate_id=run.public_id, completed_at__isnull=True
+        ).exists()
+        or (run.training_job_id and run.training_job.status not in {"completed", "failed", "cancelled"})
+        or (run.build_id and run.build.status not in {"ready", "failed", "cancelled"})
+    ):
+        session.wait_reason = "Waiting for CT maintenance cleanup."
+        session.deadline_at = None
+        return True
+    return False
+
+
+def window_pending(session):
+    window = session.current_window
+    if not window or window.verification.get("terminal") or window.status == "decided":
+        return False
+    if window.status == "collecting":
+        session.wait_reason = "Waiting for CT evidence sealing."
+    elif window.drift_run_id and window.drift_run.status in {"pending", "queued", "running"}:
+        session.wait_reason = "Waiting for CT drift analysis."
+        session.deadline_at = window.drift_run.execution_deadline_at or window.drift_run.dispatch_deadline_at
+    else:
+        session.wait_reason = "Waiting for B4 evaluation."
+        decision = window.decisions.order_by("-evaluation_attempt").first()
+        if decision and decision.action == "hold" and (review := decision.evidence.get("review_at")):
+            session.deadline_at = parse_datetime(review)
+    return True
+
+
+def stop_pending(session, now):
+    # B4 may reserve more items on earlier windows between Stop and its terminal decision.
+    cancel_requests(session)
+    session.wait_reason = ""
+    session.deadline_at = session.budget.deadline_at
+    waiting = maintenance_pending(session) or window_pending(session)
+    if session.feedback_until and session.feedback_until > now:
+        session.wait_reason = (session.wait_reason + " Waiting for Evaluator delivery.").strip()
+        session.deadline_at = session.feedback_until
+        return True
+    if not waiting:
+        session.deadline_at = None
+    return waiting
+
+
+def progress(session):
+    """Return True only when Evaluator work is due outside the project lock."""
+    window = session.current_window
+    now = timezone.now()
+    session.wait_reason = ""
+    session.deadline_at = session.budget.deadline_at
+    pending = None
+    if session.state != "stopping":
+        requests = pending_requests(session)
+        for request in requests.filter(expires_at__lte=now):
+            release(request)
+        if maintenance_pending(session):
+            return False
+        pending = requests.first()
+        feeding = not window and session.state == "running" and not pending
+        try:
+            if not session.project.owner.has_perm("experiments.control_replay"):
+                raise ValueError
+            if pending or not window:
+                check_selection(session, verify_catalog=feeding or bool(pending))
+            if feeding:
+                if session.project.maintenance_runs.filter(state__in=MaintenanceRun.ACTIVE_STATES).exists():
+                    session.wait_reason = "Waiting for project maintenance."
+                else:
+                    register(session)
+                return False
+        except OSError:
+            session.wait_reason = "Replay input unavailable. Retrying."
+            if pending:
+                session.deadline_at = pending.expires_at
+            return False
+        except ValueError:
+            session.error = INVALID_INPUT
+            session.state = "stopping"
+
+    if session.state == "stopping":
+        if not stop_pending(session, now):
+            settle(session, window, now)
+    elif pending:
+        session.wait_reason = "Waiting for requested feedback."
+        session.deadline_at = pending.expires_at
+        if session.feedback_until and session.feedback_until > now:
+            return False
+        # Cover the task time limit so duplicate deliveries cannot rotate each other's Evaluator token.
+        session.feedback_until = now + timedelta(seconds=120)
+        return True
+    elif not window_pending(session):
+        settle(session, window, now)
+    return False
+
+
+def settle(session, window, now):
+    if window:
+        if window.status == "invalid" or window.evidence_issue:
+            if session.state != "stopping":
+                session.error = "CT rejected the replay evidence."
+                session.state = "stopping"
+        else:
+            session.cursor += 1
+            session.current_window = None
+    if session.state == "stopping":
+        session.state = "failed" if session.error else "stopped"
+    elif session.cursor == session.total_windows:
+        session.state = "completed"
+    elif window and (
+        not session.policy.is_active or not session.budget.deadline_at or session.budget.deadline_at <= now
+    ):
+        session.state = "failed"
+        session.error = INVALID_INPUT
+    elif session.state == "pausing" or (window and session.pause_after_window):
+        session.state = "paused"
+    if session.state in REPLAY_TERMINAL:
+        session.deadline_at = None
+
+
+@transaction.atomic
+def reconcile(session_id):
+    project = (
+        ModelProject.objects.select_for_update(of=("self",))
+        .filter(
+            replay_sessions__public_id=session_id,
+            is_active=True,
+            deletion_state="active",
+        )
+        .first()
+    )
+    if not project:
+        return None
+    session = (
+        project.replay_sessions.select_related("policy", "budget", "current_window")
+        .defer("current_window__replay_keys")
+        .get(public_id=session_id)
+    )
+    if session.state in REPLAY_TERMINAL:
+        return None
+    before = snapshot(session)
+    deliver = progress(session)
+    if snapshot(session) != before:
+        session.version += 1
+        session.save()
+    else:
+        session.save(update_fields=["checked_at", "feedback_until"])
+    return session if deliver else None
+
+
+@shared_task(ignore_result=True, soft_time_limit=90, time_limit=110)
+def reconcile_replay(session_id):
+    if not settings.CT_ENABLED or not (session := reconcile(session_id)):
+        return
+    from .replay_input import deliver_feedback
+
+    updates = {}
+    try:
+        deliver_feedback(session)
+    except (ValueError, OSError) as exc:
+        updates = {"wait_reason": "Evaluator unavailable. Retrying."}
+        if isinstance(exc, ValueError):
+            updates = {"state": "stopping", "error": INVALID_INPUT, "wait_reason": "Reconciling outstanding CT work."}
+    with transaction.atomic():
+        # A late delivery error must never overwrite a stop or a newer window.
+        ModelProject.objects.select_for_update().filter(pk=session.project_id).first()
+        claimed = ReplaySession.objects.filter(pk=session.pk, feedback_until=session.feedback_until)
+        if updates:
+            claimed.filter(version=session.version).update(**updates, version=session.version + 1)
+        claimed.update(feedback_until=None)
