@@ -44,6 +44,7 @@ export const commonEn = {
     driftMonitoring: "Monitoring",
     modelTraining: "Training",
     modelEvolution: "Evolution",
+    continuousTraining: "Continuous Training",
     management: "Model Project",
     apiKeys: "API Keys",
     notification: "Notification",

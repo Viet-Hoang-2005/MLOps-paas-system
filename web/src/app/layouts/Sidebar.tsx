@@ -13,6 +13,7 @@ import {
   Home,
   KeyRound,
   LineChart,
+  RefreshCw,
   LogOut,
   Menu,
   Settings,
@@ -35,6 +36,7 @@ const sectionItems = [
   { key: "driftMonitoring", section: "monitoring", icon: LineChart },
   { key: "modelTraining", section: "training", icon: BrainCircuit },
   { key: "modelEvolution", section: "evolution", icon: GitBranch },
+  { key: "continuousTraining", section: "ct", icon: RefreshCw },
 ] as const;
 
 const utilityItems = [
