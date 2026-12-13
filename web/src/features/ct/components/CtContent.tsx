@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { CtDisabledError, isCtNotFound } from "@/features/ct/api/ctApi";
 import { ctStatusTone, type CtStatus } from "@/features/ct/status";
 import { getApiErrorMessage } from "@/shared/api/errors";
@@ -15,6 +15,7 @@ import { Table } from "@/shared/components/data-display/Table";
 import type { Paginated } from "@/shared/types";
 
 export interface CtListRoute {
+  episode?: string;
   page: number;
   setPage: (page: number) => void;
   detailLink: (id: string) => string;
@@ -174,6 +175,14 @@ export function CtHeading({
       {status && <CtStatusBadge status={status} />}
     </div>
   );
+}
+
+export function WindowLink({ id }: { id: string }) {
+  const [params] = useSearchParams();
+  const episode = params.get("episode_key");
+  const next = new URLSearchParams({ id });
+  if (episode) next.set("episode_key", episode);
+  return <CtId value={id} to={`?${next}`} />;
 }
 
 export function CtId({ value, to }: { value: string | null; to?: string }) {

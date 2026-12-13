@@ -1,8 +1,11 @@
 from django.urls import path
 
-from apps.ct import api
+from apps.ct import api, overview
 
 urlpatterns = [
+    path("overview/", overview.OverviewEndpoint.as_view()),
+    path("label-budgets/", overview.LabelBudgetsEndpoint.as_view()),
+    path("quality-history/", api.QualityHistoryEndpoint.as_view()),
     path("evidence-windows/", api.EvidenceListEndpoint.as_view()),
     path("evidence-windows/<uuid:window_id>/", api.EvidenceDetailEndpoint.as_view()),
     path("evidence-windows/<uuid:window_id>/label-requests/", api.LabelRequestCreateEndpoint.as_view()),
