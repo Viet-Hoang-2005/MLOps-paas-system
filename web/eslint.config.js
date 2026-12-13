@@ -5,6 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import boundaries from 'eslint-plugin-boundaries'
 import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
+import architecture from './eslint/architecture.js'
 
 const architectureImportRestrictions = [
   {
@@ -84,6 +85,15 @@ export default defineConfig([
           },
         ],
       }],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.{test,spec}.{ts,tsx}'],
+    plugins: { architecture },
+    rules: {
+      'architecture/import-boundaries': 'error',
+      'architecture/canonical-query-key': 'error',
     },
   },
   {
