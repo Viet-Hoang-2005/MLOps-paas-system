@@ -2,7 +2,7 @@
 
 | Path | Responsibility |
 | --- | --- |
-| `web/` | React/Vite dashboard. `src/app/router/AppRouter.tsx` wires the feature entry points. |
+| `web/` | Feature-driven React/Vite dashboard. `src/app/router/AppRouter.tsx` composes feature pages. Use the [Frontend skill](../../mlops-paas-frontend/SKILL.md) for import boundaries and query-key ownership. |
 | `services/control-plane/` | Django API and lifecycle state. Start at `src/config/urls.py`, the owning app, then `src/infrastructure/execution/` when external work is involved. |
 | `services/model-server/` | Inference gateway, request authorization, model worker routing and prediction telemetry. |
 | `services/machine-learning-serving/`, `services/deep-learning-serving/` | Workers that load registered model artifacts and perform prediction. |

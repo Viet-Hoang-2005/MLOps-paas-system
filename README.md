@@ -123,7 +123,7 @@ MLOps PaaS được xây dựng theo kiến trúc phân tách rõ ràng giữa *
 
 | Tầng chức năng | Công nghệ chủ đạo | Vai trò kỹ thuật |
 |---|---|---|
-| **Frontend UI** | React 18, TypeScript, Vite, Tailwind CSS, Radix UI | Giao diện Web Dashboard thời gian thực, hỗ trợ Dark Mode & song ngữ (EN/VI) |
+| **Frontend UI** | React 19, TypeScript, Vite, Tailwind CSS v4, Radix UI, React Query | Web Dashboard tổ chức theo feature, hỗ trợ giao diện sáng/tối và song ngữ EN/VI |
 | **Control Plane** | Python 3.12, Django 5.0, Django REST Framework, Celery | Modular monolith quản lý 10 domain nghiệp vụ và điều phối tác vụ async |
 | **Inference Gateway** | FastAPI, HTTPX Async, PyJWT, Cryptography | Cổng tiếp nhận suy luận tập trung, xác thực RS256/JWKS, định tuyến worker |
 | **Serving Engines** | FastAPI (ML), BentoML (DL), MLflow PyFunc | Runtime phục vụ suy luận phi trạng thái tối ưu cho Scikit-Learn và PyTorch/TF |
@@ -184,8 +184,8 @@ mlops-paas-system/
 │
 ├── web/                               # Mã nguồn React Frontend Dashboard (Vite / TypeScript)
 │   ├── src/app/                       # App providers, Shell, Router, Theme tokens
-│   ├── src/features/                  # Các màn hình chức năng: Auth, Catalog, Deploy, Training, Drift...
-│   └── src/shared/                    # API clients, React Query hooks, UI components dùng chung
+│   ├── src/features/                  # Page, component, API, hook, DTO và query key theo nghiệp vụ
+│   └── src/shared/                    # Hạ tầng HTTP, kiểu dữ liệu, tiện ích và UI dùng chung
 │
 ├── scripts/                           # Các script tiện ích vận hành (Đẩy bí mật lên AWS Secrets Manager)
 └── docs/                              # Tài liệu kỹ thuật chuyên sâu và đặc tả thiết kế
@@ -248,8 +248,8 @@ Quy trình sản xuất được tự động hóa qua 3 bước:
 # 1. Kiểm tra Linting Backend (Ruff)
 python -m ruff check services/
 
-# 2. Kiểm tra Linting & Type-check Frontend
-cd web && pnpm lint && pnpm build
+# 2. Kiểm tra Frontend từ thư mục web/
+(cd web && pnpm lint && pnpm test:quality && pnpm build)
 
 # 3. Kiểm thử tự động khai báo Kubernetes & GitOps (14 tiêu chí)
 pytest k8s/verify/validate/ -v
@@ -259,6 +259,8 @@ cd services/control-plane && python -m pytest
 ```
 
 > 🧪 **Xem quy trình kiểm thử toàn diện:** Đọc tài liệu [**`TESTING.md`**](TESTING.md) để xem chi tiết các bài kiểm thử đơn vị độc lập (Mock 100%), kiểm định chính sách an toàn K8s, và quy trình nghiệm thu luồng nghiệp vụ 6 giai đoạn trên môi trường thật.
+
+Frontend dùng ESLint để kiểm tra chiều phụ thuộc và cách dùng query key. Bộ test chất lượng kiểm tra thêm graph module, phụ thuộc hai chiều giữa feature, i18n và design token. Xem quy ước phát triển trong [Web README](web/README.md).
 
 ---
 

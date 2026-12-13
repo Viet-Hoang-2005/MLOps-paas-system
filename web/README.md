@@ -4,9 +4,9 @@ The MLlife frontend is a React 19, TypeScript, Vite, and Tailwind CSS v4 applica
 
 ## Local development
 
-Requirements:
+Requirements
 
-- Node.js compatible with the version used by CI
+- Node.js 22, matching CI
 - pnpm
 - A running Control Plane API (the default local URL is configured through Vite environment variables)
 
@@ -15,23 +15,19 @@ pnpm install
 pnpm dev
 ```
 
-Quality gates used by CI:
+Run these checks from `web/` when changing frontend code.
 
 ```bash
 pnpm lint
+pnpm test:quality
 pnpm build
-pnpm test:i18n
 ```
 
-`pnpm lint` runs both ESLint boundary rules and the architecture check for allowed source roots, parent-relative imports, legacy imports, and circular dependencies.
-
-`pnpm test:workflow` checks Header navigation across main/detail/create/account routes without a browser. It does not replace manual UI or Docker/S3 end-to-end acceptance. See the [local workflow runbook](../docs/dev/web-workflow-local.md).
+`pnpm lint` runs ESLint, including the import and query-key rules. `pnpm test:quality` runs the architecture tests, ESLint rule fixtures, i18n checks, and design-token checks. CI runs lint and build separately and includes the quality suite in `pnpm test:coverage`. Use `pnpm test:run` for the full Vitest suite or `pnpm test:e2e` for Playwright. [CI workflow](../.github/workflows/ci.yml)
 
 Deployment history provides Re-build and Delete actions. Re-build creates a new
 attempt from the current Preview or original training output; Delete asynchronously
-cleans unregistered builds and their images, never Evolution versions. Run
-`pnpm test:build-actions` for button eligibility tests. See the
-[build history actions contract](../docs/dev/build-history-actions.md).
+cleans unregistered builds and their images. The deployment eligibility tests cover Build registration, deployability, and matching an attempt to its Build. [Deployment eligibility tests](src/features/deployments/deploymentEligibility.test.ts)
 
 Deployment has two pages: `/dashboard/deployment/build/new?projectId=<uuid>`
 selects Preview/Training, builds, and explicitly registers the immutable snapshot.
@@ -42,18 +38,15 @@ Run's Terminal Deploy button creates the deployment; `?deploymentId=<uuid>` rest
 its status/logs on reload. Version selection changes the Build in the route.
 Evolution and registered history actions only open Run, never start a deployment.
 Run refuses unregistered/deleting builds and mismatched project/version/attempt IDs.
-`pnpm test:deployment-flow` covers navigation, eligibility and action boundaries.
 
-Local Overview metrics use Docker SDK CPU/RAM snapshots and a short-lived shared gateway counter for RPS. Polling runs every 5 seconds while foregrounded; at most 60 samples/5 minutes are held in page memory, not localStorage or a history database. Leaving, refreshing or changing the Running deployment resets the window. `pnpm test:metrics` covers buffering, counter resets and gaps. Production retains Prometheus history mode.
-
-## Source architecture
+Local Overview metrics use Docker SDK CPU/RAM snapshots and a short-lived shared gateway counter for RPS. Polling runs every 5 seconds while foregrounded; at most 60 samples/5 minutes are held in page memory, not localStorage or a history database. Leaving, refreshing or changing the Running deployment resets the window. Production retains Prometheus history mode.
 
 API Health is separate from Deployment lifecycle: `succeeded` completes a deploy,
 while ongoing health is `healthy/unhealthy/unknown`. Overview polls saved observations,
 not the runtime directly. Stale observations (>45 seconds) or Control Plane read
-errors show unknown without removing Running. `pnpm test:health` checks freshness
-and terminal status contracts. See [runtime health](../docs/dev/runtime-health.md).
+errors show unknown without removing Running.
 
+## Source architecture
 
 ```text
 src/
@@ -64,22 +57,19 @@ src/
   shared/    HTTP/error foundation, shared types, utilities, and UI primitives
 ```
 
-The active domains are `auth`, `projects`, `deployments`, `training`, `evolution`, `monitoring`, `api-keys`, `settings`, and `notifications`.
+The dependency direction is `main.tsx → app → features → shared`. The app router composes lazy-loaded feature pages. Within a feature, pages coordinate routes and sections, hooks own server state, and API modules own typed transport.
 
-Architecture rules:
+| Rule | Check |
+| --- | --- |
+| Every module in `shared/` stays independent of `features/` and `app/`. | ESLint and architecture tests |
+| A feature uses components or hooks to collaborate with another feature. Its pages are composed by the app router or its own feature. | ESLint and architecture tests |
+| API modules stay independent of components, pages, and UI hooks. Pages use feature APIs or hooks for transport. | ESLint and architecture tests |
+| Query consumers reuse the owning feature's exports from `features/<domain>/queryKeys.ts`. Keep key arrays inside the factory and use its canonical name. | ESLint and architecture tests |
+| Production TypeScript modules are reachable from the Web entry point. Module cycles and new two-way feature dependencies fail the graph checks. | Architecture tests |
 
-- Pages do not import Axios or the shared HTTP client directly.
-- Every domain owns its API functions, DTO/domain types, and query-key factory.
-- Pages never write inline React Query key arrays.
-- `ResourceId` is a string and shared response shapes live in `src/shared/types`.
-- Runtime logs for build, deployment, training, and drift use the shared runtime-log adapter.
-- PostgreSQL/Control Plane responses remain the lifecycle source of truth; Redis logs are runtime output only.
-- Shared modules must not import features. ESLint enforces the most important import boundaries.
-- Cross-directory imports use the `@/` alias; parent-relative imports are rejected by ESLint.
-- The legacy roots `components`, `hooks`, `lib`, `pages`, and `types` are not allowed under `src`.
-- Routes are lazy-loaded under `/dashboard/projects/:projectId/{overview,deployment,monitoring,training,evolution}`. New forms use independent selectors; old upload/management/registry routes are removed. Monaco and ZIP tooling stay outside the eager application bundle.
+Use `@/` across directories and `./` within a directory. Keep legacy source roots out of `src/`. Reuse `projectQueryKeys` and `evolutionQueryKeys` for Project and Version caches across features. When a recorded two-way dependency is resolved, remove its exception from the architecture test.
 
-See [Frontend architecture](docs/frontend-architecture.md) and [Design system](docs/design-system.md) before adding a new domain or primitive.
+Read the [Frontend skill](../.agents/skills/mlops-paas-frontend/SKILL.md) for ownership, cache, i18n, and design-system conventions. The [ESLint rules](eslint/architecture.js) and [architecture tests](test/quality/architecture.test.ts) define what the checks enforce.
 
 ## UI conventions
 
@@ -88,9 +78,9 @@ See [Frontend architecture](docs/frontend-architecture.md) and [Design system](d
 - Status must include text or an icon; color alone is not sufficient.
 - Every interactive control needs a visible `focus-visible` state and a meaningful accessible name.
 - Support `light`, `dark`, and `system` themes. Theme preference is persisted locally.
-- Copy belongs to its feature i18n namespace. All ten namespaces have English and Vietnamese resources. The Header language dropdown replaces the standalone New model button; project creation remains in Model Project and the model-selector menu.
+- Copy belongs to its feature i18n namespace. All registered namespaces have English and Vietnamese resources. The Header language dropdown replaces the standalone New model button; project creation remains in Model Project and the model-selector menu.
 - Language selection uses `mllife.language` in localStorage, then the first supported browser language, then English. Switching updates UI and HTML `lang` without navigation, reload or clearing forms. Dates/numbers use `vi-VN`/`en-US`; browser timezone stays unchanged. Backend messages, logs, code, CSV, names and UUIDs are not translated.
-- `pnpm test:i18n` tests language selection/storage, registration, resource parity/interpolation/plurals and negative fixtures. `pnpm lint` checks both locale resources and hardcoded UI; the CI frontend entry runs these i18n checks alongside build/ESLint.
+- The i18n quality tests check resource parity, interpolation, plurals, and hardcoded UI strings. App i18n tests cover locale selection and persistence. [i18n quality tests](test/quality/i18n.test.ts), [app i18n tests](src/app/i18n/i18n.test.ts)
 
 ## Manual verification checklist
 
