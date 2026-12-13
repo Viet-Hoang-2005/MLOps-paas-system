@@ -119,6 +119,7 @@ def bundles(project):
         return []
     policy = project.maintenance_policies.filter(is_active=True).first()
     budgets = {b.episode_key: b for b in project.label_budgets.all()}
+    used = set(project.replay_sessions.filter(windows__isnull=False).values_list("episode_key", flat=True))
     busy = (
         project.replay_sessions.exclude(state__in=REPLAY_TERMINAL).exists()
         or project.maintenance_runs.filter(state__in=MaintenanceRun.ACTIVE_STATES).exists()
@@ -131,6 +132,8 @@ def bundles(project):
             issues.append(issue)
         if busy:
             issues.append("This project already has a replay or maintenance run in progress.")
+        elif item["episode_key"] in used:
+            issues.append("This episode already has replay evidence. Configure a new episode to run again.")
         result.append(
             {
                 **{field: item[field] for field in SELECTION},
