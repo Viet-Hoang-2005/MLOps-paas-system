@@ -1,5 +1,6 @@
 import { routes } from "@/app/router/paths";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import { useBenchmarks } from "@/features/experiments/hooks/useBenchmarks";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
 import { Button } from "@/shared/components/ui/Button";
 import { cn } from "@/shared/lib/cn";
@@ -9,6 +10,7 @@ import {
   Box,
   BrainCircuit,
   ChevronDown,
+  FlaskConical,
   GitBranch,
   Home,
   KeyRound,
@@ -40,6 +42,12 @@ const sectionItems = [
 ] as const;
 
 const utilityItems = [
+  {
+    key: "experiments",
+    to: routes.experiments,
+    icon: FlaskConical,
+    match: routes.experiments,
+  },
   {
     key: "notification",
     to: routes.notifications,
@@ -121,7 +129,10 @@ export default function Sidebar({
           : `/dashboard/${item.section}`,
   }));
 
-  const systemItems = utilityItems;
+  const { isSuccess: canViewReports } = useBenchmarks();
+  const systemItems = utilityItems.filter(
+    (item) => item.key !== "experiments" || canViewReports,
+  );
 
   const isItemActive = (key: string, section?: string, to?: string) => {
     if (key === "management") {
