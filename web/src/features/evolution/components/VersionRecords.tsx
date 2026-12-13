@@ -1,4 +1,4 @@
-import { Table } from "@/shared/components/Table";
+import { Table } from "@/shared/components/data-display/Table";
 import { formatNumber } from "@/shared/i18n/formatters";
 import { useTranslation } from "react-i18next";
 import type { ColumnDef } from "@tanstack/react-table";

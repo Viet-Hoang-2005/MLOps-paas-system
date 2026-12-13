@@ -1,15 +1,15 @@
-import type {
-  BuildInputForm,
-  ModelArtifactFormat,
-  ModelFlavor,
-} from "@/features/projects/types";
+import type { BuildInputForm } from "@/features/projects/previewTypes";
+import type { ModelArtifactFormat, ModelFlavor } from "@/shared/types/model";
 import { useTranslation } from "react-i18next";
-import { Callout } from "@/shared/components/Callout";
-import { FileDropzone } from "@/shared/components/FileDropzone";
-import { Picker } from "@/shared/components/Picker";
-import { Title } from "@/shared/components/Title";
-import { Switch } from "@/shared/components/Switch";
-import { TextArea } from "@/shared/components/TextArea";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Card } from "@/shared/components/ui/Card";
+import { CodeBlock } from "@/shared/components/viewers/CodeBlock";
+import { Divider } from "@/shared/components/ui/Divider";
+import { FileDropzone } from "@/shared/components/files/FileDropzone";
+import { Picker } from "@/shared/components/ui/Picker";
+import { Title } from "@/shared/components/layout/Title";
+import { Switch } from "@/shared/components/ui/Switch";
+import { TextArea } from "@/shared/components/ui/TextArea";
 import { toast } from "@/shared/lib/toastStore";
 
 interface ModelArtifactFieldsProps {
@@ -120,7 +120,7 @@ export function ModelArtifactFields({
   onRemoveAsset,
   readOnly = false,
 }: ModelArtifactFieldsProps) {
-  const { t } = useTranslation("deployments");
+  const { t } = useTranslation("projects");
   const flavorOptions: Array<{
     value: ModelFlavor;
     title: string;
@@ -285,7 +285,7 @@ export function ModelArtifactFields({
         />
       </section>
 
-      <hr className="border-border" />
+      <Divider />
 
       <section className="space-y-5">
         <Title
@@ -359,17 +359,17 @@ export function ModelArtifactFields({
           }}
         />
         {form.artifact_format === "mlflow_zip" ? (
-          <div className="rounded-surface border border-border bg-muted p-4">
+          <Card padding="sm" className="bg-muted">
             <p className="text-style-body-strong text-color-foreground">
               {t("uploadFlow.build.packageLayout", { flavor: form.flavor })}
             </p>
             <p className="mt-1 text-style-caption text-color-muted-foreground">
               {t("uploadFlow.build.packageLayoutHint")}
             </p>
-            <pre className="mt-4 overflow-x-auto rounded-compact border border-border bg-surface p-4 font-mono text-style-code-sm text-color-foreground">
+            <CodeBlock className="mt-4 bg-surface">
               {packageExamples[form.flavor].join("\n")}
-            </pre>
-          </div>
+            </CodeBlock>
+          </Card>
         ) : (
           <div className="space-y-4">
             <details
@@ -473,7 +473,9 @@ export function ModelArtifactFields({
                   subtitle={t(
                     "uploadFlow.build.attachments.labelMappingSubtitle",
                   )}
-                  hint={t("uploadFlow.build.attachments.labelMappingIndicators")}
+                  hint={t(
+                    "uploadFlow.build.attachments.labelMappingIndicators",
+                  )}
                   hasFile={hasLabelMapping}
                   onRemove={() => {
                     onRemoveAsset?.("label_mapping");
@@ -493,95 +495,99 @@ export function ModelArtifactFields({
                   )}
                 />
               ) : null}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <FileDropzone
-                accept=".json"
-                disabled={readOnly}
-                title={
-                  form.metrics_file?.name ||
-                  existingAssets?.metrics ||
-                  t("uploadFlow.build.attachments.metrics")
-                }
-                subtitle={t("uploadFlow.build.attachments.metricsSubtitle")}
-                hint={t("uploadFlow.build.attachments.metricsIndicators")}
-                hasFile={Boolean(form.metrics_file || existingAssets?.metrics)}
-                onRemove={() => {
-                  onRemoveAsset?.("metrics");
-                  setField("metrics_file", null);
-                }}
-                onChange={(file) => handleJsonFileChange(file, "metrics_file")}
-              />
-              <FileDropzone
-                accept=".json"
-                disabled={readOnly}
-                title={
-                  form.params_file?.name ||
-                  existingAssets?.params ||
-                  t("uploadFlow.build.attachments.params")
-                }
-                subtitle={t("uploadFlow.build.attachments.paramsSubtitle")}
-                hint={t("uploadFlow.build.attachments.paramsIndicators")}
-                hasFile={Boolean(form.params_file || existingAssets?.params)}
-                onRemove={() => {
-                  onRemoveAsset?.("params");
-                  setField("params_file", null);
-                }}
-                onChange={(file) => handleJsonFileChange(file, "params_file")}
-              />
-              <FileDropzone
-                accept=".json"
-                disabled={readOnly}
-                title={
-                  form.model_insights_file?.name ||
-                  existingAssets?.model_insights ||
-                  t("uploadFlow.build.attachments.insights")
-                }
-                subtitle={t("uploadFlow.build.attachments.insightsSubtitle")}
-                hint={t("uploadFlow.build.attachments.insightsIndicators")}
-                hasFile={Boolean(
-                  form.model_insights_file || existingAssets?.model_insights,
-                )}
-                onRemove={() => {
-                  onRemoveAsset?.("model_insights");
-                  setField("model_insights_file", null);
-                }}
-                onChange={(file) =>
-                  handleJsonFileChange(file, "model_insights_file")
-                }
-              />
-              <FileDropzone
-                accept=".json"
-                disabled={readOnly}
-                title={
-                  form.feature_importance_file?.name ||
-                  existingAssets?.feature_importance ||
-                  t("uploadFlow.build.attachments.featureImportance")
-                }
-                subtitle={t(
-                  "uploadFlow.build.attachments.featureImportanceSubtitle",
-                )}
-                hint={t(
-                  "uploadFlow.build.attachments.featureImportanceIndicators",
-                )}
-                hasFile={Boolean(
-                  form.feature_importance_file ||
-                  existingAssets?.feature_importance,
-                )}
-                onRemove={() => {
-                  onRemoveAsset?.("feature_importance");
-                  setField("feature_importance_file", null);
-                }}
-                onChange={(file) =>
-                  handleJsonFileChange(file, "feature_importance_file")
-                }
-              />
-            </div>
-          </details>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <FileDropzone
+                  accept=".json"
+                  disabled={readOnly}
+                  title={
+                    form.metrics_file?.name ||
+                    existingAssets?.metrics ||
+                    t("uploadFlow.build.attachments.metrics")
+                  }
+                  subtitle={t("uploadFlow.build.attachments.metricsSubtitle")}
+                  hint={t("uploadFlow.build.attachments.metricsIndicators")}
+                  hasFile={Boolean(
+                    form.metrics_file || existingAssets?.metrics,
+                  )}
+                  onRemove={() => {
+                    onRemoveAsset?.("metrics");
+                    setField("metrics_file", null);
+                  }}
+                  onChange={(file) =>
+                    handleJsonFileChange(file, "metrics_file")
+                  }
+                />
+                <FileDropzone
+                  accept=".json"
+                  disabled={readOnly}
+                  title={
+                    form.params_file?.name ||
+                    existingAssets?.params ||
+                    t("uploadFlow.build.attachments.params")
+                  }
+                  subtitle={t("uploadFlow.build.attachments.paramsSubtitle")}
+                  hint={t("uploadFlow.build.attachments.paramsIndicators")}
+                  hasFile={Boolean(form.params_file || existingAssets?.params)}
+                  onRemove={() => {
+                    onRemoveAsset?.("params");
+                    setField("params_file", null);
+                  }}
+                  onChange={(file) => handleJsonFileChange(file, "params_file")}
+                />
+                <FileDropzone
+                  accept=".json"
+                  disabled={readOnly}
+                  title={
+                    form.model_insights_file?.name ||
+                    existingAssets?.model_insights ||
+                    t("uploadFlow.build.attachments.insights")
+                  }
+                  subtitle={t("uploadFlow.build.attachments.insightsSubtitle")}
+                  hint={t("uploadFlow.build.attachments.insightsIndicators")}
+                  hasFile={Boolean(
+                    form.model_insights_file || existingAssets?.model_insights,
+                  )}
+                  onRemove={() => {
+                    onRemoveAsset?.("model_insights");
+                    setField("model_insights_file", null);
+                  }}
+                  onChange={(file) =>
+                    handleJsonFileChange(file, "model_insights_file")
+                  }
+                />
+                <FileDropzone
+                  accept=".json"
+                  disabled={readOnly}
+                  title={
+                    form.feature_importance_file?.name ||
+                    existingAssets?.feature_importance ||
+                    t("uploadFlow.build.attachments.featureImportance")
+                  }
+                  subtitle={t(
+                    "uploadFlow.build.attachments.featureImportanceSubtitle",
+                  )}
+                  hint={t(
+                    "uploadFlow.build.attachments.featureImportanceIndicators",
+                  )}
+                  hasFile={Boolean(
+                    form.feature_importance_file ||
+                    existingAssets?.feature_importance,
+                  )}
+                  onRemove={() => {
+                    onRemoveAsset?.("feature_importance");
+                    setField("feature_importance_file", null);
+                  }}
+                  onChange={(file) =>
+                    handleJsonFileChange(file, "feature_importance_file")
+                  }
+                />
+              </div>
+            </details>
           </div>
         )}
       </section>
 
-      <hr className="border-border" />
+      <Divider />
 
       <section className="space-y-5">
         <Title

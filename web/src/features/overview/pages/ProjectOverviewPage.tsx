@@ -1,35 +1,31 @@
+import { useProjectActions } from "@/features/projects/hooks/useProjectActions";
+import { useProjectOverview } from "@/features/overview/hooks/useProjectOverview";
+import { invalidatePreview } from "@/features/projects/cache";
 import { routes } from "@/app/router/paths";
 import { RouteFallback } from "@/app/router/RouteFallback";
 import { useTheme } from "@/app/theme/useTheme";
-import {
-  useProjectOverview,
-  useRunningAttributes,
-  useRunningSource,
-  useSnapshotText,
-} from "@/features/overview/hooks/useProjectOverview";
+
 import { AttributesOverviewPage } from "@/features/overview/pages/AttributesOverviewPage";
 import { CodeOverviewPage } from "@/features/overview/pages/CodeOverviewPage";
 import { DataOverviewPage } from "@/features/overview/pages/DataOverviewPage";
 import { DeploymentOverviewPage } from "@/features/overview/pages/DeploymentOverviewPage";
 import { InformationOverviewPage } from "@/features/overview/pages/InformationOverviewPage";
 import { EditMetadataDialog } from "@/features/projects/components/EditMetadataDialog";
-import { Placeholder } from "@/shared/components/Placeholder";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
-import { usePreview } from "@/features/projects/hooks/usePreview";
-import { catalogQueryKeys } from "@/features/projects/queryKeys";
-import { notificationQueryKeys } from "@/features/notifications/queryKeys";
+
 import { toast } from "@/shared/lib/toastStore";
-import {
-  deleteModelProject,
-  updateModelProject,
-} from "@/shared/api/catalogApi";
+
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { PageHeader } from "@/shared/components/PageHeader";
-import { PageTabs } from "@/shared/components/PageTabs";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Card } from "@/shared/components/ui/Card";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { ModelStatusBadge } from "@/shared/components/ui/ModelStatusBadge";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageTabs } from "@/shared/components/layout/PageTabs";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Box,
   Code,
@@ -55,82 +51,35 @@ export default function ProjectOverviewPage() {
   const { modelId } = useParams();
   const { t } = useTranslation("overview");
   const { t: tCommon } = useTranslation("common");
-  const { t: tProjects } = useTranslation("projects");
   const { selectedModel, loading: isModelLoading } = useModelSelection();
   const { resolvedTheme } = useTheme();
   const navigate = useNavigate();
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") || "deployment";
-  const project = useProjectOverview(modelId);
-  const model = project.data;
-  const hasRunning = model?.active_endpoint?.deployment_status === "succeeded";
-  const isPreview = Boolean(model) && !hasRunning;
-  const effectiveVersionId = hasRunning
-    ? model?.active_endpoint?.version_id
-    : undefined;
-
-  const source = useRunningSource(
-    hasRunning && tab === "code" ? modelId : undefined,
-    effectiveVersionId,
-  );
-  const reference = useSnapshotText(
-    hasRunning && tab === "data"
-      ? model?.reference_data?.download_url
-      : undefined,
-    effectiveVersionId,
-    model?.reference_data?.size_bytes ?? null,
-  );
-  const attributes = useRunningAttributes(
-    modelId,
-    effectiveVersionId,
+  const {
+    project,
+    model,
+    hasRunning,
     isPreview,
-  );
-
-  const preview = usePreview(isPreview ? modelId : undefined);
-  const previewSourceAsset = preview.data?.assets.find(
-    (a) => a.kind === "source_code",
-  );
-  const previewRefAsset = preview.data?.assets.find(
-    (a) => a.kind === "reference_data",
-  );
-  const previewSource = useSnapshotText(
-    isPreview && tab === "code" ? previewSourceAsset?.download_url : undefined,
-    isPreview && previewSourceAsset
-      ? `preview-source-${modelId}-${preview.data?.revision}`
-      : undefined,
-  );
-  const previewReference = useSnapshotText(
-    isPreview && tab === "data" ? previewRefAsset?.download_url : undefined,
-    isPreview && previewRefAsset
-      ? `preview-ref-${modelId}-${preview.data?.revision}`
-      : undefined,
-    previewRefAsset?.size_bytes ?? null,
-  );
+    effectiveVersionId,
+    source,
+    reference,
+    attributes,
+    preview,
+    previewSourceAsset,
+    previewRefAsset,
+    previewSource,
+    previewReference,
+  } = useProjectOverview(modelId, tab);
   const [editMetadataOpen, setEditMetadataOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const update = useMutation({
-    mutationFn: async (payload: {
-      name: string;
-      description: string;
-      access_mode: "private" | "public";
-    }) => updateModelProject(modelId!, payload),
-    onSuccess: async () => {
-      setEditMetadataOpen(false);
-      await project.refetch();
-      await client.invalidateQueries({ queryKey: catalogQueryKeys.projects() });
-      await client.invalidateQueries({ queryKey: notificationQueryKeys.all });
-      toast.success(tProjects("messages.updateSuccess"));
-    },
-  });
-
-  const remove = useMutation({
-    mutationFn: () => deleteModelProject(modelId!),
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: catalogQueryKeys.projects() });
-      await client.invalidateQueries({ queryKey: notificationQueryKeys.all });
-      toast.success(tProjects("messages.deleteStarted"));
+  const { update, remove } = useProjectActions({
+    onUpdated: () => setEditMetadataOpen(false),
+    afterUpdate: () => toast.success(t("messages.updateSuccess")),
+    afterDelete: () => {
+      toast.success(t("messages.deleteStarted"));
       navigate("/dashboard/projects");
     },
   });
@@ -159,7 +108,7 @@ export default function ProjectOverviewPage() {
               icon={<Plus className="h-4 w-4" />}
               onClick={() => navigate(routes.newProject)}
             >
-              {tProjects("workflow.newProject")}
+              {tCommon("actions.newProject")}
             </Button>
           }
         />
@@ -169,54 +118,43 @@ export default function ProjectOverviewPage() {
 
   if (project.isError && !model)
     return (
-      <div className="space-y-6">
+      <div className="flex flex-1 flex-col space-y-6">
         <PageHeader title={t("pageTitle")} actions={<ProjectPageSelect />} />
-        <p role="alert">
-          {getApiErrorMessage(project.error, t("workflow.failed"))}
-        </p>
+        <Placeholder
+          variant="error"
+          description={getApiErrorMessage(project.error, t("workflow.failed"))}
+          onRetry={() => void project.refetch()}
+        />
       </div>
     );
 
   if (!model)
     return (
-      <div className="space-y-6">
+      <div className="flex flex-1 flex-col space-y-6">
         <PageHeader title={t("pageTitle")} actions={<ProjectPageSelect />} />
-        <p role="status">{t("workflow.loading")}</p>
+        <Placeholder>
+          <Loading size="lg" text={t("statuses.loading", { ns: "common" })} />
+        </Placeholder>
       </div>
     );
-
-  const deletionState = model.deletion_state;
-  const lifecycleStatus = model.lifecycle_status ?? "preview";
-  const statusKey =
-    deletionState && deletionState !== "active"
-      ? deletionState
-      : lifecycleStatus;
-
-  const statusVariant =
-    deletionState === "delete_failed"
-      ? "danger"
-      : deletionState === "deleting"
-        ? "warning"
-        : lifecycleStatus === "running"
-          ? "success"
-          : "neutral";
 
   return (
     <div className="flex w-full flex-1 flex-col space-y-6">
       <PageHeader title={t("pageTitle")} actions={<ProjectPageSelect />} />
-      <section className="space-y-4 rounded-surface border border-border bg-surface p-6">
+      <Card as="section" padding="lg" className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-style-page-title text-color-foreground">
                 {model.name}
               </h1>
-              <Badge variant={statusVariant}>
-                {t(`workflow.${statusKey}`)}
-              </Badge>
+              <ModelStatusBadge
+                deletionState={model.deletion_state}
+                lifecycleStatus={model.lifecycle_status}
+              />
             </div>
             <p className="text-color-muted-foreground">
-              {model.description || t("noDescription")}
+              {model.description || t("fields.noDescription", { ns: "common" })}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -247,48 +185,48 @@ export default function ProjectOverviewPage() {
           </div>
         </div>
         {model.deletion_state === "delete_failed" && (
-          <p role="alert" className="text-color-danger">
-            {t("workflow.deletionFailed")} {model.deletion_error}
-          </p>
+          <Callout
+            variant="danger"
+            description={`${t("workflow.deletionFailed")} ${model.deletion_error ?? ""}`.trim()}
+          />
         )}
-      </section>
+      </Card>
 
-      <div className="border-b border-border">
-        <PageTabs
-          tabs={[
-            {
-              label: t("workflow.deployment"),
-              icon: Box,
-              isActive: tab === "deployment",
-              onClick: () => setParams({ tab: "deployment" }),
-            },
-            {
-              label: t("workflow.attributes"),
-              icon: SlidersHorizontal,
-              isActive: tab === "attributes",
-              onClick: () => setParams({ tab: "attributes" }),
-            },
-            {
-              label: t("workflow.code"),
-              icon: Code,
-              isActive: tab === "code",
-              onClick: () => setParams({ tab: "code" }),
-            },
-            {
-              label: t("workflow.data"),
-              icon: FileSpreadsheet,
-              isActive: tab === "data",
-              onClick: () => setParams({ tab: "data" }),
-            },
-            {
-              label: t("workflow.information"),
-              icon: Info,
-              isActive: tab === "information",
-              onClick: () => setParams({ tab: "information" }),
-            },
-          ]}
-        />
-      </div>
+      <PageTabs
+        bordered
+        tabs={[
+          {
+            label: t("workflow.deployment"),
+            icon: Box,
+            isActive: tab === "deployment",
+            onClick: () => setParams({ tab: "deployment" }),
+          },
+          {
+            label: t("workflow.attributes"),
+            icon: SlidersHorizontal,
+            isActive: tab === "attributes",
+            onClick: () => setParams({ tab: "attributes" }),
+          },
+          {
+            label: t("workflow.code"),
+            icon: Code,
+            isActive: tab === "code",
+            onClick: () => setParams({ tab: "code" }),
+          },
+          {
+            label: t("workflow.data"),
+            icon: FileSpreadsheet,
+            isActive: tab === "data",
+            onClick: () => setParams({ tab: "data" }),
+          },
+          {
+            label: t("fields.information", { ns: "common" }),
+            icon: Info,
+            isActive: tab === "information",
+            onClick: () => setParams({ tab: "information" }),
+          },
+        ]}
+      />
 
       {tab === "deployment" && (
         <DeploymentOverviewPage
@@ -333,8 +271,7 @@ export default function ProjectOverviewPage() {
           theme={resolvedTheme}
           onUploadSuccess={async () => {
             if (isPreview) {
-              await preview.refetch();
-              await project.refetch();
+              await invalidatePreview(client, modelId);
             } else {
               await project.refetch();
               await source.refetch();
@@ -365,8 +302,7 @@ export default function ProjectOverviewPage() {
           }}
           onUploadSuccess={async () => {
             if (isPreview) {
-              await preview.refetch();
-              await project.refetch();
+              await invalidatePreview(client, modelId);
             } else {
               await project.refetch();
               await reference.refetch();
@@ -380,9 +316,12 @@ export default function ProjectOverviewPage() {
           model={model}
           onUpdateAccessMode={(accessMode) =>
             update.mutate({
-              name: model.name,
-              description: model.description,
-              access_mode: accessMode,
+              id: modelId,
+              payload: {
+                name: model.name,
+                description: model.description,
+                access_mode: accessMode,
+              },
             })
           }
         />
@@ -394,13 +333,14 @@ export default function ProjectOverviewPage() {
         description={t("workflow.deleteHint")}
         tone="danger"
         loading={remove.isPending}
-        onConfirm={() => remove.mutate()}
+        onConfirm={() => remove.mutate(modelId)}
         onCancel={() => setDeleting(false)}
       />
       {remove.isError && (
-        <p role="alert">
-          {getApiErrorMessage(remove.error, t("workflow.failed"))}
-        </p>
+        <Callout
+          variant="danger"
+          description={getApiErrorMessage(remove.error, t("workflow.failed"))}
+        />
       )}
       <EditMetadataDialog
         open={editMetadataOpen}
@@ -410,7 +350,7 @@ export default function ProjectOverviewPage() {
           description: model.description,
           access_mode: model.access_mode,
         }}
-        onSave={(payload) => update.mutateAsync(payload)}
+        onSave={(payload) => update.mutateAsync({ id: modelId, payload })}
         loading={update.isPending}
         error={update.error}
       />

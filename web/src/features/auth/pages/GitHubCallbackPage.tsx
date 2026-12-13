@@ -1,7 +1,7 @@
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { getGitHubOAuthConfig } from "@/features/auth/lib/oauth";
+import { Loading } from "@/shared/components/feedback/Loading";
 import { toast } from "@/shared/lib/toastStore";
-import { LoaderCircle } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -42,9 +42,10 @@ export default function GitHubCallbackPage() {
   }, [loginWithGitHubCode, navigate, searchParams, t]);
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background text-color-foreground">
-      <LoaderCircle className="mb-4 h-8 w-8 animate-spin text-color-foreground" />
-      <p className="text-style-body-strong">{t("github.completing")}</p>
-    </div>
+    <Loading
+      size="lg"
+      text={t("github.completing")}
+      className="min-h-screen bg-background"
+    />
   );
 }

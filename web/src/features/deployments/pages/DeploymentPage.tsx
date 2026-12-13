@@ -17,22 +17,21 @@ import {
   registrationStatuses,
 } from "@/features/deployments/buildHistoryStatus";
 import { useBuildActions } from "@/features/deployments/hooks/useBuildActions";
-import {
-  useBuildHistory,
-  useDeployments,
-} from "@/features/deployments/hooks/useDeploymentFlow";
-import { useProjectOverview } from "@/features/overview/hooks/useProjectOverview";
+import { useBuildHistory } from "@/features/deployments/hooks/useBuildQueries";
+import { useDeployments } from "@/features/deployments/hooks/useDeploymentQueries";
+import { useModelProject } from "@/features/projects/hooks/useModelProject";
 import { routes } from "@/app/router/paths";
-import { Placeholder } from "@/shared/components/Placeholder";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
-import type { Build } from "@/features/projects/types";
+import type { Build } from "@/features/deployments/types";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { PageHeader } from "@/shared/components/PageHeader";
-import { Select, type SelectOption } from "@/shared/components/Select";
-import { Table } from "@/shared/components/Table";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Select, type SelectOption } from "@/shared/components/ui/Select";
+import { Table } from "@/shared/components/data-display/Table";
 import { formatDateTime } from "@/shared/i18n/formatters";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Box, Play, Plus, RotateCcw, Trash2 } from "lucide-react";
@@ -42,14 +41,14 @@ import { Navigate, useNavigate, useParams } from "react-router-dom";
 
 export default function DeploymentPage() {
   const { modelId } = useParams();
-  const { t, i18n } = useTranslation("projects");
+  const { t, i18n } = useTranslation("deployments");
   const { t: tCommon } = useTranslation("common");
   const { selectedModel, loading: isModelLoading } = useModelSelection();
   const navigate = useNavigate();
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const builds = useBuildHistory(modelId);
   const deployments = useDeployments();
-  const project = useProjectOverview(modelId);
+  const project = useModelProject(modelId);
   const { rebuild, remove } = useBuildActions(modelId);
   const [action, setAction] = useState<{
     kind: "rebuild" | "delete";
@@ -79,9 +78,9 @@ export default function DeploymentPage() {
       accessorKey: "id",
       header: t("workflow.buildId"),
       cell: ({ row }) => (
-        <button
-          type="button"
-          className="text-color-primary hover:underline"
+        <Button
+          variant="link"
+          size="inline"
           onClick={() =>
             navigate(
               buildDeploymentPath({
@@ -92,7 +91,7 @@ export default function DeploymentPage() {
           }
         >
           {row.original.id}
-        </button>
+        </Button>
       ),
     },
     {
@@ -115,7 +114,9 @@ export default function DeploymentPage() {
       header: t("workflow.buildStatus"),
       cell: ({ row }) => {
         if (isBuildImageMissing(row.original)) {
-          return <Badge variant="warning">{t("workflow.buildImageMissing")}</Badge>;
+          return (
+            <Badge variant="warning">{t("workflow.buildImageMissing")}</Badge>
+          );
         }
         const status = buildStatuses[row.original.status];
         return <Badge variant={status.tone}>{t(status.label)}</Badge>;
@@ -145,7 +146,7 @@ export default function DeploymentPage() {
           );
         }
         if (!deployments.data) {
-          return <Badge>{t("workflow.loading")}</Badge>;
+          return <Badge>{t("statuses.loading", { ns: "common" })}</Badge>;
         }
         const status =
           deploymentStatuses[
@@ -156,7 +157,7 @@ export default function DeploymentPage() {
     },
     {
       id: "actions",
-      header: t("workflow.actions"),
+      header: t("fields.actions", { ns: "common" }),
       enableSorting: false,
       cell: ({ row }) => {
         const build = row.original;
@@ -168,8 +169,7 @@ export default function DeploymentPage() {
             {isDeployableBuild(build, build.project_id) && (
               <Button
                 size="icon"
-                variant="secondary"
-                border={false}
+                variant="ghost"
                 icon={<Play className="h-4 w-4" />}
                 title={t("workflow.openRunDeployment")}
                 aria-label={t("workflow.openRunDeployment")}
@@ -180,8 +180,7 @@ export default function DeploymentPage() {
             )}
             <Button
               size="icon"
-              variant="secondary"
-              border={false}
+              variant="ghost"
               icon={<RotateCcw className="h-4 w-4" />}
               disabled={actionPending || !canRebuild(build)}
               title={t("workflow.rebuild")}
@@ -194,9 +193,9 @@ export default function DeploymentPage() {
             />
             <Button
               size="icon"
-              variant="danger"
-              border={false}
+              variant="ghost"
               icon={<Trash2 className="h-4 w-4" />}
+              className="text-color-danger hover:text-color-danger-hover"
               loading={build.deletion_state === "deleting"}
               disabled={actionPending || !canDeleteBuild(build)}
               title={
@@ -266,7 +265,7 @@ export default function DeploymentPage() {
               icon={<Plus className="h-4 w-4" />}
               onClick={() => navigate(routes.newProject)}
             >
-              {t("workflow.newProject")}
+              {tCommon("actions.newProject")}
             </Button>
           }
         />
@@ -300,12 +299,13 @@ export default function DeploymentPage() {
       </div>
 
       {(builds.error || project.error) && (
-        <p role="alert">
-          {getApiErrorMessage(
+        <Callout
+          variant="danger"
+          description={getApiErrorMessage(
             builds.error || project.error,
             t("workflow.failed"),
           )}
-        </p>
+        />
       )}
       <Table
         columns={columns}
@@ -313,12 +313,13 @@ export default function DeploymentPage() {
         loading={builds.isLoading}
       />
       {Boolean(rebuild.error || remove.error) && !action && (
-        <p role="alert" className="text-color-danger">
-          {getApiErrorMessage(
+        <Callout
+          variant="danger"
+          description={getApiErrorMessage(
             rebuild.error || remove.error,
             t("workflow.buildActionFailed"),
           )}
-        </p>
+        />
       )}
       <ConfirmDialog
         open={Boolean(action)}
@@ -338,12 +339,13 @@ export default function DeploymentPage() {
               )}
             </p>
             {Boolean(rebuild.error || remove.error) && (
-              <p role="alert" className="text-color-danger">
-                {getApiErrorMessage(
+              <Callout
+                variant="danger"
+                description={getApiErrorMessage(
                   rebuild.error || remove.error,
                   t("workflow.buildActionFailed"),
                 )}
-              </p>
+              />
             )}
           </div>
         }

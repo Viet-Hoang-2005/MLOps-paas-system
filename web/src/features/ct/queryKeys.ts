@@ -1,8 +1,10 @@
 import type { LabelRequestStatus } from "./types";
 
-const project = (projectId: string) => ["ct", projectId] as const;
+const all = ["ct"] as const;
+const project = (projectId: string) => [...all, projectId] as const;
 
 export const ctQueryKeys = {
+  all,
   project,
   windows: (id: string, page: number) =>
     [...project(id), "windows", page] as const,

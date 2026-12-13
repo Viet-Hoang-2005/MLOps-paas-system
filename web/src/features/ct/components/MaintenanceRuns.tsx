@@ -18,14 +18,13 @@ import {
   buildDeploymentPath,
   runDeploymentPath,
 } from "@/features/deployments/navigation";
-import { Callout } from "@/shared/components/Callout";
-import { Card, CardContent } from "@/shared/components/Card";
-import { PageBody } from "@/shared/components/PageBody";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Card, CardContent, CardHeader } from "@/shared/components/ui/Card";
 import {
   ProgressLine,
   type ProgressLineState,
-} from "@/shared/components/ProgressLine";
-import { Table } from "@/shared/components/Table";
+} from "@/shared/components/feedback/ProgressLine";
+import { Table } from "@/shared/components/data-display/Table";
 import {
   CtContent,
   CtDetailLink,
@@ -208,8 +207,11 @@ function RunDetails({
 
   return (
     <>
-      <PageBody title={<CtHeading title={t("runs.run")} status={run.state} />}>
-        <div className="space-y-4 p-5">
+      <Card>
+        <CardHeader className="border-b border-border pb-4">
+          <CtHeading title={t("runs.run")} status={run.state} />
+        </CardHeader>
+        <CardContent className="space-y-4">
           {run.reason && (
             <Callout
               variant={ctStatusTone[run.state] ?? "neutral"}
@@ -228,8 +230,8 @@ function RunDetails({
               [t("runs.completed"), date(run.completed_at)],
             ]}
           />
-        </div>
-      </PageBody>
+        </CardContent>
+      </Card>
       <Card>
         <CardContent className="space-y-4">
           <CtHeading title={t("runs.gate")} status={gate?.status} />

@@ -1,7 +1,8 @@
+import { fetchAllPages } from "@/shared/api/pagination";
 import { apiClient } from "@/shared/api/client";
 import { controlPlaneURL } from "@/shared/api/config";
 import { stageCsvUpload } from "@/shared/api/s3Upload";
-import type { ModelVersion } from "@/features/projects/types";
+import type { ModelVersion } from "@/features/evolution/types";
 import type { ReferenceDataPreview } from "@/features/training/types";
 
 export async function getVersionDetail(id: string, signal?: AbortSignal) {
@@ -33,7 +34,10 @@ export async function addSupplementalArtifacts(
     formData.append("source_code_file", payload.source_code_file);
   }
   if (payload.reference_data_file) {
-    formData.append("csv_upload_token", await stageCsvUpload("version", versionId, payload.reference_data_file));
+    formData.append(
+      "csv_upload_token",
+      await stageCsvUpload("version", versionId, payload.reference_data_file),
+    );
   }
   if (payload.label_mapping_file) {
     formData.append("label_mapping_file", payload.label_mapping_file);
@@ -55,9 +59,7 @@ export async function addSupplementalArtifacts(
   }
   return (
     await apiClient.post<ModelVersion>(
-      controlPlaneURL(
-        `/model-versions/${versionId}/supplemental-artifacts/`,
-      ),
+      controlPlaneURL(`/model-versions/${versionId}/supplemental-artifacts/`),
       formData,
       { headers: { "Content-Type": "multipart/form-data" } },
     )
@@ -77,3 +79,8 @@ export async function getVersionReferencePreview(
 export async function deleteModelVersion(versionId: string): Promise<void> {
   await apiClient.delete(controlPlaneURL(`/model-versions/${versionId}/`));
 }
+
+export const getProjectVersions = (id: string): Promise<ModelVersion[]> =>
+  fetchAllPages<ModelVersion>(controlPlaneURL(`/projects/${id}/versions/`));
+export const versionReferenceDownloadPath = (versionId: string) =>
+  `/model-versions/${versionId}/reference-data/download/`;

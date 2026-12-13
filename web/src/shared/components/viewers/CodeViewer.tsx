@@ -1,0 +1,75 @@
+import { lazy, Suspense, type ReactNode } from "react";
+import type { EditorProps } from "@monaco-editor/react";
+import { Code } from "lucide-react";
+import { Skeleton } from "@/shared/components/feedback/Skeleton";
+import { ViewerHeader, type ViewerActionItem } from "./ViewerHeader";
+import { cn } from "@/shared/lib/cn";
+
+const MonacoEditor = lazy(() =>
+  import("@monaco-editor/react").then((module) => ({ default: module.Editor })),
+);
+
+export type CodeViewerActionItem = ViewerActionItem;
+
+export interface CodeViewerProps extends EditorProps {
+  title?: ReactNode;
+  icon?: ReactNode;
+  badge?: ReactNode;
+  actions?: ReactNode;
+  actionButtons?: readonly CodeViewerActionItem[];
+  containerClassName?: string;
+  headerClassName?: string;
+}
+
+export function CodeViewer({
+  title,
+  icon,
+  badge,
+  actions,
+  actionButtons,
+  containerClassName,
+  headerClassName,
+  height,
+  ...editorProps
+}: CodeViewerProps) {
+  const content = (
+    <Suspense
+      fallback={
+        <div className="space-y-3 p-4">
+          <Skeleton className="h-4 w-1/3" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      }
+    >
+      <MonacoEditor
+        height={height ?? (title ? "100%" : undefined)}
+        {...editorProps}
+      />
+    </Suspense>
+  );
+
+  if (!title) {
+    return content;
+  }
+
+  return (
+    <div
+      className={cn(
+        "flex h-full min-h-0 w-full flex-col overflow-hidden rounded-surface border border-border bg-surface",
+        containerClassName,
+      )}
+    >
+      <ViewerHeader
+        title={title}
+        icon={icon ?? <Code className="h-4 w-4 shrink-0 text-color-primary" />}
+        badge={badge}
+        actions={actions}
+        actionButtons={actionButtons}
+        className={headerClassName}
+      />
+      <div className="min-h-0 flex-1">{content}</div>
+    </div>
+  );
+}
+
+export default CodeViewer;

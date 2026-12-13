@@ -2,6 +2,13 @@ export const driftQueryKeys = {
   all: ["drift"] as const,
   monitors: (modelId: string) =>
     [...driftQueryKeys.all, "monitors", modelId] as const,
+  productionCount: (projectId: string, versionId?: string) =>
+    [
+      ...driftQueryKeys.all,
+      "production-count",
+      projectId,
+      versionId ?? "",
+    ] as const,
   productionData: (modelId: string, versionId?: string, limit = 100) =>
     [
       ...driftQueryKeys.all,

@@ -1,8 +1,6 @@
-import type {
-  Build,
-  ModelProject,
-  ModelVersion,
-} from "@/features/projects/types";
+import type { Build } from "@/features/deployments/types";
+import type { ModelProject } from "@/features/projects/types";
+import type { ModelVersion } from "@/features/evolution/types";
 import type { VersionMetric } from "./types";
 import { isDeployableBuild } from "@/features/deployments/deploymentEligibility";
 import type { DriftMonitoringJob } from "@/features/monitoring/types";

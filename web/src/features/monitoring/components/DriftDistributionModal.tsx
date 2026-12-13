@@ -1,5 +1,7 @@
-import BaseDialog from "@/shared/components/BaseDialog";
-import { Chart } from "@/shared/components/Chart";
+import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
+import { Card } from "@/shared/components/ui/Card";
+import { Chart } from "@/shared/components/data-display/Chart";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import type { DriftColumnReport } from "@/features/monitoring/types";
 import { formatNumber } from "@/shared/i18n/formatters";
 import { useTranslation } from "react-i18next";
@@ -86,8 +88,7 @@ export function DriftDistributionModal({
       className="w-[min(94vw,48rem)]"
     >
       <div className="space-y-4">
-        {/* Legend */}
-        <div className="flex items-center gap-6 rounded-surface border border-border bg-surface p-3 text-style-body">
+        <Card className="flex items-center gap-6 p-3 text-style-body">
           <div className="flex items-center gap-2">
             <div className="h-3 w-3 rounded-compact bg-chart-1" />
             <span className="text-style-caption-strong text-color-foreground">
@@ -100,14 +101,13 @@ export function DriftDistributionModal({
               {t("reportPage.currentData")}
             </span>
           </div>
-        </div>
+        </Card>
 
-        {/* Charts */}
         {isNumerical ? (
           numBins.length > 0 ? (
             <div className="space-y-4">
-              <div className="rounded-surface border border-border bg-surface-muted p-4">
-                <div className="text-style-body-strong text-color-foreground mb-3">
+              <Card padding="sm" className="bg-muted">
+                <div className="mb-3 text-style-body-strong text-color-foreground">
                   {t("reportPage.density")}
                 </div>
                 <Chart
@@ -142,16 +142,14 @@ export function DriftDistributionModal({
                   valueFormatter={(val) => val.toFixed(4)}
                   emptyText={t("reportPage.noDistributionData")}
                 />
-              </div>
+              </Card>
             </div>
           ) : (
-            <div className="py-8 text-center text-color-muted-foreground text-style-body">
-              {t("reportPage.noDistributionData")}
-            </div>
+            <Placeholder compact description={t("reportPage.noDistributionData")} />
           )
         ) : catCategories.length > 0 ? (
           <div className="space-y-4">
-            <div className="space-y-3 rounded-surface border border-border bg-surface p-4">
+            <Card padding="sm" className="space-y-3">
               {catCategories.map((cat) => (
                 <div key={cat.category} className="space-y-1.5">
                   <div className="flex items-center justify-between text-style-body-strong text-color-foreground">
@@ -169,19 +167,18 @@ export function DriftDistributionModal({
                       </span>
                     </div>
                   </div>
-                  {/* Bars */}
                   <div className="space-y-1">
-                    <div className="h-2 w-full rounded-full bg-surface-muted overflow-hidden">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full bg-chart-1 rounded-full transition-all"
+                        className="h-full rounded-full bg-chart-1 transition-all"
                         style={{
                           width: `${Math.min(100, Math.max(1, cat.refPct))}%`,
                         }}
                       />
                     </div>
-                    <div className="h-2 w-full rounded-full bg-surface-muted overflow-hidden">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full bg-chart-2 rounded-full transition-all"
+                        className="h-full rounded-full bg-chart-2 transition-all"
                         style={{
                           width: `${Math.min(100, Math.max(1, cat.curPct))}%`,
                         }}
@@ -190,12 +187,10 @@ export function DriftDistributionModal({
                   </div>
                 </div>
               ))}
-            </div>
+            </Card>
           </div>
         ) : (
-          <div className="py-8 text-center text-color-muted-foreground text-style-body">
-            {t("reportPage.noDistributionData")}
-          </div>
+          <Placeholder compact description={t("reportPage.noDistributionData")} />
         )}
       </div>
     </BaseDialog>

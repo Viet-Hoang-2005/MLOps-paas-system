@@ -1,19 +1,13 @@
+import { useBuildStart } from "@/features/deployments/hooks/useBuildActions";
+
 import {
-  cancelBuildById,
-  rebuildById,
-} from "@/features/deployments/api/deployApi";
-import {
-  buildPreview,
-  buildTraining,
-} from "@/features/deployments/api/lifecycleApi";
-import { canRebuild, isBuildImageMissing } from "@/features/deployments/buildActions";
+  canRebuild,
+  isBuildImageMissing,
+} from "@/features/deployments/buildActions";
 import { isRegisteredBuild } from "@/features/deployments/deploymentEligibility";
 import { useBuildRegistration } from "@/features/deployments/hooks/useBuildRegistration";
-import {
-  deploymentFlowKeys,
-  useBuild,
-  useBuildTrainingSources,
-} from "@/features/deployments/hooks/useDeploymentFlow";
+import { useBuild } from "@/features/deployments/hooks/useBuildQueries";
+import { useBuildTrainingSources } from "@/features/training/hooks/useBuildTrainingSources";
 import {
   buildDeploymentPath,
   runDeploymentPath,
@@ -22,17 +16,22 @@ import { CodeDataFields } from "@/features/projects/components/CodeDataFields";
 import { ModelArtifactFields } from "@/features/projects/components/ModelArtifactFields";
 import { useModelProjects } from "@/features/projects/hooks/useModelProjects";
 import { usePreview } from "@/features/projects/hooks/usePreview";
-import type { BuildInputForm, CodeDataForm } from "@/features/projects/types";
+import type {
+  BuildInputForm,
+  CodeDataForm,
+} from "@/features/projects/previewTypes";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { Callout } from "@/shared/components/Callout";
-import { PageHeader } from "@/shared/components/PageHeader";
-import { Select, type SelectOption } from "@/shared/components/Select";
-import { TerminalViewer } from "@/shared/components/TerminalViewer";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Card } from "@/shared/components/ui/Card";
+import { Divider } from "@/shared/components/ui/Divider";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Select, type SelectOption } from "@/shared/components/ui/Select";
+import { TerminalViewer } from "@/shared/components/viewers/TerminalViewer";
 import { useRuntimeLogStream } from "@/shared/hooks/useRuntimeLogStream";
 import { toast } from "@/shared/lib/toastStore";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -44,10 +43,9 @@ export default function BuildDeploymentPage() {
 }
 
 function BuildDeploymentContent() {
-  const { t } = useTranslation("projects");
+  const { t } = useTranslation("deployments");
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const client = useQueryClient();
   const projects = useModelProjects();
   const buildId = params.get("buildId");
   const build = useBuild(buildId);
@@ -243,44 +241,30 @@ function BuildDeploymentContent() {
     [],
   );
 
-  const start = useMutation({
-    mutationFn: () =>
-      buildId
-        ? rebuildById(buildId)
-        : source === "training"
-          ? buildTraining(jobId, selectedJob!.output_revision)
-          : buildPreview(activeProjectId, preview.data!.revision),
-    onSuccess: (result) => {
-      client.setQueryData(deploymentFlowKeys.build(result.id), result);
-      void client.invalidateQueries({
-        queryKey: deploymentFlowKeys.history(result.project_id),
-      });
-      setParams({ projectId: result.project_id, buildId: result.id });
-    },
-    onError: (err: unknown) => {
-      const status =
-        err && typeof err === "object" && "response" in err
-          ? (err as { response?: { status?: number } }).response?.status
-          : undefined;
-      // The training output changed since this list was loaded: reload it so the next
-      // attempt carries the current output_revision.
-      if (status === 409) {
-        void client.invalidateQueries({ queryKey: deploymentFlowKeys.jobs() });
-      }
-    },
-  });
+  const { start, cancel } = useBuildStart((result) =>
+    setParams({ projectId: result.project_id, buildId: result.id }),
+  );
 
-  const cancel = useMutation({
-    mutationFn: () => cancelBuildById(buildId!),
-    onSuccess: () =>
-      client.invalidateQueries({
-        queryKey: deploymentFlowKeys.build(buildId!),
-      }),
-  });
+  const startBuild = () =>
+    start.mutate(
+      buildId
+        ? { kind: "rebuild", id: buildId }
+        : source === "training"
+          ? {
+              kind: "training",
+              id: jobId,
+              revision: selectedJob!.output_revision,
+            }
+          : {
+              kind: "preview",
+              id: activeProjectId,
+              revision: preview.data!.revision,
+            },
+    );
 
   const awaitingRegistrationRef = useRef(false);
 
-  const register = useBuildRegistration(buildId, activeProjectId);
+  const register = useBuildRegistration(build.data);
   const imageMissing = isBuildImageMissing(build.data);
   const isRegistering =
     register.isPending ||
@@ -376,7 +360,7 @@ function BuildDeploymentContent() {
           !buildId ||
           start.isPending ||
           build.data?.deletion_state !== "active",
-        onClick: () => cancel.mutate(),
+        onClick: () => cancel.mutate(buildId!),
       }
     : isFinished
       ? {
@@ -385,7 +369,7 @@ function BuildDeploymentContent() {
           type: "primary" as const,
           loading: start.isPending,
           disabled: buildButtonDisabled,
-          onClick: () => start.mutate(),
+          onClick: () => startBuild(),
         }
       : {
           label: t("workflow.build"),
@@ -393,7 +377,7 @@ function BuildDeploymentContent() {
           type: "primary" as const,
           loading: start.isPending,
           disabled: buildButtonDisabled,
-          onClick: () => start.mutate(),
+          onClick: () => startBuild(),
         };
 
   if (projectMismatch) {
@@ -409,7 +393,11 @@ function BuildDeploymentContent() {
     <div className="flex min-h-full w-full flex-1 flex-col space-y-6">
       <PageHeader title={t("workflow.buildDeployment")} back />
 
-      <section className="flex flex-1 flex-col space-y-6 rounded-surface border border-border bg-surface p-6">
+      <Card
+        as="section"
+        padding="lg"
+        className="flex flex-1 flex-col space-y-6"
+      >
         <Select
           value={activeModelKey}
           onChange={handleModelChange}
@@ -421,7 +409,7 @@ function BuildDeploymentContent() {
         />
 
         {Boolean(activeModelKey && activeProjectId) && (
-          <div className="space-y-8 rounded-surface border border-border bg-surface p-6">
+          <Card padding="lg" className="space-y-8">
             <ModelArtifactFields
               form={modelForm}
               setField={() => {}}
@@ -429,7 +417,7 @@ function BuildDeploymentContent() {
               existingArtifactName={existingAssets.source_artifact}
               existingAssets={existingAssets}
             />
-            <hr className="border-border" />
+            <Divider />
             <CodeDataFields
               form={codeDataForm}
               project={null}
@@ -438,7 +426,7 @@ function BuildDeploymentContent() {
               existingReferenceDataName={existingAssets.reference_data}
               setField={() => {}}
             />
-          </div>
+          </Card>
         )}
 
         <TerminalViewer
@@ -515,7 +503,7 @@ function BuildDeploymentContent() {
             description={logs.error}
           />
         )}
-      </section>
+      </Card>
 
       <div className="grid grid-cols-2 gap-4">
         <Button
@@ -524,7 +512,7 @@ function BuildDeploymentContent() {
           fullWidth
           onClick={() => navigate(-1)}
         >
-          {t("workflow.cancel")}
+          {t("actions.cancel", { ns: "common" })}
         </Button>
 
         {isRegisteredBuild(build.data) ? (

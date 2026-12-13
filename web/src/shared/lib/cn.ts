@@ -18,6 +18,7 @@ const mergeClassNames = extendTailwindMerge({
             "control",
             "caption",
             "caption-strong",
+            "micro",
             "overline",
             "code-sm",
             "code-sm-strong",
@@ -39,15 +40,19 @@ const mergeClassNames = extendTailwindMerge({
           ],
         },
       ],
+      shadow: [
+        {
+          shadow: ["control", "card", "overlay", "none"],
+        },
+      ],
       "text-color": [
         {
           "text-color": [
             "foreground",
             "foreground-muted",
-            "foreground-subtle",
+            "muted-foreground",
             "foreground-disabled",
             "foreground-inverse",
-            "muted-foreground",
             "primary",
             "primary-hover",
             "primary-active",

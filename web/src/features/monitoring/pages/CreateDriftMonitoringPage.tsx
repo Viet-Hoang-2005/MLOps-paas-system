@@ -1,19 +1,21 @@
 import { monitorReferenceDownloadPath } from "@/features/monitoring/api/driftApi";
 import { useDriftMonitorForm } from "@/features/monitoring/hooks/useDriftMonitorForm";
 import { productionPreview } from "@/features/monitoring/productionPreview";
-import { versionReferenceDownloadPath } from "@/shared/api/catalogApi";
+import { versionReferenceDownloadPath } from "@/features/evolution/api/evolutionApi";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { DataViewer } from "@/shared/components/DataViewer";
-import { FileDropzone } from "@/shared/components/FileDropzone";
-import { Loading } from "@/shared/components/Loading";
-import { PageHeader } from "@/shared/components/PageHeader";
-import { Placeholder } from "@/shared/components/Placeholder";
-import { Select } from "@/shared/components/Select";
-import { Slider } from "@/shared/components/Slider";
-import { Title } from "@/shared/components/Title";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Card } from "@/shared/components/ui/Card";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { DataViewer } from "@/shared/components/viewers/DataViewer";
+import { FileDropzone } from "@/shared/components/files/FileDropzone";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Select } from "@/shared/components/ui/Select";
+import { Slider } from "@/shared/components/ui/Slider";
+import { Title } from "@/shared/components/layout/Title";
 import { useOriginalDownload } from "@/shared/hooks/useOriginalDownload";
 import { formatNumber } from "@/shared/i18n/formatters";
 import { Database, Download } from "lucide-react";
@@ -51,7 +53,7 @@ function CsvPreview({
   if (loading) {
     return (
       <Placeholder className="h-125 justify-center">
-        <Loading size="lg" text={loadingText || t("loading")} />
+        <Loading size="lg" text={loadingText || t("statuses.loading", { ns: "common" })} />
       </Placeholder>
     );
   }
@@ -59,17 +61,13 @@ function CsvPreview({
   if (error) {
     return (
       <Placeholder
+        variant="error"
         className="h-125 justify-center"
-        icon={<Database className="h-8 w-8 text-color-danger" />}
         description={getApiErrorMessage(
           error,
           t("createPage.previewLoadFailed"),
         )}
-        action={
-          <Button type="button" variant="secondary" onClick={onRetry}>
-            {t("actions.retry")}
-          </Button>
-        }
+        onRetry={onRetry}
       />
     );
   }
@@ -121,6 +119,7 @@ function CreateDriftMonitorContent({
   onSelectProject: (id: string) => void;
 }) {
   const { t, i18n } = useTranslation("monitoring");
+  const { t: tCommon } = useTranslation("common");
   const navigate = useNavigate();
   const saved = useRef(false);
   const form = useDriftMonitorForm(
@@ -150,7 +149,7 @@ function CreateDriftMonitorContent({
   const referenceName = monitorId
     ? form.existing.data?.reference_name
     : form.project.data?.reference_data?.name || form.reference?.name;
-  const original = useOriginalDownload(t("createPage.downloadFailed"));
+  const original = useOriginalDownload(tCommon("referenceData.downloadFailed"));
   const originalPath = monitorId
     ? form.existing.data && monitorReferenceDownloadPath(monitorId)
     : form.hasReference &&
@@ -172,9 +171,18 @@ function CreateDriftMonitorContent({
   );
   if (form.deleting || form.existing.data === null) {
     return (
-      <div className="space-y-6">
+      <div className="flex flex-1 flex-col space-y-6">
         {pageHeader}
-        <p role="status">{form.deleting ? t("deleting") : t("jobNotFound")}</p>
+        {form.deleting ? (
+          <Placeholder>
+            <Loading
+              size="md"
+              text={t("statuses.deleting", { ns: "common" })}
+            />
+          </Placeholder>
+        ) : (
+          <Placeholder role="status" title={t("jobNotFound")} />
+        )}
       </div>
     );
   }
@@ -189,7 +197,7 @@ function CreateDriftMonitorContent({
           form.save.mutate();
         }}
       >
-        <div className="space-y-6 rounded-surface border border-border bg-surface p-6">
+        <Card padding="lg" className="space-y-6">
           <Select
             value={form.projectId}
             disabled={Boolean(monitorId) || form.save.isPending}
@@ -223,7 +231,7 @@ function CreateDriftMonitorContent({
                 icon={<Download className="h-4 w-4" />}
                 onClick={() => void original.download(originalPath)}
               >
-                {t("createPage.downloadOriginal")}
+                {tCommon("referenceData.downloadOriginal")}
               </Button>
             )}
             {form.projectId &&
@@ -241,9 +249,7 @@ function CreateDriftMonitorContent({
               />
             ) : null}
             {form.fileError && (
-              <p role="alert" className="text-color-danger">
-                {form.fileError}
-              </p>
+              <Callout variant="danger" description={form.fileError} />
             )}
             <CsvPreview
               title={referenceName || "reference_data.csv"}
@@ -254,7 +260,7 @@ function CreateDriftMonitorContent({
               }
               text={form.referenceQuery.data}
               loading={isReferenceLoading}
-              loadingText={t("createPage.loadingReferenceData")}
+              loadingText={tCommon("referenceData.loadingData")}
               error={form.referenceQuery.error}
               empty={
                 !form.projectId
@@ -316,11 +322,12 @@ function CreateDriftMonitorContent({
             />
           </section>
           {Boolean(error) && (
-            <p role="alert" className="text-color-danger">
-              {getApiErrorMessage(error, t("createPage.saveFailed"))}
-            </p>
+            <Callout
+              variant="danger"
+              description={getApiErrorMessage(error, t("createPage.saveFailed"))}
+            />
           )}
-        </div>
+        </Card>
 
         <div className="grid grid-cols-2 gap-4">
           <Button
@@ -336,7 +343,7 @@ function CreateDriftMonitorContent({
               )
             }
           >
-            {t("actions.cancel")}
+            {t("actions.cancel", { ns: "common" })}
           </Button>
           <Button
             type="submit"
@@ -350,7 +357,7 @@ function CreateDriftMonitorContent({
       </form>
       <ConfirmDialog
         open={blocker.state === "blocked"}
-        title={t("unsaved")}
+        title={t("fields.unsavedChanges", { ns: "common" })}
         description={t("leaveHint")}
         onConfirm={() => blocker.state === "blocked" && blocker.proceed()}
         onCancel={() => blocker.state === "blocked" && blocker.reset()}

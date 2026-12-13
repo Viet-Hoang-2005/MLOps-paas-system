@@ -21,7 +21,7 @@ vi.mock("@/features/settings/api/profileApi", async (original) => ({
   getProfile: vi.fn(),
   updateProfileAvatar: vi.fn(),
 }));
-vi.mock("@/shared/components/CropDialog", () => ({
+vi.mock("@/shared/components/dialogs/CropDialog", () => ({
   CropDialog: ({
     imageSrc,
     onConfirm,
@@ -124,7 +124,7 @@ describe("single account avatar in Settings and Header", () => {
       });
       await user.click(
         screen.getByRole("button", {
-          name: i18n.t("removeAvatar", { ns: "settings" }),
+          name: i18n.t("avatarDialog.removeAvatar", { ns: "common" }),
         }),
       );
       await waitFor(() =>

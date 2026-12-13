@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 import { ctApi } from "@/features/ct/api/ctApi";
 import type { EvaluatorToken } from "@/features/ct/types";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import BaseDialog from "@/shared/components/BaseDialog";
-import { Button } from "@/shared/components/Button";
-import { Callout } from "@/shared/components/Callout";
+import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
 import { formatDateTime } from "@/shared/i18n/formatters";
 import { toast } from "@/shared/lib/toastStore";
 
@@ -60,22 +60,8 @@ export function EvaluatorTokenDialog({
       onClose={onClose}
       onCloseAutoFocus={onCloseAutoFocus}
       disabled={issuing}
-    >
-      <div className="space-y-4">
-        {error && <Callout variant="danger" description={error} />}
-        {result && (
-          <>
-            <code className="block break-all rounded-surface border border-border bg-surface-muted p-3 text-style-code-sm text-color-foreground">
-              {result.token}
-            </code>
-            <p className="text-style-body text-color-muted-foreground">
-              {t("labels.tokenExpiry", {
-                time: formatDateTime(result.expires_at, i18n.language),
-              })}
-            </p>
-          </>
-        )}
-        <div className="flex justify-end gap-2">
+      footer={
+        <>
           <Button variant="secondary" onClick={onClose} disabled={issuing}>
             {common("actions.close")}
           </Button>
@@ -92,7 +78,23 @@ export function EvaluatorTokenDialog({
               {t("labels.issueToken")}
             </Button>
           )}
-        </div>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {error && <Callout variant="danger" description={error} />}
+        {result && (
+          <>
+            <code className="block break-all rounded-surface border border-border bg-muted p-3 text-style-code-sm text-color-foreground">
+              {result.token}
+            </code>
+            <p className="text-style-body text-color-muted-foreground">
+              {t("labels.tokenExpiry", {
+                time: formatDateTime(result.expires_at, i18n.language),
+              })}
+            </p>
+          </>
+        )}
       </div>
     </BaseDialog>
   );

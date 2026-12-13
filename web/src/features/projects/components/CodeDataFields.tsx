@@ -1,9 +1,10 @@
-import { Title } from "@/shared/components/Title";
+import { Title } from "@/shared/components/layout/Title";
 import { MAX_REFERENCE_DATA_BYTES } from "@/shared/api/s3Upload";
-import { FileDropzone } from "@/shared/components/FileDropzone";
+import { FileDropzone } from "@/shared/components/files/FileDropzone";
 import { toast } from "@/shared/lib/toastStore";
 import { useTranslation } from "react-i18next";
-import type { CodeDataForm, ModelProject } from "@/features/projects/types";
+import type { CodeDataForm } from "@/features/projects/previewTypes";
+import type { ModelProject } from "@/features/projects/types";
 
 const MAX_SOURCE_CODE_BYTES = 5 * 1024 * 1024;
 
@@ -31,7 +32,8 @@ export function CodeDataFields({
   readOnly = false,
   setField,
 }: CodeDataFieldsProps) {
-  const { t } = useTranslation("deployments");
+  const { t } = useTranslation("projects");
+  const { t: tCommon } = useTranslation("common");
 
   const hasSourceCode = Boolean(
     form.source_code_file ||
@@ -107,7 +109,7 @@ export function CodeDataFields({
               return;
             }
             if (file.size > MAX_REFERENCE_DATA_BYTES) {
-              toast.error(t("uploadFlow.metadata.referenceDataTooLarge"));
+              toast.error(tCommon("referenceData.sizeErrorRef"));
               return;
             }
           }

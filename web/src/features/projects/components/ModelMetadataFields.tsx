@@ -1,12 +1,10 @@
-import { Picker } from "@/shared/components/Picker";
+import { Picker } from "@/shared/components/ui/Picker";
 import { useTranslation } from "react-i18next";
-import type {
-  ModelProject,
-  ProjectMetadataForm,
-} from "@/features/projects/types";
-import { Input } from "@/shared/components/Input";
-import { Title } from "@/shared/components/Title";
-import { TextArea } from "@/shared/components/TextArea";
+import type { ModelProject } from "@/features/projects/types";
+import type { ProjectMetadataForm } from "@/features/projects/previewTypes";
+import { Input } from "@/shared/components/ui/Input";
+import { Title } from "@/shared/components/layout/Title";
+import { TextArea } from "@/shared/components/ui/TextArea";
 
 interface ModelMetadataFieldsProps {
   form: ProjectMetadataForm;
@@ -21,7 +19,8 @@ export function ModelMetadataFields({
   form,
   setField,
 }: ModelMetadataFieldsProps) {
-  const { t } = useTranslation("deployments");
+  const { t } = useTranslation("projects");
+  const { t: tCommon } = useTranslation("common");
   return (
     <section className="space-y-5">
       <Title
@@ -37,25 +36,25 @@ export function ModelMetadataFields({
       />
       <TextArea
         id="metadata-description"
-        label={t("uploadFlow.metadata.modelDescription")}
+        label={t("fields.description", { ns: "common" })}
         value={form.description}
         onChange={(value) => setField("description", value)}
         placeholder={t("uploadFlow.metadata.descriptionPlaceholder")}
       />
       <Picker
-        title={t("uploadFlow.metadata.accessMode")}
+        title={t("fields.accessMode", { ns: "common" })}
         value={form.access_mode}
         onChange={(value) => setField("access_mode", value)}
         options={[
           {
             value: "private",
-            title: t("access.privateTitle"),
-            description: t("access.privateDescription"),
+            title: tCommon("access.privateTitle"),
+            description: tCommon("access.privateDescription"),
           },
           {
             value: "public",
-            title: t("access.publicTitle"),
-            description: t("access.publicDescription"),
+            title: tCommon("access.publicTitle"),
+            description: tCommon("access.publicDescription"),
           },
         ]}
       />

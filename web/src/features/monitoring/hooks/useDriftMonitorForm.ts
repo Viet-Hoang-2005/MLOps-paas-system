@@ -1,3 +1,4 @@
+import { invalidateProject } from "@/features/projects/cache";
 import {
   createDriftMonitoringJob,
   getMonitorReferenceText,
@@ -8,13 +9,9 @@ import {
   useDriftMonitor,
   useProductionData,
 } from "@/features/monitoring/hooks/useDriftMonitoring";
-import {
-  useProjectOverview,
-  useSnapshotText,
-} from "@/features/overview/hooks/useProjectOverview";
-import { overviewQueryKeys } from "@/features/overview/queryKeys";
+import { useModelProject } from "@/features/projects/hooks/useModelProject";
+import { useSnapshotText } from "@/features/projects/hooks/useProjectAssets";
 import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
-import { catalogQueryKeys } from "@/features/projects/queryKeys";
 import { useModelProjects } from "@/features/projects/hooks/useModelProjects";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -35,7 +32,7 @@ export function useDriftMonitorForm(
   const existing = useDriftMonitor(monitorId);
   const deleting = Boolean(existing.data?.deletion_requested);
   const projectId = existing.data?.project_id || requestedProjectId;
-  const project = useProjectOverview(projectId);
+  const project = useModelProject(projectId);
   const endpoint = project.data?.active_endpoint;
   const versionId = monitorId
     ? existing.data?.version_id
@@ -57,6 +54,7 @@ export function useDriftMonitorForm(
       ? upload.file
       : null;
   const currentReference = useSnapshotText(
+    projectId ?? "",
     !monitorId ? project.data?.reference_data?.download_url : undefined,
     project.data?.reference_data
       ? `${versionId}:reference:${project.data.reference_data.checksum}`
@@ -124,19 +122,16 @@ export function useDriftMonitorForm(
         client.invalidateQueries({
           queryKey: driftQueryKeys.monitors(projectId),
         }),
-        client.invalidateQueries({
-          queryKey: driftQueryKeys.detail(monitorId ?? ""),
-        }),
-        client.invalidateQueries({
-          queryKey: overviewQueryKeys.detail(projectId),
-        }),
-        client.invalidateQueries({
-          queryKey: evolutionQueryKeys.snapshot(versionId!),
-        }),
-        client.invalidateQueries({
-          queryKey: evolutionQueryKeys.versions(projectId),
-        }),
-        client.invalidateQueries({ queryKey: catalogQueryKeys.projects() }),
+        ...(monitorId ? [
+          client.invalidateQueries({ queryKey: driftQueryKeys.detail(monitorId) }),
+          client.invalidateQueries({ queryKey: driftQueryKeys.reference(monitorId) }),
+        ] : []),
+        ...(reference && versionId ? [
+          invalidateProject(client, projectId),
+          client.invalidateQueries({ queryKey: evolutionQueryKeys.snapshot(versionId) }),
+          client.invalidateQueries({ queryKey: evolutionQueryKeys.referencePreview(versionId) }),
+          client.invalidateQueries({ queryKey: evolutionQueryKeys.versions(projectId) }),
+        ] : []),
       ]);
       onSaved(projectId);
     },

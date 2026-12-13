@@ -10,20 +10,20 @@ import {
   type DriftMonitoringResult,
 } from "@/features/monitoring/hooks/useDriftMonitoring";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { CardSummary } from "@/shared/components/Card";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { PageBody } from "@/shared/components/PageBody";
-import { PageHeader } from "@/shared/components/PageHeader";
-import { Placeholder } from "@/shared/components/Placeholder";
-import { Title } from "@/shared/components/Title";
-import { Table } from "@/shared/components/Table";
-import { TerminalViewer } from "@/shared/components/TerminalViewer";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Card, CardSummary } from "@/shared/components/ui/Card";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Title } from "@/shared/components/layout/Title";
+import { Table } from "@/shared/components/data-display/Table";
+import { TerminalViewer } from "@/shared/components/viewers/TerminalViewer";
 import { useRuntimeLogStream } from "@/shared/hooks/useRuntimeLogStream";
 import { formatDateTime, formatNumber } from "@/shared/i18n/formatters";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Edit, LineChart, Loader2, Play, Square, Trash2 } from "lucide-react";
+import { Edit, LineChart, Play, Square, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
@@ -220,7 +220,9 @@ export default function DriftMonitoringDetailPage() {
     return (
       <div className="flex w-full flex-1 flex-col space-y-6">
         <PageHeader title={t("detailTitle")} back onBack={handleBack} />
-        <p role="status">{t("deleting")}</p>
+        <Placeholder>
+          <Loading size="md" text={t("statuses.deleting", { ns: "common" })} />
+        </Placeholder>
       </div>
     );
   }
@@ -230,16 +232,17 @@ export default function DriftMonitoringDetailPage() {
       accessorKey: "id",
       header: t("runId"),
       cell: ({ row }) => (
-        <button
-          type="button"
-          className="text-color-primary font-mono hover:underline disabled:text-color-muted-foreground disabled:no-underline"
+        <Button
+          variant="link"
+          size="inline"
+          className="font-mono disabled:no-underline"
           disabled={
             row.original.status !== "completed" || !row.original.report_html_uri
           }
           onClick={() => handleViewReport(row.original.id)}
         >
           {row.original.id}
-        </button>
+        </Button>
       ),
     },
     {
@@ -282,14 +285,14 @@ export default function DriftMonitoringDetailPage() {
       cell: ({ row }) => (
         <span className="font-mono font-semibold">
           {row.original.drift_score == null
-            ? t("none")
+            ? t("statuses.none", { ns: "common" })
             : `${formatNumber(row.original.drift_score * 100, i18n.language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`}
         </span>
       ),
     },
     {
       id: "status",
-      header: t("status"),
+      header: t("fields.status", { ns: "common" }),
       cell: ({ row }) => {
         if (row.original.status !== "completed")
           return <Badge variant="neutral">{row.original.status}</Badge>;
@@ -302,14 +305,14 @@ export default function DriftMonitoringDetailPage() {
     },
     {
       id: "actions",
-      header: t("actionsHeader"),
+      header: t("fields.actions", { ns: "common" }),
       enableSorting: false,
       cell: ({ row }) => (
         <Button
           size="icon"
-          variant="danger"
-          border={false}
+          variant="ghost"
           icon={<Trash2 className="h-4 w-4" />}
+          className="text-color-danger hover:text-color-danger-hover"
           title={t("deleteRun")}
           aria-label={t("deleteRun")}
           onClick={() => setRunToDelete(row.original)}
@@ -321,65 +324,57 @@ export default function DriftMonitoringDetailPage() {
   return (
     <div className="flex w-full flex-1 flex-col space-y-6">
       <PageHeader title={t("detailTitle")} back onBack={handleBack} />
-      <PageBody className="p-6 space-y-6">
+      <Card as="section" padding="lg" elevated className="flex flex-1 flex-col space-y-6">
         <div className="flex flex-col space-y-4">
-          <div className="flex justify-between items-start">
-            <Title
-              title={t("configuration")}
-              description={t("configurationDescription")}
-            />
-            <div className="flex gap-2">
-              <Button
-                size="icon"
-                variant="secondary"
-                aria-label={t("edit")}
-                title={t("edit")}
-                icon={<Edit className="h-5 w-5" />}
-                onClick={() =>
-                  navigate(`/dashboard/monitoring/${activeJob.id}/edit`)
-                }
-              />
-              <Button
-                size="icon"
-                variant="secondary"
-                aria-label={t("delete")}
-                title={t("delete")}
-                icon={<Trash2 className="h-5 w-5" />}
-                onClick={() => setIsDeleteModalOpen(true)}
-              />
+          <Title
+            title={t("configuration")}
+            description={t("configurationDescription")}
+            action={
+              <div className="flex gap-2">
+                <Button
+                  size="icon"
+                  variant="secondary"
+                  aria-label={t("edit")}
+                  title={t("edit")}
+                  icon={<Edit className="h-5 w-5" />}
+                  onClick={() =>
+                    navigate(`/dashboard/monitoring/${activeJob.id}/edit`)
+                  }
+                />
+                <Button
+                  size="icon"
+                  variant="secondary"
+                  aria-label={t("delete")}
+                  title={t("delete")}
+                  icon={<Trash2 className="h-5 w-5" />}
+                  onClick={() => setIsDeleteModalOpen(true)}
+                />
 
-              {isRunActive ? (
-                <Button
-                  size="md"
-                  variant="danger"
-                  onClick={handleCancelRun}
-                  disabled={isCancelling}
-                  className="flex items-center ml-2 gap-2"
-                >
-                  {isCancelling ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Square className="w-4 h-4 fill-current" />
-                  )}
-                  {isCancelling ? t("cancelling") : t("cancelRun")}
-                </Button>
-              ) : (
-                <Button
-                  size="md"
-                  onClick={handleRunNow}
-                  disabled={isRunning}
-                  className="flex items-center ml-2 gap-2"
-                >
-                  {isRunning ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Play className="w-4 h-4" />
-                  )}
-                  {isRunning ? t("running") : t("run")}
-                </Button>
-              )}
-            </div>
-          </div>
+                {isRunActive ? (
+                  <Button
+                    size="md"
+                    variant="danger"
+                    loading={isCancelling}
+                    icon={<Square className="h-4 w-4 fill-current" />}
+                    onClick={handleCancelRun}
+                    className="ml-2"
+                  >
+                    {isCancelling ? t("cancelling") : t("cancelRun")}
+                  </Button>
+                ) : (
+                  <Button
+                    size="md"
+                    loading={isRunning}
+                    icon={<Play className="h-4 w-4" />}
+                    onClick={handleRunNow}
+                    className="ml-2"
+                  >
+                    {isRunning ? t("running") : t("run")}
+                  </Button>
+                )}
+              </div>
+            }
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <CardSummary
@@ -413,7 +408,7 @@ export default function DriftMonitoringDetailPage() {
           />
         </div>
 
-        <div className="border-t border-border pt-6 space-y-4">
+        <div className="space-y-4 border-t border-border pt-6">
           <Title title={t("history")} description={t("historyDescription")} />
           <Table
             data={results ?? []}
@@ -423,13 +418,13 @@ export default function DriftMonitoringDetailPage() {
             emptyMessage={t("noRuns")}
           />
         </div>
-      </PageBody>
+      </Card>
 
       <ConfirmDialog
         open={isDeleteModalOpen}
         title={t("deleteTitle")}
         description={t("deleteDescription")}
-        confirmText={t("deleteConfirm")}
+        confirmText={t("actions.delete", { ns: "common" })}
         tone="danger"
         loading={isDeletingJob}
         onConfirm={() => {
@@ -453,7 +448,7 @@ export default function DriftMonitoringDetailPage() {
         open={Boolean(runToDelete)}
         title={t("deleteRunTitle")}
         description={t("deleteRunDescription")}
-        confirmText={t("deleteConfirm")}
+        confirmText={t("actions.delete", { ns: "common" })}
         tone="danger"
         loading={isDeletingRun}
         onConfirm={() => {

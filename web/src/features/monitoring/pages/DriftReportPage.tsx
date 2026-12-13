@@ -1,13 +1,15 @@
 import { useDriftReportData } from "@/features/monitoring/hooks/useDriftMonitoring";
 import { DriftDistributionModal } from "@/features/monitoring/components/DriftDistributionModal";
 import type { DriftColumnReport } from "@/features/monitoring/types";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { CardSummary } from "@/shared/components/Card";
-import { PageHeader } from "@/shared/components/PageHeader";
-import { Search } from "@/shared/components/Search";
-import { Select } from "@/shared/components/Select";
-import { Table } from "@/shared/components/Table";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { CardSummary } from "@/shared/components/ui/Card";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Search } from "@/shared/components/ui/Search";
+import { Select } from "@/shared/components/ui/Select";
+import { Table } from "@/shared/components/data-display/Table";
 import { formatNumber } from "@/shared/i18n/formatters";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -17,7 +19,6 @@ import {
   Download,
   Eye,
   Gauge,
-  Loader2,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -131,7 +132,7 @@ export default function DriftReportPage() {
       },
       {
         accessorKey: "drift_detected",
-        header: t("reportPage.columns.status"),
+        header: t("fields.status", { ns: "common" }),
         cell: ({ row }) => (
           <Badge variant={row.original.drift_detected ? "danger" : "success"}>
             {row.original.drift_detected
@@ -142,7 +143,7 @@ export default function DriftReportPage() {
       },
       {
         id: "actions",
-        header: t("reportPage.columns.actions"),
+        header: t("fields.actions", { ns: "common" }),
         enableSorting: false,
         cell: ({ row }) => (
           <Button
@@ -164,14 +165,9 @@ export default function DriftReportPage() {
       <PageHeader title={t("reportPage.title")} back></PageHeader>
 
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center py-24 text-color-muted-foreground">
-          <Loader2 className="w-8 h-8 animate-spin mb-3" />
-          <p className="text-style-body">{t("reportPage.loading")}</p>
-        </div>
+        <Loading size="lg" text={t("reportPage.loading")} className="py-24" />
       ) : error || !data ? (
-        <div className="rounded-surface border border-border bg-surface p-8 text-center text-color-danger">
-          {t("reportPage.loadFailed")}
-        </div>
+        <Placeholder variant="error" description={t("reportPage.loadFailed")} />
       ) : (
         <>
           {/* Top 4 KPI Summary Cards */}

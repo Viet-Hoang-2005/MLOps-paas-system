@@ -1,25 +1,27 @@
+import {
+  useTrainingWorkspaces,
+  useTrainingWorkspaceActions,
+} from "@/features/training/hooks/useTrainingWorkspaces";
+import { useProjectList } from "@/features/projects/hooks/useModelProjects";
+
 import { useCallback, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
 import type { ColumnDef } from "@tanstack/react-table";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Eye, Play, Plus, Trash2 } from "lucide-react";
-import { listModelProjects } from "@/shared/api/catalogApi";
-import { Button } from "@/shared/components/Button";
-import { Badge } from "@/shared/components/Badge";
-import { PageHeader } from "@/shared/components/PageHeader";
-import { Table } from "@/shared/components/Table";
-import { Select } from "@/shared/components/Select";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
+import { Button } from "@/shared/components/ui/Button";
+import { Badge } from "@/shared/components/ui/Badge";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Table } from "@/shared/components/data-display/Table";
+import { Select } from "@/shared/components/ui/Select";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { formatDateTime } from "@/shared/i18n/formatters";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { toast } from "@/shared/lib/toastStore";
-import {
-  listTrainingWorkspaces,
-  deleteTrainingWorkspace,
-  createTrainingWorkspace,
-  type TrainingWorkspace,
-} from "@/features/training/api/jobWorkspaceApi";
+
+import { type TrainingWorkspace } from "@/features/training/workspaceTypes";
 
 const getWorkspaceStatusTone = (
   status: TrainingWorkspace["status"],
@@ -43,32 +45,18 @@ const getWorkspaceStatusTone = (
 export default function TrainingModelPage() {
   const { t, i18n } = useTranslation("training");
   const navigate = useNavigate();
-  const client = useQueryClient();
   const [project, setProject] = useState("all");
   const [status, setStatus] = useState("all");
   const [deleting, setDeleting] = useState<TrainingWorkspace | null>(null);
   const [busy, setBusy] = useState(false);
-  const create = useMutation({
-    mutationFn: () => createTrainingWorkspace(),
-    retry: false,
-    onSuccess: (workspace) => {
-      void client.invalidateQueries({ queryKey: ["training", "workspaces"] });
-      navigate(`/dashboard/training/workspaces/${workspace.id}`);
+  const { create, remove, refresh, clear } = useTrainingWorkspaceActions(
+    (workspace) => {
+      void navigate("/dashboard/training/workspaces/" + workspace.id);
     },
-    onError: (error) => {
-      toast.error(getApiErrorMessage(error, t("studio.failed")));
-    },
-  });
-  const projects = useQuery({
-    queryKey: ["training", "projects"],
-    queryFn: listModelProjects,
-  });
-  const query = useQuery({
-    queryKey: ["training", "workspaces", project],
-    queryFn: () =>
-      listTrainingWorkspaces(project === "all" ? undefined : project),
-    refetchInterval: 4000,
-  });
+    (error) => toast.error(getApiErrorMessage(error, t("studio.failed"))),
+  );
+  const projects = useProjectList();
+  const query = useTrainingWorkspaces(project);
   const open = useCallback(
     (id: string, run = false) =>
       navigate(
@@ -82,13 +70,13 @@ export default function TrainingModelPage() {
         accessorKey: "id",
         header: t("workspaceHistory.workspaceId"),
         cell: ({ row }) => (
-          <button
-            type="button"
-            className="text-color-primary hover:underline"
+          <Button
+            variant="link"
+            size="inline"
             onClick={() => open(row.original.id)}
           >
             {row.original.id}
-          </button>
+          </Button>
         ),
       },
       { accessorKey: "job_count", header: t("workspaceHistory.title") },
@@ -103,7 +91,7 @@ export default function TrainingModelPage() {
       },
       {
         accessorKey: "created_at",
-        header: t("workspaceHistory.createdAt"),
+        header: t("fields.createdAt", { ns: "common" }),
         cell: ({ row }) =>
           formatDateTime(row.original.created_at, i18n.language),
       },
@@ -115,28 +103,24 @@ export default function TrainingModelPage() {
       },
       {
         id: "actions",
-        header: t("workspaceHistory.actions"),
+        header: t("fields.actions", { ns: "common" }),
         cell: ({ row }) => (
           <div className="flex gap-2">
             <Button
               size="icon"
-              variant="secondary"
-              border={false}
+              variant="ghost"
+              icon={<Eye className="h-4 w-4" />}
               aria-label={t("workspaceHistory.view")}
               onClick={() => open(row.original.id)}
-            >
-              <Eye className="h-4 w-4" />
-            </Button>
+            />
             <Button
               size="icon"
-              variant="secondary"
-              border={false}
+              variant="ghost"
+              icon={<Play className="h-4 w-4" />}
               disabled={row.original.status !== "ready"}
               aria-label={t("studio.run")}
               onClick={() => open(row.original.id, true)}
-            >
-              <Play className="h-4 w-4" />
-            </Button>
+            />
             <span
               title={t(
                 row.original.job_count > 0
@@ -146,10 +130,12 @@ export default function TrainingModelPage() {
             >
               <Button
                 size="icon"
-                variant="secondary"
-                border={false}
+                variant="ghost"
+                icon={<Trash2 className="h-4 w-4" />}
+                className="text-color-danger hover:text-color-danger-hover"
                 disabled={
-                  row.original.status === "deleting" || row.original.job_count > 0
+                  row.original.status === "deleting" ||
+                  row.original.job_count > 0
                 }
                 aria-label={t(
                   row.original.job_count > 0
@@ -157,9 +143,7 @@ export default function TrainingModelPage() {
                     : "workspaceHistory.deleteWorkspace",
                 )}
                 onClick={() => setDeleting(row.original)}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+              />
             </span>
           </div>
         ),
@@ -220,12 +204,15 @@ export default function TrainingModelPage() {
         </Button>
       </div>
       {query.isError ? (
-        <div role="alert">
-          <p>{getApiErrorMessage(query.error, t("studio.failed"))}</p>
-          <Button onClick={() => void query.refetch()}>
-            {t("studio.reload")}
-          </Button>
-        </div>
+        <Placeholder
+          variant="error"
+          description={getApiErrorMessage(query.error, t("studio.failed"))}
+          action={
+            <Button variant="secondary" onClick={() => void query.refetch()}>
+              {t("studio.reload")}
+            </Button>
+          }
+        />
       ) : (
         <Table
           data={(query.data?.workspaces ?? []).filter(
@@ -249,9 +236,10 @@ export default function TrainingModelPage() {
           if (!deleting) return;
           setBusy(true);
           try {
-            await deleteTrainingWorkspace(deleting.id);
+            await remove(deleting.id);
             setDeleting(null);
-            await client.invalidateQueries({ queryKey: ["training"] });
+            clear(deleting.id);
+            await refresh();
           } catch (error) {
             toast.error(getApiErrorMessage(error, t("studio.failed")));
           } finally {

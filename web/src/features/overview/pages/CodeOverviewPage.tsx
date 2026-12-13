@@ -1,16 +1,16 @@
+import { usePreviewActions } from "@/features/projects/hooks/usePreviewActions";
 import { OverviewArtifactDropzone } from "@/features/overview/components/OverviewArtifactDropzone";
-import {
-  removePreviewAsset,
-  uploadPreviewSingleAsset,
-  type PreviewAsset,
-} from "@/features/projects/api/previewApi";
+
+import { type PreviewAsset } from "@/features/projects/previewTypes";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { CodeViewer } from "@/shared/components/CodeViewer";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { Loading } from "@/shared/components/Loading";
-import { Placeholder } from "@/shared/components/Placeholder";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Card } from "@/shared/components/ui/Card";
+import { CodeViewer } from "@/shared/components/viewers/CodeViewer";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { useAvailableHeight } from "@/shared/hooks/useAvailableHeight";
 import { toast } from "@/shared/lib/toastStore";
 import {
   Download,
@@ -56,10 +56,11 @@ export function CodeOverviewPage({
   onUploadSuccess,
 }: CodeOverviewPageProps) {
   const { t } = useTranslation("overview");
+  const { upload, remove } = usePreviewActions(modelId ?? "");
   const navigate = useNavigate();
   const [editorContainerEl, setEditorContainerEl] =
     useState<HTMLDivElement | null>(null);
-  const [editorHeight, setEditorHeight] = useState<number>(450);
+  const editorHeight = useAvailableHeight(editorContainerEl);
 
   const initialCode = isPreview ? previewSource.data || "" : source.data || "";
   const [editedCode, setEditedCode] = useState<string | null>(null);
@@ -100,7 +101,7 @@ export function CodeOverviewPage({
       const file = new File([codeContent], fileName, {
         type: "text/x-python",
       });
-      await uploadPreviewSingleAsset(modelId, "source_code", file);
+      await upload("source_code", file);
       toast.success(t("workflow.fileSaved"));
       setEditedCode(null);
       await onUploadSuccess();
@@ -115,7 +116,7 @@ export function CodeOverviewPage({
     if (!isPreview) return;
     try {
       setDeleting(true);
-      await removePreviewAsset(modelId, "source_code");
+      await remove("source_code");
       toast.success(t("workflow.fileDeleted"));
       setDeleteOpen(false);
       setEditedCode(null);
@@ -132,42 +133,6 @@ export function CodeOverviewPage({
     saveRef.current = handleSave;
   });
 
-  useEffect(() => {
-    if (!editorContainerEl) return;
-
-    const updateHeight = () => {
-      const rect = editorContainerEl.getBoundingClientRect();
-      const mainEl = document.getElementById("main-content");
-      const mainPaddingBottom = mainEl
-        ? parseFloat(window.getComputedStyle(mainEl).paddingBottom) || 24
-        : 24;
-      const sectionEl = editorContainerEl.closest("section");
-      const sectionPaddingBottom = sectionEl
-        ? parseFloat(window.getComputedStyle(sectionEl).paddingBottom) || 24
-        : 24;
-      const bottomSpacing = mainPaddingBottom + sectionPaddingBottom + 4;
-      const available = window.innerHeight - rect.top - bottomSpacing;
-      setEditorHeight(Math.max(250, Math.floor(available)));
-    };
-
-    updateHeight();
-    window.addEventListener("resize", updateHeight);
-
-    const mainEl = document.getElementById("main-content");
-    let observer: ResizeObserver | null = null;
-    if (mainEl && typeof ResizeObserver !== "undefined") {
-      observer = new ResizeObserver(() => {
-        updateHeight();
-      });
-      observer.observe(mainEl);
-    }
-
-    return () => {
-      window.removeEventListener("resize", updateHeight);
-      observer?.disconnect();
-    };
-  }, [editorContainerEl]);
-
   if (isPreview ? previewSource.isLoading : source.isLoading) {
     return (
       <Placeholder role="tabpanel" className="flex-1 min-h-105">
@@ -182,11 +147,12 @@ export function CodeOverviewPage({
 
   if ((isPreview ? previewSource.isError : source.isError) && !hasCode) {
     return (
-      <Placeholder role="tabpanel" className="flex-1 min-h-105">
-        <p role="alert" className="text-style-body text-color-danger">
-          {t("workflow.failed")}
-        </p>
-      </Placeholder>
+      <Placeholder
+        variant="error"
+        role="tabpanel"
+        className="min-h-105 flex-1"
+        description={t("workflow.failed")}
+      />
     );
   }
 
@@ -218,9 +184,11 @@ export function CodeOverviewPage({
   }
 
   return (
-    <section
+    <Card
+      as="section"
+      padding="lg"
       role="tabpanel"
-      className="flex flex-1 flex-col space-y-5 rounded-surface border border-border bg-surface p-6"
+      className="flex flex-1 flex-col space-y-5"
     >
       {isPreview ? (
         hasCode ? (
@@ -251,7 +219,9 @@ export function CodeOverviewPage({
                     loading={saving}
                     icon={<Save className="h-4 w-4" />}
                   >
-                    {saving ? t("workflow.savingFile") : t("workflow.saveFile")}
+                    {saving
+                      ? t("workflow.savingFile")
+                      : t("actions.save", { ns: "common" })}
                   </Button>
                   {isDirty && (
                     <Button
@@ -271,7 +241,7 @@ export function CodeOverviewPage({
                     disabled={saving || deleting}
                     icon={<Download className="h-4 w-4" />}
                   >
-                    {t("workflow.downloadFile")}
+                    {t("actions.download", { ns: "common" })}
                   </Button>
                   <Button
                     size="sm"
@@ -280,7 +250,7 @@ export function CodeOverviewPage({
                     disabled={saving || deleting}
                     icon={<Trash2 className="h-4 w-4" />}
                   >
-                    {t("workflow.deleteFile")}
+                    {t("actions.delete", { ns: "common" })}
                   </Button>
                 </>
               }
@@ -333,7 +303,7 @@ export function CodeOverviewPage({
                   onClick={handleDownload}
                   icon={<Download className="h-4 w-4" />}
                 >
-                  {t("workflow.downloadFile")}
+                  {t("actions.download", { ns: "common" })}
                 </Button>
               </>
             }
@@ -359,7 +329,7 @@ export function CodeOverviewPage({
         onConfirm={handleDelete}
         onCancel={() => setDeleteOpen(false)}
       />
-    </section>
+    </Card>
   );
 }
 

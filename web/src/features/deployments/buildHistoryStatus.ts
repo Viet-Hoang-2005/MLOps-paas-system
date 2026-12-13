@@ -1,4 +1,4 @@
-import type { Build, Deployment } from "@/features/projects/types";
+import type { Build, Deployment } from "@/features/deployments/types";
 
 type StatusPresentation = {
   label: string;

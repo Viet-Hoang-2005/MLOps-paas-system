@@ -22,8 +22,8 @@ export function AuthCard({
       >
         <div
           className={`
-            rounded-overlay border border-[var(--auth-card-border)] bg-[var(--auth-card-background)] p-8
-            shadow-2xl backdrop-blur-xl sm:p-10
+            rounded-overlay border border-auth-card-border bg-auth-card p-8
+            shadow-overlay backdrop-blur-xl sm:p-10
             ${cardClassName}
           `}
         >
