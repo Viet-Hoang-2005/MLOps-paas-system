@@ -37,8 +37,6 @@ export const getTrainingJob = async (jobId: string): Promise<TrainingJob> =>
     )
   ).data;
 
-export const refreshTrainingJobStatus = getTrainingJob;
-
 export const getTrainingRuntimeCapabilities = async (
   refresh = false,
 ): Promise<TrainingRuntimeCapabilities> =>
@@ -118,15 +116,6 @@ export const getTrainingJobExperimentMetrics = async (
     await apiClient.get<
       import("@/features/training/types").TrainingJobExperimentMetricsResponse
     >(controlPlaneURL(`/training-jobs/${jobId}/experiment-metrics/`))
-  ).data;
-
-export const compareTrainingRuns = async (
-  jobIds: string[],
-): Promise<import("@/features/training/types").TrainingRunsCompareResponse> =>
-  (
-    await apiClient.get<
-      import("@/features/training/types").TrainingRunsCompareResponse
-    >(controlPlaneURL(`/training-jobs/compare/?job_ids=${jobIds.join(",")}`))
   ).data;
 
 export const isTrainingRevisionConflict = (error: unknown): boolean =>

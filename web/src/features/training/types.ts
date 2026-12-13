@@ -307,20 +307,3 @@ export interface TrainingJobExperimentMetricsResponse {
   metrics_summary: Record<string, number>;
   series: MetricHistorySeries[];
 }
-
-export interface TrainingRunComparison {
-  job_id: ResourceId;
-  status: TrainingJobStatus;
-  model_flavor: ModelFlavor;
-  runtime_seconds: number;
-  created_at: string;
-  params: Record<string, string>;
-  metrics_summary: Record<string, number>;
-  series: MetricHistorySeries[];
-}
-
-export interface TrainingRunsCompareResponse {
-  runs: TrainingRunComparison[];
-  metric_names: string[];
-  param_names: string[];
-}

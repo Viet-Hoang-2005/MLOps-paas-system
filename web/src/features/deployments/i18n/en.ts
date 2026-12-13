@@ -1,4 +1,4 @@
-export const deployEn = {
+export const deploymentsEn = {
   "workflow": {
     "allBuildStatuses": "All build statuses",
     "back": "Back to build",

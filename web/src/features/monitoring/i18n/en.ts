@@ -1,4 +1,4 @@
-export const driftEn = {
+export const monitoringEn = {
   "noProjectMonitoring": "No model project available for monitoring. Create a new model project to monitor data drift and model metrics.",
   "leaveHint": "Leave and discard this monitor configuration?",
   "selectProject": "Select a Running model project",
