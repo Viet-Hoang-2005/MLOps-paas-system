@@ -5,13 +5,13 @@ import { Link } from "react-router-dom";
 import { CtDisabledError, isCtNotFound } from "@/features/ct/api/ctApi";
 import { ctStatusTone, type CtStatus } from "@/features/ct/status";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { Callout } from "@/shared/components/Callout";
-import { InfoItem } from "@/shared/components/InfoItem";
-import { Loading } from "@/shared/components/Loading";
-import { StatePanel } from "@/shared/components/StatePanel";
-import { Table } from "@/shared/components/Table";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { InfoItem } from "@/shared/components/data-display/InfoItem";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Table } from "@/shared/components/data-display/Table";
 import type { Paginated } from "@/shared/types";
 
 export interface CtListRoute {
@@ -43,7 +43,7 @@ export function CtContent<T>({
 
   if (error instanceof CtDisabledError) {
     return (
-      <StatePanel
+      <Placeholder
         title={t("disabled.title")}
         description={t("disabled.description")}
       />
@@ -51,7 +51,7 @@ export function CtContent<T>({
   }
   if (isCtNotFound(error)) {
     return (
-      <StatePanel
+      <Placeholder
         title={t("missing.title")}
         description={t("missing.description")}
         action={
@@ -66,8 +66,8 @@ export function CtContent<T>({
   }
   if (data === undefined) {
     return error ? (
-      <StatePanel
-        kind="error"
+      <Placeholder
+        variant="error"
         title={t("error.title")}
         description={getApiErrorMessage(error, t("error.description"))}
         onRetry={retry}
@@ -134,7 +134,7 @@ export function CtList<T extends { id: string }>({
             onPageChange={setPage}
           />
         ) : (
-          <StatePanel
+          <Placeholder
             title={emptyTitle}
             description={emptyDescription}
             action={emptyAction}

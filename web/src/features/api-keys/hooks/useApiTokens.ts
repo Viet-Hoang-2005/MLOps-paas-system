@@ -3,7 +3,7 @@ import {
   listAPIKeys,
   regenerateAPIKey,
 } from "@/features/api-keys/api/apiKeysApi";
-import { apiTokenQueryKeys } from "@/features/api-keys/queryKeys";
+import { apiKeyQueryKeys } from "@/features/api-keys/queryKeys";
 import type {
   APIKeyListResponse,
   APIKeyRecord,
@@ -27,37 +27,37 @@ export interface UseApiKeysReturn {
 
 export function useApiTokens(): UseApiKeysReturn {
   const queryClient = useQueryClient();
-  const { t } = useTranslation("settings");
+  const { t } = useTranslation("apiKeys");
   const [createdApiKey, setCreatedApiKey] =
     useState<CreatedAPIKeyResponse | null>(null);
 
   const apiKeysQuery = useQuery<APIKeyListResponse>({
-    queryKey: apiTokenQueryKeys.apiKeys(),
+    queryKey: apiKeyQueryKeys.apiKeys(),
     queryFn: listAPIKeys,
   });
 
   useEffect(() => {
     if (apiKeysQuery.isError) {
       toast.error(
-        getApiErrorMessage(apiKeysQuery.error, t("apiKey.loadFailed")),
+        getApiErrorMessage(apiKeysQuery.error, t("loadFailed")),
       );
     }
   }, [apiKeysQuery.error, apiKeysQuery.isError, t]);
 
   const refreshAPIKeys = async () => {
     await queryClient.invalidateQueries({
-      queryKey: apiTokenQueryKeys.apiKeys(),
+      queryKey: apiKeyQueryKeys.apiKeys(),
     });
   };
 
   const deleteAPIKeyMutation = useMutation({
     mutationFn: deleteAPIKey,
     onSuccess: async () => {
-      toast.success(t("apiKey.deleteSuccess"));
+      toast.success(t("deleteSuccess"));
       await refreshAPIKeys();
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error, t("apiKey.deleteFailed")));
+      toast.error(getApiErrorMessage(error, t("deleteFailed")));
     },
   });
 
@@ -68,7 +68,7 @@ export function useApiTokens(): UseApiKeysReturn {
       await refreshAPIKeys();
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error, t("apiKey.regenerateFailed")));
+      toast.error(getApiErrorMessage(error, t("regenerateFailed")));
     },
   });
 
@@ -84,9 +84,9 @@ export function useApiTokens(): UseApiKeysReturn {
     if (!createdApiKey?.api_key) return;
     try {
       await navigator.clipboard.writeText(createdApiKey.api_key);
-      toast.success(t("apiKey.copied"));
+      toast.success(t("copied"));
     } catch {
-      toast.warning(t("apiKey.copyFailed"));
+      toast.warning(t("copyFailed"));
     }
   };
 

@@ -1,17 +1,17 @@
+import { useProjectActions } from "@/features/projects/hooks/useProjectActions";
+
 import { EditMetadataDialog } from "@/features/projects/components/EditMetadataDialog";
-import { catalogQueryKeys } from "@/features/projects/queryKeys";
 import type { ModelProject } from "@/features/projects/types";
-import {
-  deleteModelProject,
-  updateModelProject,
-} from "@/shared/api/catalogApi";
+
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { Table } from "@/shared/components/Table";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { ModelStatusBadge } from "@/shared/components/ui/ModelStatusBadge";
+import { Table } from "@/shared/components/data-display/Table";
 import { formatDateTime } from "@/shared/i18n/formatters";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+
 import type { ColumnDef } from "@tanstack/react-table";
 import { PenLine, Settings2, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -22,18 +22,15 @@ export interface ModelProjectTableProps {
   data: ModelProject[];
   loading?: boolean;
   emptyMessage?: string;
-  onRefresh?: () => Promise<unknown> | void;
 }
 
 export function ModelProjectTable({
   data,
   loading = false,
   emptyMessage,
-  onRefresh,
 }: ModelProjectTableProps) {
   const { t, i18n } = useTranslation("projects");
   const navigate = useNavigate();
-  const client = useQueryClient();
   const [editingProject, setEditingProject] = useState<ModelProject | null>(
     null,
   );
@@ -41,32 +38,9 @@ export function ModelProjectTable({
     null,
   );
 
-  const update = useMutation({
-    mutationFn: async ({
-      id,
-      payload,
-    }: {
-      id: string;
-      payload: {
-        name: string;
-        description: string;
-        access_mode: "private" | "public";
-      };
-    }) => updateModelProject(id, payload),
-    onSuccess: async () => {
-      setEditingProject(null);
-      await onRefresh?.();
-      await client.invalidateQueries({ queryKey: catalogQueryKeys.projects() });
-    },
-  });
-
-  const remove = useMutation({
-    mutationFn: async (id: string) => deleteModelProject(id),
-    onSuccess: async () => {
-      setDeletingProject(null);
-      await onRefresh?.();
-      await client.invalidateQueries({ queryKey: catalogQueryKeys.projects() });
-    },
+  const { update, remove } = useProjectActions({
+    onUpdated: () => setEditingProject(null),
+    onDeletionRequested: () => setDeletingProject(null),
   });
 
   const columns = useMemo<ColumnDef<ModelProject>[]>(
@@ -75,20 +49,20 @@ export function ModelProjectTable({
         accessorKey: "name",
         header: t("workflow.name"),
         cell: ({ row }) => (
-          <button
-            type="button"
-            className="text-color-primary hover:underline"
+          <Button
+            variant="link"
+            size="inline"
             onClick={() =>
               navigate(`/dashboard/projects/${row.original.id}/overview`)
             }
           >
             {row.original.name}
-          </button>
+          </Button>
         ),
       },
       {
         accessorKey: "description",
-        header: t("workflow.description"),
+        header: t("fields.description", { ns: "common" }),
         cell: ({ row }) => (
           <p
             className="max-w-70 md:max-w-sm lg:max-w-md whitespace-pre-line wrap-break-word text-color-muted-foreground"
@@ -109,37 +83,24 @@ export function ModelProjectTable({
       },
       {
         accessorKey: "access_mode",
-        header: t("workflow.accessMode"),
+        header: t("fields.accessMode", { ns: "common" }),
         cell: ({ row }) => (
           <Badge variant="neutral">
             {row.original.access_mode === "public"
-              ? t("workflow.public")
-              : t("workflow.private")}
+              ? t("fields.public", { ns: "common" })
+              : t("fields.private", { ns: "common" })}
           </Badge>
         ),
       },
       {
         accessorKey: "lifecycle_status",
         header: t("workflow.modelStatus"),
-        cell: ({ row }) => {
-          const deletionState = row.original.deletion_state;
-          const lifecycleStatus = row.original.lifecycle_status ?? "preview";
-          const statusKey =
-            deletionState && deletionState !== "active"
-              ? deletionState
-              : lifecycleStatus;
-
-          const variant =
-            deletionState === "delete_failed"
-              ? "danger"
-              : deletionState === "deleting"
-                ? "warning"
-                : lifecycleStatus === "running"
-                  ? "success"
-                  : "neutral";
-
-          return <Badge variant={variant}>{t(`workflow.${statusKey}`)}</Badge>;
-        },
+        cell: ({ row }) => (
+          <ModelStatusBadge
+            deletionState={row.original.deletion_state}
+            lifecycleStatus={row.original.lifecycle_status}
+          />
+        ),
       },
       {
         id: "version",
@@ -179,13 +140,12 @@ export function ModelProjectTable({
       },
       {
         id: "actions",
-        header: t("workflow.actions"),
+        header: t("fields.actions", { ns: "common" }),
         cell: ({ row }) => (
           <div className="flex items-center gap-1 whitespace-nowrap">
             <Button
               size="icon"
-              variant="secondary"
-              border={false}
+              variant="ghost"
               icon={<PenLine className="h-4 w-4" />}
               onClick={() => setEditingProject(row.original)}
               aria-label={t("workflow.editMetadata")}
@@ -193,8 +153,7 @@ export function ModelProjectTable({
             />
             <Button
               size="icon"
-              variant="secondary"
-              border={false}
+              variant="ghost"
               icon={<Settings2 className="h-4 w-4" />}
               onClick={() =>
                 navigate(`/dashboard/projects/${row.original.id}/edit`)
@@ -204,9 +163,9 @@ export function ModelProjectTable({
             />
             <Button
               size="icon"
-              variant="danger"
-              border={false}
+              variant="ghost"
               icon={<Trash2 className="h-4 w-4" />}
+              className="text-color-danger hover:text-color-danger-hover"
               onClick={() => setDeletingProject(row.original)}
               aria-label={t("workflow.delete")}
               title={t("workflow.delete")}
@@ -256,9 +215,10 @@ export function ModelProjectTable({
         onCancel={() => setDeletingProject(null)}
       />
       {remove.isError && (
-        <p role="alert">
-          {getApiErrorMessage(remove.error, t("workflow.failed"))}
-        </p>
+        <Callout
+          variant="danger"
+          description={getApiErrorMessage(remove.error, t("workflow.failed"))}
+        />
       )}
     </>
   );

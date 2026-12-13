@@ -1,6 +1,6 @@
-import type { ModelVersion } from "@/features/projects/types";
+import type { ModelVersion } from "@/features/evolution/types";
 import { chronologicalVersions } from "@/features/evolution/evolutionState";
-import { Badge } from "@/shared/components/Badge";
+import { Badge } from "@/shared/components/ui/Badge";
 import { formatDateTime } from "@/shared/i18n/formatters";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { useTranslation } from "react-i18next";
@@ -54,7 +54,7 @@ export function VersionLineage({
             const isRunning = version.id === runningId;
             const isSelected = version.id === selectedId;
             const status = version.deletion_requested
-              ? t("workspace.deleting")
+              ? t("statuses.deleting", { ns: "common" })
               : isRunning
                 ? t("workspace.running")
                 : t("workspace.registered");
@@ -70,7 +70,7 @@ export function VersionLineage({
               : "bg-info-subtle text-color-info";
 
             const selectedClasses = isSelected
-              ? "scale-105 font-bold shadow-sm z-10"
+              ? "scale-105 font-bold shadow-control z-10"
               : "hover:scale-105 transition-transform";
 
             return (
@@ -94,7 +94,7 @@ export function VersionLineage({
                     <Tooltip.Content
                       side={isVertical ? "left" : "bottom"}
                       sideOffset={8}
-                      className="z-50 rounded-surface border border-border bg-surface p-3 text-color-foreground shadow-md text-style-caption max-w-xs space-y-1.5"
+                      className="z-50 rounded-surface border border-border bg-surface p-3 text-color-foreground shadow-overlay text-style-caption max-w-xs space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-3">
                         <p className="font-semibold text-style-body">{`Version v${version.version}`}</p>

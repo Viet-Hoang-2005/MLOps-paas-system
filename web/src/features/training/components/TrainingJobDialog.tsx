@@ -1,20 +1,26 @@
+import {
+  useTrainingJobs,
+  useTrainingJobDeletion,
+} from "@/features/training/hooks/useTrainingJobs";
+
 import { useCallback, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+
 import type { ColumnDef } from "@tanstack/react-table";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Eye, Trash2, ArrowLeft } from "lucide-react";
-import BaseDialog from "@/shared/components/BaseDialog";
-import { Table } from "@/shared/components/Table";
-import { Button } from "@/shared/components/Button";
-import { Badge } from "@/shared/components/Badge";
-import { Select } from "@/shared/components/Select";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
+import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
+import { Table } from "@/shared/components/data-display/Table";
+import { Button } from "@/shared/components/ui/Button";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Select } from "@/shared/components/ui/Select";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { formatDateTime } from "@/shared/i18n/formatters";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { toast } from "@/shared/lib/toastStore";
-import { listWorkspaceJobs } from "@/features/training/api/jobWorkspaceApi";
-import { deleteTrainingJob } from "@/features/training/api/trainingApi";
+
+import { getJobStatusVariant } from "@/features/training/lib/status";
 import type { TrainingJob, TrainingJobStatus } from "@/features/training/types";
 
 const JOB_STATUSES: TrainingJobStatus[] = [
@@ -28,28 +34,6 @@ const JOB_STATUSES: TrainingJobStatus[] = [
   "cancelled",
 ];
 
-const getJobStatusVariant = (
-  status: TrainingJobStatus,
-): "success" | "primary" | "info" | "warning" | "danger" | "neutral" => {
-  switch (status) {
-    case "completed":
-      return "success";
-    case "failed":
-      return "danger";
-    case "running":
-    case "uploading":
-      return "primary";
-    case "cancelling":
-    case "cancelled":
-      return "warning";
-    case "pending":
-    case "queued":
-      return "info";
-    default:
-      return "neutral";
-  }
-};
-
 export function TrainingJobDialog({
   workspaceId,
   currentJobId,
@@ -61,15 +45,11 @@ export function TrainingJobDialog({
 }) {
   const { t, i18n } = useTranslation("training");
   const navigate = useNavigate();
-  const client = useQueryClient();
+  const { remove, refresh, clear } = useTrainingJobDeletion(workspaceId);
   const [statusFilter, setStatusFilter] = useState("all");
   const [deleting, setDeleting] = useState<TrainingJob | null>(null);
   const [busy, setBusy] = useState(false);
-  const query = useQuery({
-    queryKey: ["training", "workspace-jobs", workspaceId],
-    queryFn: () => listWorkspaceJobs(workspaceId),
-    refetchInterval: 4000,
-  });
+  const query = useTrainingJobs(workspaceId);
 
   const handleStatusFilterChange = (value: string) => {
     setStatusFilter(value);
@@ -96,13 +76,13 @@ export function TrainingJobDialog({
         accessorKey: "id",
         header: t("workspaceHistory.jobId"),
         cell: ({ row }) => (
-          <button
-            type="button"
-            className="text-color-primary hover:underline"
+          <Button
+            variant="link"
+            size="inline"
             onClick={() => open(row.original.id)}
           >
             {row.original.id}
-          </button>
+          </Button>
         ),
       },
       {
@@ -132,28 +112,25 @@ export function TrainingJobDialog({
       },
       {
         id: "actions",
-        header: t("workspaceHistory.actions"),
+        header: t("fields.actions", { ns: "common" }),
         cell: ({ row }) => (
           <div className="flex gap-2">
             <Button
               size="icon"
-              variant="secondary"
-              border={false}
+              variant="ghost"
+              icon={<Eye className="h-4 w-4" />}
               aria-label={t("workspaceHistory.view")}
               onClick={() => open(row.original.id)}
-            >
-              <Eye className="h-4 w-4" />
-            </Button>
+            />
             <Button
               size="icon"
-              variant="secondary"
-              border={false}
+              variant="ghost"
+              icon={<Trash2 className="h-4 w-4" />}
+              className="text-color-danger hover:text-color-danger-hover"
               disabled={row.original.deletion_pending}
               aria-label={t("workspaceHistory.delete")}
               onClick={() => setDeleting(row.original)}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+            />
           </div>
         ),
       },
@@ -192,12 +169,20 @@ export function TrainingJobDialog({
           </div>
         </div>
         {query.isError ? (
-          <div role="alert">
-            <p>{getApiErrorMessage(query.error, t("studio.failed"))}</p>
-            <Button onClick={() => void query.refetch()}>
-              {t("studio.reload")}
-            </Button>
-          </div>
+          <Placeholder
+            variant="error"
+            compact
+            description={getApiErrorMessage(query.error, t("studio.failed"))}
+            action={
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void query.refetch()}
+              >
+                {t("studio.reload")}
+              </Button>
+            }
+          />
         ) : (
           <Table
             data={filteredJobs}
@@ -220,9 +205,10 @@ export function TrainingJobDialog({
           if (!deleting) return;
           setBusy(true);
           try {
-            await deleteTrainingJob(deleting.id);
-            await client.invalidateQueries({ queryKey: ["training"] });
+            await remove(deleting.id);
             if (deleting.id === currentJobId) open();
+            clear(deleting.id);
+            await refresh();
             setDeleting(null);
           } catch (error) {
             toast.error(getApiErrorMessage(error, t("studio.failed")));

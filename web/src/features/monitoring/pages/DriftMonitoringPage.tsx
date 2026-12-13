@@ -1,6 +1,5 @@
+import { useProjectVersions } from "@/features/evolution/hooks/useProjectVersions";
 import { RouteFallback } from "@/app/router/RouteFallback";
-import { getProjectVersions } from "@/features/deployments/api/deployApi";
-import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
 import {
   useDeleteDriftMonitoringJob,
   useDriftMonitoringJobs,
@@ -8,17 +7,17 @@ import {
   type DriftMonitoringJob,
 } from "@/features/monitoring/hooks/useDriftMonitoring";
 import { routes } from "@/app/router/paths";
-import { Placeholder } from "@/shared/components/Placeholder";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { PageHeader } from "@/shared/components/PageHeader";
-import { Select, type SelectOption } from "@/shared/components/Select";
-import { Table } from "@/shared/components/Table";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Select, type SelectOption } from "@/shared/components/ui/Select";
+import { Table } from "@/shared/components/data-display/Table";
 import { formatDateTime } from "@/shared/i18n/formatters";
-import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Edit, LineChart, Play, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -28,7 +27,6 @@ import { Navigate, useNavigate, useParams } from "react-router-dom";
 export default function DriftMonitoringPage() {
   const { t, i18n } = useTranslation("monitoring");
   const { t: tCommon } = useTranslation("common");
-  const { t: tProjects } = useTranslation("projects");
   const { modelId } = useParams<{ modelId: string }>();
   const { selectedModel, loading: isModelLoading } = useModelSelection();
   const navigate = useNavigate();
@@ -45,11 +43,7 @@ export default function DriftMonitoringPage() {
     error: jobsError,
   } = useDriftMonitoringJobs(modelId);
 
-  const { data: projectVersions } = useQuery({
-    queryKey: evolutionQueryKeys.versions(modelId ?? ""),
-    queryFn: () => getProjectVersions(modelId!),
-    enabled: Boolean(modelId),
-  });
+  const { data: projectVersions } = useProjectVersions(modelId ?? "");
 
   const {
     mutate: deleteJob,
@@ -129,9 +123,9 @@ export default function DriftMonitoringPage() {
       accessorKey: "id",
       header: t("driftJobId"),
       cell: ({ row }) => (
-        <button
-          type="button"
-          className="text-color-primary hover:underline"
+        <Button
+          variant="link"
+          size="inline"
           onClick={() =>
             navigate(
               `/dashboard/projects/${modelId}/monitoring/${row.original.id}`,
@@ -139,7 +133,7 @@ export default function DriftMonitoringPage() {
           }
         >
           {row.original.id}
-        </button>
+        </Button>
       ),
     },
     {
@@ -167,7 +161,7 @@ export default function DriftMonitoringPage() {
     },
     {
       accessorKey: "created_at",
-      header: t("createdAt"),
+      header: t("fields.createdAt", { ns: "common" }),
       cell: ({ row }) => (
         <span className="whitespace-nowrap text-color-muted-foreground">
           {formatDateTime(row.original.created_at, i18n.language)}
@@ -176,19 +170,19 @@ export default function DriftMonitoringPage() {
     },
     {
       accessorKey: "is_active",
-      header: t("status"),
+      header: t("fields.status", { ns: "common" }),
       cell: ({ row }) =>
         row.original.deletion_requested ? (
-          <Badge variant="warning">{t("deleting")}</Badge>
+          <Badge variant="warning">{t("statuses.deleting", { ns: "common" })}</Badge>
         ) : (
           <Badge variant={row.original.is_active ? "success" : "neutral"}>
-            {row.original.is_active ? t("active") : t("archived")}
+            {row.original.is_active ? t("statuses.active", { ns: "common" }) : t("statuses.archived", { ns: "common" })}
           </Badge>
         ),
     },
     {
       id: "actions",
-      header: t("actionsHeader"),
+      header: t("fields.actions", { ns: "common" }),
       enableSorting: false,
       cell: ({ row }) => {
         const job = row.original;
@@ -198,8 +192,7 @@ export default function DriftMonitoringPage() {
           <div className="flex flex-wrap items-center gap-1">
             <Button
               size="icon"
-              variant="secondary"
-              border={false}
+              variant="ghost"
               loading={isRunningThis}
               disabled={isRunningThis || actionsDisabled}
               icon={<Play className="h-4 w-4" />}
@@ -209,8 +202,7 @@ export default function DriftMonitoringPage() {
             />
             <Button
               size="icon"
-              variant="secondary"
-              border={false}
+              variant="ghost"
               disabled={actionsDisabled}
               icon={<Edit className="h-4 w-4" />}
               title={t("actionTooltips.edit")}
@@ -219,10 +211,10 @@ export default function DriftMonitoringPage() {
             />
             <Button
               size="icon"
-              variant="danger"
-              border={false}
+              variant="ghost"
               disabled={actionsDisabled}
               icon={<Trash2 className="h-4 w-4" />}
+              className="text-color-danger hover:text-color-danger-hover"
               title={t("actionTooltips.delete")}
               aria-label={t("actionTooltips.delete")}
               onClick={() => {
@@ -251,7 +243,7 @@ export default function DriftMonitoringPage() {
         <PageHeader title={t("title")} actions={<ProjectPageSelect />} />
         <Placeholder
           title={tCommon("navigation.driftMonitoring")}
-          description={tProjects("workflow.noProjectMonitoring")}
+          description={t("noProjectMonitoring")}
           icon={<LineChart className="h-6 w-6" />}
           additional={tCommon("modelSelector.empty")}
           action={
@@ -260,7 +252,7 @@ export default function DriftMonitoringPage() {
               icon={<Plus className="h-4 w-4" />}
               onClick={() => navigate(routes.newProject)}
             >
-              {tProjects("workflow.newProject")}
+              {tCommon("actions.newProject")}
             </Button>
           }
         />
@@ -294,9 +286,10 @@ export default function DriftMonitoringPage() {
       </div>
 
       {Boolean(jobsError) && (
-        <p role="alert" className="text-color-danger">
-          {getApiErrorMessage(jobsError, t("failed"))}
-        </p>
+        <Callout
+          variant="danger"
+          description={getApiErrorMessage(jobsError, t("failed"))}
+        />
       )}
 
       <Table
@@ -313,13 +306,14 @@ export default function DriftMonitoringPage() {
           <div className="space-y-3">
             <p>{t("deleteDescription")}</p>
             {Boolean(deleteError) && (
-              <p role="alert" className="text-color-danger">
-                {getApiErrorMessage(deleteError, t("failed"))}
-              </p>
+              <Callout
+                variant="danger"
+                description={getApiErrorMessage(deleteError, t("failed"))}
+              />
             )}
           </div>
         }
-        confirmText={t("deleteConfirm")}
+        confirmText={t("actions.delete", { ns: "common" })}
         tone="danger"
         loading={isDeleting}
         onConfirm={confirmDelete}

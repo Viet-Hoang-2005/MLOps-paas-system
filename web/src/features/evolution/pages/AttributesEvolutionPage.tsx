@@ -1,11 +1,13 @@
-import { useRunningAttributes } from "@/features/overview/hooks/useProjectOverview";
-import type { ModelVersion } from "@/features/projects/types";
-import { FeatureImportanceCard } from "@/features/overview/components/FeatureImportanceCard";
-import { HyperparametersCard } from "@/features/overview/components/HyperparametersCard";
-import { InputSchemaCard } from "@/features/overview/components/InputSchemaCard";
-import { InsightsCard } from "@/features/overview/components/InsightsCard";
-import { LabelMappingCard } from "@/features/overview/components/LabelMappingCard";
-import { MetricsCard } from "@/features/overview/components/MetricsCard";
+import { useRunningAttributes } from "@/features/projects/hooks/useProjectAssets";
+import type { ModelVersion } from "@/features/evolution/types";
+import { FeatureImportanceCard } from "@/shared/components/model-attributes/FeatureImportanceCard";
+import { HyperparametersCard } from "@/shared/components/model-attributes/HyperparametersCard";
+import { InputSchemaCard } from "@/shared/components/model-attributes/InputSchemaCard";
+import { InsightsCard } from "@/shared/components/model-attributes/InsightsCard";
+import { LabelMappingCard } from "@/shared/components/model-attributes/LabelMappingCard";
+import { MetricsCard } from "@/shared/components/model-attributes/MetricsCard";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { AttributeDropzoneCard } from "@/features/evolution/components/AttributeDropzone";
 import {
   BarChart2,
@@ -27,7 +29,7 @@ export function AttributesEvolutionPage({
   version,
 }: AttributesEvolutionPageProps) {
   const { t } = useTranslation("evolution");
-  const { t: tOverview } = useTranslation("overview");
+  const { t: tCommon } = useTranslation("common");
 
   const { data: attributes, isLoading } = useRunningAttributes(
     projectId,
@@ -56,28 +58,6 @@ export function AttributesEvolutionPage({
   const labelMapping = attributes?.label_mapping ?? null;
   const inputSchema = attributes?.input_schema ?? null;
 
-  const hasMetrics = Boolean(metrics && Object.keys(metrics).length > 0);
-  const hasParams = Boolean(params && Object.keys(params).length > 0);
-  const hasInsights = Boolean(
-    insights &&
-    (Array.isArray(insights.items)
-      ? insights.items.length > 0
-      : Object.keys(insights).length > 0),
-  );
-  const hasFeatureImportance = Boolean(
-    featureImportance &&
-    ((featureImportance.items && featureImportance.items.length > 0) ||
-      Object.keys(featureImportance).length > 0),
-  );
-  const hasLabelMapping = Boolean(
-    labelMapping &&
-    ((Array.isArray(labelMapping.mapping) && labelMapping.mapping.length > 0) ||
-      (labelMapping.mapping &&
-        typeof labelMapping.mapping === "object" &&
-        Object.keys(labelMapping.mapping).length > 0)),
-  );
-  const hasInputSchema = Boolean(inputSchema && Boolean(inputSchema.schema));
-
   const getArtifactFilename = (kind: string): string | undefined => {
     return (
       attributes?.artifacts?.find((a) => a.kind === kind)?.name ||
@@ -87,142 +67,120 @@ export function AttributesEvolutionPage({
 
   if (isLoading && !attributes) {
     return (
-      <div className="rounded-surface border border-border bg-surface p-12 text-center text-color-muted-foreground">
-        {t("workspace.loading", "Loading attributes...")}
-      </div>
+      <Placeholder className="min-h-80">
+        <Loading
+          size="lg"
+          text={t("workspace.loading", "Loading attributes...")}
+        />
+      </Placeholder>
     );
   }
 
   return (
     <div className="space-y-6">
-      {/* Row 1: Feature Importance (50%) + Label Mapping (50%) */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-stretch">
-        {hasFeatureImportance ? (
-          <FeatureImportanceCard
-            featureImportance={featureImportance}
-            insights={insights}
-            summarySource={attributes?.summary_sources?.feature_importance}
-            filename={
-              getArtifactFilename("feature_importance") ||
-              getArtifactFilename("insights")
-            }
-            projectId={projectId}
-            versionId={version.id}
-            isPreview={false}
-          />
-        ) : (
-          <AttributeDropzoneCard
-            kind="feature_importance"
-            title={tOverview("workflow.featureImportanceTitle")}
-            hint={tOverview("workflow.featureImportanceHint")}
-            icon={<BarChart2 className="h-5 w-5 text-color-primary" />}
-            versionId={version.id}
-            projectId={projectId}
-          />
-        )}
+      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+        <FeatureImportanceCard
+          featureImportance={featureImportance}
+          insights={insights}
+          summarySource={attributes?.summary_sources?.feature_importance}
+          filename={
+            getArtifactFilename("feature_importance") ||
+            getArtifactFilename("insights")
+          }
+          emptyState={
+            <AttributeDropzoneCard
+              kind="feature_importance"
+              title={tCommon("modelAttributes.featureImportanceTitle")}
+              hint={tCommon("modelAttributes.featureImportanceHint")}
+              icon={<BarChart2 className="h-5 w-5 text-color-primary" />}
+              versionId={version.id}
+              projectId={projectId}
+            />
+          }
+        />
 
-        {hasLabelMapping ? (
-          <LabelMappingCard
-            labelMapping={labelMapping}
-            filename={getArtifactFilename("label_mapping")}
-            projectId={projectId}
-            versionId={version.id}
-            isPreview={false}
-          />
-        ) : (
-          <AttributeDropzoneCard
-            kind="label_mapping"
-            title={tOverview("workflow.labelMappingTitle")}
-            hint={tOverview("workflow.labelMappingHint")}
-            icon={<Tags className="h-5 w-5 text-color-primary" />}
-            versionId={version.id}
-            projectId={projectId}
-          />
-        )}
+        <LabelMappingCard
+          labelMapping={labelMapping}
+          filename={getArtifactFilename("label_mapping")}
+          emptyState={
+            <AttributeDropzoneCard
+              kind="label_mapping"
+              title={tCommon("modelAttributes.labelMappingTitle")}
+              hint={tCommon("modelAttributes.labelMappingHint")}
+              icon={<Tags className="h-5 w-5 text-color-primary" />}
+              versionId={version.id}
+              projectId={projectId}
+            />
+          }
+        />
       </div>
 
-      {/* Row 2: Input Schema (50%) + Model Insights (50%) */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-stretch">
-        {hasInputSchema ? (
-          <InputSchemaCard
-            inputSchema={inputSchema}
-            filename={getArtifactFilename("input_schema")}
-            projectId={projectId}
-            versionId={version.id}
-            isPreview={false}
-          />
-        ) : (
-          <AttributeDropzoneCard
-            kind="input_schema"
-            title={tOverview("workflow.inputSchemaTitle")}
-            hint={tOverview("workflow.inputSchemaHint")}
-            icon={<Database className="h-5 w-5 text-color-primary" />}
-            versionId={version.id}
-            projectId={projectId}
-          />
-        )}
+      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+        <InputSchemaCard
+          inputSchema={inputSchema}
+          filename={getArtifactFilename("input_schema")}
+          emptyState={
+            <AttributeDropzoneCard
+              kind="input_schema"
+              title={tCommon("modelAttributes.inputSchemaTitle")}
+              hint={tCommon("modelAttributes.inputSchemaHint")}
+              icon={<Database className="h-5 w-5 text-color-primary" />}
+              versionId={version.id}
+              projectId={projectId}
+            />
+          }
+        />
 
-        {hasInsights ? (
-          <InsightsCard
-            insights={insights}
-            filename={getArtifactFilename("model_insights")}
-            projectId={projectId}
-            versionId={version.id}
-            isPreview={false}
-          />
-        ) : (
-          <AttributeDropzoneCard
-            kind="model_insights"
-            title={tOverview("workflow.insightsTitle")}
-            hint={tOverview("workflow.insightsHint")}
-            icon={<Lightbulb className="h-5 w-5 text-color-primary" />}
-            versionId={version.id}
-            projectId={projectId}
-          />
-        )}
+        <InsightsCard
+          insights={insights}
+          filename={getArtifactFilename("model_insights")}
+          emptyState={
+            <AttributeDropzoneCard
+              kind="model_insights"
+              title={tCommon("modelAttributes.insightsTitle")}
+              hint={tCommon("modelAttributes.insightsHint")}
+              icon={<Lightbulb className="h-5 w-5 text-color-primary" />}
+              versionId={version.id}
+              projectId={projectId}
+            />
+          }
+        />
       </div>
 
-      {/* Row 3: Metrics (50%) + Hyperparameters (50%) */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-stretch">
-        {hasMetrics ? (
-          <MetricsCard
-            metrics={metrics}
-            summarySources={attributes?.summary_sources?.metrics}
-            filename={getArtifactFilename("metrics")}
-            projectId={projectId}
-            versionId={version.id}
-            isPreview={false}
-          />
-        ) : (
-          <AttributeDropzoneCard
-            kind="metrics"
-            title={tOverview("workflow.metricsTitle")}
-            hint={tOverview("workflow.metricsHint")}
-            icon={<Gauge className="h-5 w-5 text-color-primary" />}
-            versionId={version.id}
-            projectId={projectId}
-          />
-        )}
+      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+        <MetricsCard
+          metrics={metrics}
+          summarySources={attributes?.summary_sources?.metrics}
+          filename={getArtifactFilename("metrics")}
+          emptyState={
+            <AttributeDropzoneCard
+              kind="metrics"
+              title={tCommon("modelAttributes.metricsTitle")}
+              hint={tCommon("modelAttributes.metricsHint")}
+              icon={<Gauge className="h-5 w-5 text-color-primary" />}
+              versionId={version.id}
+              projectId={projectId}
+            />
+          }
+        />
 
-        {hasParams ? (
-          <HyperparametersCard
-            params={params}
-            summarySources={attributes?.summary_sources?.params}
-            filename={getArtifactFilename("params")}
-            projectId={projectId}
-            versionId={version.id}
-            isPreview={false}
-          />
-        ) : (
-          <AttributeDropzoneCard
-            kind="params"
-            title={tOverview("workflow.paramsTitle")}
-            hint={tOverview("workflow.paramsHint")}
-            icon={<SlidersHorizontal className="h-5 w-5 text-color-primary" />}
-            versionId={version.id}
-            projectId={projectId}
-          />
-        )}
+        <HyperparametersCard
+          params={params}
+          summarySources={attributes?.summary_sources?.params}
+          filename={getArtifactFilename("params")}
+          emptyState={
+            <AttributeDropzoneCard
+              kind="params"
+              title={tCommon("modelAttributes.paramsTitle")}
+              hint={tCommon("modelAttributes.paramsHint")}
+              icon={
+                <SlidersHorizontal className="h-5 w-5 text-color-primary" />
+              }
+              versionId={version.id}
+              projectId={projectId}
+            />
+          }
+        />
       </div>
     </div>
   );

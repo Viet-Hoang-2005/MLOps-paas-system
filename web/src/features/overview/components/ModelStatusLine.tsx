@@ -1,16 +1,17 @@
 import type { ModelProject } from "@/features/projects/types";
 import { currentApiHealth } from "@/features/overview/runtimeHealth";
 import { formatDateTime } from "@/shared/i18n/formatters";
-import { Badge } from "@/shared/components/Badge";
-import { TerminalViewer } from "@/shared/components/TerminalViewer";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Card } from "@/shared/components/ui/Card";
+import { TerminalViewer } from "@/shared/components/viewers/TerminalViewer";
 import { useRuntimeLogStream } from "@/shared/hooks/useRuntimeLogStream";
-import { Callout } from "@/shared/components/Callout";
-import { Loading } from "@/shared/components/Loading";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Loading } from "@/shared/components/feedback/Loading";
 import {
   ProgressLine,
   type ProgressLineStep,
-} from "@/shared/components/ProgressLine";
-import { Title } from "@/shared/components/Title";
+} from "@/shared/components/feedback/ProgressLine";
+import { Title } from "@/shared/components/layout/Title";
 import { Activity, Bot, Package, GitBranch } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -99,35 +100,34 @@ export function ModelStatusLine({
   }`;
 
   return (
-    <section className="space-y-6 rounded-surface border border-border bg-surface p-6">
-      <div className="flex items-start justify-between gap-4">
-        <Title
-          title={t("workflow.modelStatus")}
-          subtitle={healthSubtitle}
-          className="mb-0"
-        />
-        <Badge
-          variant={
-            healthStatus === "healthy"
-              ? "success"
-              : healthStatus === "unhealthy"
-                ? "danger"
-                : "neutral"
-          }
-        >
-          {t("workflow.health")}:{" "}
-          {monitoring
-            ? t(`workflow.${healthStatus}`)
-            : t("workflow.healthNotChecked")}
-        </Badge>
-      </div>
+    <Card as="section" padding="lg" className="space-y-6">
+      <Title
+        title={t("workflow.modelStatus")}
+        subtitle={healthSubtitle}
+        action={
+          <Badge
+            variant={
+              healthStatus === "healthy"
+                ? "success"
+                : healthStatus === "unhealthy"
+                  ? "danger"
+                  : "neutral"
+            }
+          >
+            {t("workflow.health")}:{" "}
+            {monitoring
+              ? t(`workflow.${healthStatus}`)
+              : t("workflow.healthNotChecked")}
+          </Badge>
+        }
+      />
 
       <div className="overflow-x-auto pb-2">
         <ProgressLine steps={modelStatusSteps} />
       </div>
 
       <RuntimeLogs deploymentId={model.active_endpoint?.deployment_id ?? ""} />
-    </section>
+    </Card>
   );
 }
 

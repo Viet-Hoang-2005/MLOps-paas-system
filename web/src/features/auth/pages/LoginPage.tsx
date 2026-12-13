@@ -1,12 +1,12 @@
 import MLlifeLogo from "@/assets/icons/MLlife.png";
 import { AuthCard } from "@/features/auth/components/AuthCard";
-import { Divider } from "@/features/auth/components/Divider";
+import { Divider } from "@/shared/components/ui/Divider";
 import { OAuthButton } from "@/features/auth/components/OAuthButton";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useForm } from "@/features/auth/hooks/useForm";
 import { startGitHubOAuth } from "@/features/auth/lib/oauth";
-import { Button } from "@/shared/components/Button";
-import { Input, InputPassword } from "@/shared/components/Input";
+import { Button } from "@/shared/components/ui/Button";
+import { Input, InputPassword } from "@/shared/components/ui/Input";
 import { toast } from "@/shared/lib/toastStore";
 import { useGoogleLogin } from "@react-oauth/google";
 import { LockKeyhole, Mail } from "lucide-react";

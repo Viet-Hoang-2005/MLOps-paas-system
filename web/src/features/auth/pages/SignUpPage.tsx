@@ -4,19 +4,19 @@ import {
   verifyOTP,
 } from "@/features/auth/api/authApi";
 import { AuthCard } from "@/features/auth/components/AuthCard";
-import { Divider } from "@/features/auth/components/Divider";
 import { OAuthButton } from "@/features/auth/components/OAuthButton";
+import { OtpVerificationStep } from "@/features/auth/components/OtpVerificationStep";
 import { useAuth } from "@/features/auth/hooks/useAuth";
-import { useCountdown } from "@/features/auth/hooks/useCountdown";
 import { useForm } from "@/features/auth/hooks/useForm";
 import { startGitHubOAuth } from "@/features/auth/lib/oauth";
-import { AvatarDialog } from "@/shared/components/AvatarDialog";
-import { CropDialog } from "@/shared/components/CropDialog";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Back } from "@/shared/components/Back";
-import { Button } from "@/shared/components/Button";
-import { Input, InputPassword } from "@/shared/components/Input";
-import { OTPInput } from "@/shared/components/OTPInput";
+import { Avatar } from "@/shared/components/ui/Avatar";
+import { AvatarDialog } from "@/shared/components/dialogs/AvatarDialog";
+import { Back } from "@/shared/components/ui/Back";
+import { Button } from "@/shared/components/ui/Button";
+import { CropDialog } from "@/shared/components/dialogs/CropDialog";
+import { Divider } from "@/shared/components/ui/Divider";
+import { Input, InputPassword } from "@/shared/components/ui/Input";
 import { toast } from "@/shared/lib/toastStore";
 import { useGoogleLogin } from "@react-oauth/google";
 import { Camera, Lock, LockKeyhole, Mail, User, UserPlus } from "lucide-react";
@@ -26,99 +26,6 @@ import { Link } from "react-router-dom";
 
 type SignUpStep = "email" | "otp" | "profile";
 type AvatarModalState = "closed" | "options";
-
-interface SignUpOTPStepProps {
-  email: string;
-  onVerified: (registrationToken: string) => void;
-  onBack: () => void;
-}
-
-function SignUpOTPStep({ email, onVerified, onBack }: SignUpOTPStepProps) {
-  const { t } = useTranslation("auth");
-  const { seconds, isRunning, reset: resetCountdown } = useCountdown(60);
-  const [loading, setLoading] = useState(false);
-  const [otpValue, setOtpValue] = useState("");
-
-  const handleVerify = async (otp?: string) => {
-    const code = otp || otpValue;
-    if (code.length !== 6) {
-      toast.warning(t("otp.invalid"));
-      return;
-    }
-    setLoading(true);
-    try {
-      const response = await verifyOTP({ email, otp_code: code });
-      toast.success(t("otp.verified"));
-      onVerified(response.registration_token);
-    } catch (error) {
-      toast.error(getApiErrorMessage(error, t("otp.expired")));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleResend = async () => {
-    try {
-      await requestOTP({ email });
-      toast.success(t("otp.resent"));
-      resetCountdown();
-    } catch (error) {
-      toast.error(getApiErrorMessage(error, t("otp.resendFailed")));
-    }
-  };
-
-  const handleOTPComplete = (otp: string) => {
-    setOtpValue(otp);
-    void handleVerify(otp);
-  };
-
-  return (
-    <div className="flex flex-col max-w-sm w-full mx-auto text-center gap-8">
-      <div className="flex justify-start">
-        <Back onBack={onBack} title={t("otp.back")} />
-      </div>
-
-      <div className="flex flex-col items-center justify-center gap-3">
-        <Mail className="h-8 w-8 text-color-foreground" />
-        <h2 className="text-style-page-title font-bold text-color-foreground">
-          {t("otp.title")}
-        </h2>
-        <p className="text-style-body text-color-muted-foreground">
-          {t("otp.description", { email })}
-        </p>
-      </div>
-
-      <OTPInput onComplete={handleOTPComplete} disabled={loading} />
-
-      <Button
-        id="btn-verify-otp"
-        variant="primary"
-        fullWidth
-        loading={loading}
-        onClick={() => void handleVerify()}
-      >
-        {t("otp.verify")}
-      </Button>
-
-      <p className="text-style-body text-color-muted-foreground">
-        {t("otp.missing")}{" "}
-        {isRunning ? (
-          <span className="font-semibold text-color-muted-foreground">
-            {t("otp.resendIn", { seconds })}
-          </span>
-        ) : (
-          <button
-            type="button"
-            onClick={() => void handleResend()}
-            className="cursor-pointer font-semibold text-color-foreground hover:text-color-primary-hover"
-          >
-            {t("otp.resend")}
-          </button>
-        )}
-      </p>
-    </div>
-  );
-}
 
 interface SignUpProfileStepProps {
   email: string;
@@ -259,10 +166,10 @@ function SignUpProfileStep({
           <div className="flex items-center gap-3">
             <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-color-muted-foreground">
               {avatarPreview ? (
-                <img
+                <Avatar
                   src={avatarPreview}
                   alt={t("profile.avatarPreview")}
-                  className="h-full w-full object-cover"
+                  className="h-full w-full"
                 />
               ) : (
                 <Camera className="h-5 w-5" />
@@ -476,11 +383,17 @@ export default function SignUpPage() {
       )}
 
       {step === "otp" && (
-        <SignUpOTPStep
+        <OtpVerificationStep
           email={email}
-          onVerified={(token) => {
-            setRegistrationToken(token);
+          verifyButtonId="btn-verify-otp"
+          onVerify={async (code) => {
+            const response = await verifyOTP({ email, otp_code: code });
+            toast.success(t("otp.verified"));
+            setRegistrationToken(response.registration_token);
             setStep("profile");
+          }}
+          onResend={async () => {
+            await requestOTP({ email });
           }}
           onBack={() => setStep("email")}
         />

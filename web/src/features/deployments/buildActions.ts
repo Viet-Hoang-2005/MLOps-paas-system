@@ -1,4 +1,4 @@
-import type { Build } from "@/features/projects/types";
+import type { Build } from "@/features/deployments/types";
 
 export function isBuildImageMissing(build?: Build): boolean {
   return build?.status === "ready" && !build.image_uri;
@@ -7,7 +7,8 @@ export function isBuildImageMissing(build?: Build): boolean {
 export function canRebuild(build: Build): boolean {
   return (
     build.deletion_state === "active" &&
-    (build.registration_status !== "registering" || isBuildImageMissing(build)) &&
+    (build.registration_status !== "registering" ||
+      isBuildImageMissing(build)) &&
     ["ready", "failed", "cancelled"].includes(build.status)
   );
 }

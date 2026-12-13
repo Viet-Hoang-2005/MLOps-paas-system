@@ -10,11 +10,10 @@ import type {
   WindowDecision,
 } from "@/features/ct/types";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
-import { Badge } from "@/shared/components/Badge";
-import { Callout } from "@/shared/components/Callout";
-import { Card, CardContent } from "@/shared/components/Card";
-import { PageBody } from "@/shared/components/PageBody";
-import { Table } from "@/shared/components/Table";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Card, CardContent, CardHeader } from "@/shared/components/ui/Card";
+import { Table } from "@/shared/components/data-display/Table";
 import { formatNumber } from "@/shared/i18n/formatters";
 import {
   CtContent,
@@ -175,8 +174,8 @@ export function EvidenceWindowDetail({
     <CtContent query={query}>
       {(window) => (
         <>
-          <PageBody
-            title={
+          <Card>
+            <CardHeader className="border-b border-border pb-4">
               <CtHeading
                 title={t("windows.withPolicy", {
                   number: number(window.ordinal),
@@ -184,9 +183,8 @@ export function EvidenceWindowDetail({
                 })}
                 status={window.status}
               />
-            }
-          >
-            <div className="space-y-4 p-5">
+            </CardHeader>
+            <CardContent className="space-y-4">
               <CtMetadata
                 fields={[
                   [t("windows.starts"), date(window.starts_at)],
@@ -210,8 +208,8 @@ export function EvidenceWindowDetail({
                   })}
                 />
               )}
-            </div>
-          </PageBody>
+            </CardContent>
+          </Card>
           <Card>
             <CardContent className="space-y-3">
               <h2 className="text-style-heading">{t("windows.decisions")}</h2>

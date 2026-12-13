@@ -1,34 +1,28 @@
 import {
-  addSupplementalArtifacts,
-  getVersionReferencePreview,
-} from "@/features/evolution/api/evolutionApi";
-import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
-import type { ModelVersion } from "@/features/projects/types";
-import { versionReferenceDownloadPath } from "@/shared/api/catalogApi";
+  useSupplementalArtifacts,
+  useVersionReferencePreview,
+} from "@/features/evolution/hooks/useVersionActions";
+
+import type { ModelVersion } from "@/features/evolution/types";
+import { versionReferenceDownloadPath } from "@/features/evolution/api/evolutionApi";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { DataViewer } from "@/shared/components/DataViewer";
-import { FileDropzone } from "@/shared/components/FileDropzone";
-import { Loading } from "@/shared/components/Loading";
-import { Placeholder } from "@/shared/components/Placeholder";
-import { Title } from "@/shared/components/Title";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Card } from "@/shared/components/ui/Card";
+import { DataViewer } from "@/shared/components/viewers/DataViewer";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { StagedFileDropzone } from "@/shared/components/files/StagedFileDropzone";
+import { Title } from "@/shared/components/layout/Title";
 import { useOriginalDownload } from "@/shared/hooks/useOriginalDownload";
 import { toast } from "@/shared/lib/toastStore";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, FileSpreadsheet, Lock, Upload } from "lucide-react";
+
+import { Download, FileSpreadsheet, Lock } from "lucide-react";
 import Papa from "papaparse";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { MAX_REFERENCE_DATA_BYTES } from "@/shared/api/s3Upload";
-
-function formatBytes(bytes?: number): string {
-  if (bytes === undefined || bytes === null) return "—";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
 
 export interface DataEvolutionPageProps {
   projectId: string;
@@ -40,8 +34,8 @@ export function DataEvolutionPage({
   version,
 }: DataEvolutionPageProps) {
   const { t } = useTranslation("evolution");
-  const queryClient = useQueryClient();
-  const original = useOriginalDownload(t("workspace.downloadFailed"));
+  const { t: tCommon } = useTranslation("common");
+  const original = useOriginalDownload(tCommon("referenceData.downloadFailed"));
 
   const [stagedFile, setStagedFile] = useState<File | null>(null);
 
@@ -50,11 +44,8 @@ export function DataEvolutionPage({
   );
   const hasRefData = Boolean(refArtifact);
 
-  const { data: refPreview, isLoading: loadingPreview } = useQuery({
-    queryKey: evolutionQueryKeys.referencePreview(version.id),
-    queryFn: () => getVersionReferencePreview(version.id),
-    enabled: Boolean(hasRefData),
-  });
+  const { data: refPreview, isLoading: loadingPreview } =
+    useVersionReferencePreview(version.id, hasRefData);
 
   const csvContent = refPreview
     ? Papa.unparse({
@@ -70,9 +61,11 @@ export function DataEvolutionPage({
       variant="secondary"
       loading={original.loading}
       icon={<Download className="h-4 w-4" />}
-      onClick={() => void original.download(versionReferenceDownloadPath(version.id))}
+      onClick={() =>
+        void original.download(versionReferenceDownloadPath(version.id))
+      }
     >
-      {t("workspace.downloadOriginal")}
+      {tCommon("referenceData.downloadOriginal")}
     </Button>
   );
 
@@ -86,7 +79,7 @@ export function DataEvolutionPage({
       return;
     }
     if (file.size > MAX_REFERENCE_DATA_BYTES) {
-      toast.error(t("workspace.sizeErrorRef"));
+      toast.error(tCommon("referenceData.sizeErrorRef"));
       return;
     }
     if (!file.name.toLowerCase().endsWith(".csv")) {
@@ -96,49 +89,26 @@ export function DataEvolutionPage({
     setStagedFile(file);
   };
 
-  const uploadMutation = useMutation({
-    mutationFn: async () => {
-      if (!stagedFile) return;
-      return await addSupplementalArtifacts(version.id, {
-        reference_data_file: stagedFile,
-      });
+  const uploadMutation = useSupplementalArtifacts(
+    projectId,
+    version.id,
+    stagedFile ? { reference_data_file: stagedFile } : null,
+    {
+      onSuccess: () => {
+        setStagedFile(null);
+        toast.success(t("workspace.supplementalSuccess"));
+      },
+      onError: (err) => {
+        toast.error(getApiErrorMessage(err, t("workspace.supplementalFailed")));
+      },
     },
-    onSuccess: (updated) => {
-      setStagedFile(null);
-      toast.success(t("workspace.supplementalSuccess"));
-      queryClient.setQueryData(
-        evolutionQueryKeys.snapshot(version.id),
-        updated,
-      );
-      void queryClient.invalidateQueries({
-        queryKey: evolutionQueryKeys.versions(projectId),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: evolutionQueryKeys.snapshot(version.id),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: evolutionQueryKeys.referencePreview(version.id),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["overview"],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["catalog", "projects"],
-      });
-    },
-    onError: (err) => {
-      toast.error(getApiErrorMessage(err, t("workspace.supplementalFailed")));
-    },
-  });
+  );
 
   if (hasRefData) {
     if (loadingPreview) {
       return (
         <Placeholder role="tabpanel" className="flex-1 min-h-105">
-          <Loading
-            size="lg"
-            text={t("workspace.loadingData", "Loading reference data…")}
-          />
+          <Loading size="lg" text={tCommon("referenceData.loadingData")} />
           {originalDownload}
         </Placeholder>
       );
@@ -146,27 +116,29 @@ export function DataEvolutionPage({
 
     return (
       <div className="space-y-4">
-        <div className="overflow-hidden rounded-surface border border-border bg-surface">
-          <DataViewer
-            initialCsvText={csvContent}
-            readOnly={true}
-            title={fileName}
-            icon={<FileSpreadsheet className="h-5 w-5 text-color-primary" />}
-            badge={
-              <Badge variant="neutral">
-                <Lock className="mr-1 inline h-3 w-3" />
-                {t("workspace.immutableBadge")}
-              </Badge>
-            }
-            actions={originalDownload}
-          />
-        </div>
+        <DataViewer
+          initialCsvText={csvContent}
+          readOnly={true}
+          title={fileName}
+          icon={<FileSpreadsheet className="h-5 w-5 text-color-primary" />}
+          badge={
+            <Badge variant="neutral">
+              <Lock className="mr-1 inline h-3 w-3" />
+              {t("workspace.immutableBadge")}
+            </Badge>
+          }
+          actions={originalDownload}
+        />
       </div>
     );
   }
 
   return (
-    <section className="flex flex-col flex-1 min-h-0 h-full w-full rounded-surface border border-border bg-surface p-6 space-y-6">
+    <Card
+      as="section"
+      padding="lg"
+      className="flex h-full min-h-0 w-full flex-1 flex-col space-y-6"
+    >
       <div className="shrink-0">
         <Title
           icon={<FileSpreadsheet className="h-5 w-5 text-color-primary" />}
@@ -180,55 +152,28 @@ export function DataEvolutionPage({
         />
       </div>
 
-      <div className="flex flex-col flex-1 min-h-0 w-full space-y-4">
-        <FileDropzone
-          accept=".csv"
-          title={t(
-            "workspace.dragRefData",
-            "Drag & drop CSV file (.csv) or browse",
-          )}
-          subtitle={t("workspace.maxRefSize", "Supported: .csv, max 100MB")}
-          hint={t(
-            "workspace.supplementalHint",
-            "File will become immutable once registered.",
-          )}
-          onChange={handleFileChange}
-          hasFile={Boolean(stagedFile)}
-          className="w-full flex-1 min-h-48"
-        />
-
-        {stagedFile && (
-          <div className="shrink-0 flex items-center justify-between rounded-surface border border-border bg-muted/30 p-4">
-            <div className="min-w-0 pr-4">
-              <p className="truncate font-mono text-style-body-sm font-semibold text-color-foreground">
-                {stagedFile.name}
-              </p>
-              <p className="text-style-caption text-color-muted-foreground">
-                {formatBytes(stagedFile.size)}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setStagedFile(null)}
-              >
-                {t("workspace.clear")}
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                icon={<Upload className="h-4 w-4" />}
-                loading={uploadMutation.isPending}
-                onClick={() => uploadMutation.mutate()}
-              >
-                {t("workspace.upload")}
-              </Button>
-            </div>
-          </div>
+      <StagedFileDropzone
+        accept=".csv"
+        title={t(
+          "workspace.dragRefData",
+          "Drag & drop CSV file (.csv) or browse",
         )}
-      </div>
-    </section>
+        subtitle={t("workspace.maxRefSize", "Supported: .csv, max 100MB")}
+        hint={t(
+          "workspace.supplementalHint",
+          "File will become immutable once registered.",
+        )}
+        stagedFile={stagedFile}
+        onSelectFile={handleFileChange}
+        onClearFile={() => setStagedFile(null)}
+        onUpload={() => uploadMutation.mutate()}
+        uploading={uploadMutation.isPending}
+        clearLabel={t("actions.clear", { ns: "common" })}
+        uploadLabel={t("workspace.upload")}
+        className="min-h-0 w-full flex-1"
+        dropzoneClassName="w-full flex-1 min-h-48"
+      />
+    </Card>
   );
 }
 

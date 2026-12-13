@@ -1,5 +1,5 @@
 import type { ResourceId } from "@/shared/types";
-import type { ModelFlavor } from "@/features/projects/types";
+import type { ModelFlavor, BuildStatus } from "@/shared/types/model";
 
 export type TrainingJobStatus =
   | "pending"
@@ -14,6 +14,15 @@ export type TrainingAcceleratorType = "none" | "gpu";
 export type TrainingAcceleratorModel = "" | "t4" | "a10g";
 export type TrainingModelStatus = "none" | "trained" | "built" | "deployed";
 
+export type InputFileKind =
+  "script" | "data" | "config" | "document" | "requirements";
+
+export interface InputFileSelection {
+  path: string;
+  kind: InputFileKind;
+  file: File | null;
+}
+
 export interface TrainingBuild {
   id: ResourceId;
   project_id: ResourceId;
@@ -21,7 +30,7 @@ export interface TrainingBuild {
   version_id: ResourceId | null;
   version_number: string | null;
   flavor: ModelFlavor;
-  status: "pending" | "queued" | "building" | "ready" | "failed" | "cancelled";
+  status: BuildStatus;
   image_uri: string;
   image_digest: string;
   error_message: string;
@@ -297,21 +306,4 @@ export interface TrainingJobExperimentMetricsResponse {
   params: Record<string, string>;
   metrics_summary: Record<string, number>;
   series: MetricHistorySeries[];
-}
-
-export interface TrainingRunComparison {
-  job_id: ResourceId;
-  status: TrainingJobStatus;
-  model_flavor: ModelFlavor;
-  runtime_seconds: number;
-  created_at: string;
-  params: Record<string, string>;
-  metrics_summary: Record<string, number>;
-  series: MetricHistorySeries[];
-}
-
-export interface TrainingRunsCompareResponse {
-  runs: TrainingRunComparison[];
-  metric_names: string[];
-  param_names: string[];
 }

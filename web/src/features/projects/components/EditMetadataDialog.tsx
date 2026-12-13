@@ -1,9 +1,10 @@
 import { getApiErrorMessage } from "@/shared/api/errors";
-import BaseDialog from "@/shared/components/BaseDialog";
-import { Button } from "@/shared/components/Button";
-import { Input } from "@/shared/components/Input";
-import { Picker } from "@/shared/components/Picker";
-import { TextArea } from "@/shared/components/TextArea";
+import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Input } from "@/shared/components/ui/Input";
+import { Picker } from "@/shared/components/ui/Picker";
+import { TextArea } from "@/shared/components/ui/TextArea";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -59,12 +60,36 @@ function EditMetadataDialogContent({
   };
 
   return (
-    <BaseDialog title={t("workflow.editMetadata")} onClose={onClose}>
-      <form onSubmit={handleSubmit} className="space-y-4">
+    <BaseDialog
+      title={t("workflow.editMetadata")}
+      onClose={onClose}
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={onClose}
+            disabled={loading}
+          >
+            {tCommon("actions.cancel")}
+          </Button>
+          <Button
+            type="submit"
+            form="edit-metadata-form"
+            loading={loading}
+            disabled={!name.trim() || loading}
+          >
+            {tCommon("actions.save")}
+          </Button>
+        </>
+      }
+    >
+      <form id="edit-metadata-form" onSubmit={handleSubmit} className="space-y-4">
         {error ? (
-          <p role="alert" className="text-color-danger text-style-body">
-            {getApiErrorMessage(error, t("workflow.failed"))}
-          </p>
+          <Callout
+            variant="danger"
+            description={getApiErrorMessage(error, t("workflow.failed"))}
+          />
         ) : null}
         <Input
           id="project-name"
@@ -76,45 +101,28 @@ function EditMetadataDialogContent({
         />
         <TextArea
           id="project-description"
-          label={t("workflow.description")}
+          label={t("fields.description", { ns: "common" })}
           value={description}
           onChange={setDescription}
           disabled={loading}
         />
         <Picker
-          title={t("workflow.accessMode")}
+          title={t("fields.accessMode", { ns: "common" })}
           value={accessMode}
           onChange={(val) => setAccessMode(val)}
           options={[
             {
               value: "private",
-              title: t("workflow.privateTitle"),
-              description: t("workflow.privateDescription"),
+              title: tCommon("access.privateTitle"),
+              description: tCommon("access.privateDescription"),
             },
             {
               value: "public",
-              title: t("workflow.publicTitle"),
-              description: t("workflow.publicDescription"),
+              title: tCommon("access.publicTitle"),
+              description: tCommon("access.publicDescription"),
             },
           ]}
         />
-        <div className="mt-6 flex justify-end gap-3 pt-2">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={onClose}
-            disabled={loading}
-          >
-            {tCommon("actions.cancel")}
-          </Button>
-          <Button
-            type="submit"
-            loading={loading}
-            disabled={!name.trim() || loading}
-          >
-            {tCommon("actions.save")}
-          </Button>
-        </div>
       </form>
     </BaseDialog>
   );

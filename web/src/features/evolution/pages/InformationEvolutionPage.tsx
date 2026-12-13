@@ -1,14 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
-import { getTrainingJob } from "@/features/training/api/trainingApi";
-import { trainingQueryKeys } from "@/features/training/queryKeys";
-import type { Build, ModelVersion } from "@/features/projects/types";
-import { Badge } from "@/shared/components/Badge";
-import { CardSummary } from "@/shared/components/Card";
-import { Table } from "@/shared/components/Table";
-import { TextArea } from "@/shared/components/TextArea";
-import { Title } from "@/shared/components/Title";
-import { formatDateTime } from "@/shared/i18n/formatters";
-import { Button } from "@/shared/components/Button";
+import { useTrainingJob } from "@/features/training/hooks/useTrainingJob";
+
+import type { Build } from "@/features/deployments/types";
+import type { ModelVersion } from "@/features/evolution/types";
+import { Badge } from "@/shared/components/ui/Badge";
+import { CardSummary } from "@/shared/components/ui/Card";
+import { Table } from "@/shared/components/data-display/Table";
+import { TextArea } from "@/shared/components/ui/TextArea";
+import { Title } from "@/shared/components/layout/Title";
+import { formatBytes, formatDateTime } from "@/shared/i18n/formatters";
+import { Button } from "@/shared/components/ui/Button";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   Activity,
@@ -22,13 +22,6 @@ import {
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-
-function formatBytes(bytes?: number): string {
-  if (bytes === undefined || bytes === null) return "—";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
 
 export interface InformationEvolutionPageProps {
   version: ModelVersion;
@@ -45,11 +38,7 @@ export function InformationEvolutionPage({
 }: InformationEvolutionPageProps) {
   const { t, i18n } = useTranslation("evolution");
 
-  const sourceJob = useQuery({
-    queryKey: trainingQueryKeys.job(version.source_job_id ?? ""),
-    queryFn: () => getTrainingJob(version.source_job_id!),
-    enabled: Boolean(version.source_job_id),
-  });
+  const sourceJob = useTrainingJob(version.source_job_id);
   const isRunning = version.id === runningId;
 
   let statusText = t("workspace.registered");
@@ -81,7 +70,7 @@ export function InformationEvolutionPage({
     () => [
       {
         accessorKey: "name",
-        header: t("workspace.name"),
+        header: t("fields.name", { ns: "common" }),
         cell: ({ row }) => (
           <span className="font-mono font-medium text-color-foreground">
             {row.original.name}
@@ -120,7 +109,11 @@ export function InformationEvolutionPage({
       },
       {
         id: "status",
-        header: () => <div className="text-right">{t("workspace.status")}</div>,
+        header: () => (
+          <div className="text-right">
+            {t("fields.status", { ns: "common" })}
+          </div>
+        ),
         cell: () => (
           <div className="flex justify-end">
             <Badge variant="neutral" className="inline-flex items-center gap-1">
@@ -164,7 +157,7 @@ export function InformationEvolutionPage({
         <CardSummary
           label={t("workspace.registeredAt")}
           value={
-            <span className="text-style-body-sm font-medium">
+            <span className="text-style-body font-medium">
               {formatDateTime(version.registered_at, i18n.language)}
             </span>
           }
@@ -194,7 +187,7 @@ export function InformationEvolutionPage({
             label={t("workspace.image")}
             value={
               <span
-                className="block truncate font-mono text-style-code font-semibold"
+                className="block truncate font-mono text-style-code-sm-strong"
                 title={imageUri}
               >
                 {imageUri}
@@ -206,7 +199,7 @@ export function InformationEvolutionPage({
             label={t("workspace.buildId")}
             value={
               <span
-                className="block truncate font-mono text-style-code font-semibold"
+                className="block truncate font-mono text-style-code-sm-strong"
                 title={buildId}
               >
                 {buildId}

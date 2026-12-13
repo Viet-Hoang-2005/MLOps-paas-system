@@ -1,13 +1,15 @@
+import { useVersionDetail } from "@/features/evolution/hooks/useVersionDetail";
+
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+
 import { useTranslation } from "react-i18next";
-import type { ModelVersion } from "@/features/projects/types";
+import type { ModelVersion } from "@/features/evolution/types";
 import { comparisonRows } from "@/features/evolution/evolutionState";
-import { getVersionDetail } from "@/features/evolution/api/evolutionApi";
-import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
-import BaseDialog from "@/shared/components/BaseDialog";
-import { Button } from "@/shared/components/Button";
-import { Select, type SelectOption } from "@/shared/components/Select";
+import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Select, type SelectOption } from "@/shared/components/ui/Select";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { VersionRecords } from "./VersionRecords";
 
@@ -29,16 +31,14 @@ export function ComparisonVersionDialog({
   const [rightId, setRightId] = useState(
     versions.find((version) => version.id !== selectedId)?.id ?? "",
   );
-  const left = useQuery({
-    queryKey: evolutionQueryKeys.snapshot(leftId),
-    queryFn: ({ signal }) => getVersionDetail(leftId, signal),
-    enabled: versions.some((version) => version.id === leftId),
-  });
-  const right = useQuery({
-    queryKey: evolutionQueryKeys.snapshot(rightId),
-    queryFn: ({ signal }) => getVersionDetail(rightId, signal),
-    enabled: versions.some((version) => version.id === rightId),
-  });
+  const left = useVersionDetail(
+    leftId,
+    versions.some((version) => version.id === leftId),
+  );
+  const right = useVersionDetail(
+    rightId,
+    versions.some((version) => version.id === rightId),
+  );
   const valid =
     leftId !== rightId &&
     left.data?.id === leftId &&
@@ -88,24 +88,25 @@ export function ComparisonVersionDialog({
           />
         </div>
         {error ? (
-          <div role="alert" className="space-y-3">
-            <p>
-              {getApiErrorMessage(error, t("workspace.comparisonLoadFailed"))}
-            </p>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                void left.refetch();
-                void right.refetch();
-              }}
-            >
-              {t("workspace.retry")}
-            </Button>
-          </div>
+          <Placeholder
+            variant="error"
+            compact
+            description={getApiErrorMessage(
+              error,
+              t("workspace.comparisonLoadFailed"),
+            )}
+            onRetry={() => {
+              void left.refetch();
+              void right.refetch();
+            }}
+          />
         ) : left.isLoading || right.isLoading ? (
-          <p role="status">{t("workspace.loading")}</p>
+          <Loading size="md" text={t("workspace.loading")} className="py-8" />
         ) : !valid ? (
-          <p role="status">{t("workspace.chooseDifferent")}</p>
+          <Callout
+            variant="info"
+            description={t("workspace.chooseDifferent")}
+          />
         ) : (
           <VersionRecords
             key={`${leftId}:${rightId}`}

@@ -1,32 +1,32 @@
+import { useWorkspaceVariables } from "@/features/training/hooks/useWorkspaceVariables";
+import type { WorkspaceWrite } from "@/features/training/hooks/useWorkspaceWrites";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { KeyRound, Lock, Pencil, Plus, Trash2 } from "lucide-react";
-import BaseDialog from "@/shared/components/BaseDialog";
-import { Button } from "@/shared/components/Button";
-import { Input } from "@/shared/components/Input";
-import { Placeholder } from "@/shared/components/Placeholder";
-import { Search } from "@/shared/components/Search";
-import { TextArea } from "@/shared/components/TextArea";
-import { PageTabs } from "@/shared/components/PageTabs";
+import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Input } from "@/shared/components/ui/Input";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Search } from "@/shared/components/ui/Search";
+import { TextArea } from "@/shared/components/ui/TextArea";
+import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { toast } from "@/shared/lib/toastStore";
-import {
-  deleteWorkspaceSecret,
-  putWorkspaceSecret,
-  updateTrainingWorkspace,
-  type TrainingWorkspace,
-} from "@/features/training/api/jobWorkspaceApi";
+import { type TrainingWorkspace } from "@/features/training/workspaceTypes";
 
 export interface VariablesDialogProps {
   workspace: TrainingWorkspace;
   onRefresh: () => Promise<TrainingWorkspace>;
   onClose: () => void;
+  write: WorkspaceWrite;
   readOnly?: boolean;
 }
 
 export function VariablesSecretDialog({
   workspace,
   onRefresh,
+  write,
   onClose,
   readOnly: forcedReadOnly = false,
 }: VariablesDialogProps) {
@@ -37,7 +37,8 @@ export function VariablesSecretDialog({
   const [activeTab, setActiveTab] = useState<"environment" | "secret">(
     "environment",
   );
-  const [busy, setBusy] = useState(false);
+  const actions = useWorkspaceVariables(workspace, readOnly, write, onRefresh);
+  const { busy } = actions;
   const [searchEnv, setSearchEnv] = useState("");
   const [searchSecret, setSearchSecret] = useState("");
 
@@ -52,75 +53,42 @@ export function VariablesSecretDialog({
   const [secretFormName, setSecretFormName] = useState("");
   const [secretFormValue, setSecretFormValue] = useState("");
 
-  async function handleSaveEnvironment() {
-    const trimmed = envFormName.trim();
-    if (!trimmed) return;
-    setBusy(true);
+  function closeSecret() {
+    setSecretFormValue("");
+    setSecretModalOpen(false);
+  }
+
+  async function report(action: () => Promise<unknown>) {
     try {
-      const next = { ...workspace.environment };
-      if (editingEnvKey && editingEnvKey !== trimmed) {
-        delete next[editingEnvKey];
-      }
-      next[trimmed] = envFormValue;
-      await updateTrainingWorkspace(workspace.id, workspace.revision, {
-        environment: next,
-      });
-      await onRefresh();
-      setEnvModalOpen(false);
+      await action();
     } catch (error) {
       toast.error(getApiErrorMessage(error, t("studio.failed")));
-    } finally {
-      setBusy(false);
     }
   }
 
-  async function handleDeleteEnvironment(key: string) {
-    setBusy(true);
-    try {
-      const next = { ...workspace.environment };
-      delete next[key];
-      await updateTrainingWorkspace(workspace.id, workspace.revision, {
-        environment: next,
-      });
-      await onRefresh();
-    } catch (error) {
-      toast.error(getApiErrorMessage(error, t("studio.failed")));
-    } finally {
-      setBusy(false);
-    }
+  async function handleSaveEnvironment() {
+    const trimmed = envFormName.trim();
+    if (!trimmed) return;
+    await report(async () => {
+      if (await actions.saveEnvironment(trimmed, envFormValue, editingEnvKey)) {
+        setEnvModalOpen(false);
+      }
+    });
   }
+
+  const handleDeleteEnvironment = (key: string) =>
+    report(() => actions.removeEnvironment(key));
 
   async function handleSaveSecret() {
     const trimmed = secretFormName.trim();
     if (!trimmed || !secretFormValue) return;
-    setBusy(true);
-    try {
-      await putWorkspaceSecret(
-        workspace.id,
-        workspace.revision,
-        trimmed,
-        secretFormValue,
-      );
-      await onRefresh();
-      setSecretModalOpen(false);
-    } catch (error) {
-      toast.error(getApiErrorMessage(error, t("studio.failed")));
-    } finally {
-      setBusy(false);
-    }
+    await report(async () => {
+      if (await actions.saveSecret(trimmed, secretFormValue)) closeSecret();
+    });
   }
 
-  async function handleDeleteSecret(name: string) {
-    setBusy(true);
-    try {
-      await deleteWorkspaceSecret(workspace.id, workspace.revision, name);
-      await onRefresh();
-    } catch (error) {
-      toast.error(getApiErrorMessage(error, t("studio.failed")));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const handleDeleteSecret = (name: string) =>
+    report(() => actions.removeSecret(name));
 
   const envEntries = Object.entries(workspace.environment);
   const secretEntries = workspace.secrets;
@@ -230,7 +198,7 @@ export function VariablesSecretDialog({
                         className="h-10 w-10 shrink-0"
                         disabled={busy || readOnly}
                         icon={<Trash2 className="h-4 w-4 text-color-danger" />}
-                        aria-label={t("studio.delete")}
+                        aria-label={t("actions.delete", { ns: "common" })}
                         onClick={() => void handleDeleteEnvironment(key)}
                       />
                     </div>
@@ -267,9 +235,11 @@ export function VariablesSecretDialog({
               </div>
 
               {!workspace.secrets_available && (
-                <p className="mb-4 rounded-compact border border-warning/30 bg-warning/10 p-2.5 text-style-caption text-color-warning">
-                  {t("studio.secretsUnavailable")}
-                </p>
+                <Callout
+                  variant="warning"
+                  description={t("studio.secretsUnavailable")}
+                  className="mb-4"
+                />
               )}
 
               {secretEntries.length === 0 ? (
@@ -295,7 +265,7 @@ export function VariablesSecretDialog({
                         className="h-10 w-10 shrink-0"
                         disabled={busy || !canRevoke}
                         icon={<Trash2 className="h-4 w-4 text-color-danger" />}
-                        aria-label={t("studio.delete")}
+                        aria-label={t("actions.delete", { ns: "common" })}
                         onClick={() => void handleDeleteSecret(item.name)}
                       />
                       <div className="min-w-0 flex-1">
@@ -354,14 +324,14 @@ export function VariablesSecretDialog({
                 disabled={busy}
                 onClick={() => setEnvModalOpen(false)}
               >
-                {t("studio.cancel")}
+                {t("actions.cancel", { ns: "common" })}
               </Button>
               <Button
                 type="submit"
                 loading={busy}
-                disabled={!envFormName.trim()}
+                disabled={busy || readOnly || !envFormName.trim()}
               >
-                {t("studio.save")}
+                {t("actions.save", { ns: "common" })}
               </Button>
             </div>
           </form>
@@ -373,7 +343,7 @@ export function VariablesSecretDialog({
         <BaseDialog
           title={t("studio.newSecretDialogTitle")}
           className="w-[min(92vw,30rem)]"
-          onClose={() => setSecretModalOpen(false)}
+          onClose={closeSecret}
         >
           <form
             className="space-y-4"
@@ -401,16 +371,18 @@ export function VariablesSecretDialog({
                 type="button"
                 variant="secondary"
                 disabled={busy}
-                onClick={() => setSecretModalOpen(false)}
+                onClick={closeSecret}
               >
-                {t("studio.cancel")}
+                {t("actions.cancel", { ns: "common" })}
               </Button>
               <Button
                 type="submit"
                 loading={busy}
-                disabled={!secretFormName.trim() || !secretFormValue}
+                disabled={
+                  busy || readOnly || !secretFormName.trim() || !secretFormValue
+                }
               >
-                {t("studio.save")}
+                {t("actions.save", { ns: "common" })}
               </Button>
             </div>
           </form>

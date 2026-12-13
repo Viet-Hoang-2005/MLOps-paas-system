@@ -1,5 +1,5 @@
 import { createAPIKey, updateAPIKey } from "@/features/api-keys/api/apiKeysApi";
-import { apiTokenQueryKeys } from "@/features/api-keys/queryKeys";
+import { apiKeyQueryKeys } from "@/features/api-keys/queryKeys";
 import type {
   APIKeyRecord,
   CreatedAPIKeyResponse,
@@ -14,7 +14,7 @@ import { useNavigate } from "react-router-dom";
 export function useApiKeyForm(initialData?: APIKeyRecord | null) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { t } = useTranslation("settings");
+  const { t } = useTranslation("apiKeys");
   const [apiKeyName, setApiKeyName] = useState(initialData?.name || "");
   const [apiKeyDescription, setApiKeyDescription] = useState(
     initialData?.description || "",
@@ -40,7 +40,7 @@ export function useApiKeyForm(initialData?: APIKeyRecord | null) {
 
   const refreshAPIKeys = async () => {
     await queryClient.invalidateQueries({
-      queryKey: apiTokenQueryKeys.apiKeys(),
+      queryKey: apiKeyQueryKeys.apiKeys(),
     });
   };
 
@@ -49,11 +49,11 @@ export function useApiKeyForm(initialData?: APIKeyRecord | null) {
     onSuccess: async (response) => {
       setCreatedApiKey(response);
       await refreshAPIKeys();
-      toast.success(t("apiKey.createSuccess"));
+      toast.success(t("createSuccess"));
       // Navigation is handled by the component after the user copies the key
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error, t("apiKey.createFailed")));
+      toast.error(getApiErrorMessage(error, t("createFailed")));
     },
   });
 
@@ -72,23 +72,23 @@ export function useApiKeyForm(initialData?: APIKeyRecord | null) {
       allowed_models: string[];
     }) => updateAPIKey(id, { name, description, scope, allowed_models }),
     onSuccess: async () => {
-      toast.success(t("apiKey.updateSuccess"));
+      toast.success(t("updateSuccess"));
       await refreshAPIKeys();
       navigate("/dashboard/api-keys");
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error, t("apiKey.updateFailed")));
+      toast.error(getApiErrorMessage(error, t("updateFailed")));
     },
   });
 
   const handleSaveAPIKey = () => {
     if (!apiKeyName.trim()) {
-      toast.warning(t("apiKey.nameRequired"));
+      toast.warning(t("nameRequired"));
       return;
     }
 
     if (apiKeyModels.length === 0) {
-      toast.warning(t("apiKey.modelRequired"));
+      toast.warning(t("modelRequired"));
       return;
     }
 

@@ -1,15 +1,20 @@
-import { CropDialog } from "@/shared/components/CropDialog";
-import { AvatarDialog } from "@/shared/components/AvatarDialog";
+import { Avatar } from "@/shared/components/ui/Avatar";
+import { AvatarDialog } from "@/shared/components/dialogs/AvatarDialog";
+import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
+import { Button } from "@/shared/components/ui/Button";
+import { Card } from "@/shared/components/ui/Card";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { CopyButton } from "@/shared/components/ui/CopyButton";
+import { CropDialog } from "@/shared/components/dialogs/CropDialog";
+import { Divider } from "@/shared/components/ui/Divider";
+import { InfoItem } from "@/shared/components/data-display/InfoItem";
+import { Input, InputPassword } from "@/shared/components/ui/Input";
+import { OTPInput } from "@/shared/components/ui/OTPInput";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Select } from "@/shared/components/ui/Select";
+import { TextArea } from "@/shared/components/ui/TextArea";
+import { Title } from "@/shared/components/layout/Title";
 import { useProfileSettings } from "@/features/settings/hooks/useProfileSettings";
-import type { UserProfile } from "@/features/settings/types";
-import BaseDialog from "@/shared/components/BaseDialog";
-import { Button } from "@/shared/components/Button";
-import { Title } from "@/shared/components/Title";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { Input, InputPassword } from "@/shared/components/Input";
-import { OTPInput } from "@/shared/components/OTPInput";
-import { PageHeader } from "@/shared/components/PageHeader";
-import { Select } from "@/shared/components/Select";
 import { formatDateTime } from "@/shared/i18n/formatters";
 import { toast } from "@/shared/lib/toastStore";
 import {
@@ -17,8 +22,6 @@ import {
   Building2,
   CalendarDays,
   Camera,
-  Check,
-  Copy,
   Edit3,
   FileText,
   Fingerprint,
@@ -30,8 +33,7 @@ import {
   Trash2,
   UserRound,
 } from "lucide-react";
-import type { ReactNode } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 const formatDate = (
@@ -62,16 +64,6 @@ const formatShortTenantId = (
     return tenantId.split("-")[0];
   }
   return tenantId.slice(0, 10);
-};
-
-const getInitials = (profile: UserProfile | null, fallback: string) => {
-  const source = profile?.full_name || profile?.email || fallback;
-  return source
-    .split(/\s|@/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
 };
 
 const readOnlyFieldClass =
@@ -117,24 +109,6 @@ export default function ProfileSettingPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [avatarModal, setAvatarModal] = useState<AvatarModalState>("closed");
   const [cropImage, setCropImage] = useState("");
-  const [copiedTenantId, setCopiedTenantId] = useState(false);
-
-  const handleCopyTenantId = async () => {
-    if (!profile?.tenant_id) return;
-    try {
-      await navigator.clipboard.writeText(profile.tenant_id);
-      setCopiedTenantId(true);
-      toast.success(t("profilePage.tenantIdCopied"));
-      setTimeout(() => setCopiedTenantId(false), 2000);
-    } catch {
-      toast.error(t("apiKey.copyFailed"));
-    }
-  };
-
-  const initials = useMemo(
-    () => getInitials(profile, t("profilePage.userFallback")),
-    [profile, t],
-  );
   const avatarPreview = profile?.avatar || "";
 
   useEffect(() => {
@@ -197,28 +171,27 @@ export default function ProfileSettingPage() {
 
   return (
     <div className="flex w-full flex-1 flex-col space-y-6">
-      <PageHeader title={t("setting")} />
+      <PageHeader title={t("navigation.setting", { ns: "common" })} />
       <section className="flex flex-1 flex-col gap-6 lg:grid lg:grid-cols-[360px_minmax(0,1fr)]">
-        <aside className="flex flex-col h-full">
-          <div className="flex flex-1 flex-col rounded-surface border border-border bg-surface">
-            <div className="flex flex-col items-center text-center p-6">
+        <aside className="flex h-full flex-col">
+          <Card className="flex flex-1 flex-col">
+            <div className="flex flex-col items-center p-6 text-center">
               <button
                 type="button"
                 onClick={openAvatarModal}
                 disabled={loading || avatarSaving}
-                className="group relative flex h-36 w-36 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-style-display font-bold text-color-primary-foreground outline-none ring-offset-2 transition focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-70"
+                className="group relative flex h-36 w-36 shrink-0 items-center justify-center overflow-hidden rounded-full outline-none ring-offset-2 transition focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-70"
                 aria-label={t("profilePage.updateAvatar")}
                 title={t("profilePage.updateAvatar")}
               >
-                {avatarPreview ? (
-                  <img
-                    src={avatarPreview}
-                    alt=""
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  initials
-                )}
+                <Avatar
+                  src={avatarPreview}
+                  name={profile?.full_name || t("profilePage.userFallback")}
+                  email={profile?.email}
+                  alt=""
+                  size="lg"
+                  className="font-bold"
+                />
                 <span className="absolute inset-0 flex items-center justify-center bg-overlay opacity-0 transition group-hover:opacity-100 group-focus:opacity-100">
                   <Camera className="h-7 w-7 text-color-foreground-inverse" />
                 </span>
@@ -240,53 +213,55 @@ export default function ProfileSettingPage() {
               }
             />
 
-            <div className="mx-auto h-px w-64 rounded-full bg-border" />
+            <Divider className="mx-auto w-64" />
 
             <div className="p-6">
               <div className="space-y-3">
-                <ReadOnlyRow
+                <InfoItem
+                  variant="muted"
                   icon={<Mail className="h-4 w-4" />}
                   label={t("profilePage.email")}
                   value={
                     profile?.email || t("statuses.unknown", { ns: "common" })
                   }
+                  valueClassName="text-style-body-strong"
                 />
-                <ReadOnlyRow
+                <InfoItem
+                  variant="muted"
                   icon={<Fingerprint className="h-4 w-4" />}
                   label={t("profilePage.tenantId")}
                   value={formatShortTenantId(
                     profile?.tenant_id,
                     t("statuses.unknown", { ns: "common" }),
                   )}
+                  valueClassName="text-style-body-strong"
                   action={
                     profile?.tenant_id ? (
-                      <Button
+                      <CopyButton
+                        value={profile.tenant_id}
                         size="icon"
                         variant="ghost"
-                        className="h-8 w-8 shrink-0 text-color-muted-foreground hover:text-color-foreground"
-                        aria-label={t("profilePage.copyTenantId")}
+                        className="h-8 w-8 shrink-0"
                         title={t("profilePage.copyTenantId")}
-                        icon={
-                          copiedTenantId ? (
-                            <Check className="h-4 w-4 text-color-success" />
-                          ) : (
-                            <Copy className="h-4 w-4" />
-                          )
-                        }
-                        onClick={handleCopyTenantId}
+                        aria-label={t("profilePage.copyTenantId")}
+                        toastMessage={t("profilePage.tenantIdCopied")}
+                        errorToastMessage={t("profilePage.copyTenantIdFailed")}
                       />
                     ) : undefined
                   }
                 />
-                <ReadOnlyRow
+                <InfoItem
+                  variant="muted"
                   icon={<ShieldCheck className="h-4 w-4" />}
                   label={t("profilePage.provider")}
                   value={
                     profile?.auth_provider ||
                     t("statuses.unknown", { ns: "common" })
                   }
+                  valueClassName="text-style-body-strong"
                 />
-                <ReadOnlyRow
+                <InfoItem
+                  variant="muted"
                   icon={<CalendarDays className="h-4 w-4" />}
                   label={t("profilePage.joined")}
                   value={formatDate(
@@ -294,13 +269,14 @@ export default function ProfileSettingPage() {
                     t("statuses.unknown", { ns: "common" }),
                     i18n.language,
                   )}
+                  valueClassName="text-style-body-strong"
                 />
               </div>
             </div>
-          </div>
+          </Card>
         </aside>
 
-        <div className="flex flex-1 flex-col rounded-surface border border-border bg-surface p-6 h-full">
+        <Card padding="lg" className="flex h-full flex-1 flex-col">
           <div className="flex flex-1 flex-col justify-between space-y-6">
             <div className="space-y-4">
               <Title
@@ -314,7 +290,7 @@ export default function ProfileSettingPage() {
                         size="md"
                         onClick={handleCancelEdit}
                       >
-                        {t("apiKey.cancel")}
+                        {t("actions.cancel", { ns: "common" })}
                       </Button>
                       <Button
                         id="btn-save-profile"
@@ -323,7 +299,7 @@ export default function ProfileSettingPage() {
                         disabled={loading || !profileChanged}
                         onClick={handleSave}
                       >
-                        {t("apiKey.save")}
+                        {t("profilePage.saveChanges")}
                       </Button>
                     </div>
                   ) : (
@@ -331,10 +307,10 @@ export default function ProfileSettingPage() {
                       id="btn-edit-profile"
                       variant="secondary"
                       size="md"
+                      icon={<Edit3 className="h-4 w-4" />}
                       onClick={() => setEditingProfile(true)}
                       disabled={loading}
                     >
-                      <Edit3 className="h-4 w-4" />
                       {t("editProfile")}
                     </Button>
                   )
@@ -460,31 +436,18 @@ export default function ProfileSettingPage() {
                 onKeyDown={(event) => event.key === "Enter" && handleSave()}
               />
 
-              <label
-                htmlFor="profile-description"
-                className="flex flex-col gap-2 text-style-body-strong text-color-foreground"
-              >
-                {t("description")}
-                <div className="relative">
-                  <FileText className="pointer-events-none absolute left-3 top-4 h-4 w-4 text-color-muted-foreground" />
-                  <textarea
-                    id="profile-description"
-                    className={`text-style-body text-color-foreground placeholder:text-color-muted-foreground font-normal placeholder:font-normal min-h-24 w-full resize-y rounded-control border border-border bg-surface py-3 pl-10 pr-4 outline-none transition-colors duration-200 disabled:bg-muted disabled:text-color-muted-foreground ${
-                      editingProfile
-                        ? "hover:border-primary focus:border-primary"
-                        : "cursor-default hover:border-border focus:border-border"
-                    }`}
-                    placeholder={t("profilePage.descriptionPlaceholder")}
-                    value={formValues.description}
-                    disabled={loading}
-                    readOnly={!editingProfile}
-                    tabIndex={!editingProfile ? -1 : undefined}
-                    onChange={(event) =>
-                      updateProfileField("description", event.target.value)
-                    }
-                  />
-                </div>
-              </label>
+              <TextArea
+                id="profile-description"
+                label={t("fields.description", { ns: "common" })}
+                icon={<FileText className="h-4 w-4" />}
+                placeholder={t("profilePage.descriptionPlaceholder")}
+                value={formValues.description}
+                disabled={loading}
+                readOnly={!editingProfile}
+                tabIndex={!editingProfile ? -1 : undefined}
+                className={!editingProfile ? readOnlyFieldClass : undefined}
+                onChange={(val) => updateProfileField("description", val)}
+              />
             </div>
 
             <div className="mt-auto flex justify-end space-x-3 pt-4">
@@ -508,7 +471,7 @@ export default function ProfileSettingPage() {
               </Button>
             </div>
           </div>
-        </div>
+        </Card>
       </section>
 
       <ConfirmDialog
@@ -527,6 +490,22 @@ export default function ProfileSettingPage() {
         <BaseDialog
           title={t("profilePage.verifyOtpTitle")}
           onClose={() => setPasswordModalStep("closed")}
+          footer={
+            <>
+              <Button
+                variant="secondary"
+                onClick={() => setPasswordModalStep("closed")}
+              >
+                {t("actions.cancel", { ns: "common" })}
+              </Button>
+              <Button
+                loading={passwordActionLoading}
+                onClick={handleVerifyPasswordOTP}
+              >
+                {t("profilePage.verifyOtpAction")}
+              </Button>
+            </>
+          }
         >
           <p className="mb-4 text-style-body text-color-muted-foreground">
             {t("profilePage.otpDescription", { email: profile?.email })}
@@ -537,20 +516,6 @@ export default function ProfileSettingPage() {
             }}
             disabled={passwordActionLoading}
           />
-          <div className="mt-6 flex justify-end gap-3">
-            <Button
-              variant="secondary"
-              onClick={() => setPasswordModalStep("closed")}
-            >
-              {t("actions.cancel", { ns: "common" })}
-            </Button>
-            <Button
-              loading={passwordActionLoading}
-              onClick={handleVerifyPasswordOTP}
-            >
-              {t("profilePage.verifyOtpAction")}
-            </Button>
-          </div>
         </BaseDialog>
       )}
 
@@ -558,6 +523,22 @@ export default function ProfileSettingPage() {
         <BaseDialog
           title={t("profilePage.setPasswordTitle")}
           onClose={() => setPasswordModalStep("closed")}
+          footer={
+            <>
+              <Button
+                variant="secondary"
+                onClick={() => setPasswordModalStep("closed")}
+              >
+                {t("actions.cancel", { ns: "common" })}
+              </Button>
+              <Button
+                loading={passwordActionLoading}
+                onClick={handleCompletePasswordChange}
+              >
+                {t("changePassword")}
+              </Button>
+            </>
+          }
         >
           <div className="space-y-4">
             <InputPassword
@@ -577,20 +558,6 @@ export default function ProfileSettingPage() {
                 event.key === "Enter" && handleCompletePasswordChange()
               }
             />
-          </div>
-          <div className="mt-6 flex justify-end gap-3">
-            <Button
-              variant="secondary"
-              onClick={() => setPasswordModalStep("closed")}
-            >
-              {t("apiKey.cancel")}
-            </Button>
-            <Button
-              loading={passwordActionLoading}
-              onClick={handleCompletePasswordChange}
-            >
-              {t("changePassword")}
-            </Button>
           </div>
         </BaseDialog>
       )}
@@ -631,37 +598,6 @@ export default function ProfileSettingPage() {
         onConfirm={confirmAvatarCrop}
         onError={() => toast.error(t("profilePage.cropFailed"))}
       />
-    </div>
-  );
-}
-
-function ReadOnlyRow({
-  icon,
-  label,
-  value,
-  action,
-}: {
-  icon: ReactNode;
-  label: string;
-  value: string;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-compact bg-muted px-3 py-3">
-      <div className="flex min-w-0 items-start gap-3">
-        <span className="mt-0.5 shrink-0 text-color-muted-foreground">
-          {icon}
-        </span>
-        <div className="min-w-0">
-          <p className="text-style-overline uppercase text-color-muted-foreground">
-            {label}
-          </p>
-          <p className="truncate text-style-body-strong text-color-foreground">
-            {value}
-          </p>
-        </div>
-      </div>
-      {action}
     </div>
   );
 }

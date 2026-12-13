@@ -4,22 +4,27 @@ import { useApiTokens } from "@/features/api-keys/hooks/useApiTokens";
 import type { APIKeyRecord } from "@/features/api-keys/types";
 import { useModelProjects } from "@/features/projects/hooks/useModelProjects";
 import type { ModelProject } from "@/features/projects/types";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { Input } from "@/shared/components/Input";
-import { PageHeader } from "@/shared/components/PageHeader";
-import { Table } from "@/shared/components/Table";
-import { TextArea } from "@/shared/components/TextArea";
-import { Title } from "@/shared/components/Title";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Card } from "@/shared/components/ui/Card";
+import { Checkbox } from "@/shared/components/ui/Checkbox";
+import { CodeBlock } from "@/shared/components/viewers/CodeBlock";
+import { Divider } from "@/shared/components/ui/Divider";
+import { Input } from "@/shared/components/ui/Input";
+import { ModelStatusBadge } from "@/shared/components/ui/ModelStatusBadge";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Table } from "@/shared/components/data-display/Table";
+import { TextArea } from "@/shared/components/ui/TextArea";
+import { Title } from "@/shared/components/layout/Title";
 import { toast } from "@/shared/lib/toastStore";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Copy } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 
 export default function ApiKeyPage() {
-  const { t } = useTranslation("settings");
+  const { t } = useTranslation("apiKeys");
+  const { t: tCommon } = useTranslation("common");
   const { keyId } = useParams<{ keyId?: string }>();
   const navigate = useNavigate();
   const { apiKeys } = useApiTokens();
@@ -49,9 +54,9 @@ export default function ApiKeyPage() {
     if (!createdApiKey?.api_key) return;
     try {
       await navigator.clipboard.writeText(createdApiKey.api_key);
-      toast.success(t("apiKey.copied"));
+      toast.success(t("copied"));
     } catch {
-      toast.warning(t("apiKey.copyFailed"));
+      toast.warning(t("copyFailed"));
     }
   };
 
@@ -68,16 +73,14 @@ export default function ApiKeyPage() {
   const columns: ColumnDef<ModelProject>[] = [
     {
       id: "selected",
-      header: t("apiKey.use"),
+      header: t("use"),
       enableSorting: false,
       cell: ({ row }) => (
-        <input
-          type="checkbox"
-          aria-label={t("apiKey.allowModel", { name: row.original.name })}
-          className="h-4 w-4 rounded-compact border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        <Checkbox
+          aria-label={t("allowModel", { name: row.original.name })}
           checked={apiKeyModels.includes(row.original.id)}
-          onChange={(event) => {
-            const nextIds = event.target.checked
+          onCheckedChange={(checked) => {
+            const nextIds = checked
               ? [...apiKeyModels, row.original.id]
               : apiKeyModels.filter((id) => id !== row.original.id);
             setApiKeyModels(nextIds);
@@ -88,7 +91,7 @@ export default function ApiKeyPage() {
     },
     {
       accessorKey: "name",
-      header: t("apiKey.name"),
+      header: tCommon("fields.name"),
       cell: ({ row }) => (
         <span className="font-semibold text-color-foreground">
           {row.original.name}
@@ -97,7 +100,7 @@ export default function ApiKeyPage() {
     },
     {
       accessorKey: "flavor",
-      header: t("apiKey.flavor"),
+      header: tCommon("fields.flavor"),
       cell: ({ row }) => (
         <span className="whitespace-nowrap text-color-foreground">
           {row.original.flavor || "—"}
@@ -106,50 +109,32 @@ export default function ApiKeyPage() {
     },
     {
       accessorKey: "access_mode",
-      header: t("apiKey.accessMode"),
+      header: tCommon("fields.accessMode"),
       cell: ({ row }) => (
         <Badge variant="neutral">
           {row.original.access_mode === "private"
-            ? t("apiKey.private")
-            : t("apiKey.public")}
+            ? tCommon("fields.private")
+            : tCommon("fields.public")}
         </Badge>
       ),
     },
     {
       accessorKey: "lifecycle_status",
-      header: t("apiKey.modelStatus"),
-      cell: ({ row }) => {
-        const deletionState = row.original.deletion_state;
-        const lifecycleStatus = row.original.lifecycle_status ?? "registered";
-        const variant =
-          deletionState === "delete_failed"
-            ? "danger"
-            : deletionState === "deleting"
-              ? "warning"
-              : lifecycleStatus === "running"
-                ? "success"
-                : "neutral";
-
-        const label =
-          deletionState === "delete_failed"
-            ? t("apiKey.modelDeleteFailed")
-            : deletionState === "deleting"
-              ? t("apiKey.deleting")
-              : lifecycleStatus === "running"
-                ? t("apiKey.running")
-                : lifecycleStatus === "preview"
-                  ? t("apiKey.preview")
-                  : t("apiKey.registered");
-
-        return <Badge variant={variant}>{label}</Badge>;
-      },
+      header: t("modelStatus"),
+      cell: ({ row }) => (
+        <ModelStatusBadge
+          deletionState={row.original.deletion_state}
+          lifecycleStatus={row.original.lifecycle_status}
+          fallbackStatus="registered"
+        />
+      ),
     },
     {
       accessorKey: "description",
-      header: t("apiKey.description"),
+      header: tCommon("fields.description"),
       cell: ({ row }) => (
         <span className="text-color-muted-foreground">
-          {row.original.description || t("apiKey.noDescription")}
+          {row.original.description || t("noDescription")}
         </span>
       ),
     },
@@ -158,142 +143,119 @@ export default function ApiKeyPage() {
   return (
     <div className="flex w-full flex-col space-y-6">
       <PageHeader
-        title={keyId ? t("apiKey.editTitle") : t("apiKey.createTitle")}
+        title={keyId ? t("editTitle") : t("createTitle")}
         back
       />
 
       <div className="space-y-6">
-        <div className="space-y-8 rounded-surface border border-border bg-surface p-6">
+        <Card padding="lg" className="space-y-8">
           <section className="space-y-5">
             <Title
-              title={t("apiKey.metadataTitle")}
-              description={t("apiKey.metadataDescription")}
+              title={t("metadataTitle")}
+              description={t("metadataDescription")}
             />
             <Input
               id="input-api-key-name"
-              label={t("apiKey.keyName")}
-              placeholder={t("apiKey.namePlaceholder")}
+              label={t("keyName")}
+              placeholder={t("namePlaceholder")}
               value={apiKeyName}
               onChange={(event) => setApiKeyName(event.target.value)}
             />
             <TextArea
               id="input-api-key-description"
-              label={t("apiKey.description")}
-              placeholder={t("apiKey.descriptionPlaceholder")}
+              label={tCommon("fields.description")}
+              placeholder={t("descriptionPlaceholder")}
               value={apiKeyDescription}
               onChange={(val) => setApiKeyDescription(val)}
             />
           </section>
 
-          <hr className="border-border" />
+          <Divider />
 
           <section className="space-y-5">
             <Title
-              title={t("apiKey.scope")}
-              description={t("apiKey.scopeDescription")}
+              title={t("scope")}
+              description={t("scopeDescription")}
             />
             <Table
               columns={columns}
               data={privateModels}
               getRowId={(model) => model.id}
               pageSize={5}
-              emptyMessage={t("apiKey.noPrivateModels")}
+              emptyMessage={t("noPrivateModels")}
             />
           </section>
 
-          <hr className="border-border" />
+          <Divider />
 
           <section className="space-y-5">
             <Title
-              title={t("apiKey.python")}
-              description={t("apiKey.pythonDescription")}
+              title={t("python")}
+              description={t("pythonDescription")}
             />
-            <div className="relative overflow-hidden rounded-surface border border-terminal-border bg-terminal">
-              <pre className="custom-scrollbar overflow-x-auto p-4 font-mono text-style-code text-color-terminal-foreground">
-                <span className="text-color-syntax-keyword">import</span>{" "}
-                <span className="text-color-syntax-type">requests</span>
-                {"\n\n"}
-                <span className="text-color-syntax-property">
-                  API_URL
-                </span> ={" "}
-                <span className="text-color-syntax-string">
-                  "your_api_endpoint_url"
-                </span>
-                {"\n"}
-                <span className="text-color-syntax-property">
-                  API_KEY
-                </span> ={" "}
-                <span className="text-color-syntax-string">
-                  "your_api_key_here"
-                </span>
-                {"\n\n"}
-                <span className="text-color-syntax-variable">
-                  headers
-                </span> = {"{\n"}
-                {"    "}
-                <span className="text-color-syntax-string">
-                  "X-API-Key"
-                </span>:{" "}
-                <span className="text-color-syntax-property">API_KEY</span>,
-                {"\n"}
-                {"    "}
-                <span className="text-color-syntax-string">"Content-Type"</span>
-                :{" "}
-                <span className="text-color-syntax-string">
-                  "application/json"
-                </span>
-                {"\n"}
-                {"}\n\n"}
-                <span className="text-color-syntax-variable">
-                  payload
-                </span> = {"{\n"}
-                {"    "}
-                <span className="text-color-syntax-string">
-                  "features"
-                </span>: {"{\n"}
-                {"        "}
-                <span className="text-color-syntax-string">
-                  "Src Port"
-                </span>: <span className="text-color-syntax-number">443</span>,
-                {"\n"}
-                {"        "}
-                <span className="text-color-syntax-comment">
-                  # Add other features...
-                </span>
-                {"\n"}
-                {"    }\n"}
-                {"}\n\n"}
-                <span className="text-color-syntax-variable">
-                  response
-                </span> ={" "}
-                <span className="text-color-syntax-variable">requests</span>.
-                <span className="text-color-syntax-function">post</span>(
-                <span className="text-color-syntax-property">API_URL</span>,{" "}
-                <span className="text-color-syntax-variable">json</span>=
-                <span className="text-color-syntax-variable">payload</span>,{" "}
-                <span className="text-color-syntax-variable">headers</span>=
-                <span className="text-color-syntax-variable">headers</span>)
-                {"\n"}
-                <span className="text-color-syntax-function">print</span>(
-                <span className="text-color-syntax-variable">response</span>.
-                <span className="text-color-syntax-function">json</span>())
-              </pre>
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(
-                    `import requests\n\nAPI_URL = "http://localhost:5000/predict"\nAPI_KEY = "your_api_key_here"\n\nheaders = {\n    "X-API-Key": API_KEY,\n    "Content-Type": "application/json"\n}\n\npayload = {\n    "features": {\n        "Src Port": 443,\n        # Add other features...\n    }\n}\n\nresponse = requests.post(API_URL, json=payload, headers=headers)\nprint(response.json())`,
-                  );
-                  toast.success(t("apiKey.codeCopied"));
-                }}
-                className="absolute right-3 top-3 rounded-compact bg-terminal-header p-2 text-color-terminal-muted shadow-sm ring-1 ring-terminal-border transition-colors hover:bg-terminal-border hover:text-color-terminal-foreground active:bg-terminal-muted"
-                title={t("apiKey.copyCode")}
-              >
-                <Copy className="h-4 w-4" />
-              </button>
-            </div>
+            <CodeBlock
+              tone="terminal"
+              copyValue={`import requests\n\nAPI_URL = "your_api_endpoint_url"\nAPI_KEY = "your_api_key_here"\n\nheaders = {\n    "X-API-Key": API_KEY,\n    "Content-Type": "application/json"\n}\n\npayload = {\n    "features": {\n        "Src Port": 443,\n        # Add other features...\n    }\n}\n\nresponse = requests.post(API_URL, json=payload, headers=headers)\nprint(response.json())`}
+              copyToastMessage={t("codeCopied")}
+              copyLabel={t("copyCode")}
+              preClassName="max-h-none"
+            >
+              <span className="text-color-syntax-keyword">import</span>{" "}
+              <span className="text-color-syntax-type">requests</span>
+              {"\n\n"}
+              <span className="text-color-syntax-property">API_URL</span> ={" "}
+              <span className="text-color-syntax-string">
+                "your_api_endpoint_url"
+              </span>
+              {"\n"}
+              <span className="text-color-syntax-property">API_KEY</span> ={" "}
+              <span className="text-color-syntax-string">
+                "your_api_key_here"
+              </span>
+              {"\n\n"}
+              <span className="text-color-syntax-variable">headers</span> ={" "}
+              {"{\n"}
+              {"    "}
+              <span className="text-color-syntax-string">"X-API-Key"</span>:{" "}
+              <span className="text-color-syntax-property">API_KEY</span>,
+              {"\n"}
+              {"    "}
+              <span className="text-color-syntax-string">"Content-Type"</span>:{" "}
+              <span className="text-color-syntax-string">
+                "application/json"
+              </span>
+              {"\n"}
+              {"}\n\n"}
+              <span className="text-color-syntax-variable">payload</span> ={" "}
+              {"{\n"}
+              {"    "}
+              <span className="text-color-syntax-string">"features"</span>:{" "}
+              {"{\n"}
+              {"        "}
+              <span className="text-color-syntax-string">"Src Port"</span>:{" "}
+              <span className="text-color-syntax-number">443</span>,{"\n"}
+              {"        "}
+              <span className="text-color-syntax-comment">
+                # Add other features...
+              </span>
+              {"\n"}
+              {"    }\n"}
+              {"}\n\n"}
+              <span className="text-color-syntax-variable">response</span> ={" "}
+              <span className="text-color-syntax-variable">requests</span>.
+              <span className="text-color-syntax-function">post</span>(
+              <span className="text-color-syntax-property">API_URL</span>,{" "}
+              <span className="text-color-syntax-variable">json</span>=
+              <span className="text-color-syntax-variable">payload</span>,{" "}
+              <span className="text-color-syntax-variable">headers</span>=
+              <span className="text-color-syntax-variable">headers</span>)
+              {"\n"}
+              <span className="text-color-syntax-function">print</span>(
+              <span className="text-color-syntax-variable">response</span>.
+              <span className="text-color-syntax-function">json</span>())
+            </CodeBlock>
           </section>
-        </div>
+        </Card>
 
         <div className="grid grid-cols-2 gap-4">
           <Button
@@ -303,7 +265,7 @@ export default function ApiKeyPage() {
             disabled={saving}
             onClick={() => navigate("/dashboard/api-keys")}
           >
-            {t("apiKey.cancel")}
+            {tCommon("actions.cancel")}
           </Button>
           <Button
             type="button"
@@ -311,15 +273,15 @@ export default function ApiKeyPage() {
             loading={saving}
             onClick={handleSaveAPIKey}
           >
-            {keyId ? t("apiKey.save") : t("apiKey.createTitle")}
+            {keyId ? t("save") : t("createTitle")}
           </Button>
         </div>
       </div>
 
       {createdApiKey && (
         <ApiKeyDialog
-          title={t("apiKey.createdTitle")}
-          description={t("apiKey.createdDescription")}
+          title={t("createdTitle")}
+          description={t("createdDescription")}
           apiKey={createdApiKey.api_key}
           onClose={handleDone}
           onCopy={handleCopyCreatedKey}

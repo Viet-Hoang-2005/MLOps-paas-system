@@ -1,12 +1,11 @@
-import {
-  listProjectBuilds,
-  listDeployments,
-} from "@/features/deployments/api/deployApi";
+import { useDeploymentOverview } from "@/features/overview/hooks/useDeploymentOverview";
+
 import type { ModelProject } from "@/features/projects/types";
-import { Badge } from "@/shared/components/Badge";
-import { InfoItem } from "@/shared/components/InfoItem";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Card } from "@/shared/components/ui/Card";
+import { InfoItem } from "@/shared/components/data-display/InfoItem";
 import { formatDateTime } from "@/shared/i18n/formatters";
-import { useQuery } from "@tanstack/react-query";
+
 import { useTranslation } from "react-i18next";
 
 export interface InformationOverviewPageProps {
@@ -19,23 +18,7 @@ export function InformationOverviewPage({
 }: InformationOverviewPageProps) {
   const { t, i18n } = useTranslation("overview");
 
-  const buildHistory = useQuery({
-    queryKey: ["deployments", "history", model.id],
-    queryFn: () => listProjectBuilds(model.id),
-    enabled: Boolean(model.id),
-    staleTime: 10000,
-  });
-
-  const deployments = useQuery({
-    queryKey: ["deployments", "all"],
-    queryFn: listDeployments,
-    staleTime: 10000,
-  });
-
-  const latestBuild = buildHistory.data?.[0];
-  const latestDeployment =
-    deployments.data?.find((d) => d.build_id === latestBuild?.id) ||
-    deployments.data?.[0];
+  const { latestBuild, latestDeployment } = useDeploymentOverview(model.id);
 
   // 1. Version
   const versionNumber =
@@ -135,21 +118,18 @@ export function InformationOverviewPage({
         : "neutral";
 
   return (
-    <section
-      role="tabpanel"
-      className="rounded-surface border border-border bg-surface p-6"
-    >
+    <Card as="section" padding="lg" role="tabpanel">
       <div className="grid grid-cols-1 gap-x-12 gap-y-7 md:grid-cols-2">
         {/* Row 1: Model Name & Flavor */}
         <InfoItem label={t("workflow.name")} value={model.name} />
         <InfoItem
-          label={t("workflow.flavor")}
+          label={t("fields.flavor", { ns: "common" })}
           value={model.flavor || latestBuild?.flavor}
         />
 
         {/* Row 2: Access Mode & Version */}
         <InfoItem
-          label={t("workflow.accessMode")}
+          label={t("fields.accessMode", { ns: "common" })}
           value={t(`workflow.${model.access_mode}`)}
         />
         <InfoItem label={t("workflow.version")} value={versionNumber} />
@@ -200,7 +180,7 @@ export function InformationOverviewPage({
 
         {/* Row 6: Created at & Updated at */}
         <InfoItem
-          label={t("workflow.createdAt")}
+          label={t("fields.createdAt", { ns: "common" })}
           value={<>{formatDateTime(model.created_at, i18n.language)}</>}
         />
         <InfoItem
@@ -208,7 +188,7 @@ export function InformationOverviewPage({
           value={<>{formatDateTime(model.updated_at, i18n.language)}</>}
         />
       </div>
-    </section>
+    </Card>
   );
 }
 

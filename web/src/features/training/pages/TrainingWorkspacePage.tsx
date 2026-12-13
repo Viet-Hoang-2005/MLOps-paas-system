@@ -1,5 +1,19 @@
+import { WorkspaceRuntimeControls } from "@/features/training/components/WorkspaceRuntimeControls";
+import { WorkspaceTerminal } from "@/features/training/components/WorkspaceTerminal";
+import { useWorkspaceWrites } from "@/features/training/hooks/useWorkspaceWrites";
+import { useWorkspaceStart } from "@/features/training/hooks/useWorkspaceStart";
+import { useTrainingOutputActions } from "@/features/training/hooks/useTrainingOutput";
+import { useTrainingInput } from "@/features/training/hooks/useTrainingInput";
+import { useTrainingJobMetrics } from "@/features/training/hooks/useTrainingJobMetrics";
+import { useTrainingWorkspace } from "@/features/training/hooks/useTrainingWorkspace";
+import {
+  useWorkspaceJob,
+  isActiveTrainingJob,
+} from "@/features/training/hooks/useTrainingJob";
+import { useTrainingRuntime } from "@/features/training/hooks/useTrainingRuntime";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+
 import {
   useBlocker,
   useNavigate,
@@ -7,47 +21,26 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import {
-  Activity,
-  Clock,
-  Cpu,
-  HardDrive,
-  Pause,
-  Play,
-  RotateCcw,
-} from "lucide-react";
-import { Button } from "@/shared/components/Button";
-import { Badge } from "@/shared/components/Badge";
-import { PageHeader } from "@/shared/components/PageHeader";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { CardSummary } from "@/shared/components/Card";
-import { Select, type SelectOption } from "@/shared/components/Select";
-import {
-  TerminalViewer,
-  type TerminalActionItem,
-} from "@/shared/components/TerminalViewer";
+import { Pause, Play, RotateCcw } from "lucide-react";
+import { Button } from "@/shared/components/ui/Button";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Callout } from "@/shared/components/feedback/Callout";
+
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { type SelectOption } from "@/shared/components/ui/Select";
+import { getJobStatusVariant } from "@/features/training/lib/status";
+import { type TerminalActionItem } from "@/shared/components/viewers/TerminalViewer";
 import { useRuntimeLogStream } from "@/shared/hooks/useRuntimeLogStream";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { formatNumber } from "@/shared/i18n/formatters";
 import { computeElapsed } from "@/shared/lib/formatDuration";
 import { toast } from "@/shared/lib/toastStore";
 import { getTrainingStartError } from "@/features/training/api/quotaErrors";
-import {
-  cancelTrainingJob,
-  deleteTrainingOutputs,
-  getTrainingJobMetrics,
-  getTrainingRuntimeCapabilities,
-  getTrainingUsage,
-} from "@/features/training/api/trainingApi";
+
 import { formatQuotaDuration } from "@/features/training/api/quotaFormatting";
-import {
-  getRunInput,
-  getTrainingWorkspace,
-  getWorkspaceJob,
-  isRunResponseError,
-  updateTrainingWorkspace,
-  runTrainingWorkspace,
-} from "@/features/training/api/jobWorkspaceApi";
+
 import {
   WorkspaceEditor,
   WorkspaceEditorLoading,
@@ -55,16 +48,9 @@ import {
 } from "@/features/training/components/WorkspaceEditor";
 import { TrainingJobDialog } from "@/features/training/components/TrainingJobDialog";
 import { VariablesSecretDialog } from "@/features/training/components/VariablesDialog";
-import { trainingQueryKeys } from "@/features/training/queryKeys";
-import type {
-  TrainingJob,
-  TrainingJobFormValues,
-} from "@/features/training/types";
 
-const active = (job: TrainingJob) =>
-  ["pending", "queued", "running", "uploading", "cancelling"].includes(
-    job.status,
-  );
+import type { TrainingJobFormValues } from "@/features/training/types";
+
 const gpuKey = (item: { type: string; device_id?: string; model?: string }) =>
   item.type === "none" ? "none" : item.device_id || item.model || "gpu";
 
@@ -111,24 +97,18 @@ function TrainingTrainingWorkspace() {
   const { workspaceId = "", jobId = "" } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { t, i18n } = useTranslation("training");
-  const workspaceKey = ["training", "workspace", workspaceId];
-  const workspaceQuery = useQuery({
-    queryKey: workspaceKey,
-    queryFn: () => getTrainingWorkspace(workspaceId),
-    refetchInterval: (query) =>
-      query.state.data && query.state.data.status !== "ready" ? 3000 : false,
-  });
-  const capsQuery = useQuery({
-    queryKey: ["training", "workspace-capabilities"],
-    queryFn: () => getTrainingRuntimeCapabilities(),
-  });
-  const usageQuery = useQuery({
-    queryKey: trainingQueryKeys.usage(),
-    queryFn: getTrainingUsage,
-    refetchInterval: 15000,
-  });
+  const {
+    workspaceQuery,
+    refresh,
+    update,
+    run: startRun,
+    cancel: cancelRun,
+    invalidateJobs,
+  } = useTrainingWorkspace(workspaceId);
+  const { capsQuery, usageQuery } = useTrainingRuntime();
+
+  const { remove: removeOutput } = useTrainingOutputActions();
   const usage = usageQuery.data;
   const [busy, setBusy] = useState(false);
   const [editorBusy, setEditorBusy] = useState(false);
@@ -140,21 +120,13 @@ function TrainingTrainingWorkspace() {
   const [flavor, setFlavor] =
     useState<TrainingJobFormValues["model_flavor"]>("sklearn");
   const [saveError, setSaveError] = useState("");
-  const [savingConfig, setSavingConfig] = useState(false);
   const [reset, setReset] = useState(0);
   const editor = useRef<WorkspaceEditorHandle>(null);
   const allowNavigation = useRef(false);
-  const runKey = useRef<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const write = useWorkspaceWrites();
   const initialized = useRef("");
-  const jobQuery = useQuery({
-    queryKey: ["training", "workspace-job", workspaceId, jobId],
-    queryFn: () => getWorkspaceJob(workspaceId, jobId),
-    enabled: Boolean(jobId),
-    refetchInterval: (query) =>
-      query.state.data && active(query.state.data) ? 3000 : false,
-  });
+  const jobQuery = useWorkspaceJob(workspaceId, jobId, true);
   const draft = workspaceQuery.data;
   const selectedJob = jobQuery.data;
   useEffect(() => {
@@ -186,19 +158,18 @@ function TrainingTrainingWorkspace() {
     selectedJob?.status === "pending" && !selectedJob.submitted_at;
   const matchesWorkspaceRevision = Boolean(
     draft &&
-      selectedJob?.input_revision != null &&
-      selectedJob.input_revision === draft.revision,
+    selectedJob?.input_revision != null &&
+    selectedJob.input_revision === draft.revision,
   );
   const useWorkspaceInput = Boolean(
     !jobId || isPreparing || matchesWorkspaceRevision,
   );
-  const snapshotQuery = useQuery({
-    queryKey: ["training", "input", jobId],
-    queryFn: () => getRunInput(jobId),
-    enabled: Boolean(selectedJob?.submitted_at && !useWorkspaceInput),
-  });
+  const snapshotQuery = useTrainingInput(
+    jobId,
+    Boolean(selectedJob?.submitted_at && !useWorkspaceInput),
+  );
   const hasActiveRun = Boolean(
-    selectedJob?.submitted_at && active(selectedJob),
+    selectedJob?.submitted_at && isActiveTrainingJob(selectedJob),
   );
   const locked = busy || editorBusy || hasActiveRun || !isDraft;
   const logStream = useRuntimeLogStream({
@@ -206,21 +177,11 @@ function TrainingTrainingWorkspace() {
     enabled: Boolean(selectedJob?.submitted_at),
     terminalStatuses: ["completed", "failed", "cancelled"],
   });
-  const refresh = useCallback(async () => {
-    const data = await getTrainingWorkspace(workspaceId);
-    queryClient.setQueryData(["training", "workspace", workspaceId], data);
-    return data;
-  }, [queryClient, workspaceId]);
-  const metricsQuery = useQuery({
-    queryKey: trainingQueryKeys.metrics(jobId),
-    queryFn: () => getTrainingJobMetrics(jobId),
-    enabled: Boolean(jobId) && hasActiveRun,
-    refetchInterval: hasActiveRun
-      ? selectedJob?.backend === "docker"
-        ? 5000
-        : 10000
-      : false,
-  });
+  const metricsQuery = useTrainingJobMetrics(
+    jobId,
+    hasActiveRun,
+    selectedJob?.backend,
+  );
   const latestMetric = hasActiveRun
     ? (metricsQuery.data?.latest ?? null)
     : null;
@@ -252,7 +213,6 @@ function TrainingTrainingWorkspace() {
   useEffect(() => {
     if (!workspace || !caps || initialized.current === settingsScope) return;
     initialized.current = settingsScope;
-    if (!jobId) runKey.current = null;
     const chosen = caps.cpu_profiles.find(
       (item) =>
         item.vcpu === workspace.vcpu && item.memory_mb === workspace.memory_mb,
@@ -325,57 +285,25 @@ function TrainingTrainingWorkspace() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty, configDirty]);
-  const persistSettings = useCallback(async () => {
-    if (!settingsValue) return;
-    const revision = await editor.current?.saveAll();
-    const current = await refresh();
-    if (current.status !== "ready") return;
-    if (
-      Object.entries(settingsValue).every(
-        ([key, value]) => current[key as keyof typeof current] === value,
-      )
-    )
-      return;
-    await updateTrainingWorkspace(
-      workspaceId,
-      revision ?? current.revision,
-      settingsValue,
-    );
-    await refresh();
-  }, [settingsValue, workspaceId, refresh]);
-  useEffect(() => {
-    if (!isDraft || !settingsValue || initialized.current !== settingsScope)
-      return;
-    const timer = setTimeout(() => {
-      setSavingConfig(true);
-      saveQueue.current = saveQueue.current
-        .catch(() => {})
-        .then(persistSettings)
-        .then(() => setSaveError(""))
-        .catch((error: unknown) => {
-          setSaveError(getApiErrorMessage(error, t("studio.failed")));
-        })
-        .finally(() => setSavingConfig(false));
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [isDraft, settingsValue, persistSettings, settingsScope, t]);
+  const { start: submitRun, isStarting } = useWorkspaceStart({
+    enabled: isDraft,
+    initialized,
+    scope: settingsScope,
+    settings: settingsValue,
+    editor,
+    write,
+    refresh,
+    update,
+    run: startRun,
+    onError: (error) =>
+      setSaveError(error ? getApiErrorMessage(error, t("studio.failed")) : ""),
+  });
   async function start() {
-    if (!workspace || !cpu || !accelerator || !isDraft) return;
+    if (!workspace || !cpu || !accelerator || !isDraft || isStarting()) return;
     setBusy(true);
     try {
-      await saveQueue.current;
-      await persistSettings();
-      const revision = await editor.current!.saveAll();
-      runKey.current ??= crypto.randomUUID();
-      const job = await runTrainingWorkspace(
-        workspaceId,
-        revision,
-        runKey.current,
-      );
-      queryClient.setQueryData(
-        ["training", "workspace-job", workspaceId, job.id],
-        job,
-      );
+      const job = await submitRun();
+      if (!job) return;
       setDirty(false);
       setSaveError("");
       allowNavigation.current = true;
@@ -383,14 +311,8 @@ function TrainingTrainingWorkspace() {
         "/dashboard/training/workspaces/" + workspaceId + "/job/" + job.id,
       );
       await refresh();
-      void queryClient.invalidateQueries({
-        queryKey: trainingQueryKeys.jobs(),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: trainingQueryKeys.usage(),
-      });
+      void invalidateJobs();
     } catch (error) {
-      if (isRunResponseError(error)) runKey.current = null;
       void refresh();
       toast.error(getTrainingStartError(error, t, i18n.language));
     } finally {
@@ -400,8 +322,7 @@ function TrainingTrainingWorkspace() {
   async function stop() {
     setBusy(true);
     try {
-      await cancelTrainingJob(jobId);
-      await refresh();
+      await cancelRun(jobId);
     } catch (error) {
       toast.error(getApiErrorMessage(error, t("studio.failed")));
     } finally {
@@ -553,7 +474,7 @@ function TrainingTrainingWorkspace() {
           value: String(selectedJob.max_runtime_seconds),
           label:
             selectedJob.max_runtime_seconds == null
-              ? t("studio.loading")
+              ? t("statuses.loading", { ns: "common" })
               : formatRuntime(selectedJob.max_runtime_seconds),
         },
       ];
@@ -573,7 +494,7 @@ function TrainingTrainingWorkspace() {
     ];
     return flavors.map((value) => ({
       value,
-      label: t(`table.flavors.${value}`),
+      label: t(`flavors.${value}`, { ns: "common" }),
     }));
   }, [t]);
 
@@ -672,24 +593,12 @@ function TrainingTrainingWorkspace() {
   const runtimeProgressHelper = `${formatDurationLive(currentElapsed ?? 0)} / ${formatDurationLimit(totalMaxRuntime)}`;
   const runtimeProgressTone = runtimePct > 90 ? "warning" : "default";
 
-  const isJobActive = Boolean(selectedJob?.submitted_at && active(selectedJob));
+  const isJobActive = Boolean(
+    selectedJob?.submitted_at && isActiveTrainingJob(selectedJob),
+  );
   const currentStatus = selectedJob?.status ?? workspace?.status;
   const statusBadge = currentStatus ? (
-    <Badge
-      variant={
-        currentStatus === "completed"
-          ? "success"
-          : currentStatus === "failed"
-            ? "danger"
-            : currentStatus === "running" || currentStatus === "uploading"
-              ? "primary"
-              : ["cancelling", "cancelled"].includes(currentStatus)
-                ? "warning"
-                : ["pending", "queued"].includes(currentStatus)
-                  ? "info"
-                  : "neutral"
-      }
-    >
+    <Badge variant={getJobStatusVariant(currentStatus)}>
       {isPreparing
         ? t("studio.preparingInput")
         : t(`detail.statuses.${currentStatus}`, currentStatus)}
@@ -712,7 +621,6 @@ function TrainingTrainingWorkspace() {
         loading: busy,
         disabled:
           locked ||
-          savingConfig ||
           Boolean(saveError) ||
           !caps?.enabled ||
           !cpu ||
@@ -725,22 +633,27 @@ function TrainingTrainingWorkspace() {
 
   if (workspaceQuery.isError || jobQuery.isError)
     return (
-      <div className="space-y-3">
-        <p>
-          {getApiErrorMessage(
+      <section className="flex flex-1 flex-col space-y-5">
+        <PageHeader title={t("studio.title")} back onBack={handleBack} />
+        <Placeholder
+          variant="error"
+          description={getApiErrorMessage(
             workspaceQuery.error || jobQuery.error,
             t("studio.failed"),
           )}
-        </p>
-        <Button
-          onClick={() => {
-            void workspaceQuery.refetch();
-            if (jobId) void jobQuery.refetch();
-          }}
-        >
-          {t("studio.reload")}
-        </Button>
-      </div>
+          action={
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void workspaceQuery.refetch();
+                if (jobId) void jobQuery.refetch();
+              }}
+            >
+              {t("studio.reload")}
+            </Button>
+          }
+        />
+      </section>
     );
   if (!workspace || (jobId && !selectedJob))
     return (
@@ -767,59 +680,61 @@ function TrainingTrainingWorkspace() {
           </Button>
         }
       />
-      <div className="space-y-4 rounded-surface border border-border bg-surface p-4">
-        <div className="grid gap-4 sm:grid-cols-1 lg:grid-cols-2">
-          <Select
-            label={t("studio.cpu")}
-            className="h-12 text-style-body"
-            value={selectedJob ? "snapshot" : (cpu?.id ?? "")}
-            disabled={locked}
-            onChange={(val) => setCpuId(val)}
-            options={cpuOptions}
-          />
-          <Select
-            label={t("studio.gpu")}
-            className="h-12 text-style-body"
-            value={selectedJob ? "snapshot" : gpu}
-            disabled={locked}
-            onChange={(val) => setGpu(val)}
-            options={gpuOptions}
-          />
-          <Select
-            label={t("studio.runtime")}
-            className="h-12 text-style-body"
-            value={String(selectedJob?.max_runtime_seconds ?? maxRuntime)}
-            disabled={locked}
-            onChange={(val) => setRuntime(Number(val))}
-            options={runtimeOptions}
-          />
-          <Select
-            label={t("studio.framework")}
-            className="h-12 text-style-body"
-            value={selectedJob?.model_flavor ?? flavor}
-            disabled={locked}
-            onChange={(val) => setFlavor(val as typeof flavor)}
-            options={frameworkOptions}
-          />
-        </div>
-        {capsQuery.isError && (
-          <p role="alert" className="text-style-caption text-color-danger">
-            {t("studio.resourcesUnavailable")}
-          </p>
-        )}
-      </div>
-      {!useWorkspaceInput && selectedJob?.submitted_at && snapshotQuery.isError ? (
-        <Button onClick={() => void snapshotQuery.refetch()}>
-          {t("studio.reload")}
-        </Button>
+      <WorkspaceRuntimeControls
+        locked={locked}
+        unavailable={capsQuery.isError}
+        fields={[
+          {
+            key: "cpu",
+            value: selectedJob ? "snapshot" : (cpu?.id ?? ""),
+            options: cpuOptions,
+            onChange: setCpuId,
+          },
+          {
+            key: "gpu",
+            value: selectedJob ? "snapshot" : gpu,
+            options: gpuOptions,
+            onChange: setGpu,
+          },
+          {
+            key: "runtime",
+            value: String(selectedJob?.max_runtime_seconds ?? maxRuntime),
+            options: runtimeOptions,
+            onChange: (value) => setRuntime(Number(value)),
+          },
+          {
+            key: "framework",
+            value: selectedJob?.model_flavor ?? flavor,
+            options: frameworkOptions,
+            onChange: (value) => setFlavor(value as typeof flavor),
+          },
+        ]}
+      />
+      {!useWorkspaceInput &&
+      selectedJob?.submitted_at &&
+      snapshotQuery.isError ? (
+        <Placeholder
+          variant="error"
+          compact
+          description={t("studio.failed")}
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void snapshotQuery.refetch()}
+            >
+              {t("studio.reload")}
+            </Button>
+          }
+        />
       ) : (
         <WorkspaceEditor
           key={`${useWorkspaceInput ? "workspace" : selectedRun}:${reset}`}
           ref={editor}
           loading={Boolean(
             !useWorkspaceInput &&
-              selectedJob?.submitted_at &&
-              snapshotQuery.isLoading,
+            selectedJob?.submitted_at &&
+            snapshotQuery.isLoading,
           )}
           workspace={workspace}
           entries={
@@ -834,65 +749,61 @@ function TrainingTrainingWorkspace() {
           readOnly={!isDraft}
           externallyBusy={busy}
           onRefresh={refresh}
+          write={write}
           onDirty={setDirty}
           onBusy={setEditorBusy}
           onOpenEnvironment={() => setEnvironmentOpen(true)}
           onDeleteOutputs={async () => {
             if (selectedJob) {
-              await deleteTrainingOutputs(selectedJob.id);
+              await removeOutput(workspaceId, selectedJob.id);
               await jobQuery.refetch();
               await refresh();
             }
           }}
         />
       )}
-      {hasActiveRun && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <CardSummary
-            label={t("studio.metrics.cpuUsage")}
-            value={cpuUsageValue}
-            helper={cpuUsageHelper}
-            tone={cpuUsageTone}
-            icon={<Cpu className="h-4 w-4" />}
-          />
-          <CardSummary
-            label={t("studio.metrics.ramUsage")}
-            value={ramUsageValue}
-            helper={ramUsageHelper}
-            tone={ramUsageTone}
-            icon={<HardDrive className="h-4 w-4" />}
-          />
-          <CardSummary
-            label={t("studio.metrics.gpuUsage")}
-            value={gpuUsageValue}
-            helper={gpuUsageHelper}
-            tone={gpuUsageTone}
-            icon={<Activity className="h-4 w-4" />}
-          />
-          <CardSummary
-            label={t("studio.metrics.runtimeProgress")}
-            value={runtimeProgressValue}
-            helper={runtimeProgressHelper}
-            tone={runtimeProgressTone}
-            icon={<Clock className="h-4 w-4" />}
-          />
-        </div>
-      )}
-      <div id="training-terminal" />
-      <TerminalViewer
-        title={t("studio.terminal")}
+      <WorkspaceTerminal
         badge={statusBadge}
         logs={logStream.logs}
-        loading={isPreparing}
-        loadingText={t("studio.preparingInputHint")}
-        bodyClassName="h-96 max-h-[45vh] min-h-72"
-        placeholder={t("studio.logPlaceholder")}
-        actionButtons={[runActionButton]}
+        preparing={isPreparing}
+        actions={[runActionButton]}
+        summaries={
+          hasActiveRun
+            ? [
+                {
+                  value: cpuUsageValue,
+                  helper: cpuUsageHelper,
+                  tone: cpuUsageTone,
+                },
+                {
+                  value: ramUsageValue,
+                  helper: ramUsageHelper,
+                  tone: ramUsageTone,
+                },
+                {
+                  value: gpuUsageValue,
+                  helper: gpuUsageHelper,
+                  tone: gpuUsageTone,
+                },
+                {
+                  value: runtimeProgressValue,
+                  helper: runtimeProgressHelper,
+                  tone: runtimeProgressTone,
+                },
+              ]
+            : undefined
+        }
       />
+      {isDraft && saveError && (
+        <div className="space-y-2">
+          <Callout variant="danger" description={saveError} />
+          <Button variant="secondary" onClick={() => window.location.reload()}>
+            {t("studio.reload")}
+          </Button>
+        </div>
+      )}
       {selectedJob?.error_message && (
-        <p role="alert" className="text-style-body text-color-danger">
-          {selectedJob.error_message}
-        </p>
+        <Callout variant="danger" description={selectedJob.error_message} />
       )}
       {selectedJob?.status === "failed" && !selectedJob.submitted_at && (
         <Button
@@ -910,7 +821,7 @@ function TrainingTrainingWorkspace() {
           fullWidth
           onClick={() => navigate("/dashboard/training")}
         >
-          {t("studio.close")}
+          {t("actions.close", { ns: "common" })}
         </Button>
         <Button
           type="button"
@@ -941,15 +852,16 @@ function TrainingTrainingWorkspace() {
         <VariablesSecretDialog
           workspace={workspace}
           readOnly={Boolean(jobId)}
+          write={write}
           onRefresh={refresh}
           onClose={() => setEnvironmentOpen(false)}
         />
       )}
       <ConfirmDialog
         open={blocker.state === "blocked"}
-        title={t("studio.unsaved")}
+        title={t("fields.unsavedChanges", { ns: "common" })}
         description={t("studio.discard")}
-        confirmText={t("studio.cancel")}
+        confirmText={t("actions.cancel", { ns: "common" })}
         tone="danger"
         onCancel={() => {
           if (blocker.state === "blocked") blocker.reset();

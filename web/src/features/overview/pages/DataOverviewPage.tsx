@@ -1,21 +1,19 @@
+import { usePreviewActions } from "@/features/projects/hooks/usePreviewActions";
 import { OverviewArtifactDropzone } from "@/features/overview/components/OverviewArtifactDropzone";
-import {
-  removePreviewAsset,
-  uploadPreviewSingleAsset,
-  type PreviewAsset,
-} from "@/features/projects/api/previewApi";
-import {
-  projectPreviewReferenceDownloadPath,
-  versionReferenceDownloadPath,
-} from "@/shared/api/catalogApi";
+
+import { type PreviewAsset } from "@/features/projects/previewTypes";
+import { projectPreviewReferenceDownloadPath } from "@/features/projects/api/previewApi";
+import { versionReferenceDownloadPath } from "@/features/evolution/api/evolutionApi";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { CSV_PREVIEW_BYTES } from "@/shared/api/csvPreview";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { DataViewer } from "@/shared/components/DataViewer";
-import { Loading } from "@/shared/components/Loading";
-import { Placeholder } from "@/shared/components/Placeholder";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Card } from "@/shared/components/ui/Card";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { DataViewer } from "@/shared/components/viewers/DataViewer";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { useAvailableHeight } from "@/shared/hooks/useAvailableHeight";
 import { useOriginalDownload } from "@/shared/hooks/useOriginalDownload";
 import { toast } from "@/shared/lib/toastStore";
 import {
@@ -27,7 +25,7 @@ import {
   Table as TableIcon,
   Trash2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
@@ -61,11 +59,13 @@ export function DataOverviewPage({
   onUploadSuccess,
 }: DataOverviewPageProps) {
   const { t } = useTranslation("overview");
-  const original = useOriginalDownload(t("workflow.downloadFailed"));
+  const { upload, remove } = usePreviewActions(modelId ?? "");
+  const { t: tCommon } = useTranslation("common");
+  const original = useOriginalDownload(tCommon("referenceData.downloadFailed"));
   const navigate = useNavigate();
   const [viewerContainerEl, setViewerContainerEl] =
     useState<HTMLDivElement | null>(null);
-  const [viewerHeight, setViewerHeight] = useState<number>(450);
+  const viewerHeight = useAvailableHeight(viewerContainerEl);
 
   const initialData = isPreview
     ? previewReference.data || ""
@@ -84,7 +84,8 @@ export function DataOverviewPage({
   const sample = isPreview
     ? (previewReference.asset?.size_bytes ?? Infinity) > CSV_PREVIEW_BYTES
     : (reference.sizeBytes ?? Infinity) > CSV_PREVIEW_BYTES;
-  const isDirty = isPreview && !sample && editedCsv !== null && editedCsv !== initialData;
+  const isDirty =
+    isPreview && !sample && editedCsv !== null && editedCsv !== initialData;
 
   const handleDiscard = () => {
     setEditedCsv(null);
@@ -106,7 +107,8 @@ export function DataOverviewPage({
 
   const originalPath = isPreview
     ? previewReference.asset && projectPreviewReferenceDownloadPath(modelId)
-    : effectiveVersionId && (referenceDataName || reference.data) &&
+    : effectiveVersionId &&
+      (referenceDataName || reference.data) &&
       versionReferenceDownloadPath(effectiveVersionId);
   const originalDownload = originalPath && (
     <Button
@@ -117,7 +119,7 @@ export function DataOverviewPage({
       icon={<Download className="h-4 w-4" />}
       onClick={() => void original.download(originalPath)}
     >
-      {t("workflow.downloadOriginal")}
+      {tCommon("referenceData.downloadOriginal")}
     </Button>
   );
 
@@ -128,7 +130,7 @@ export function DataOverviewPage({
       const file = new File([csvContent], fileName, {
         type: "text/csv",
       });
-      await uploadPreviewSingleAsset(modelId, "reference_data", file);
+      await upload("reference_data", file);
       toast.success(t("workflow.fileSaved"));
       setEditedCsv(null);
       await onUploadSuccess();
@@ -143,7 +145,7 @@ export function DataOverviewPage({
     if (!isPreview) return;
     try {
       setDeleting(true);
-      await removePreviewAsset(modelId, "reference_data");
+      await remove("reference_data");
       toast.success(t("workflow.fileDeleted"));
       setDeleteOpen(false);
       setEditedCsv(null);
@@ -155,46 +157,10 @@ export function DataOverviewPage({
     }
   };
 
-  useEffect(() => {
-    if (!viewerContainerEl) return;
-
-    const updateHeight = () => {
-      const rect = viewerContainerEl.getBoundingClientRect();
-      const mainEl = document.getElementById("main-content");
-      const mainPaddingBottom = mainEl
-        ? parseFloat(window.getComputedStyle(mainEl).paddingBottom) || 24
-        : 24;
-      const sectionEl = viewerContainerEl.closest("section");
-      const sectionPaddingBottom = sectionEl
-        ? parseFloat(window.getComputedStyle(sectionEl).paddingBottom) || 24
-        : 24;
-      const bottomSpacing = mainPaddingBottom + sectionPaddingBottom + 4;
-      const available = window.innerHeight - rect.top - bottomSpacing;
-      setViewerHeight(Math.max(250, Math.floor(available)));
-    };
-
-    updateHeight();
-    window.addEventListener("resize", updateHeight);
-
-    const mainEl = document.getElementById("main-content");
-    let observer: ResizeObserver | null = null;
-    if (mainEl && typeof ResizeObserver !== "undefined") {
-      observer = new ResizeObserver(() => {
-        updateHeight();
-      });
-      observer.observe(mainEl);
-    }
-
-    return () => {
-      window.removeEventListener("resize", updateHeight);
-      observer?.disconnect();
-    };
-  }, [viewerContainerEl]);
-
   if (isPreview ? previewReference.isLoading : reference.isLoading) {
     return (
       <Placeholder role="tabpanel" className="flex-1 min-h-105">
-        <Loading size="lg" text={t("workflow.loadingData")} />
+        <Loading size="lg" text={tCommon("referenceData.loadingData")} />
         {originalDownload}
       </Placeholder>
     );
@@ -206,12 +172,13 @@ export function DataOverviewPage({
 
   if ((isPreview ? previewReference.isError : reference.isError) && !hasData) {
     return (
-      <Placeholder role="tabpanel" className="flex-1 min-h-105">
-        <p role="alert" className="text-style-body text-color-danger">
-          {t("workflow.failed")}
-        </p>
-        {originalDownload}
-      </Placeholder>
+      <Placeholder
+        variant="error"
+        role="tabpanel"
+        className="min-h-105 flex-1"
+        description={t("workflow.failed")}
+        action={originalDownload || undefined}
+      />
     );
   }
 
@@ -243,9 +210,11 @@ export function DataOverviewPage({
   }
 
   return (
-    <section
+    <Card
+      as="section"
+      padding="lg"
       role="tabpanel"
-      className="flex flex-1 flex-col space-y-5 rounded-surface border border-border bg-surface p-6"
+      className="flex flex-1 flex-col space-y-5"
     >
       {isPreview ? (
         hasData ? (
@@ -259,7 +228,13 @@ export function DataOverviewPage({
               title={fileName}
               badge={
                 <>
-                  <Badge variant="info">{t(sample ? "workflow.csvSampleBadge" : "workflow.previewBadge")}</Badge>
+                  <Badge variant="info">
+                    {t(
+                      sample
+                        ? "workflow.csvSampleBadge"
+                        : "workflow.previewBadge",
+                    )}
+                  </Badge>
                   {isDirty && (
                     <Badge variant="warning">
                       {t("workflow.unsavedBadge")}
@@ -269,16 +244,20 @@ export function DataOverviewPage({
               }
               actions={
                 <>
-                  {!sample && <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={handleSave}
-                    disabled={!isDirty || saving}
-                    loading={saving}
-                    icon={<Save className="h-4 w-4" />}
-                  >
-                    {saving ? t("workflow.savingFile") : t("workflow.saveFile")}
-                  </Button>}
+                  {!sample && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleSave}
+                      disabled={!isDirty || saving}
+                      loading={saving}
+                      icon={<Save className="h-4 w-4" />}
+                    >
+                      {saving
+                        ? t("workflow.savingFile")
+                        : t("actions.save", { ns: "common" })}
+                    </Button>
+                  )}
                   {isDirty && (
                     <Button
                       variant="secondary"
@@ -303,13 +282,13 @@ export function DataOverviewPage({
                     </Button>
                   )}
                   <Button
-                    size="icon"
+                    size="sm"
                     variant="secondary"
                     onClick={() => setDeleteOpen(true)}
                     disabled={saving || deleting}
                     icon={<Trash2 className="h-4 w-4" />}
                   >
-                    {t("workflow.deleteFile")}
+                    {t("actions.delete", { ns: "common" })}
                   </Button>
                 </>
               }
@@ -356,7 +335,7 @@ export function DataOverviewPage({
         onConfirm={handleDelete}
         onCancel={() => setDeleteOpen(false)}
       />
-    </section>
+    </Card>
   );
 }
 

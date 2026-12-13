@@ -1,6 +1,7 @@
 import { routes } from "@/app/router/paths";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
+import { Button } from "@/shared/components/ui/Button";
 import { cn } from "@/shared/lib/cn";
 import {
   Bell,
@@ -221,7 +222,7 @@ export default function Sidebar({
           // Narrow desktop / tablet (md to xl): permanently fixed below header, width transitions over constant placeholder
           "md:fixed md:top-16 md:bottom-0 md:left-0 md:translate-x-0",
           narrowExpanded
-            ? "md:z-30 md:w-56 md:shadow-(--shadow-overlay)"
+            ? "md:z-30 md:w-56 md:shadow-overlay"
             : "md:z-20 md:w-17 md:shadow-none",
           // Wide desktop (xl)
           "xl:static xl:top-auto xl:bottom-auto xl:left-auto xl:z-20 xl:translate-x-0 xl:shadow-none",
@@ -232,14 +233,13 @@ export default function Sidebar({
           <span className="text-style-body text-color-muted-foreground">
             {t("navigation.managementGroup")}
           </span>
-          <button
-            type="button"
+          <Button
+            size="icon"
+            variant="ghost"
+            icon={<X className="h-5 w-5" />}
             onClick={onCloseMobile}
-            className="flex h-10 w-10 items-center justify-center rounded-surface text-color-muted-foreground hover:bg-muted hover:text-color-foreground"
             aria-label={t("actions.closeNavigation")}
-          >
-            <X className="h-5 w-5" />
-          </button>
+          />
         </div>
 
         <div
@@ -258,10 +258,12 @@ export default function Sidebar({
           >
             {t("navigation.managementGroup")}
           </span>
-          <button
-            type="button"
+          <Button
+            size="icon"
+            variant="ghost"
+            icon={<Menu className="h-5 w-5" />}
             onClick={handleToggle}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-surface text-color-muted-foreground hover:bg-muted hover:text-color-foreground"
+            className="shrink-0"
             aria-label={
               narrowExpanded ||
               (!collapsed &&
@@ -270,9 +272,7 @@ export default function Sidebar({
                 ? t("actions.collapseSidebar")
                 : t("actions.expandSidebar")
             }
-          >
-            <Menu className="h-5 w-5" />
-          </button>
+          />
         </div>
 
         <nav

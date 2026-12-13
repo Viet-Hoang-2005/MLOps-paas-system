@@ -1,15 +1,12 @@
+import { useDeleteVersion } from "@/features/evolution/hooks/useVersionActions";
 import { RouteFallback } from "@/app/router/RouteFallback";
-import { deleteModelVersion } from "@/features/evolution/api/evolutionApi";
-import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
+
 import { useEvolution } from "@/features/evolution/hooks/useEvolution";
 import {
   evolutionParams,
   normalizeEvolutionTab,
 } from "@/features/evolution/evolutionState";
-import { catalogQueryKeys } from "@/features/projects/queryKeys";
-import type { ModelVersion } from "@/features/projects/types";
-import { deploymentFlowKeys } from "@/features/deployments/queryKeys";
-import { driftQueryKeys } from "@/features/monitoring/queryKeys";
+
 import { VersionLineage } from "@/features/evolution/components/VersionLineage";
 import { InformationEvolutionPage } from "@/features/evolution/pages/InformationEvolutionPage";
 import { MonitoringEvolutionPage } from "@/features/evolution/pages/MonitoringEvolutionPage";
@@ -22,16 +19,17 @@ import {
   runDeploymentPath,
 } from "@/features/deployments/navigation";
 import { routes } from "@/app/router/paths";
-import { Placeholder } from "@/shared/components/Placeholder";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Button } from "@/shared/components/Button";
-import { Callout } from "@/shared/components/Callout";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { PageHeader } from "@/shared/components/PageHeader";
-import { PageTabs } from "@/shared/components/PageTabs";
-import { toast } from "@/shared/lib/toastStore";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Card } from "@/shared/components/ui/Card";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageTabs } from "@/shared/components/layout/PageTabs";
+
 import {
   Activity,
   Code,
@@ -44,7 +42,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { useEffect, useState, useRef } from "react";
+import { useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Navigate,
@@ -57,7 +55,6 @@ export default function EvolutionPage() {
   const { modelId } = useParams();
   const { t } = useTranslation("evolution");
   const { t: tCommon } = useTranslation("common");
-  const { t: tProjects } = useTranslation("projects");
   const { selectedModel, loading } = useModelSelection();
   const navigate = useNavigate();
 
@@ -87,7 +84,7 @@ export default function EvolutionPage() {
             icon={<Plus className="h-4 w-4" />}
             onClick={() => navigate(routes.newProject)}
           >
-            {tProjects("workflow.newProject")}
+            {tCommon("actions.newProject")}
           </Button>
         }
       />
@@ -103,29 +100,9 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const compareButton = useRef<HTMLButtonElement | null>(null);
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
 
-  const state = useEvolution(projectId, params.get("versionId"));
-  const tab = normalizeEvolutionTab(params.get("tab"));
-  const version = state.version;
-  const pendingDeletions = useRef(new Set<string>());
-  const versions = state.versions.data;
-  const versionsKey = evolutionQueryKeys.versions(projectId);
-
-  useEffect(() => {
-    if (!versions) return;
-    for (const item of versions) {
-      if (item.deletion_requested) pendingDeletions.current.add(item.id);
-    }
-    const completed = [...pendingDeletions.current].filter(
-      (id) => !versions.some((item) => item.id === id),
-    );
-    if (completed.length === 0) return;
-    for (const id of completed) {
-      pendingDeletions.current.delete(id);
-      queryClient.removeQueries({ queryKey: evolutionQueryKeys.snapshot(id) });
-    }
-    if (completed.includes(params.get("versionId") ?? "")) {
+  const state = useEvolution(projectId, params.get("versionId"), (removed) => {
+    if (removed.includes(params.get("versionId") ?? "")) {
       setParams(
         (previous) => {
           const next = new URLSearchParams(previous);
@@ -135,46 +112,12 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
         { replace: true },
       );
     }
-    void Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: catalogQueryKeys.project(projectId),
-      }),
-      queryClient.invalidateQueries({ queryKey: catalogQueryKeys.projects() }),
-      queryClient.invalidateQueries({
-        queryKey: deploymentFlowKeys.history(projectId),
-      }),
-      queryClient.invalidateQueries({
-        queryKey: deploymentFlowKeys.deployments(),
-      }),
-      queryClient.invalidateQueries({
-        queryKey: driftQueryKeys.monitors(projectId),
-      }),
-    ]);
-  }, [params, projectId, queryClient, setParams, versions]);
-
-  const deleteMutation = useMutation({
-    mutationFn: (target: ModelVersion) => deleteModelVersion(target.id),
-    onSuccess: async (_data, target) => {
-      setConfirmDelete(false);
-      pendingDeletions.current.add(target.id);
-      await queryClient.cancelQueries({ queryKey: versionsKey });
-      queryClient.setQueryData<ModelVersion[]>(versionsKey, (items) =>
-        items?.map((item) =>
-          item.id === target.id ? { ...item, deletion_requested: true } : item,
-        ),
-      );
-      toast.success(
-        t("workspace.deleteVersionQueued", { version: target.version }),
-      );
-      await queryClient.invalidateQueries({
-        queryKey: versionsKey,
-      });
-    },
-    onError: (err) => {
-      setConfirmDelete(false);
-      toast.error(getApiErrorMessage(err, t("workspace.deleteVersionFailed")));
-    },
   });
+  const tab = normalizeEvolutionTab(params.get("tab"));
+  const version = state.version;
+  const deleteMutation = useDeleteVersion(projectId, () =>
+    setConfirmDelete(false),
+  );
 
   const loadFailed = Boolean(state.error);
   const blocked = loadFailed && (!state.versions.data || !state.project.data);
@@ -197,7 +140,9 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
           title={t("workspace.title")}
           actions={<ProjectPageSelect />}
         />
-        <p role="status">{t("workspace.loading")}</p>
+        <Placeholder>
+          <Loading size="lg" text={t("workspace.loading")} />
+        </Placeholder>
       </div>
     );
   }
@@ -209,12 +154,14 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
           title={t("workspace.title")}
           actions={<ProjectPageSelect />}
         />
-        <div role="alert" className="space-y-3">
-          <p>{getApiErrorMessage(state.error, t("workspace.loadFailed"))}</p>
-          <Button variant="secondary" onClick={() => void state.refresh()}>
-            {t("workspace.retry")}
-          </Button>
-        </div>
+        <Placeholder
+          variant="error"
+          description={getApiErrorMessage(
+            state.error,
+            t("workspace.loadFailed"),
+          )}
+          onRetry={() => void state.refresh()}
+        />
       </div>
     );
   }
@@ -268,7 +215,7 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
                     variant="secondary"
                     onClick={() => void state.refresh()}
                   >
-                    {t("workspace.retry")}
+                    {t("actions.retry", { ns: "common" })}
                   </Button>
                 }
               />
@@ -276,34 +223,39 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
           )}
 
           {!state.selected ? (
-            <p role="alert">{t("workspace.notFound")}</p>
+            <Placeholder
+              variant="error"
+              description={t("workspace.notFound")}
+            />
           ) : state.selected.deletion_requested ? (
-            <p role="status">
-              {t("workspace.deletingVersion", {
-                version: state.selected.version,
-              })}
-            </p>
+            <Placeholder>
+              <Loading
+                size="md"
+                text={t("workspace.deletingVersion", {
+                  version: state.selected.version,
+                })}
+              />
+            </Placeholder>
           ) : state.detail.error && !version ? (
-            <div role="alert" className="space-y-3">
-              <p>
-                {getApiErrorMessage(
-                  state.detail.error,
-                  t("workspace.loadFailed"),
-                )}
-              </p>
-              <Button
-                variant="secondary"
-                onClick={() => void state.detail.refetch()}
-              >
-                {t("workspace.retry")}
-              </Button>
-            </div>
+            <Placeholder
+              variant="error"
+              description={getApiErrorMessage(
+                state.detail.error,
+                t("workspace.loadFailed"),
+              )}
+              onRetry={() => void state.detail.refetch()}
+            />
           ) : !version ? (
-            <p role="status">{t("workspace.loading")}</p>
+            <Placeholder>
+              <Loading size="lg" text={t("workspace.loading")} />
+            </Placeholder>
           ) : (
             <>
-              {/* Heading section */}
-              <section className="shrink-0 space-y-4 rounded-surface border border-border bg-surface p-6 shadow-xs">
+              <Card
+                as="section"
+                padding="lg"
+                className="shrink-0 space-y-4 shadow-control"
+              >
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-2 min-w-0 flex-1">
                     <h1 className="text-style-page-title text-color-foreground">
@@ -311,7 +263,7 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
                     </h1>
                     <p className="text-color-muted-foreground">
                       {state.project.data?.description ||
-                        t("workspace.noDescription")}
+                        t("fields.noDescription", { ns: "common" })}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-3">
@@ -359,30 +311,31 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
                 </div>
 
                 {state.builds.error && (
-                  <div role="alert" className="pt-2">
-                    <p className="text-color-danger text-style-caption">
-                      {getApiErrorMessage(
-                        state.builds.error,
-                        t("workspace.loadFailed"),
-                      )}
-                    </p>
-                  </div>
+                  <Callout
+                    variant="danger"
+                    description={getApiErrorMessage(
+                      state.builds.error,
+                      t("workspace.loadFailed"),
+                    )}
+                  />
                 )}
                 {!state.builds.isLoading && !state.deployableBuild && (
                   <p className="text-style-caption text-color-muted-foreground">
                     {t("workspace.deploymentUnavailable")}
                   </p>
                 )}
-              </section>
+              </Card>
 
-              {/* Body Card wrapping PageTabs and Tab Contents with its own scrollbar */}
-              <section className="flex-1 min-h-0 rounded-surface border border-border bg-surface flex flex-col overflow-hidden shadow-xs">
+              <Card
+                as="section"
+                className="flex min-h-0 flex-1 flex-col overflow-hidden shadow-control"
+              >
                 {/* Page Tabs Header */}
                 <div className="border-b border-border px-6 pt-2 shrink-0 bg-surface">
                   <PageTabs
                     tabs={[
                       {
-                        label: t("workspace.information"),
+                        label: t("fields.information", { ns: "common" }),
                         icon: Info,
                         isActive: tab === "information",
                         onClick: () => changeTab("information"),
@@ -452,16 +405,18 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
                     />
                   )}
                 </div>
-              </section>
+              </Card>
             </>
           )}
         </div>
 
-        {/* Outermost right: Vertical Version Lineage */}
         {!state.loading &&
           !blocked &&
           (state.versions.data?.length ?? 0) > 0 && (
-            <aside className="custom-scrollbar w-full lg:w-20 shrink-0 self-stretch rounded-surface border border-border bg-surface py-5 px-2 flex flex-col items-center overflow-x-auto lg:overflow-y-auto overscroll-contain shadow-xs">
+            <Card
+              as="aside"
+              className="custom-scrollbar flex w-full shrink-0 flex-col items-center self-stretch overflow-x-auto overscroll-contain px-2 py-5 shadow-control lg:w-20 lg:overflow-y-auto"
+            >
               <VersionLineage
                 versions={state.versions.data!}
                 selectedId={state.selected?.id}
@@ -470,7 +425,7 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
                 onSelect={select}
                 orientation="vertical"
               />
-            </aside>
+            </Card>
           )}
       </div>
 

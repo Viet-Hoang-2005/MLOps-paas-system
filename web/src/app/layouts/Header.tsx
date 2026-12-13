@@ -1,4 +1,3 @@
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useQuery } from "@tanstack/react-query";
 import {
   Check,
@@ -10,9 +9,8 @@ import {
   Plus,
   Settings,
   Sun,
-  UserCircle,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import MLlifeLogo from "@/assets/icons/MLlife.png";
@@ -20,66 +18,31 @@ import type { ThemeMode } from "@/app/theme/theme";
 import { routes } from "@/app/router/paths";
 import { useTheme } from "@/app/theme/useTheme";
 import { useAuth } from "@/features/auth/hooks/useAuth";
-import {
-  useModelSelection,
-  type DashboardModel,
-} from "@/features/projects/hooks/useModelSelection";
+import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
 import { NotificationDropdown } from "@/features/notifications/components/NotificationDropdown";
 import { getProfile } from "@/features/settings/api/profileApi";
 import { settingsQueryKeys } from "@/features/settings/queryKeys";
-import type { UserProfile } from "@/features/settings/types";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { Search } from "@/shared/components/Search";
-
-const getInitials = (profile: UserProfile | null, fallback: string) => {
-  const source = profile?.full_name || profile?.email || fallback;
-  return source
-    .split(/\s|@/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
-};
+import { Avatar } from "@/shared/components/ui/Avatar";
+import { Button } from "@/shared/components/ui/Button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuItemIndicator,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/shared/components/ui/DropdownMenu";
+import { ModelStatusBadge } from "@/shared/components/ui/ModelStatusBadge";
+import { Search } from "@/shared/components/ui/Search";
 
 const themeOptions: Array<{ value: ThemeMode; icon: typeof Sun }> = [
   { value: "light", icon: Sun },
   { value: "dark", icon: Moon },
   { value: "system", icon: Laptop },
 ];
-
-function renderModelStatusBadge(
-  model: DashboardModel,
-  t: (key: string, options?: { defaultValue?: string }) => string,
-) {
-  const deletionState = model.deletion_state;
-  const lifecycleStatus = model.lifecycle_status ?? "preview";
-  const isDeleting = deletionState === "deleting";
-  const isDeleteFailed = deletionState === "delete_failed";
-
-  const statusKey = isDeleteFailed
-    ? "delete_failed"
-    : isDeleting
-      ? "deleting"
-      : lifecycleStatus;
-
-  const variant: "success" | "primary" | "info" | "warning" | "danger" | "neutral" =
-    isDeleteFailed
-      ? "danger"
-      : isDeleting
-        ? "warning"
-        : lifecycleStatus === "running"
-          ? "success"
-          : lifecycleStatus === "registered"
-            ? "primary"
-            : "neutral";
-
-  return (
-    <Badge variant={variant}>
-      {t(`statuses.${statusKey}`, { defaultValue: statusKey })}
-    </Badge>
-  );
-}
 
 const VnIcon = createLucideIcon("vn", [
   ["path", { d: "m3 6 4 12 4-12", key: "v" }],
@@ -108,10 +71,6 @@ export default function Header({
     queryKey: settingsQueryKeys.profile(),
     queryFn: getProfile,
   });
-  const initials = useMemo(
-    () => getInitials(profile, t("profile.initialsFallback")),
-    [profile, t],
-  );
 
   return (
     <header className="relative z-30 flex h-16 shrink-0 items-center justify-between border-b border-border bg-surface px-3 md:px-4 xl:px-5">
@@ -148,7 +107,12 @@ export default function Header({
           suggestions={models.map((model) => ({
             value: model.id,
             label: model.name,
-            description: renderModelStatusBadge(model, t),
+            description: (
+              <ModelStatusBadge
+                deletionState={model.deletion_state}
+                lifecycleStatus={model.lifecycle_status}
+              />
+            ),
           }))}
           suggestionsEmptyMessage={t("modelSelector.noMatches")}
           onSuggestionSelect={(id) => {
@@ -156,23 +120,26 @@ export default function Header({
             navigate(`/dashboard/projects/${id}/overview`);
           }}
           suggestionsFooter={
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="md"
+              fullWidth
+              icon={<Plus className="h-4 w-4" />}
               onClick={() => {
                 setSearch("");
                 navigate(routes.newProject);
               }}
-              className="flex h-10 w-full items-center gap-2 rounded-surface px-3 text-style-body-strong text-color-muted-foreground hover:bg-muted"
+              className="justify-start px-3"
             >
-              <Plus className="h-4 w-4" /> {t("actions.uploadModel")}
-            </button>
+              {t("actions.uploadModel")}
+            </Button>
           }
         />
       </div>
 
       <div className="flex min-w-0 shrink-0 items-center justify-end gap-1 sm:min-w-40 sm:gap-2 xl:min-w-48">
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
             <Button
               size="icon"
               variant="secondary"
@@ -190,41 +157,31 @@ export default function Header({
                 language: t(`language.${i18n.resolvedLanguage ?? "en"}`),
               })}
             />
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              align="end"
-              sideOffset={8}
-              className="z-50 min-w-44 rounded-surface border border-border bg-surface p-1.5 shadow-(--shadow-overlay) animate-fade-in"
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="min-w-44 animate-fade-in">
+            <DropdownMenuLabel className="px-2 py-1.5 text-style-overline uppercase">
+              {t("language.label")}
+            </DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              value={i18n.resolvedLanguage ?? "en"}
+              onValueChange={(value) => {
+                void i18n.changeLanguage(value);
+              }}
             >
-              <DropdownMenu.Label className="px-2 py-1.5 text-style-overline uppercase text-color-muted-foreground">
-                {t("language.label")}
-              </DropdownMenu.Label>
-              <DropdownMenu.RadioGroup
-                value={i18n.resolvedLanguage ?? "en"}
-                onValueChange={(value) => {
-                  void i18n.changeLanguage(value);
-                }}
-              >
-                {(["vi", "en"] as const).map((language) => (
-                  <DropdownMenu.RadioItem
-                    key={language}
-                    value={language}
-                    className="flex h-9 items-center gap-2 rounded-compact px-2 text-style-body text-color-foreground outline-none hover:bg-muted focus:bg-muted"
-                  >
-                    <span className="flex-1">{t(`language.${language}`)}</span>
-                    <DropdownMenu.ItemIndicator>
-                      <Check className="h-4 w-4 text-color-primary" />
-                    </DropdownMenu.ItemIndicator>
-                  </DropdownMenu.RadioItem>
-                ))}
-              </DropdownMenu.RadioGroup>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
+              {(["vi", "en"] as const).map((language) => (
+                <DropdownMenuRadioItem key={language} value={language}>
+                  <span className="flex-1">{t(`language.${language}`)}</span>
+                  <DropdownMenuItemIndicator>
+                    <Check className="h-4 w-4 text-color-primary" />
+                  </DropdownMenuItemIndicator>
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
 
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
             <Button
               size="icon"
               variant="secondary"
@@ -238,90 +195,76 @@ export default function Header({
               aria-label={t("theme.current", { mode: t(`theme.${mode}`) })}
               title={t("theme.current", { mode: t(`theme.${mode}`) })}
             />
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              align="end"
-              sideOffset={8}
-              className="z-50 min-w-44 rounded-surface border border-border bg-surface p-1.5 shadow-(--shadow-overlay) animate-fade-in"
-            >
-              <DropdownMenu.Label className="px-2 py-1.5 text-style-overline uppercase text-color-muted-foreground">
-                {t("theme.appearance")}
-              </DropdownMenu.Label>
-              {themeOptions.map((option) => {
-                const Icon = option.icon;
-                return (
-                  <DropdownMenu.Item
-                    key={option.value}
-                    onSelect={() => setMode(option.value)}
-                    className="flex h-9 items-center gap-2 rounded-compact px-2 text-style-body text-color-foreground outline-none hover:bg-muted focus:bg-muted"
-                  >
-                    <Icon className="h-4 w-4 text-color-muted-foreground" />
-                    <span className="flex-1">{t(`theme.${option.value}`)}</span>
-                    {mode === option.value && (
-                      <Check className="h-4 w-4 text-color-primary" />
-                    )}
-                  </DropdownMenu.Item>
-                );
-              })}
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="min-w-44 animate-fade-in">
+            <DropdownMenuLabel className="px-2 py-1.5 text-style-overline uppercase">
+              {t("theme.appearance")}
+            </DropdownMenuLabel>
+            {themeOptions.map((option) => {
+              const Icon = option.icon;
+              return (
+                <DropdownMenuItem
+                  key={option.value}
+                  onSelect={() => setMode(option.value)}
+                  className="h-9 px-2"
+                >
+                  <Icon className="h-4 w-4 text-color-muted-foreground" />
+                  <span className="flex-1">{t(`theme.${option.value}`)}</span>
+                  {mode === option.value && (
+                    <Check className="h-4 w-4 text-color-primary" />
+                  )}
+                </DropdownMenuItem>
+              );
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         <NotificationDropdown />
 
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
             <Button
               size="icon"
               variant="secondary"
-              className="group relative overflow-hidden rounded-full border border-border bg-surface text-style-body-strong text-color-primary-foreground shadow-sm sm:ml-2"
+              className="group relative overflow-hidden rounded-full border border-border bg-surface text-style-body-strong text-color-primary-foreground shadow-control sm:ml-2"
               aria-label={t("userMenu.open")}
             >
-              {profile?.avatar ? (
-                <img
-                  src={profile.avatar}
-                  alt=""
-                  className="h-full w-full rounded-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center rounded-full bg-primary">
-                  {initials || <UserCircle className="h-5 w-5" />}
-                </div>
-              )}
+              <Avatar
+                src={profile?.avatar}
+                name={profile?.full_name || t("profile.initialsFallback")}
+                email={profile?.email}
+                alt=""
+                className="h-full w-full"
+              />
               <div className="pointer-events-none absolute inset-0 rounded-full bg-surface-hover opacity-0 transition-opacity group-hover:opacity-40 group-active:opacity-60" />
             </Button>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              align="end"
-              sideOffset={8}
-              className="z-50 w-56 rounded-surface border border-border bg-surface p-2 shadow-(--shadow-overlay) animate-fade-in"
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-56 p-2 animate-fade-in">
+            <DropdownMenuLabel className="px-3 py-2">
+              <p className="truncate text-style-body-strong text-color-foreground">
+                {profile?.full_name || t("profile.fallbackName")}
+              </p>
+              <p className="truncate text-style-caption text-color-muted-foreground">
+                {profile?.email || t("profile.signedIn")}
+              </p>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() => navigate("/dashboard/settings/profile")}
+              className="h-10 px-2"
             >
-              <DropdownMenu.Label className="border-b border-border px-3 py-2">
-                <p className="truncate text-style-body-strong text-color-foreground">
-                  {profile?.full_name || t("profile.fallbackName")}
-                </p>
-                <p className="truncate text-style-caption text-color-muted-foreground">
-                  {profile?.email || t("profile.signedIn")}
-                </p>
-              </DropdownMenu.Label>
-              <DropdownMenu.Item
-                onSelect={() => navigate("/dashboard/settings/profile")}
-                className="mt-2 flex h-10 items-center gap-2 rounded-compact px-2 text-style-body text-color-foreground outline-none hover:bg-muted focus:bg-muted"
-              >
-                <Settings className="h-4 w-4 text-color-muted-foreground" />{" "}
-                {t("navigation.setting")}
-              </DropdownMenu.Item>
-              <DropdownMenu.Item
-                onSelect={logout}
-                className="flex h-10 items-center gap-2 rounded-compact px-2 text-style-body text-color-danger outline-none hover:bg-danger-subtle focus:bg-danger-subtle"
-              >
-                <LogOut className="h-4 w-4" /> {t("actions.logout")}
-              </DropdownMenu.Item>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
+              <Settings className="h-4 w-4 text-color-muted-foreground" />
+              {t("navigation.setting")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              tone="danger"
+              onSelect={logout}
+              className="h-10 px-2"
+            >
+              <LogOut className="h-4 w-4" /> {t("actions.logout")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </header>
   );
