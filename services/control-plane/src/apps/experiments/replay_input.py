@@ -148,12 +148,15 @@ def register_next(session):
     interval = m["windows"][session.cursor]
     records = {}
     features = m["schema"]["feature_order"]
+    numeric = set(m["schema"]["numeric_features"])
     for key, *values, probability, observed in rows(samples, slices[session.cursor]):
         score = float(probability)
         row = PredictionRecord(
             public_id=_prediction_id(session, key), project=session.project,
             model_version_id=session.policy.config.get("champion_pk"), observed_at=datetime.fromisoformat(observed),
-            features=dict(zip(features, values, strict=True)), positive_class_probability=score,
+            features={name: float(value) if name in numeric else value
+                      for name, value in zip(features, values, strict=True)},
+            positive_class_probability=score,
             prediction=m["class_mapping"][str(int(score >= m["threshold"]))], class_mapping=m["class_mapping"],
             decision_threshold=m["threshold"], calibration_version=m["policy"]["champion"]["calibration_version"],
         )

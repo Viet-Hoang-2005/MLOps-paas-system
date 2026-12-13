@@ -183,6 +183,8 @@ def test_retries_require_the_same_predictions_and_active_policy(demo):
     assert session.project.evidence_windows.count() == 1
     assert PredictionRecord.objects.count() == len(first.replay_keys) == 512
     row = PredictionRecord.objects.first()
+    assert row.features["time_in_hospital"] == 1.0
+    assert row.features["admission_source_id"] == "1"
     row.observed_at = first.ends_at
     row.save()
     with pytest.raises(ValueError):
