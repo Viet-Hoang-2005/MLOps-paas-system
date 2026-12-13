@@ -55,11 +55,8 @@ export function useReplayCommand() {
       client.setQueryData<ReplaySession>(queryKey, (current) =>
         current && current.version > session.version ? current : session,
       );
-      void client.invalidateQueries({ queryKey: keys.replays, exact: true });
     },
-    onError: (error) => {
-      if ([403, 404, 409].includes(replayStatus(error) ?? 0))
-        return client.invalidateQueries({ queryKey: keys.replays });
-    },
+    // A retry returns the original receipt, and a dropped response may still have committed.
+    onSettled: () => client.invalidateQueries({ queryKey: keys.replays }),
   });
 }

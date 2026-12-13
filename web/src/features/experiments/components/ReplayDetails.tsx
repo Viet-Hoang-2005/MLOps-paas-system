@@ -4,6 +4,7 @@ import { routes } from "@/app/router/paths";
 import { accessDenied } from "@/features/experiments/api/experimentsApi";
 import { replayStatus } from "@/features/experiments/api/replayApi";
 import type { ReplayBundle, ReplaySession } from "@/features/experiments/types";
+import { getApiErrorMessage } from "@/shared/api/errors";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Badge } from "@/shared/components/ui/Badge";
@@ -35,13 +36,19 @@ export function ReplayError({
       />
     );
   if (status === 409)
-    return <Callout variant="warning" description={t("replay.conflict")} />;
+    return (
+      <Callout
+        variant="warning"
+        title={t("replay.conflict")}
+        description={getApiErrorMessage(error, "")}
+      />
+    );
   return (
     <Callout
       variant="danger"
       description={
         status && status < 500 && status !== 408
-          ? t("replay.rejected")
+          ? getApiErrorMessage(error, t("replay.rejected"))
           : t("replay.unknown")
       }
     />

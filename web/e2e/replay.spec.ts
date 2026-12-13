@@ -1,4 +1,5 @@
 import { expect, isLiveMode, test } from "./fixtures/auth";
+import { installMockApi } from "./fixtures/mockApi";
 import {
   benchmark,
   bundle,
@@ -11,7 +12,22 @@ const detail = catalog + "/replays/" + replay.id;
 const reports = "**/api/experiments/benchmarks/";
 const replays = "**/api/experiments/replays/";
 const session = replays + replay.id + "/";
-const denied = { status: 403, json: {} };
+const denied = {
+  status: 403,
+  json: {
+    error: {
+      code: "permission_denied",
+      detail: "You do not have permission to perform this action.",
+    },
+  },
+};
+const running: ReplaySession = {
+  ...replay,
+  version: replay.version + 1,
+  state: "running",
+  allowed_actions: ["pause", "stop"],
+  wait_reason: "Waiting for the next window.",
+};
 
 test.skip(isLiveMode, "Uses deterministic replay responses");
 
@@ -169,7 +185,45 @@ test("continuous replay follows server actions through pause and resume", async 
   expect(keys.size).toBe(3);
 });
 
-test("a double click sends one advance and a lost response reuses its key after reload", async ({
+test("a dropped creation response recovers the committed session without a second POST", async ({
+  page,
+}) => {
+  const sessions: ReplaySession[] = [];
+  await page.route(replays, (route) => {
+    if (route.request().method() === "POST") {
+      sessions.push({
+        ...replay,
+        version: 1,
+        cursor: 0,
+        state: "ready",
+        window_id: null,
+        run_id: null,
+      });
+      return route.abort("failed");
+    }
+    const issues = sessions.length
+      ? ["This project already has a replay or maintenance run in progress."]
+      : [];
+    return route.fulfill({
+      json: { bundles: [{ ...bundle, issues }], sessions },
+    });
+  });
+  await page.route(session, (route) => route.fulfill({ json: sessions[0] }));
+  await page.goto(
+    catalog + "?project=" + bundle.project_id + "&bundle=" + bundle.id,
+  );
+  const create = page.getByRole("button", { name: "Create replay" });
+  await create.click();
+  await expect(page.getByText(/This project already has/)).toBeVisible();
+  await expect(create).toBeDisabled();
+  await page.getByRole("link", { name: /Diabetes demo/ }).click();
+  await expect(page).toHaveURL(detail);
+  await page.reload();
+  await expect(page.getByText("0 of 12 windows complete")).toBeVisible();
+  expect(sessions).toHaveLength(1);
+});
+
+test("a double click sends one advance and retry after reload reads beyond the receipt", async ({
   page,
 }) => {
   let current = replay;
@@ -187,8 +241,8 @@ test("a double click sends one advance and a lost response reuses its key after 
       await pending;
       return route.abort("failed");
     }
-    current = { ...current, cursor: 4, version: 9 };
-    return route.fulfill({ json: current });
+    current = { ...current, cursor: 4, version: 10 };
+    return route.fulfill({ json: running });
   });
   await page.goto(detail);
   const next = page.getByRole("button", { name: "Next window" });
@@ -202,45 +256,102 @@ test("a double click sends one advance and a lost response reuses its key after 
   await expect(page.getByText(/No confirmation received/)).toBeVisible();
   await page.reload();
   await next.click();
-  await expect(page.getByText("4 of 12 windows complete")).toBeVisible();
+  await expect(page.getByText("4 of 12 windows complete")).toBeVisible({
+    timeout: 3500,
+  });
   expect(keys[0]).toBeTruthy();
   expect(keys).toEqual([keys[0], keys[0]]);
 });
 
-test("a version conflict refreshes controls, then stop shows pending work and CT links", async ({
+test("two tabs advance the same version once, recover from a lost response and reload", async ({
   page,
+  context,
 }) => {
+  const other = await context.newPage();
+  await installMockApi(other, { authenticated: true });
   let current = replay;
-  await page.route(session, (route) => route.fulfill({ json: current }));
-  await page.route(session + "advance/", (route) => {
-    current = {
-      ...replay,
-      version: 9,
-      state: "running",
-      allowed_actions: ["pause", "stop"],
-    };
-    return route.fulfill({ status: 409, json: {} });
+  const keys = new Set<string>();
+  const tabs = [page, other];
+  let release!: () => void;
+  const bothSubmitted = new Promise<void>((resolve) => {
+    release = resolve;
   });
+  for (const tab of tabs) {
+    await tab.route(reports, (route) => route.fulfill(denied));
+    await tab.route(replays, (route) =>
+      route.fulfill({ json: { bundles: [], sessions: [current] } }),
+    );
+    await tab.route(session, (route) => route.fulfill({ json: current }));
+    await tab.route(session + "advance/", async (route) => {
+      const request = route.request();
+      const key = request.headers()["idempotency-key"];
+      expect(key).toBeTruthy();
+      keys.add(key);
+      expect(request.postDataJSON()).toEqual({
+        expected_version: replay.version,
+      });
+      if (tab === other) release();
+      await bothSubmitted;
+      if (request.postDataJSON().expected_version === current.version) {
+        current = running;
+        return route.abort("failed");
+      }
+      return route.fulfill({
+        status: 409,
+        json: {
+          error: {
+            code: "conflict",
+            detail: "Refresh the replay before issuing this command.",
+          },
+        },
+      });
+    });
+  }
+  await Promise.all(tabs.map((tab) => tab.goto(detail)));
+  await page.getByRole("button", { name: "Next window" }).click();
+  await expect.poll(() => keys.size).toBe(1);
+  await other.getByRole("button", { name: "Next window" }).click();
+  await expect(
+    other.getByText("Refresh the replay before issuing this command."),
+  ).toBeVisible();
+  await expect(page.getByText(/No confirmation received/)).toBeVisible();
+  for (const tab of tabs) {
+    await expect(tab.getByText("Running", { exact: true })).toBeVisible();
+    await expect(tab.getByRole("button", { name: "Next window" })).toHaveCount(
+      0,
+    );
+  }
+  current = { ...replay, version: 10, cursor: 4 };
+  await Promise.all(tabs.map((tab) => tab.reload()));
+  for (const tab of tabs) {
+    await expect(tab.getByText("4 of 12 windows complete")).toBeVisible();
+    await expect(
+      tab.getByRole("button", { name: "Next window" }),
+    ).toBeEnabled();
+  }
+  expect(keys.size).toBe(2);
+});
+
+test("stop shows pending work and CT links", async ({ page }) => {
+  let current = running;
+  await page.route(session, (route) => route.fulfill({ json: current }));
   await page.route(session + "stop/", (route) => {
     expect(route.request().postDataJSON()).toEqual({ expected_version: 9 });
     current = {
       ...current,
       version: 10,
       state: "stopping",
-      wait_reason: "Training in progress",
+      wait_reason: "Waiting for CT maintenance (training).",
       allowed_actions: [],
     };
     return route.fulfill({ json: current });
   });
   await page.goto(detail);
-  await page.getByRole("button", { name: "Next window" }).click();
-  await expect(page.getByText(/The replay changed/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Next window" })).toHaveCount(
-    0,
-  );
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(page.getByText("Stopping", { exact: true })).toBeVisible();
-  await expect(page.getByText("Training in progress")).toBeVisible();
+  await expect(
+    page.getByText("Waiting for CT maintenance (training)."),
+  ).toBeVisible();
   await expect(page.locator("time")).toContainText("UTC");
   const ct =
     "/dashboard/projects/project-diabetes/ct?episode_key=episode%2F1&tab=";
@@ -255,5 +366,7 @@ test("a version conflict refreshes controls, then stop shows pending work and CT
   await run.click();
   await expect(page).toHaveURL(ct + "runs&id=run-3");
   await page.goBack();
-  await expect(page.getByText("Training in progress")).toBeVisible();
+  await expect(
+    page.getByText("Waiting for CT maintenance (training)."),
+  ).toBeVisible();
 });

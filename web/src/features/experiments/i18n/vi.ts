@@ -20,7 +20,7 @@ export const experimentsVi = {
     conflict:
       "Dữ liệu Replay đã thay đổi. Kiểm tra trạng thái mới nhất trước khi tiếp tục.",
     unknown:
-      "Chưa nhận được xác nhận. Kiểm tra tiến độ hoặc thử lại cùng thao tác.",
+      "Chưa nhận được xác nhận. Kiểm tra trạng thái Replay mới nhất trước khi thử lại.",
     rejected: "Máy chủ đã từ chối thao tác này.",
     overview: "Kiểm tra Champion và ngân sách",
     window: "Mở cửa sổ bằng chứng",
