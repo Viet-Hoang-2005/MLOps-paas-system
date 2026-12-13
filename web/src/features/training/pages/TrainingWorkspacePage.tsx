@@ -1,3 +1,7 @@
+import { WorkspaceRuntimeControls } from "@/features/training/components/WorkspaceRuntimeControls";
+import { WorkspaceTerminal } from "@/features/training/components/WorkspaceTerminal";
+import { useWorkspaceWrites } from "@/features/training/hooks/useWorkspaceWrites";
+import { useWorkspaceStart } from "@/features/training/hooks/useWorkspaceStart";
 import { useTrainingOutputActions } from "@/features/training/hooks/useTrainingOutput";
 import { useTrainingInput } from "@/features/training/hooks/useTrainingInput";
 import { useTrainingJobMetrics } from "@/features/training/hooks/useTrainingJobMetrics";
@@ -17,28 +21,17 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import {
-  Activity,
-  Clock,
-  Cpu,
-  HardDrive,
-  Pause,
-  Play,
-  RotateCcw,
-} from "lucide-react";
+import { Pause, Play, RotateCcw } from "lucide-react";
 import { Button } from "@/shared/components/Button";
 import { Badge } from "@/shared/components/Badge";
 import { Callout } from "@/shared/components/Callout";
-import { Card, CardSummary } from "@/shared/components/Card";
+
 import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
 import { PageHeader } from "@/shared/components/PageHeader";
 import { Placeholder } from "@/shared/components/Placeholder";
-import { Select, type SelectOption } from "@/shared/components/Select";
+import { type SelectOption } from "@/shared/components/Select";
 import { getJobStatusVariant } from "@/features/training/lib/status";
-import {
-  TerminalViewer,
-  type TerminalActionItem,
-} from "@/shared/components/TerminalViewer";
+import { type TerminalActionItem } from "@/shared/components/TerminalViewer";
 import { useRuntimeLogStream } from "@/shared/hooks/useRuntimeLogStream";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { formatNumber } from "@/shared/i18n/formatters";
@@ -48,7 +41,6 @@ import { getTrainingStartError } from "@/features/training/api/quotaErrors";
 
 import { formatQuotaDuration } from "@/features/training/api/quotaFormatting";
 
-import { isRunResponseError } from "@/features/training/api/workspaceApi";
 import {
   WorkspaceEditor,
   WorkspaceEditorLoading,
@@ -128,13 +120,11 @@ function TrainingTrainingWorkspace() {
   const [flavor, setFlavor] =
     useState<TrainingJobFormValues["model_flavor"]>("sklearn");
   const [saveError, setSaveError] = useState("");
-  const [savingConfig, setSavingConfig] = useState(false);
   const [reset, setReset] = useState(0);
   const editor = useRef<WorkspaceEditorHandle>(null);
   const allowNavigation = useRef(false);
-  const runKey = useRef<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const write = useWorkspaceWrites();
   const initialized = useRef("");
   const jobQuery = useWorkspaceJob(workspaceId, jobId, true);
   const draft = workspaceQuery.data;
@@ -223,7 +213,6 @@ function TrainingTrainingWorkspace() {
   useEffect(() => {
     if (!workspace || !caps || initialized.current === settingsScope) return;
     initialized.current = settingsScope;
-    if (!jobId) runKey.current = null;
     const chosen = caps.cpu_profiles.find(
       (item) =>
         item.vcpu === workspace.vcpu && item.memory_mb === workspace.memory_mb,
@@ -296,45 +285,25 @@ function TrainingTrainingWorkspace() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty, configDirty]);
-  const persistSettings = useCallback(async () => {
-    if (!settingsValue) return;
-    const revision = await editor.current?.saveAll();
-    const current = await refresh();
-    if (current.status !== "ready") return;
-    if (
-      Object.entries(settingsValue).every(
-        ([key, value]) => current[key as keyof typeof current] === value,
-      )
-    )
-      return;
-    await update(revision ?? current.revision, settingsValue);
-    await refresh();
-  }, [settingsValue, update, refresh]);
-  useEffect(() => {
-    if (!isDraft || !settingsValue || initialized.current !== settingsScope)
-      return;
-    const timer = setTimeout(() => {
-      setSavingConfig(true);
-      saveQueue.current = saveQueue.current
-        .catch(() => {})
-        .then(persistSettings)
-        .then(() => setSaveError(""))
-        .catch((error: unknown) => {
-          setSaveError(getApiErrorMessage(error, t("studio.failed")));
-        })
-        .finally(() => setSavingConfig(false));
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [isDraft, settingsValue, persistSettings, settingsScope, t]);
+  const { start: submitRun, isStarting } = useWorkspaceStart({
+    enabled: isDraft,
+    initialized,
+    scope: settingsScope,
+    settings: settingsValue,
+    editor,
+    write,
+    refresh,
+    update,
+    run: startRun,
+    onError: (error) =>
+      setSaveError(error ? getApiErrorMessage(error, t("studio.failed")) : ""),
+  });
   async function start() {
-    if (!workspace || !cpu || !accelerator || !isDraft) return;
+    if (!workspace || !cpu || !accelerator || !isDraft || isStarting()) return;
     setBusy(true);
     try {
-      await saveQueue.current;
-      await persistSettings();
-      const revision = await editor.current!.saveAll();
-      runKey.current ??= crypto.randomUUID();
-      const job = await startRun(revision, runKey.current);
+      const job = await submitRun();
+      if (!job) return;
       setDirty(false);
       setSaveError("");
       allowNavigation.current = true;
@@ -344,7 +313,6 @@ function TrainingTrainingWorkspace() {
       await refresh();
       void invalidateJobs();
     } catch (error) {
-      if (isRunResponseError(error)) runKey.current = null;
       void refresh();
       toast.error(getTrainingStartError(error, t, i18n.language));
     } finally {
@@ -653,7 +621,6 @@ function TrainingTrainingWorkspace() {
         loading: busy,
         disabled:
           locked ||
-          savingConfig ||
           Boolean(saveError) ||
           !caps?.enabled ||
           !cpu ||
@@ -713,48 +680,36 @@ function TrainingTrainingWorkspace() {
           </Button>
         }
       />
-      <Card padding="sm" className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-1 lg:grid-cols-2">
-          <Select
-            label={t("studio.cpu")}
-            className="h-12 text-style-body"
-            value={selectedJob ? "snapshot" : (cpu?.id ?? "")}
-            disabled={locked}
-            onChange={(val) => setCpuId(val)}
-            options={cpuOptions}
-          />
-          <Select
-            label={t("studio.gpu")}
-            className="h-12 text-style-body"
-            value={selectedJob ? "snapshot" : gpu}
-            disabled={locked}
-            onChange={(val) => setGpu(val)}
-            options={gpuOptions}
-          />
-          <Select
-            label={t("studio.runtime")}
-            className="h-12 text-style-body"
-            value={String(selectedJob?.max_runtime_seconds ?? maxRuntime)}
-            disabled={locked}
-            onChange={(val) => setRuntime(Number(val))}
-            options={runtimeOptions}
-          />
-          <Select
-            label={t("studio.framework")}
-            className="h-12 text-style-body"
-            value={selectedJob?.model_flavor ?? flavor}
-            disabled={locked}
-            onChange={(val) => setFlavor(val as typeof flavor)}
-            options={frameworkOptions}
-          />
-        </div>
-        {capsQuery.isError && (
-          <Callout
-            variant="danger"
-            description={t("studio.resourcesUnavailable")}
-          />
-        )}
-      </Card>
+      <WorkspaceRuntimeControls
+        locked={locked}
+        unavailable={capsQuery.isError}
+        fields={[
+          {
+            key: "cpu",
+            value: selectedJob ? "snapshot" : (cpu?.id ?? ""),
+            options: cpuOptions,
+            onChange: setCpuId,
+          },
+          {
+            key: "gpu",
+            value: selectedJob ? "snapshot" : gpu,
+            options: gpuOptions,
+            onChange: setGpu,
+          },
+          {
+            key: "runtime",
+            value: String(selectedJob?.max_runtime_seconds ?? maxRuntime),
+            options: runtimeOptions,
+            onChange: (value) => setRuntime(Number(value)),
+          },
+          {
+            key: "framework",
+            value: selectedJob?.model_flavor ?? flavor,
+            options: frameworkOptions,
+            onChange: (value) => setFlavor(value as typeof flavor),
+          },
+        ]}
+      />
       {!useWorkspaceInput &&
       selectedJob?.submitted_at &&
       snapshotQuery.isError ? (
@@ -794,6 +749,7 @@ function TrainingTrainingWorkspace() {
           readOnly={!isDraft}
           externallyBusy={busy}
           onRefresh={refresh}
+          write={write}
           onDirty={setDirty}
           onBusy={setEditorBusy}
           onOpenEnvironment={() => setEnvironmentOpen(true)}
@@ -806,49 +762,46 @@ function TrainingTrainingWorkspace() {
           }}
         />
       )}
-      {hasActiveRun && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <CardSummary
-            label={t("studio.metrics.cpuUsage")}
-            value={cpuUsageValue}
-            helper={cpuUsageHelper}
-            tone={cpuUsageTone}
-            icon={<Cpu className="h-4 w-4" />}
-          />
-          <CardSummary
-            label={t("studio.metrics.ramUsage")}
-            value={ramUsageValue}
-            helper={ramUsageHelper}
-            tone={ramUsageTone}
-            icon={<HardDrive className="h-4 w-4" />}
-          />
-          <CardSummary
-            label={t("studio.metrics.gpuUsage")}
-            value={gpuUsageValue}
-            helper={gpuUsageHelper}
-            tone={gpuUsageTone}
-            icon={<Activity className="h-4 w-4" />}
-          />
-          <CardSummary
-            label={t("studio.metrics.runtimeProgress")}
-            value={runtimeProgressValue}
-            helper={runtimeProgressHelper}
-            tone={runtimeProgressTone}
-            icon={<Clock className="h-4 w-4" />}
-          />
-        </div>
-      )}
-      <div id="training-terminal" />
-      <TerminalViewer
-        title={t("studio.terminal")}
+      <WorkspaceTerminal
         badge={statusBadge}
         logs={logStream.logs}
-        loading={isPreparing}
-        loadingText={t("studio.preparingInputHint")}
-        bodyClassName="h-96 max-h-[45vh] min-h-72"
-        placeholder={t("studio.logPlaceholder")}
-        actionButtons={[runActionButton]}
+        preparing={isPreparing}
+        actions={[runActionButton]}
+        summaries={
+          hasActiveRun
+            ? [
+                {
+                  value: cpuUsageValue,
+                  helper: cpuUsageHelper,
+                  tone: cpuUsageTone,
+                },
+                {
+                  value: ramUsageValue,
+                  helper: ramUsageHelper,
+                  tone: ramUsageTone,
+                },
+                {
+                  value: gpuUsageValue,
+                  helper: gpuUsageHelper,
+                  tone: gpuUsageTone,
+                },
+                {
+                  value: runtimeProgressValue,
+                  helper: runtimeProgressHelper,
+                  tone: runtimeProgressTone,
+                },
+              ]
+            : undefined
+        }
       />
+      {isDraft && saveError && (
+        <div className="space-y-2">
+          <Callout variant="danger" description={saveError} />
+          <Button variant="secondary" onClick={() => window.location.reload()}>
+            {t("studio.reload")}
+          </Button>
+        </div>
+      )}
       {selectedJob?.error_message && (
         <Callout variant="danger" description={selectedJob.error_message} />
       )}
@@ -899,6 +852,7 @@ function TrainingTrainingWorkspace() {
         <VariablesSecretDialog
           workspace={workspace}
           readOnly={Boolean(jobId)}
+          write={write}
           onRefresh={refresh}
           onClose={() => setEnvironmentOpen(false)}
         />
