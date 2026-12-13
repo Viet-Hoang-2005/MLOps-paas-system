@@ -1,12 +1,16 @@
 import { deploymentDetailOptions } from "@/features/deployments/queryOptions";
 import { useTrainingJob } from "@/features/training/hooks/useTrainingJob";
 
-import { useQuery } from "@tanstack/react-query";
+import { useRef } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ctApi, CtDisabledError, isCtNotFound } from "@/features/ct/api/ctApi";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { activeRun, activeWindow } from "@/features/ct/status";
 
-import type { LabelRequestStatus } from "@/features/ct/types";
+import type {
+  ConfigurationInput,
+  LabelRequestStatus,
+} from "@/features/ct/types";
 
 const interval = 5_000;
 const ctOptions = {
@@ -15,6 +19,27 @@ const ctOptions = {
   refetchOnWindowFocus: true,
   retry: (failures: number, error: unknown) => canPoll(error) && failures < 2,
 };
+
+export function useConfiguration(projectId: string) {
+  const client = useQueryClient();
+  const last = useRef<{ body: string; key: string } | null>(null);
+  const query = useQuery({
+    queryKey: ctQueryKeys.configuration(projectId),
+    queryFn: ({ signal }) => ctApi.configuration(projectId, signal),
+    ...ctOptions,
+  });
+  const save = useMutation({
+    mutationFn: (input: ConfigurationInput) => {
+      const body = JSON.stringify(input);
+      if (last.current?.body !== body)
+        last.current = { body, key: crypto.randomUUID() };
+      return ctApi.configure(projectId, input, last.current.key);
+    },
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: ctQueryKeys.project(projectId) }),
+  });
+  return { query, save };
+}
 
 export function useCtOverview(
   projectId: string,

@@ -2,6 +2,7 @@ import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { routes } from "@/app/router/paths";
 import { CtContent } from "@/features/ct/components/CtContent";
+import { Configuration } from "@/features/ct/components/Configuration";
 import { Overview } from "@/features/ct/components/Overview";
 import { useCtOverview } from "@/features/ct/hooks/useCtQueries";
 import {
@@ -24,8 +25,15 @@ import { Loading } from "@/shared/components/feedback/Loading";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Button } from "@/shared/components/ui/Button";
 
-const tabs = ["overview", "windows", "labels", "runs"] as const;
+const tabs = [
+  "overview",
+  "windows",
+  "labels",
+  "runs",
+  "configuration",
+] as const;
 const filters: readonly string[] = [...labelRequestStatuses, "all"];
 
 export default function ContinuousTrainingPage() {
@@ -89,7 +97,7 @@ function CtProject({ projectId }: { projectId: string }) {
 
   function tabParams(item: typeof tab, key = selected) {
     const next = new URLSearchParams({ tab: item });
-    if (key) next.set("episode_key", key);
+    if (key && item !== "configuration") next.set("episode_key", key);
     return next;
   }
 
@@ -143,6 +151,7 @@ function CtProject({ projectId }: { projectId: string }) {
           },
         }))}
       />
+      {tab === "configuration" && <Configuration projectId={projectId} />}
       {tab === "overview" && (
         <CtContent query={overview}>
           {(data) =>
@@ -156,6 +165,11 @@ function CtProject({ projectId }: { projectId: string }) {
               <Placeholder
                 title={t("overview.notConfigured")}
                 description={t("overview.configure")}
+                action={
+                  <Button onClick={() => setParams(tabParams("configuration"))}>
+                    {t("configuration.open")}
+                  </Button>
+                }
               />
             )
           }

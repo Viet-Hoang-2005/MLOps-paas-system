@@ -1,5 +1,9 @@
 from common.env import env, env_int
 
+RQ1_REPLAY_CATALOG = env("RQ1_REPLAY_CATALOG", "")
+RQ1_REPLAY_EVALUATOR_URL = env("RQ1_REPLAY_EVALUATOR_URL", "")
+RQ1_REPLAY_EVALUATOR_KEY = env("RQ1_REPLAY_EVALUATOR_KEY", "")
+
 LOKI_URL = str(env("LOKI_URL", "")).rstrip("/")
 REDPANDA_BROKERS = env("REDPANDA_BROKERS", "redpanda:9092")
 

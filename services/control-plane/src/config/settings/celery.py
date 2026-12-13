@@ -97,6 +97,11 @@ CELERY_BEAT_SCHEDULE = {
     },
 }
 if CT_ENABLED:
+    CELERY_BEAT_SCHEDULE["replay-scan"] = {
+        "task": "apps.experiments.tasks.scan_replays",
+        "schedule": 10,
+        "options": {"expires": 10},
+    }
     CELERY_BEAT_SCHEDULE["ct-scan"] = {
         "task": "apps.ct.tasks.scan_ct",
         "schedule": 10,
