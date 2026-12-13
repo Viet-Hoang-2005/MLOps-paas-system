@@ -5,7 +5,19 @@ import ExperimentsPage from "./ExperimentsPage";
 import { benchmark } from "@/features/experiments/fixtures";
 
 const get = vi.hoisted(() => vi.fn());
-vi.mock("@/shared/api/client", () => ({ apiClient: { get } }));
+vi.mock("@/shared/api/client", () => ({
+  apiClient: {
+    get: (url: string) =>
+      url.endsWith("/replays/")
+        ? Promise.reject(
+            Object.assign(new Error(), {
+              isAxiosError: true,
+              response: { status: 403 },
+            }),
+          )
+        : get(url),
+  },
+}));
 afterEach(() => {
   get.mockReset();
 });

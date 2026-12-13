@@ -1,6 +1,7 @@
 import { routes } from "@/app/router/paths";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useBenchmarks } from "@/features/experiments/hooks/useBenchmarks";
+import { useReplays } from "@/features/experiments/hooks/useReplays";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
 import { Button } from "@/shared/components/ui/Button";
 import { cn } from "@/shared/lib/cn";
@@ -130,8 +131,9 @@ export default function Sidebar({
   }));
 
   const { isSuccess: canViewReports } = useBenchmarks();
+  const { isSuccess: canReplay } = useReplays();
   const systemItems = utilityItems.filter(
-    (item) => item.key !== "experiments" || canViewReports,
+    (item) => item.key !== "experiments" || canViewReports || canReplay,
   );
 
   const isItemActive = (key: string, section?: string, to?: string) => {
