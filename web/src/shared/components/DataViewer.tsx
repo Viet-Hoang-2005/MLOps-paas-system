@@ -97,7 +97,7 @@ export function DataViewer({
       {title && (
         <div
           className={cn(
-            "flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-muted px-4 py-2.5 shrink-0",
+            "flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted px-4 py-2.5 shrink-0",
             headerClassName,
           )}
         >
@@ -193,7 +193,7 @@ export function DataViewer({
             </table>
           </div>
 
-          <div className="flex items-center justify-end gap-4 px-4 py-2 border-t border-border bg-surface-muted text-style-body text-color-muted-foreground shrink-0">
+          <div className="flex items-center justify-end gap-4 px-4 py-2 border-t border-border bg-muted text-style-body text-color-muted-foreground shrink-0">
             <span>
               {t("csv.range", {
                 start: page * pageSize + 1,

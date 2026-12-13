@@ -302,7 +302,7 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
           ) : (
             <>
               {/* Heading section */}
-              <section className="shrink-0 space-y-4 rounded-surface border border-border bg-surface p-6 shadow-xs">
+              <section className="shrink-0 space-y-4 rounded-surface border border-border bg-surface p-6 shadow-control">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-2 min-w-0 flex-1">
                     <h1 className="text-style-page-title text-color-foreground">
@@ -375,7 +375,7 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
               </section>
 
               {/* Body Card wrapping PageTabs and Tab Contents with its own scrollbar */}
-              <section className="flex-1 min-h-0 rounded-surface border border-border bg-surface flex flex-col overflow-hidden shadow-xs">
+              <section className="flex-1 min-h-0 rounded-surface border border-border bg-surface flex flex-col overflow-hidden shadow-control">
                 {/* Page Tabs Header */}
                 <div className="border-b border-border px-6 pt-2 shrink-0 bg-surface">
                   <PageTabs
@@ -460,7 +460,7 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
         {!state.loading &&
           !blocked &&
           (state.versions.data?.length ?? 0) > 0 && (
-            <aside className="custom-scrollbar w-full lg:w-20 shrink-0 self-stretch rounded-surface border border-border bg-surface py-5 px-2 flex flex-col items-center overflow-x-auto lg:overflow-y-auto overscroll-contain shadow-xs">
+            <aside className="custom-scrollbar w-full lg:w-20 shrink-0 self-stretch rounded-surface border border-border bg-surface py-5 px-2 flex flex-col items-center overflow-x-auto lg:overflow-y-auto overscroll-contain shadow-control">
               <VersionLineage
                 versions={state.versions.data!}
                 selectedId={state.selected?.id}

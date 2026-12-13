@@ -71,7 +71,7 @@ export function TrainingJobModelMetrics({
     <div className="space-y-6">
       {/* Hyperparameters section */}
       {params.length > 0 && (
-        <div className="rounded-surface border border-border bg-surface p-5 shadow-sm">
+        <div className="rounded-surface border border-border bg-surface p-5 shadow-control">
           <div className="mb-3 flex items-center gap-2 border-b border-border pb-3">
             <Sliders className="h-4 w-4 text-color-primary" />
             <h4 className="text-style-overline uppercase text-color-foreground">
@@ -98,7 +98,7 @@ export function TrainingJobModelMetrics({
           {metricsSummary.map(([key, val]) => (
             <div
               key={key}
-              className="rounded-surface border border-border bg-surface p-4 shadow-sm"
+              className="rounded-surface border border-border bg-surface p-4 shadow-control"
             >
               <p className="truncate text-style-caption font-bold uppercase text-color-muted-foreground">
                 {key}
@@ -139,7 +139,7 @@ export function TrainingJobModelMetrics({
               return (
                 <div
                   key={item.name}
-                  className="space-y-3 rounded-surface border border-border bg-surface p-5 shadow-sm"
+                  className="space-y-3 rounded-surface border border-border bg-surface p-5 shadow-control"
                 >
                   <div className="flex items-center justify-between">
                     <h5 className="font-mono text-style-body-strong text-color-foreground">

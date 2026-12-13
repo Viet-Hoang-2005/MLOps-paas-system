@@ -38,7 +38,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       <div className="relative">
         {icon && (
           <span
-            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-color-foreground-subtle"
+            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-color-muted-foreground"
             aria-hidden="true"
           >
             {icon}
@@ -53,7 +53,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
             `h-14 w-full px-4 rounded-surface
             border border-input bg-surface
             text-style-body text-color-foreground outline-none transition-colors
-            placeholder:text-color-foreground-subtle hover:border-input-hover focus:border-input-hover
+            placeholder:text-color-muted-foreground hover:border-input-hover focus:border-input-hover
             disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-disabled disabled:text-color-foreground-disabled
             disabled:hover:border-border`,
             icon && "pl-11",
@@ -76,7 +76,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           role={error ? "alert" : undefined}
           className={cn(
             "text-style-caption",
-            error ? "text-color-danger" : "text-color-foreground-subtle",
+            error ? "text-color-danger" : "text-color-muted-foreground",
           )}
         >
           {error || helperText}

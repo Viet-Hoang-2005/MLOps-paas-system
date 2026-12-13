@@ -328,7 +328,7 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
   }
   return (
     <div className="space-y-6">
-      <div className="space-y-8 rounded-surface border border-border bg-surface p-6 shadow-sm">
+      <div className="space-y-8 rounded-surface border border-border bg-surface p-6 shadow-control">
         {/* Group 1: Training Run Source */}
         <section className="space-y-4">
           <Title

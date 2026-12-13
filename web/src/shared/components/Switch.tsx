@@ -42,7 +42,7 @@ export function Switch<T extends string | number>({
     >
       <div
         className={cn(
-          "inline-flex rounded-control shadow-sm",
+          "inline-flex rounded-control shadow-control",
           fullWidth && "w-full",
         )}
         role="tablist"

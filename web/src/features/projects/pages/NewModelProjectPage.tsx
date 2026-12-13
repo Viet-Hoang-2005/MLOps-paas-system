@@ -339,7 +339,7 @@ export default function NewModelProjectPage() {
         </div>
 
         {save.isPending && (
-          <div className="rounded-surface border border-border bg-surface p-4 shadow-sm">
+          <div className="rounded-surface border border-border bg-surface p-4 shadow-control">
             <Loading
               variant="progress"
               size="md"

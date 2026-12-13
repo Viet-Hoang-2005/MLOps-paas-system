@@ -41,10 +41,7 @@ export const NotificationDropdown: React.FC = () => {
         >
           <Bell className="h-5 w-5" />
           {unreadCount > 0 && (
-            <span
-              // typography-ignore: notification count micro-badge
-              className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-color-danger-foreground shadow-xs animate-in zoom-in-50 duration-200"
-            >
+            <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-style-micro text-color-danger-foreground shadow-control animate-in zoom-in-50 duration-200">
               {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           )}
@@ -54,7 +51,7 @@ export const NotificationDropdown: React.FC = () => {
         <DropdownMenu.Content
           align="end"
           sideOffset={8}
-          className="z-50 w-100 sm:w-110 rounded-surface border border-border bg-surface p-0 shadow-lg outline-hidden animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2"
+          className="z-50 w-100 sm:w-110 rounded-surface border border-border bg-surface p-0 shadow-overlay outline-hidden animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2"
         >
           {/* Header */}
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
@@ -89,7 +86,7 @@ export const NotificationDropdown: React.FC = () => {
               </div>
             ) : notifications.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-8 text-center px-4">
-                <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-surface-muted text-color-foreground-muted">
+                <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-muted text-color-foreground-muted">
                   <Bell className="h-5 w-5" />
                 </div>
                 <p className="text-style-body-strong text-color-foreground">

@@ -17,7 +17,7 @@ export function PageBody({
   return (
     <section
       className={cn(
-        "flex flex-1 flex-col rounded-surface border border-border bg-surface text-color-foreground shadow-sm overflow-hidden",
+        "flex flex-1 flex-col rounded-surface border border-border bg-surface text-color-foreground shadow-card overflow-hidden",
         className,
       )}
     >

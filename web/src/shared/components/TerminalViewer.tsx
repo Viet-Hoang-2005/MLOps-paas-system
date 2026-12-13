@@ -13,12 +13,15 @@ function formatAnsiColor(color: string | null | undefined): string | undefined {
   const trimmed = color.trim();
   if (
     trimmed.startsWith("#") ||
+    // color-ignore: ANSI escape sequences are runtime log data, not UI palette colors.
     trimmed.startsWith("rgb(") ||
+    // color-ignore: ANSI escape sequences are runtime log data, not UI palette colors.
     trimmed.startsWith("rgba(") ||
     trimmed.startsWith("var(")
   ) {
     return trimmed;
   }
+  // color-ignore: ANSI escape sequences are runtime log data, not UI palette colors.
   return `rgb(${trimmed})`;
 }
 
@@ -197,16 +200,16 @@ const toneToVariantMap: Record<TerminalActionTone, TerminalButtonType> = {
 
 const terminalButtonVariants: Record<TerminalButtonType, string> = {
   secondary:
-    "border-border bg-surface text-color-foreground shadow-sm hover:border-border-strong hover:bg-surface-hover active:bg-surface-active",
+    "border-border bg-surface text-color-foreground shadow-control hover:border-border-strong hover:bg-surface-hover active:bg-surface-active",
   primary:
-    "border-primary bg-surface text-color-primary shadow-sm hover:border-primary-hover hover:bg-surface-hover active:bg-surface-active",
-  info: "border-info bg-surface text-color-info shadow-sm hover:border-info-hover hover:bg-surface-hover active:bg-surface-active",
+    "border-primary bg-surface text-color-primary shadow-control hover:border-primary-hover hover:bg-surface-hover active:bg-surface-active",
+  info: "border-info bg-surface text-color-info shadow-control hover:border-info-hover hover:bg-surface-hover active:bg-surface-active",
   success:
-    "border-success bg-surface text-color-success shadow-sm hover:border-success-hover hover:bg-surface-hover active:bg-surface-active",
+    "border-success bg-surface text-color-success shadow-control hover:border-success-hover hover:bg-surface-hover active:bg-surface-active",
   warning:
-    "border-warning bg-surface text-color-warning shadow-sm hover:border-warning-hover hover:bg-surface-hover active:bg-surface-active",
+    "border-warning bg-surface text-color-warning shadow-control hover:border-warning-hover hover:bg-surface-hover active:bg-surface-active",
   danger:
-    "border-danger bg-surface text-color-danger shadow-sm hover:border-danger-hover hover:bg-surface-hover active:bg-surface-active",
+    "border-danger bg-surface text-color-danger shadow-control hover:border-danger-hover hover:bg-surface-hover active:bg-surface-active",
 };
 
 function isTerminalButtonType(value: unknown): value is TerminalButtonType {
@@ -255,7 +258,7 @@ export function TerminalButton({
       type={buttonHtmlType}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex h-8 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-surface border px-3 text-style-caption-strong shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-disabled disabled:text-color-foreground-disabled",
+        "inline-flex h-8 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-surface border px-3 text-style-caption-strong shadow-control transition-[background-color,border-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-disabled disabled:text-color-foreground-disabled",
         terminalButtonVariants[resolvedVariant],
         className,
       )}
@@ -352,7 +355,7 @@ export function TerminalViewer({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-surface border border-terminal-border bg-terminal shadow-lg",
+        "overflow-hidden rounded-surface border border-terminal-border bg-terminal shadow-overlay",
         className,
       )}
     >

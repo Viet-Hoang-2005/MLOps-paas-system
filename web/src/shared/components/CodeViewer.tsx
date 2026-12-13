@@ -71,7 +71,7 @@ export function CodeViewer({
     >
       <div
         className={cn(
-          "flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-muted px-4 py-2.5 shrink-0",
+          "flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted px-4 py-2.5 shrink-0",
           headerClassName,
         )}
       >

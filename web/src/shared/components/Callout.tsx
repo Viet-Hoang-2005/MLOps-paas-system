@@ -66,7 +66,7 @@ const variantStyles: Record<
   },
   neutral: {
     container:
-      "border-l-4 border-border bg-surface-muted text-color-foreground",
+      "border-l-4 border-border bg-muted text-color-foreground",
     iconColor: "text-color-muted-foreground",
     defaultIcon: Info,
   },
@@ -94,7 +94,7 @@ export function Callout({
     <div
       role="alert"
       className={cn(
-        "flex items-start gap-3 rounded-r-surface p-4 shadow-sm transition-all",
+        "flex items-start gap-3 rounded-r-surface p-4 shadow-card transition-all",
         config.container,
         className,
       )}
@@ -133,7 +133,7 @@ export function Callout({
         <button
           type="button"
           onClick={onClose}
-          className="shrink-0 rounded-compact p-1 text-color-foreground-subtle hover:bg-surface-hover hover:text-color-foreground active:bg-surface-active"
+          className="shrink-0 rounded-compact p-1 text-color-muted-foreground hover:bg-surface-hover hover:text-color-foreground active:bg-surface-active"
           aria-label={t("actions.close")}
         >
           <X className="h-4 w-4" />

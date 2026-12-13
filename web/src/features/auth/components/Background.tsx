@@ -69,7 +69,7 @@ export const Background = () => {
       {particles.map((p, index) => (
         <span
           key={index}
-          className="absolute rounded-full mix-blend-multiply shadow-sm"
+          className="absolute rounded-full mix-blend-multiply shadow-control"
           style={p.style}
         />
       ))}

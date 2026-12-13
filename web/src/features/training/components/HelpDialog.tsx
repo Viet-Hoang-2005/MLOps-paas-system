@@ -225,7 +225,7 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
           <button
             type="button"
             onClick={() => void handleCopy()}
-            className="absolute right-3 top-3 rounded-compact bg-terminal-header p-2 text-color-terminal-muted shadow-sm ring-1 ring-terminal-border transition-colors hover:bg-terminal-border hover:text-color-terminal-foreground active:bg-terminal-muted"
+            className="absolute right-3 top-3 rounded-compact bg-terminal-header p-2 text-color-terminal-muted shadow-control ring-1 ring-terminal-border transition-colors hover:bg-terminal-border hover:text-color-terminal-foreground active:bg-terminal-muted"
             title={t("studio.copyCode")}
           >
             {copied ? (

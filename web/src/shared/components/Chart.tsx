@@ -377,7 +377,7 @@ export function Chart({
         {activeX !== null && hoverTime !== null && activePoints.length > 0 && (
           <div
             className={cn(
-              "pointer-events-none absolute z-20 rounded-control border border-border bg-popover px-2.5 py-1.5 shadow-overlay whitespace-nowrap",
+              "pointer-events-none absolute z-20 rounded-control border border-border bg-surface px-2.5 py-1.5 shadow-overlay whitespace-nowrap",
               tooltipXClass,
               tooltipYClass,
             )}

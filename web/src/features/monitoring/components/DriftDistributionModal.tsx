@@ -106,7 +106,7 @@ export function DriftDistributionModal({
         {isNumerical ? (
           numBins.length > 0 ? (
             <div className="space-y-4">
-              <div className="rounded-surface border border-border bg-surface-muted p-4">
+              <div className="rounded-surface border border-border bg-muted p-4">
                 <div className="text-style-body-strong text-color-foreground mb-3">
                   {t("reportPage.density")}
                 </div>
@@ -171,7 +171,7 @@ export function DriftDistributionModal({
                   </div>
                   {/* Bars */}
                   <div className="space-y-1">
-                    <div className="h-2 w-full rounded-full bg-surface-muted overflow-hidden">
+                    <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
                       <div
                         className="h-full bg-chart-1 rounded-full transition-all"
                         style={{
@@ -179,7 +179,7 @@ export function DriftDistributionModal({
                         }}
                       />
                     </div>
-                    <div className="h-2 w-full rounded-full bg-surface-muted overflow-hidden">
+                    <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
                       <div
                         className="h-full bg-chart-2 rounded-full transition-all"
                         style={{

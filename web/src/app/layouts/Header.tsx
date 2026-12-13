@@ -195,7 +195,7 @@ export default function Header({
             <DropdownMenu.Content
               align="end"
               sideOffset={8}
-              className="z-50 min-w-44 rounded-surface border border-border bg-surface p-1.5 shadow-(--shadow-overlay) animate-fade-in"
+              className="z-50 min-w-44 rounded-surface border border-border bg-surface p-1.5 shadow-overlay animate-fade-in"
             >
               <DropdownMenu.Label className="px-2 py-1.5 text-style-overline uppercase text-color-muted-foreground">
                 {t("language.label")}
@@ -243,7 +243,7 @@ export default function Header({
             <DropdownMenu.Content
               align="end"
               sideOffset={8}
-              className="z-50 min-w-44 rounded-surface border border-border bg-surface p-1.5 shadow-(--shadow-overlay) animate-fade-in"
+              className="z-50 min-w-44 rounded-surface border border-border bg-surface p-1.5 shadow-overlay animate-fade-in"
             >
               <DropdownMenu.Label className="px-2 py-1.5 text-style-overline uppercase text-color-muted-foreground">
                 {t("theme.appearance")}
@@ -275,7 +275,7 @@ export default function Header({
             <Button
               size="icon"
               variant="secondary"
-              className="group relative overflow-hidden rounded-full border border-border bg-surface text-style-body-strong text-color-primary-foreground shadow-sm sm:ml-2"
+              className="group relative overflow-hidden rounded-full border border-border bg-surface text-style-body-strong text-color-primary-foreground shadow-control sm:ml-2"
               aria-label={t("userMenu.open")}
             >
               {profile?.avatar ? (
@@ -296,7 +296,7 @@ export default function Header({
             <DropdownMenu.Content
               align="end"
               sideOffset={8}
-              className="z-50 w-56 rounded-surface border border-border bg-surface p-2 shadow-(--shadow-overlay) animate-fade-in"
+              className="z-50 w-56 rounded-surface border border-border bg-surface p-2 shadow-overlay animate-fade-in"
             >
               <DropdownMenu.Label className="border-b border-border px-3 py-2">
                 <p className="truncate text-style-body-strong text-color-foreground">
