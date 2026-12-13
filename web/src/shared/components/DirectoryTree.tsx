@@ -29,7 +29,7 @@ function InlineTreeInput({ onCommit }: { onCommit: (value: string) => void }) {
     <input
       autoFocus
       aria-label={t("directoryTree.fileFolderName")}
-      className="min-w-0 flex-1 rounded-compact border border-(--color-primary) bg-(--color-surface) px-1 py-0.5 text-style-body text-(--color-foreground) outline-none focus-visible:ring-2 focus-visible:ring-(--color-ring)"
+      className="min-w-0 flex-1 rounded-compact border border-primary bg-surface px-1 py-0.5 text-style-body text-color-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
       value={value}
       onChange={(event) => setValue(event.target.value)}
       onKeyDown={(event) => {
@@ -132,10 +132,10 @@ export function DirectoryTree({
                       }
                     : undefined
                 }
-                className={`flex w-full items-center gap-1.5 rounded-compact px-2 py-1.5 text-left text-style-body transition-colors hover:bg-(--color-muted) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--color-ring) ${
+                className={`flex w-full items-center gap-1.5 rounded-compact px-2 py-1.5 text-left text-style-body transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   isSelected
-                    ? "bg-(--color-primary-subtle) font-medium text-(--color-primary)"
-                    : "text-(--color-muted-foreground)"
+                    ? "bg-primary-subtle font-medium text-color-primary"
+                    : "text-color-muted-foreground"
                 }`}
                 style={{ paddingLeft: `${level * 12 + 8}px` }}
                 title={node.path}
@@ -146,7 +146,7 @@ export function DirectoryTree({
                   <ChevronRight className="h-4 w-4 shrink-0" />
                 )}
                 <FolderIcon
-                  className="h-4 w-4 shrink-0 text-(--color-primary)"
+                  className="h-4 w-4 shrink-0 text-color-primary"
                   fill="currentColor"
                 />
                 <span className="min-w-0 flex-1 truncate">{node.name}</span>
@@ -206,18 +206,18 @@ export function DirectoryTree({
               onDoubleClick={
                 onEditFile ? () => onEditFile(node.path) : undefined
               }
-              className={`flex min-w-0 flex-1 items-center gap-1.5 truncate rounded-compact px-2 py-1.5 text-left text-style-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--color-ring) ${
+              className={`flex min-w-0 flex-1 items-center gap-1.5 truncate rounded-compact px-2 py-1.5 text-left text-style-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 isSelected
-                  ? "bg-(--color-primary-subtle) font-medium text-(--color-primary)"
-                  : "text-(--color-muted-foreground) hover:bg-(--color-muted)"
+                  ? "bg-primary-subtle font-medium text-color-primary"
+                  : "text-color-muted-foreground hover:bg-muted"
               }`}
               style={{ paddingLeft: `${level * 12 + 30}px` }}
               title={node.path}
             >
               {node.name.endsWith(".csv") ? (
-                <Database className="h-4 w-4 shrink-0 text-(--color-success)" />
+                <Database className="h-4 w-4 shrink-0 text-color-success" />
               ) : (
-                <FileCode2 className="h-4 w-4 shrink-0 text-(--color-primary)" />
+                <FileCode2 className="h-4 w-4 shrink-0 text-color-primary" />
               )}
               <span className="min-w-0 flex-1 truncate">
                 {node.name}
@@ -226,7 +226,7 @@ export function DirectoryTree({
                 ) : null}
               </span>
               {currentEntryPoint === node.path ? (
-                <Play className="h-3 w-3 shrink-0 text-(--color-primary)" />
+                <Play className="h-3 w-3 shrink-0 text-color-primary" />
               ) : null}
             </button>
           </li>
@@ -247,12 +247,12 @@ export function DirectoryTree({
               <>
                 <ChevronRight className="h-4 w-4 shrink-0 text-transparent" />
                 <FolderIcon
-                  className="h-4 w-4 shrink-0 text-(--color-primary)"
+                  className="h-4 w-4 shrink-0 text-color-primary"
                   fill="currentColor"
                 />
               </>
             ) : (
-              <FileCode2 className="h-4 w-4 shrink-0 text-(--color-primary)" />
+              <FileCode2 className="h-4 w-4 shrink-0 text-color-primary" />
             )}
             <InlineTreeInput onCommit={onFinishCreating} />
           </div>

@@ -62,7 +62,7 @@ export function Select({
             "flex h-12 w-full items-center justify-between gap-3 rounded-surface border bg-surface px-4 text-left text-style-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20",
             open ? "border-ring" : "border-input hover:border-input-hover",
             !selectedOption
-              ? "text-color-foreground-subtle"
+              ? "text-color-muted-foreground"
               : "text-color-foreground",
             disabled &&
               "cursor-not-allowed opacity-60 hover:border-input pointer-events-none",
@@ -73,7 +73,7 @@ export function Select({
             <div className="flex min-w-0 items-center gap-2">
               {icon && (
                 <span
-                  className="pointer-events-none shrink-0 text-color-foreground-subtle"
+                  className="pointer-events-none shrink-0 text-color-muted-foreground"
                   aria-hidden="true"
                 >
                   {icon}
@@ -90,14 +90,14 @@ export function Select({
               </span>
             )}
           </div>
-          <ChevronDown className="h-4 w-4 shrink-0 text-color-foreground-subtle" />
+          <ChevronDown className="h-4 w-4 shrink-0 text-color-muted-foreground" />
         </button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
           align="start"
           sideOffset={8}
-          className="z-50 w-(--radix-popover-trigger-width) rounded-surface border border-border bg-surface p-1 shadow-(--shadow-overlay) animate-fade-in"
+          className="z-50 w-(--radix-popover-trigger-width) rounded-surface border border-border bg-surface p-1 shadow-overlay animate-fade-in"
         >
           <div className="max-h-72 overflow-y-auto">
             {options.map((option) => (

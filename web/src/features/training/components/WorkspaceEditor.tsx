@@ -584,7 +584,7 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
     if (loadedScope.current !== scope) loadedScope.current = scope;
 
     return (
-      <div className="rounded-surface border border-border bg-surface overflow-hidden shadow-sm">
+      <div className="rounded-surface border border-border bg-surface overflow-hidden shadow-control">
         {/* Top Header Toolbar */}
         <div className="grid border-b border-border bg-surface md:grid-cols-[minmax(0,1fr)_18rem]">
           {/* Left Column (Editor Header): File Name on left, Action Buttons on right */}

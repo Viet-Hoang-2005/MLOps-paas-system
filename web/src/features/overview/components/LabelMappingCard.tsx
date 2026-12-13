@@ -123,7 +123,7 @@ export function LabelMappingCard({
             <div key={k} className="flex items-center gap-2 py-1">
               {/* Khối giá trị số mô hình trả về (Model Output) */}
               <div
-                className="flex h-9 min-w-10 shrink-0 items-center justify-center rounded-surface border border-border bg-muted px-3 font-mono text-style-body font-semibold text-color-foreground shadow-xs"
+                className="flex h-9 min-w-10 shrink-0 items-center justify-center rounded-surface border border-border bg-muted px-3 font-mono text-style-body font-semibold text-color-foreground shadow-card"
                 title={k}
               >
                 {k}
@@ -136,7 +136,7 @@ export function LabelMappingCard({
 
               {/* Khối giá trị nhãn ánh xạ (Mapped Label) */}
               <div
-                className="flex h-9 max-w-[65%] shrink-0 items-center rounded-surface border border-border bg-muted/50 px-4 font-mono text-style-body font-semibold text-color-foreground shadow-xs truncate"
+                className="flex h-9 max-w-[65%] shrink-0 items-center rounded-surface border border-border bg-muted/50 px-4 font-mono text-style-body font-semibold text-color-foreground shadow-card truncate"
                 title={v}
               >
                 <span className="truncate">{v}</span>

@@ -1,11 +1,12 @@
-/* Primitive palette: raw values may only be consumed by semantic tokens below. */
+/* 1. PRIMITIVES (Raw palette, typography geometry, dimensions & motion). */
 :root {
-  /* Typography geometry is shared by light and dark themes (Apple macOS / SwiftUI style). */
+  /* Font families & typography geometry (Apple macOS / SwiftUI style) */
   --font-family-sans:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
     "SF Pro", "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-family-mono:
     ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
   --typography-display-size: 2rem;
   --typography-display-line-height: 2.375rem;
   --typography-page-title-size: 1.5rem;
@@ -22,12 +23,15 @@
   --typography-body-line-height: 1.3125rem;
   --typography-caption-size: 0.75rem;
   --typography-caption-line-height: 1rem;
+  --typography-micro-size: 0.625rem;
+  --typography-micro-line-height: 0.875rem;
   --typography-code-size: 0.75rem;
   --typography-code-line-height: 1.125rem;
   --typography-terminal-size: 0.875rem;
   --typography-terminal-line-height: 1.375rem;
   --typography-overline-letter-spacing: 0.06em;
 
+  /* Neutral primitives */
   --primitive-white: #ffffff;
   --primitive-black: #000000;
 
@@ -51,9 +55,11 @@
   --primitive-slate-600: #475569;
   --primitive-slate-700: #334155;
   --primitive-slate-800: #1e293b;
+  --primitive-slate-850: #172033;
   --primitive-slate-900: #0f172a;
   --primitive-slate-950: #020617;
 
+  /* Chromatic primitives */
   --primitive-blue-50: #eff6ff;
   --primitive-blue-100: #dbeafe;
   --primitive-blue-200: #bfdbfe;
@@ -63,8 +69,10 @@
   --primitive-blue-600: #2563eb;
   --primitive-blue-700: #1d4ed8;
   --primitive-blue-800: #1e40af;
+  --primitive-blue-900: #1e3a8a;
   --primitive-blue-950: #172554;
 
+  --primitive-cyan-50: #ecfeff;
   --primitive-cyan-300: #67e8f9;
   --primitive-cyan-400: #22d3ee;
   --primitive-cyan-500: #06b6d4;
@@ -74,6 +82,7 @@
   --primitive-cyan-950: #083344;
 
   --primitive-green-50: #f0fdf4;
+  --primitive-green-100: #dcfce7;
   --primitive-green-200: #bbf7d0;
   --primitive-green-300: #86efac;
   --primitive-green-400: #4ade80;
@@ -81,9 +90,11 @@
   --primitive-green-600: #16a34a;
   --primitive-green-700: #15803d;
   --primitive-green-800: #166534;
+  --primitive-green-900: #14532d;
   --primitive-green-950: #052e16;
 
   --primitive-amber-50: #fffbeb;
+  --primitive-amber-100: #fef3c7;
   --primitive-amber-200: #fde68a;
   --primitive-amber-300: #fcd34d;
   --primitive-amber-400: #fbbf24;
@@ -91,9 +102,11 @@
   --primitive-amber-600: #d97706;
   --primitive-amber-700: #b45309;
   --primitive-amber-800: #92400e;
+  --primitive-amber-900: #78350f;
   --primitive-amber-950: #451a03;
 
   --primitive-red-50: #fef2f2;
+  --primitive-red-100: #fee2e2;
   --primitive-red-200: #fecaca;
   --primitive-red-300: #fca5a5;
   --primitive-red-400: #f87171;
@@ -101,23 +114,60 @@
   --primitive-red-600: #dc2626;
   --primitive-red-700: #b91c1c;
   --primitive-red-800: #991b1b;
+  --primitive-red-900: #7f1d1d;
   --primitive-red-950: #450a0a;
 
-  /* Semantic surface and content tokens (light mode). */
+  --primitive-violet-400: #a78bfa;
+  --primitive-violet-600: #7c3aed;
+
+  --primitive-rose-400: #fb7185;
+  --primitive-rose-600: #e11d48;
+
+  /* Syntax highlighting primitives (VS Code Dark+ palette) */
+  --primitive-syntax-keyword: #c586c0;
+  --primitive-syntax-type: #4ec9b0;
+  --primitive-syntax-variable: #9cdcfe;
+  --primitive-syntax-property: #4fc1ff;
+  --primitive-syntax-string: #ce9178;
+  --primitive-syntax-number: #b5cea8;
+  --primitive-syntax-comment: #6a9955;
+  --primitive-syntax-function: #dcdcaa;
+
+  /* Decorative auth particle primitives */
+  --primitive-auth-pink: #f9a0cf;
+  --primitive-auth-orange: #ffb46a;
+  --primitive-auth-purple: #a58ef9;
+  --primitive-auth-yellow: #ffe180;
+  --primitive-auth-blue: #85b4d8;
+  --primitive-auth-sky: #7dd3fc;
+
+  /* Component dimensions, radii, motion & z-index layers */
+  --control-height-sm: 2rem;
+  --control-height-md: 2.5rem;
+  --control-height-lg: 3rem;
+  --component-radius-compact: 0.25rem;
+  --component-radius-surface: 0.5rem;
+  --component-radius-control: 0.75rem;
+  --component-radius-overlay: 1rem;
+  --component-radius-full: 9999px;
+  --duration-fast: 150ms;
+  --duration-normal: 200ms;
+  --z-sticky: 10;
+  --z-sticky-col: 20;
+  --z-header: 30;
+  --z-overlay: 50;
+  --z-toast: 100;
+}
+
+/* 2. SEMANTIC TOKENS — LIGHT MODE */
+:root {
+  /* Surfaces, borders & chrome */
   --background: var(--primitive-gray-50);
   --surface: var(--primitive-white);
-  --surface-muted: var(--primitive-gray-100);
-  --surface-elevated: var(--primitive-white);
+  --muted: var(--primitive-gray-100);
   --surface-hover: var(--primitive-gray-100);
   --surface-active: var(--primitive-gray-200);
   --surface-disabled: var(--primitive-gray-100);
-  --foreground: var(--primitive-gray-900);
-  --foreground-muted: var(--primitive-gray-600);
-  --foreground-subtle: var(--primitive-gray-500);
-  --foreground-disabled: var(--primitive-gray-400);
-  --foreground-inverse: var(--primitive-white);
-  --muted: var(--surface-muted);
-  --muted-foreground: var(--foreground-subtle);
   --border: var(--primitive-gray-300);
   --border-strong: var(--primitive-gray-400);
   --input: var(--primitive-gray-300);
@@ -127,21 +177,23 @@
   --scrollbar: var(--primitive-slate-500);
   --scrollbar-hover: var(--primitive-slate-600);
 
-  /* Primary and brand accents. */
+  /* Foregrounds */
+  --foreground: var(--primitive-gray-900);
+  --foreground-muted: var(--primitive-gray-600);
+  --muted-foreground: var(--primitive-gray-500);
+  --foreground-disabled: var(--primitive-gray-400);
+  --foreground-inverse: var(--primitive-white);
+
+  /* Primary & brand accents */
   --primary: var(--primitive-gray-900);
   --primary-hover: var(--primitive-gray-800);
   --primary-active: var(--primitive-gray-950);
   --primary-foreground: var(--primitive-white);
   --primary-subtle: var(--primitive-gray-100);
-  --primary-subtle-hover: var(--primitive-gray-200);
   --accent: var(--primitive-cyan-600);
-  --accent-hover: var(--primitive-cyan-700);
-  --accent-active: var(--primitive-cyan-800);
-  --accent-foreground: var(--primitive-white);
-  --accent-subtle: #ecfeff;
   --ring: var(--primitive-blue-600);
 
-  /* Informational and lifecycle status colors. */
+  /* Statuses */
   --info: var(--primitive-blue-600);
   --info-hover: var(--primitive-blue-700);
   --info-active: var(--primitive-blue-800);
@@ -150,6 +202,7 @@
   --info-subtle-hover: var(--primitive-blue-100);
   --info-subtle-active: var(--primitive-blue-200);
   --info-border: var(--primitive-blue-200);
+
   --success: var(--primitive-green-600);
   --success-hover: var(--primitive-green-700);
   --success-active: var(--primitive-green-800);
@@ -158,6 +211,7 @@
   --success-subtle-hover: var(--primitive-green-100);
   --success-subtle-active: var(--primitive-green-200);
   --success-border: var(--primitive-green-200);
+
   --warning: var(--primitive-amber-600);
   --warning-hover: var(--primitive-amber-700);
   --warning-active: var(--primitive-amber-800);
@@ -166,6 +220,7 @@
   --warning-subtle-hover: var(--primitive-amber-100);
   --warning-subtle-active: var(--primitive-amber-200);
   --warning-border: var(--primitive-amber-200);
+
   --danger: var(--primitive-red-600);
   --danger-hover: var(--primitive-red-700);
   --danger-active: var(--primitive-red-800);
@@ -175,72 +230,59 @@
   --danger-subtle-active: var(--primitive-red-200);
   --danger-border: var(--primitive-red-200);
 
-  /* Data visualization. Keep series ordering stable across themes. */
+  /* Data visualization (keep series ordering stable across themes) */
   --chart-1: var(--primitive-blue-600);
   --chart-2: var(--primitive-cyan-600);
-  --chart-3: #7c3aed;
+  --chart-3: var(--primitive-violet-600);
   --chart-4: var(--primitive-green-600);
   --chart-5: var(--primitive-amber-600);
-  --chart-6: #e11d48;
+  --chart-6: var(--primitive-rose-600);
 
-  /* Technical consoles and code samples intentionally remain dark. */
+  /* Technical consoles & code syntax (intentionally dark across themes) */
   --terminal-background: var(--primitive-slate-900);
   --terminal-header: var(--primitive-slate-800);
   --terminal-border: var(--primitive-slate-700);
   --terminal-foreground: var(--primitive-slate-200);
   --terminal-muted: var(--primitive-slate-400);
   --terminal-info: var(--primitive-blue-400);
+  --terminal-success: var(--primitive-green-400);
   --terminal-warning: var(--primitive-amber-400);
   --terminal-danger: var(--primitive-red-400);
-  --syntax-keyword: #c586c0;
-  --syntax-type: #4ec9b0;
-  --syntax-variable: #9cdcfe;
-  --syntax-property: #4fc1ff;
-  --syntax-string: #ce9178;
-  --syntax-number: #b5cea8;
-  --syntax-comment: #6a9955;
-  --syntax-function: #dcdcaa;
 
-  /* Decorative/auth tokens are centralized to prevent feature-local palettes. */
-  --auth-bubble-1: #f9a0cf;
-  --auth-bubble-2: #ffb46a;
-  --auth-bubble-3: #a58ef9;
-  --auth-bubble-4: #ffe180;
-  --auth-bubble-5: #85b4d8;
-  --auth-bubble-6: #7dd3fc;
+  --syntax-keyword: var(--primitive-syntax-keyword);
+  --syntax-type: var(--primitive-syntax-type);
+  --syntax-variable: var(--primitive-syntax-variable);
+  --syntax-property: var(--primitive-syntax-property);
+  --syntax-string: var(--primitive-syntax-string);
+  --syntax-number: var(--primitive-syntax-number);
+  --syntax-comment: var(--primitive-syntax-comment);
+  --syntax-function: var(--primitive-syntax-function);
+
+  /* Auth decorative tokens */
+  --auth-bubble-1: var(--primitive-auth-pink);
+  --auth-bubble-2: var(--primitive-auth-orange);
+  --auth-bubble-3: var(--primitive-auth-purple);
+  --auth-bubble-4: var(--primitive-auth-yellow);
+  --auth-bubble-5: var(--primitive-auth-blue);
+  --auth-bubble-6: var(--primitive-auth-sky);
   --auth-card-background: rgb(255 255 255 / 60%);
   --auth-card-border: rgb(255 255 255 / 50%);
 
-  /* Component dimensions, motion and elevation. */
-  --control-height-sm: 2rem;
-  --control-height-md: 2.5rem;
-  --control-height-lg: 3rem;
-  --component-radius-compact: 0.25rem;
-  --component-radius-surface: 0.5rem;
-  --component-radius-control: 0.75rem;
-  --component-radius-overlay: 1rem;
-  --component-radius-full: 9999px;
-  --shadow-card: 0 0 rgb(0 0 0 / 0%);
+  /* Elevation scale (3 semantic tiers) */
+  --shadow-control: 0 1px 2px rgb(15 23 42 / 6%);
+  --shadow-card: 0 1px 3px rgb(15 23 42 / 8%), 0 1px 2px -1px rgb(15 23 42 / 6%);
   --shadow-overlay: 0 20px 50px rgb(15 23 42 / 18%);
-  --duration-fast: 150ms;
-  --duration-normal: 200ms;
 }
 
+/* 3. SEMANTIC TOKENS — DARK MODE */
 :root.dark {
+  /* Surfaces, borders & chrome */
   --background: var(--primitive-slate-950);
   --surface: var(--primitive-slate-900);
-  --surface-muted: #172033;
-  --surface-elevated: var(--primitive-slate-800);
+  --muted: var(--primitive-slate-850);
   --surface-hover: var(--primitive-slate-800);
   --surface-active: var(--primitive-slate-700);
   --surface-disabled: var(--primitive-slate-800);
-  --foreground: var(--primitive-slate-50);
-  --foreground-muted: var(--primitive-slate-300);
-  --foreground-subtle: var(--primitive-slate-400);
-  --foreground-disabled: var(--primitive-slate-500);
-  --foreground-inverse: var(--primitive-slate-950);
-  --muted: var(--surface-muted);
-  --muted-foreground: var(--foreground-subtle);
   --border: var(--primitive-slate-700);
   --border-strong: var(--primitive-slate-600);
   --input: var(--primitive-slate-600);
@@ -250,149 +292,179 @@
   --scrollbar: var(--primitive-slate-600);
   --scrollbar-hover: var(--primitive-slate-500);
 
+  /* Foregrounds */
+  --foreground: var(--primitive-slate-50);
+  --foreground-muted: var(--primitive-slate-300);
+  --muted-foreground: var(--primitive-slate-400);
+  --foreground-disabled: var(--primitive-slate-500);
+  --foreground-inverse: var(--primitive-slate-950);
+
+  /* Primary & brand accents */
   --primary: var(--primitive-blue-400);
   --primary-hover: var(--primitive-blue-300);
   --primary-active: var(--primitive-blue-500);
   --primary-foreground: var(--primitive-slate-950);
   --primary-subtle: var(--primitive-blue-950);
-  --primary-subtle-hover: #1e3a8a;
   --accent: var(--primitive-cyan-400);
-  --accent-hover: var(--primitive-cyan-300);
-  --accent-active: var(--primitive-cyan-500);
-  --accent-foreground: var(--primitive-slate-950);
-  --accent-subtle: var(--primitive-cyan-950);
   --ring: var(--primitive-blue-400);
 
+  /* Statuses (dark subtle hover/active step 950 -> 900 -> 800 for readable foreground contrast) */
   --info: var(--primitive-blue-400);
   --info-hover: var(--primitive-blue-300);
   --info-active: var(--primitive-blue-500);
   --info-foreground: var(--primitive-slate-950);
   --info-subtle: var(--primitive-blue-950);
-  --info-subtle-hover: var(--primitive-blue-500);
-  --info-subtle-active: var(--primitive-blue-400);
+  --info-subtle-hover: var(--primitive-blue-900);
+  --info-subtle-active: var(--primitive-blue-800);
   --info-border: var(--primitive-blue-700);
+
   --success: var(--primitive-green-400);
   --success-hover: var(--primitive-green-300);
   --success-active: var(--primitive-green-500);
   --success-foreground: var(--primitive-green-950);
   --success-subtle: var(--primitive-green-950);
-  --success-subtle-hover: var(--primitive-green-500);
-  --success-subtle-active: var(--primitive-green-400);
+  --success-subtle-hover: var(--primitive-green-900);
+  --success-subtle-active: var(--primitive-green-800);
   --success-border: var(--primitive-green-800);
+
   --warning: var(--primitive-amber-400);
   --warning-hover: var(--primitive-amber-300);
   --warning-active: var(--primitive-amber-500);
   --warning-foreground: var(--primitive-slate-950);
   --warning-subtle: var(--primitive-amber-950);
-  --warning-subtle-hover: var(--primitive-amber-500);
-  --warning-subtle-active: var(--primitive-amber-400);
+  --warning-subtle-hover: var(--primitive-amber-900);
+  --warning-subtle-active: var(--primitive-amber-800);
   --warning-border: var(--primitive-amber-800);
+
   --danger: var(--primitive-red-400);
   --danger-hover: var(--primitive-red-300);
   --danger-active: var(--primitive-red-500);
   --danger-foreground: var(--primitive-red-950);
   --danger-subtle: var(--primitive-red-950);
-  --danger-subtle-hover: var(--primitive-red-500);
-  --danger-subtle-active: var(--primitive-red-400);
+  --danger-subtle-hover: var(--primitive-red-900);
+  --danger-subtle-active: var(--primitive-red-800);
   --danger-border: var(--primitive-red-800);
 
+  /* Data visualization */
   --chart-1: var(--primitive-blue-400);
   --chart-2: var(--primitive-cyan-400);
-  --chart-3: #a78bfa;
+  --chart-3: var(--primitive-violet-400);
   --chart-4: var(--primitive-green-400);
   --chart-5: var(--primitive-amber-400);
-  --chart-6: #fb7185;
+  --chart-6: var(--primitive-rose-400);
 
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 25%);
-  --shadow-overlay: 0 24px 60px rgb(0 0 0 / 55%);
+  /* Auth & elevation */
   --auth-card-background: rgb(15 23 42 / 92%);
   --auth-card-border: rgb(148 163 184 / 25%);
+  --shadow-control: 0 1px 2px rgb(0 0 0 / 28%);
+  --shadow-card: 0 1px 3px rgb(0 0 0 / 35%);
+  --shadow-overlay: 0 24px 60px rgb(0 0 0 / 55%);
 }
 
+/* 4. TAILWIND v4 @theme BRIDGE */
 @theme inline {
+  /* Fonts */
   --font-sans: var(--font-family-sans);
   --font-mono: var(--font-family-mono);
 
+  /* Typography utilities (`text-style-*`) */
   --text-style-display: var(--typography-display-size);
   --text-style-display--line-height: var(--typography-display-line-height);
   --text-style-display--font-weight: 700;
   --text-style-display--letter-spacing: -0.025em;
+
   --text-style-page-title: var(--typography-page-title-size);
   --text-style-page-title--line-height: var(
     --typography-page-title-line-height
   );
   --text-style-page-title--font-weight: 700;
   --text-style-page-title--letter-spacing: -0.02em;
+
   --text-style-section-title: var(--typography-section-title-size);
   --text-style-section-title--line-height: var(
     --typography-section-title-line-height
   );
   --text-style-section-title--font-weight: 700;
   --text-style-section-title--letter-spacing: -0.015em;
+
   --text-style-heading: var(--typography-heading-size);
   --text-style-heading--line-height: var(--typography-heading-line-height);
   --text-style-heading--font-weight: 600;
   --text-style-heading--letter-spacing: -0.01em;
+
   --text-style-metric: var(--typography-metric-size);
   --text-style-metric--line-height: var(--typography-metric-line-height);
   --text-style-metric--font-weight: 700;
   --text-style-metric--letter-spacing: -0.02em;
+
   --text-style-body-lg: var(--typography-body-lg-size);
   --text-style-body-lg--line-height: var(--typography-body-lg-line-height);
   --text-style-body-lg--font-weight: 400;
   --text-style-body-lg--letter-spacing: -0.008em;
+
   --text-style-body: var(--typography-body-size);
   --text-style-body--line-height: var(--typography-body-line-height);
   --text-style-body--font-weight: 400;
   --text-style-body--letter-spacing: -0.004em;
+
   --text-style-body-strong: var(--typography-body-size);
   --text-style-body-strong--line-height: var(--typography-body-line-height);
   --text-style-body-strong--font-weight: 600;
   --text-style-body-strong--letter-spacing: -0.005em;
+
   --text-style-control: var(--typography-body-size);
   --text-style-control--line-height: var(--typography-body-line-height);
   --text-style-control--font-weight: 600;
   --text-style-control--letter-spacing: -0.005em;
+
   --text-style-caption: var(--typography-caption-size);
   --text-style-caption--line-height: var(--typography-caption-line-height);
   --text-style-caption--font-weight: 400;
   --text-style-caption--letter-spacing: 0.005em;
+
   --text-style-caption-strong: var(--typography-caption-size);
   --text-style-caption-strong--line-height: var(
     --typography-caption-line-height
   );
   --text-style-caption-strong--font-weight: 600;
   --text-style-caption-strong--letter-spacing: 0.005em;
+
+  --text-style-micro: var(--typography-micro-size);
+  --text-style-micro--line-height: var(--typography-micro-line-height);
+  --text-style-micro--font-weight: 700;
+  --text-style-micro--letter-spacing: 0.01em;
+
   --text-style-overline: var(--typography-caption-size);
   --text-style-overline--line-height: var(--typography-caption-line-height);
   --text-style-overline--font-weight: 700;
   --text-style-overline--letter-spacing: var(
     --typography-overline-letter-spacing
   );
+
   --text-style-code-sm: var(--typography-code-size);
   --text-style-code-sm--line-height: var(--typography-code-line-height);
   --text-style-code-sm--font-weight: 400;
+
   --text-style-code-sm-strong: var(--typography-code-size);
   --text-style-code-sm-strong--line-height: var(--typography-code-line-height);
   --text-style-code-sm-strong--font-weight: 600;
+
   --text-style-terminal: var(--typography-terminal-size);
   --text-style-terminal--line-height: var(--typography-terminal-line-height);
   --text-style-terminal--font-weight: 400;
 
+  /* Background, border & ring colors */
   --color-background: var(--background);
   --color-surface: var(--surface);
-  --color-surface-muted: var(--surface-muted);
-  --color-surface-elevated: var(--surface-elevated);
+  --color-muted: var(--muted);
   --color-surface-hover: var(--surface-hover);
   --color-surface-active: var(--surface-active);
   --color-surface-disabled: var(--surface-disabled);
   --color-foreground: var(--foreground);
   --color-foreground-muted: var(--foreground-muted);
-  --color-foreground-subtle: var(--foreground-subtle);
+  --color-muted-foreground: var(--muted-foreground);
   --color-foreground-disabled: var(--foreground-disabled);
   --color-foreground-inverse: var(--foreground-inverse);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-input: var(--input);
@@ -405,12 +477,7 @@
   --color-primary-active: var(--primary-active);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-subtle: var(--primary-subtle);
-  --color-primary-subtle-hover: var(--primary-subtle-hover);
   --color-brand-accent: var(--accent);
-  --color-accent-hover: var(--accent-hover);
-  --color-accent-active: var(--accent-active);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent-subtle: var(--accent-subtle);
 
   --color-info: var(--info);
   --color-info-hover: var(--info-hover);
@@ -420,6 +487,7 @@
   --color-info-subtle-hover: var(--info-subtle-hover);
   --color-info-subtle-active: var(--info-subtle-active);
   --color-info-border: var(--info-border);
+
   --color-success: var(--success);
   --color-success-hover: var(--success-hover);
   --color-success-active: var(--success-active);
@@ -428,6 +496,7 @@
   --color-success-subtle-hover: var(--success-subtle-hover);
   --color-success-subtle-active: var(--success-subtle-active);
   --color-success-border: var(--success-border);
+
   --color-warning: var(--warning);
   --color-warning-hover: var(--warning-hover);
   --color-warning-active: var(--warning-active);
@@ -436,6 +505,7 @@
   --color-warning-subtle-hover: var(--warning-subtle-hover);
   --color-warning-subtle-active: var(--warning-subtle-active);
   --color-warning-border: var(--warning-border);
+
   --color-danger: var(--danger);
   --color-danger-hover: var(--danger-hover);
   --color-danger-active: var(--danger-active);
@@ -451,6 +521,7 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --color-chart-6: var(--chart-6);
+
   --color-terminal: var(--terminal-background);
   --color-terminal-header: var(--terminal-header);
   --color-terminal-border: var(--terminal-border);
@@ -460,6 +531,7 @@
   --color-terminal-success: var(--terminal-success);
   --color-terminal-warning: var(--terminal-warning);
   --color-terminal-danger: var(--terminal-danger);
+
   --color-syntax-keyword: var(--syntax-keyword);
   --color-syntax-type: var(--syntax-type);
   --color-syntax-variable: var(--syntax-variable);
@@ -469,6 +541,9 @@
   --color-syntax-comment: var(--syntax-comment);
   --color-syntax-function: var(--syntax-function);
 
+  --color-auth-card: var(--auth-card-background);
+  --color-auth-card-border: var(--auth-card-border);
+
   /*
    * Text foreground aliases intentionally use the `color-*` color name so
    * Tailwind emits `text-color-*`. This keeps foreground color utilities
@@ -476,27 +551,18 @@
    */
   --color-color-foreground: var(--foreground);
   --color-color-foreground-muted: var(--foreground-muted);
-  --color-color-foreground-subtle: var(--foreground-subtle);
+  --color-color-muted-foreground: var(--muted-foreground);
   --color-color-foreground-disabled: var(--foreground-disabled);
   --color-color-foreground-inverse: var(--foreground-inverse);
-  --color-color-muted-foreground: var(--muted-foreground);
   --color-color-primary: var(--primary);
   --color-color-primary-hover: var(--primary-hover);
   --color-color-primary-active: var(--primary-active);
   --color-color-primary-foreground: var(--primary-foreground);
-  --color-color-brand-accent: var(--accent);
-  --color-color-accent-foreground: var(--accent-foreground);
   --color-color-info: var(--info);
-  --color-color-info-hover: var(--info-hover);
-  --color-color-info-active: var(--info-active);
   --color-color-info-foreground: var(--info-foreground);
   --color-color-success: var(--success);
-  --color-color-success-hover: var(--success-hover);
-  --color-color-success-active: var(--success-active);
   --color-color-success-foreground: var(--success-foreground);
   --color-color-warning: var(--warning);
-  --color-color-warning-hover: var(--warning-hover);
-  --color-color-warning-active: var(--warning-active);
   --color-color-warning-foreground: var(--warning-foreground);
   --color-color-danger: var(--danger);
   --color-color-danger-hover: var(--danger-hover);
@@ -523,9 +589,15 @@
   --color-color-syntax-comment: var(--syntax-comment);
   --color-color-syntax-function: var(--syntax-function);
 
+  /* Border radius utilities (`rounded-*`) */
   --radius-compact: var(--component-radius-compact);
   --radius-surface: var(--component-radius-surface);
   --radius-control: var(--component-radius-control);
   --radius-overlay: var(--component-radius-overlay);
   --radius-full: var(--component-radius-full);
+
+  /* Elevation utilities (`shadow-control`, `shadow-card`, `shadow-overlay`) */
+  --shadow-control: var(--shadow-control);
+  --shadow-card: var(--shadow-card);
+  --shadow-overlay: var(--shadow-overlay);
 }

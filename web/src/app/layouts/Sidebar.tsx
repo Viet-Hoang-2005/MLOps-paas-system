@@ -219,7 +219,7 @@ export default function Sidebar({
           // Narrow desktop / tablet (md to xl): permanently fixed below header, width transitions over constant placeholder
           "md:fixed md:top-16 md:bottom-0 md:left-0 md:translate-x-0",
           narrowExpanded
-            ? "md:z-30 md:w-56 md:shadow-(--shadow-overlay)"
+            ? "md:z-30 md:w-56 md:shadow-overlay"
             : "md:z-20 md:w-17 md:shadow-none",
           // Wide desktop (xl)
           "xl:static xl:top-auto xl:bottom-auto xl:left-auto xl:z-20 xl:translate-x-0 xl:shadow-none",

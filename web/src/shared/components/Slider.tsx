@@ -42,7 +42,7 @@ export function Slider({
 
         {/* Thumb */}
         <div
-          className={`absolute top-1/2 -translate-y-1/2 w-5 h-5 bg-surface border-4 rounded-full shadow transition-all duration-300 ease-in-out ${sliderColor.replace("bg-", "border-")}`}
+          className={`absolute top-1/2 -translate-y-1/2 w-5 h-5 bg-surface border-4 rounded-full shadow-control transition-all duration-300 ease-in-out ${sliderColor.replace("bg-", "border-")}`}
           style={{
             left: `calc(${(currentIndex / intervals) * 100}% - 10px)`,
           }}

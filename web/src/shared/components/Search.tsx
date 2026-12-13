@@ -215,7 +215,7 @@ export const Search = forwardRef<HTMLInputElement, SearchProps>(function Search(
         </button>
       )}
       {expanded && (
-        <div className="absolute left-0 top-full z-50 mt-2 w-full rounded-surface border border-border bg-surface p-1 shadow-(--shadow-overlay)">
+        <div className="absolute left-0 top-full z-50 mt-2 w-full rounded-surface border border-border bg-surface p-1 shadow-overlay">
           <div
             id={listId}
             role="listbox"

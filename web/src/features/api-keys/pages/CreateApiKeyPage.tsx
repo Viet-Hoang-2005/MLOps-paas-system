@@ -287,7 +287,7 @@ export default function ApiKeyPage() {
                   );
                   toast.success(t("codeCopied"));
                 }}
-                className="absolute right-3 top-3 rounded-compact bg-terminal-header p-2 text-color-terminal-muted shadow-sm ring-1 ring-terminal-border transition-colors hover:bg-terminal-border hover:text-color-terminal-foreground active:bg-terminal-muted"
+                className="absolute right-3 top-3 rounded-compact bg-terminal-header p-2 text-color-terminal-muted shadow-control ring-1 ring-terminal-border transition-colors hover:bg-terminal-border hover:text-color-terminal-foreground active:bg-terminal-muted"
                 title={t("copyCode")}
               >
                 <Copy className="h-4 w-4" />

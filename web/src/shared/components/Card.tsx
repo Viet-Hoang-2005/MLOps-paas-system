@@ -66,12 +66,12 @@ export function CardSummary({
           ? "text-color-warning"
           : tone === "info"
             ? "text-color-info"
-            : "text-color-foreground-subtle";
+            : "text-color-muted-foreground";
 
   return (
     <div className="rounded-surface border border-border bg-surface p-4">
       <div className="flex items-center justify-between">
-        <p className="text-style-overline uppercase text-color-foreground-subtle">
+        <p className="text-style-overline uppercase text-color-muted-foreground">
           {label}
         </p>
         <div className={iconColor}>{icon}</div>
@@ -84,7 +84,7 @@ export function CardSummary({
       </p>
       {helper && (
         <p
-          className="mt-1 text-style-caption text-color-foreground-subtle truncate"
+          className="mt-1 text-style-caption text-color-muted-foreground truncate"
           title={helper}
         >
           {helper}

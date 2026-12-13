@@ -231,8 +231,8 @@ export default function NotificationsPage() {
             <p className="text-style-body">{t("status.loading")}</p>
           </div>
         ) : notifications.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center rounded-surface border border-dashed border-border bg-surface-muted/30 p-8">
-            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-surface-muted text-color-foreground-muted">
+          <div className="flex flex-col items-center justify-center py-16 text-center rounded-surface border border-dashed border-border bg-muted/30 p-8">
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-muted text-color-foreground-muted">
               <Bell className="h-6 w-6" />
             </div>
             <h3 className="text-style-body-strong font-semibold text-color-foreground">

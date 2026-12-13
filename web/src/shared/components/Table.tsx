@@ -89,7 +89,7 @@ export function Table<T>({
       <div className="overflow-hidden rounded-surface border border-border bg-surface">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-style-body">
-            <thead className="border-b border-border bg-surface-muted text-style-control text-color-foreground">
+            <thead className="border-b border-border bg-muted text-style-control text-color-foreground">
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id}>
                   {headerGroup.headers.map((header) => (
@@ -164,7 +164,7 @@ export function Table<T>({
                 <tr>
                   <td
                     colSpan={columns.length}
-                    className="px-4 py-12 text-center text-color-foreground-subtle"
+                    className="px-4 py-12 text-center text-color-muted-foreground"
                   >
                     {resolvedEmptyMessage}
                   </td>
