@@ -50,8 +50,8 @@ export function InsightsCard({
         <AttributeDropzoneCard
           kind="model_insights"
           accept=".json"
-          title={t("workflow.insightsTitle")}
-          hint={t("workflow.insightsHint")}
+          title={t("modelAttributes.insightsTitle", { ns: "common" })}
+          hint={t("modelAttributes.insightsHint", { ns: "common" })}
           icon={<Layers className="h-5 w-5 text-color-primary" />}
           projectId={projectId}
           onSuccess={onRefresh ?? (() => {})}
@@ -61,7 +61,7 @@ export function InsightsCard({
     }
     return (
       <AttributeMissingVersionCard
-        title={t("workflow.insightsTitle")}
+        title={t("modelAttributes.insightsTitle", { ns: "common" })}
         hint={t("workflow.missingAttributeInVersionHint")}
         icon={<Layers className="h-5 w-5 text-color-primary" />}
         projectId={projectId}
@@ -80,7 +80,7 @@ export function InsightsCard({
           icon={<Layers className="h-5 w-5 text-color-primary" />}
           title={
             <span className="flex items-center gap-2">
-              {t("workflow.insightsTitle")}
+              {t("modelAttributes.insightsTitle", { ns: "common" })}
               {summarySource && (
                 <span className="text-style-caption text-color-muted-foreground">
                   {t(`workflow.${summarySource}Source`)}

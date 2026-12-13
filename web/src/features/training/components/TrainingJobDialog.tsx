@@ -132,7 +132,7 @@ export function TrainingJobDialog({
       },
       {
         id: "actions",
-        header: t("workspaceHistory.actions"),
+        header: t("fields.actions", { ns: "common" }),
         cell: ({ row }) => (
           <div className="flex gap-2">
             <Button

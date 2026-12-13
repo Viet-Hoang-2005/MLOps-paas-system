@@ -19,7 +19,8 @@ export function ApiKeyDialog({
   onClose,
   onCopy,
 }: ApiKeyDialogProps) {
-  const { t } = useTranslation("settings");
+  const { t } = useTranslation("apiKeys");
+  const { t: tCommon } = useTranslation("common");
   if (typeof document === "undefined") return null;
 
   return createPortal(
@@ -33,7 +34,7 @@ export function ApiKeyDialog({
             type="button"
             onClick={onClose}
             className="flex h-8 w-8 items-center justify-center rounded-surface text-color-muted-foreground hover:bg-muted hover:text-color-foreground"
-            aria-label={t("avatarDialog.close")}
+            aria-label={tCommon("actions.close")}
           >
             <X className="h-4 w-4" />
           </button>
@@ -42,7 +43,7 @@ export function ApiKeyDialog({
           <Callout variant="warning" description={description} />
           <div className="mt-4 rounded-surface border border-border bg-muted p-3">
             <p className="mb-2 text-style-overline uppercase text-color-muted-foreground">
-              {t("apiDialog.label")}
+              {t("dialog.label")}
             </p>
             <div className="flex items-center gap-2">
               <code className="min-w-0 flex-1 break-all rounded-compact bg-surface px-3 py-2 text-style-body-lg text-color-foreground">
@@ -53,13 +54,13 @@ export function ApiKeyDialog({
                 variant="secondary"
                 onClick={onCopy}
                 icon={<Clipboard className="h-4 w-4" />}
-                title={t("apiDialog.copy")}
-                aria-label={t("apiDialog.copy")}
+                title={t("dialog.copy")}
+                aria-label={t("dialog.copy")}
               ></Button>
             </div>
           </div>
           <div className="mt-6 flex justify-end">
-            <Button onClick={onClose}>{t("apiDialog.done")}</Button>
+            <Button onClick={onClose}>{t("dialog.done")}</Button>
           </div>
         </div>
       </div>

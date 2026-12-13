@@ -33,7 +33,7 @@ export function MonitoringEvolutionPage({
   versionId,
 }: MonitoringEvolutionPageProps) {
   const { t, i18n } = useTranslation("evolution");
-  const { t: tMonitoring } = useTranslation("monitoring");
+  const { t: tCommon } = useTranslation("common");
   const navigate = useNavigate();
 
   const { data: jobs, isLoading: isLoadingJobs } =
@@ -117,7 +117,7 @@ export function MonitoringEvolutionPage({
       cell: ({ row }) => (
         <span className="font-mono font-semibold">
           {row.original.drift_score == null
-            ? t("workspace.none", "None")
+            ? t("statuses.none", { ns: "common" })
             : `${formatNumber(row.original.drift_score * 100, i18n.language, {
                 minimumFractionDigits: 1,
                 maximumFractionDigits: 1,
@@ -127,7 +127,7 @@ export function MonitoringEvolutionPage({
     },
     {
       id: "status",
-      header: t("workspace.status", "Status"),
+      header: t("fields.status", { ns: "common" }),
       cell: ({ row }) => {
         if (row.original.status !== "completed")
           return <Badge variant="neutral">{row.original.status}</Badge>;
@@ -142,7 +142,7 @@ export function MonitoringEvolutionPage({
     },
     {
       id: "actions",
-      header: t("workspace.actionsHeader", "Actions"),
+      header: t("fields.actions", { ns: "common" }),
       enableSorting: false,
       cell: ({ row }) => (
         <Button
@@ -169,7 +169,7 @@ export function MonitoringEvolutionPage({
   }
 
   if (activeJob?.deletion_requested) {
-    return <p role="status">{tMonitoring("deleting")}</p>;
+    return <p role="status">{tCommon("statuses.deleting")}</p>;
   }
 
   if (!activeJob) {

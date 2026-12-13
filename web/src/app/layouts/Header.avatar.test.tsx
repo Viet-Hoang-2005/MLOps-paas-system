@@ -124,7 +124,7 @@ describe("single account avatar in Settings and Header", () => {
       });
       await user.click(
         screen.getByRole("button", {
-          name: i18n.t("removeAvatar", { ns: "settings" }),
+          name: i18n.t("avatarDialog.removeAvatar", { ns: "common" }),
         }),
       );
       await waitFor(() =>

@@ -2,7 +2,7 @@ import { GoogleOAuthProvider } from "@react-oauth/google";
 import { QueryClientProvider } from "@tanstack/react-query";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import type { ReactNode } from "react";
-import "@/app/i18n";
+import "@/app/i18n/i18n";
 import { ThemeProvider } from "@/app/theme/ThemeProvider";
 import { queryClient } from "@/shared/api/queryClient";
 

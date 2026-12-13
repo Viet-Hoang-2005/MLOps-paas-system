@@ -24,7 +24,7 @@ export function useRunDeployment(
   buildId: string,
   deploymentId: string | null,
 ) {
-  const { t } = useTranslation("projects");
+  const { t } = useTranslation("deployments");
   const client = useQueryClient();
   const build = useBuild(buildId);
   const project = useProjectOverview(projectId);

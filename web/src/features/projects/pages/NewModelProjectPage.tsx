@@ -363,7 +363,7 @@ export default function NewModelProjectPage() {
             disabled={save.isPending}
             onClick={() => navigate(-1)}
           >
-            {t("workflow.cancel")}
+            {t("actions.cancel", { ns: "common" })}
           </Button>
           <Button
             type="submit"
@@ -382,7 +382,7 @@ export default function NewModelProjectPage() {
       </form>
       <ConfirmDialog
         open={blocker.state === "blocked"}
-        title={t("workflow.unsaved")}
+        title={t("fields.unsavedChanges", { ns: "common" })}
         description={t("workflow.leaveHint")}
         onConfirm={() => blocker.state === "blocked" && blocker.proceed()}
         onCancel={() => blocker.state === "blocked" && blocker.reset()}

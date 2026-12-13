@@ -10,7 +10,7 @@ import { Placeholder } from "@/shared/components/Placeholder";
 import { RouteFallback } from "./RouteFallback";
 
 export function ProtectedRoute({ children }: { children: ReactNode }) {
-  const { t } = useTranslation("auth");
+  const { t } = useTranslation("common");
   const [status, setStatus] = useState<
     "checking" | "authenticated" | "unauthenticated" | "unavailable"
   >(() => (isAuthenticated() ? "authenticated" : "checking"));
@@ -57,7 +57,7 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
           description={t("session.unavailableDescription")}
           action={
             <Button onClick={() => setStatus("checking")}>
-              {t("common:actions.retry")}
+              {t("actions.retry")}
             </Button>
           }
         />

@@ -127,7 +127,7 @@ export default function ProfileSettingPage() {
       toast.success(t("profilePage.tenantIdCopied"));
       setTimeout(() => setCopiedTenantId(false), 2000);
     } catch {
-      toast.error(t("apiKey.copyFailed"));
+      toast.error(t("profilePage.copyTenantIdFailed"));
     }
   };
 
@@ -197,7 +197,7 @@ export default function ProfileSettingPage() {
 
   return (
     <div className="flex w-full flex-1 flex-col space-y-6">
-      <PageHeader title={t("setting")} />
+      <PageHeader title={t("navigation.setting", { ns: "common" })} />
       <section className="flex flex-1 flex-col gap-6 lg:grid lg:grid-cols-[360px_minmax(0,1fr)]">
         <aside className="flex flex-col h-full">
           <div className="flex flex-1 flex-col rounded-surface border border-border bg-surface">
@@ -314,7 +314,7 @@ export default function ProfileSettingPage() {
                         size="md"
                         onClick={handleCancelEdit}
                       >
-                        {t("apiKey.cancel")}
+                        {t("actions.cancel", { ns: "common" })}
                       </Button>
                       <Button
                         id="btn-save-profile"
@@ -323,7 +323,7 @@ export default function ProfileSettingPage() {
                         disabled={loading || !profileChanged}
                         onClick={handleSave}
                       >
-                        {t("apiKey.save")}
+                        {t("profilePage.saveChanges")}
                       </Button>
                     </div>
                   ) : (
@@ -464,7 +464,7 @@ export default function ProfileSettingPage() {
                 htmlFor="profile-description"
                 className="flex flex-col gap-2 text-style-body-strong text-color-foreground"
               >
-                {t("description")}
+                {t("fields.description", { ns: "common" })}
                 <div className="relative">
                   <FileText className="pointer-events-none absolute left-3 top-4 h-4 w-4 text-color-muted-foreground" />
                   <textarea
@@ -583,7 +583,7 @@ export default function ProfileSettingPage() {
               variant="secondary"
               onClick={() => setPasswordModalStep("closed")}
             >
-              {t("apiKey.cancel")}
+              {t("actions.cancel", { ns: "common" })}
             </Button>
             <Button
               loading={passwordActionLoading}

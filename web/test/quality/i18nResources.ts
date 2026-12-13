@@ -2,6 +2,7 @@ import ts from "typescript";
 
 export const namespaces = [
   "common",
+  "apiKeys",
   "auth",
   "projects",
   "deployments",
@@ -15,10 +16,11 @@ export const namespaces = [
 
 export type Namespace = (typeof namespaces)[number];
 
-export const resourcePath = (namespace: string, language: string) =>
-  namespace === "common"
-    ? `src/shared/i18n/${language}.ts`
-    : `src/features/${namespace}/i18n/${language}.ts`;
+export const resourcePath = (namespace: string, language: string) => {
+  if (namespace === "common") return `src/shared/i18n/${language}.ts`;
+  if (namespace === "apiKeys") return `src/features/api-keys/i18n/${language}.ts`;
+  return `src/features/${namespace}/i18n/${language}.ts`;
+};
 
 export interface ParsedResourceResult {
   resource: Record<string, unknown> | null;

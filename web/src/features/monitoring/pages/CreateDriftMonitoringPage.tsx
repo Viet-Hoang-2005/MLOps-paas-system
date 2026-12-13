@@ -51,7 +51,7 @@ function CsvPreview({
   if (loading) {
     return (
       <Placeholder className="h-125 justify-center">
-        <Loading size="lg" text={loadingText || t("loading")} />
+        <Loading size="lg" text={loadingText || t("statuses.loading", { ns: "common" })} />
       </Placeholder>
     );
   }
@@ -67,7 +67,7 @@ function CsvPreview({
         )}
         action={
           <Button type="button" variant="secondary" onClick={onRetry}>
-            {t("actions.retry")}
+            {t("actions.retry", { ns: "common" })}
           </Button>
         }
       />
@@ -121,6 +121,7 @@ function CreateDriftMonitorContent({
   onSelectProject: (id: string) => void;
 }) {
   const { t, i18n } = useTranslation("monitoring");
+  const { t: tCommon } = useTranslation("common");
   const navigate = useNavigate();
   const saved = useRef(false);
   const form = useDriftMonitorForm(
@@ -150,7 +151,7 @@ function CreateDriftMonitorContent({
   const referenceName = monitorId
     ? form.existing.data?.reference_name
     : form.project.data?.reference_data?.name || form.reference?.name;
-  const original = useOriginalDownload(t("createPage.downloadFailed"));
+  const original = useOriginalDownload(tCommon("referenceData.downloadFailed"));
   const originalPath = monitorId
     ? form.existing.data && monitorReferenceDownloadPath(monitorId)
     : form.hasReference &&
@@ -174,7 +175,7 @@ function CreateDriftMonitorContent({
     return (
       <div className="space-y-6">
         {pageHeader}
-        <p role="status">{form.deleting ? t("deleting") : t("jobNotFound")}</p>
+        <p role="status">{form.deleting ? t("statuses.deleting", { ns: "common" }) : t("jobNotFound")}</p>
       </div>
     );
   }
@@ -223,7 +224,7 @@ function CreateDriftMonitorContent({
                 icon={<Download className="h-4 w-4" />}
                 onClick={() => void original.download(originalPath)}
               >
-                {t("createPage.downloadOriginal")}
+                {tCommon("referenceData.downloadOriginal")}
               </Button>
             )}
             {form.projectId &&
@@ -254,7 +255,7 @@ function CreateDriftMonitorContent({
               }
               text={form.referenceQuery.data}
               loading={isReferenceLoading}
-              loadingText={t("createPage.loadingReferenceData")}
+              loadingText={tCommon("referenceData.loadingData")}
               error={form.referenceQuery.error}
               empty={
                 !form.projectId
@@ -336,7 +337,7 @@ function CreateDriftMonitorContent({
               )
             }
           >
-            {t("actions.cancel")}
+            {t("actions.cancel", { ns: "common" })}
           </Button>
           <Button
             type="submit"
@@ -350,7 +351,7 @@ function CreateDriftMonitorContent({
       </form>
       <ConfirmDialog
         open={blocker.state === "blocked"}
-        title={t("unsaved")}
+        title={t("fields.unsavedChanges", { ns: "common" })}
         description={t("leaveHint")}
         onConfirm={() => blocker.state === "blocked" && blocker.proceed()}
         onCancel={() => blocker.state === "blocked" && blocker.reset()}

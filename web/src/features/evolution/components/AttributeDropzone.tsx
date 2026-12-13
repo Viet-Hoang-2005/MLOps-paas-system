@@ -155,7 +155,7 @@ export function AttributeDropzoneCard({
                   variant="ghost"
                   onClick={() => setStagedFile(null)}
                 >
-                  {t("workspace.clear")}
+                  {t("actions.clear", { ns: "common" })}
                 </Button>
                 <Button
                   size="sm"

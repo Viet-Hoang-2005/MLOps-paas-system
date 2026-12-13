@@ -45,7 +45,7 @@ export function ModelEndpoint({ model }: { model: ModelProject }) {
           onClick={handleCopy}
           className="shrink-0"
         >
-          {copied ? t("workflow.copied") : t("workflow.copyEndpoint")}
+          {copied ? t("workflow.copied") : t("actions.copy", { ns: "common" })}
         </Button>
       </div>
     </section>

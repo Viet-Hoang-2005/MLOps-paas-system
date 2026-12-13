@@ -41,8 +41,8 @@ export function MetricsCard({
         <AttributeDropzoneCard
           kind="metrics"
           accept=".json"
-          title={t("workflow.metricsTitle")}
-          hint={t("workflow.metricsHint")}
+          title={t("modelAttributes.metricsTitle", { ns: "common" })}
+          hint={t("modelAttributes.metricsHint", { ns: "common" })}
           icon={<Gauge className="h-5 w-5 text-color-primary" />}
           projectId={projectId}
           onSuccess={onRefresh ?? (() => {})}
@@ -52,7 +52,7 @@ export function MetricsCard({
     }
     return (
       <AttributeMissingVersionCard
-        title={t("workflow.metricsTitle")}
+        title={t("modelAttributes.metricsTitle", { ns: "common" })}
         hint={t("workflow.missingAttributeInVersionHint")}
         icon={<Gauge className="h-5 w-5 text-color-primary" />}
         projectId={projectId}
@@ -69,7 +69,7 @@ export function MetricsCard({
       <div>
         <Title
           icon={<Gauge className="h-5 w-5 text-color-primary" />}
-          title={t("workflow.metricsTitle")}
+          title={t("modelAttributes.metricsTitle", { ns: "common" })}
           className="mb-6"
           action={
             filename || (isPreview && onRequestRemove) ? (

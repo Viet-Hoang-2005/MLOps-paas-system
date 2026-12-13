@@ -40,8 +40,9 @@ export function DataEvolutionPage({
   version,
 }: DataEvolutionPageProps) {
   const { t } = useTranslation("evolution");
+  const { t: tCommon } = useTranslation("common");
   const queryClient = useQueryClient();
-  const original = useOriginalDownload(t("workspace.downloadFailed"));
+  const original = useOriginalDownload(tCommon("referenceData.downloadFailed"));
 
   const [stagedFile, setStagedFile] = useState<File | null>(null);
 
@@ -72,7 +73,7 @@ export function DataEvolutionPage({
       icon={<Download className="h-4 w-4" />}
       onClick={() => void original.download(versionReferenceDownloadPath(version.id))}
     >
-      {t("workspace.downloadOriginal")}
+      {tCommon("referenceData.downloadOriginal")}
     </Button>
   );
 
@@ -86,7 +87,7 @@ export function DataEvolutionPage({
       return;
     }
     if (file.size > MAX_REFERENCE_DATA_BYTES) {
-      toast.error(t("workspace.sizeErrorRef"));
+      toast.error(tCommon("referenceData.sizeErrorRef"));
       return;
     }
     if (!file.name.toLowerCase().endsWith(".csv")) {
@@ -137,7 +138,7 @@ export function DataEvolutionPage({
         <Placeholder role="tabpanel" className="flex-1 min-h-105">
           <Loading
             size="lg"
-            text={t("workspace.loadingData", "Loading reference data…")}
+            text={tCommon("referenceData.loadingData")}
           />
           {originalDownload}
         </Placeholder>
@@ -213,7 +214,7 @@ export function DataEvolutionPage({
                 size="sm"
                 onClick={() => setStagedFile(null)}
               >
-                {t("workspace.clear")}
+                {t("actions.clear", { ns: "common" })}
               </Button>
               <Button
                 variant="primary"

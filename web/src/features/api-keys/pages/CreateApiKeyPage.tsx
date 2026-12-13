@@ -19,7 +19,8 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 
 export default function ApiKeyPage() {
-  const { t } = useTranslation("settings");
+  const { t } = useTranslation("apiKeys");
+  const { t: tCommon } = useTranslation("common");
   const { keyId } = useParams<{ keyId?: string }>();
   const navigate = useNavigate();
   const { apiKeys } = useApiTokens();
@@ -49,9 +50,9 @@ export default function ApiKeyPage() {
     if (!createdApiKey?.api_key) return;
     try {
       await navigator.clipboard.writeText(createdApiKey.api_key);
-      toast.success(t("apiKey.copied"));
+      toast.success(t("copied"));
     } catch {
-      toast.warning(t("apiKey.copyFailed"));
+      toast.warning(t("copyFailed"));
     }
   };
 
@@ -68,12 +69,12 @@ export default function ApiKeyPage() {
   const columns: ColumnDef<ModelProject>[] = [
     {
       id: "selected",
-      header: t("apiKey.use"),
+      header: t("use"),
       enableSorting: false,
       cell: ({ row }) => (
         <input
           type="checkbox"
-          aria-label={t("apiKey.allowModel", { name: row.original.name })}
+          aria-label={t("allowModel", { name: row.original.name })}
           className="h-4 w-4 rounded-compact border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           checked={apiKeyModels.includes(row.original.id)}
           onChange={(event) => {
@@ -88,7 +89,7 @@ export default function ApiKeyPage() {
     },
     {
       accessorKey: "name",
-      header: t("apiKey.name"),
+      header: tCommon("fields.name"),
       cell: ({ row }) => (
         <span className="font-semibold text-color-foreground">
           {row.original.name}
@@ -97,7 +98,7 @@ export default function ApiKeyPage() {
     },
     {
       accessorKey: "flavor",
-      header: t("apiKey.flavor"),
+      header: tCommon("fields.flavor"),
       cell: ({ row }) => (
         <span className="whitespace-nowrap text-color-foreground">
           {row.original.flavor || "—"}
@@ -106,18 +107,18 @@ export default function ApiKeyPage() {
     },
     {
       accessorKey: "access_mode",
-      header: t("apiKey.accessMode"),
+      header: tCommon("fields.accessMode"),
       cell: ({ row }) => (
         <Badge variant="neutral">
           {row.original.access_mode === "private"
-            ? t("apiKey.private")
-            : t("apiKey.public")}
+            ? tCommon("fields.private")
+            : tCommon("fields.public")}
         </Badge>
       ),
     },
     {
       accessorKey: "lifecycle_status",
-      header: t("apiKey.modelStatus"),
+      header: t("modelStatus"),
       cell: ({ row }) => {
         const deletionState = row.original.deletion_state;
         const lifecycleStatus = row.original.lifecycle_status ?? "registered";
@@ -132,24 +133,24 @@ export default function ApiKeyPage() {
 
         const label =
           deletionState === "delete_failed"
-            ? t("apiKey.modelDeleteFailed")
+            ? tCommon("statuses.delete_failed")
             : deletionState === "deleting"
-              ? t("apiKey.deleting")
+              ? tCommon("statuses.deleting")
               : lifecycleStatus === "running"
-                ? t("apiKey.running")
+                ? tCommon("statuses.running")
                 : lifecycleStatus === "preview"
-                  ? t("apiKey.preview")
-                  : t("apiKey.registered");
+                  ? tCommon("statuses.preview")
+                  : tCommon("statuses.registered");
 
         return <Badge variant={variant}>{label}</Badge>;
       },
     },
     {
       accessorKey: "description",
-      header: t("apiKey.description"),
+      header: tCommon("fields.description"),
       cell: ({ row }) => (
         <span className="text-color-muted-foreground">
-          {row.original.description || t("apiKey.noDescription")}
+          {row.original.description || t("noDescription")}
         </span>
       ),
     },
@@ -158,7 +159,7 @@ export default function ApiKeyPage() {
   return (
     <div className="flex w-full flex-col space-y-6">
       <PageHeader
-        title={keyId ? t("apiKey.editTitle") : t("apiKey.createTitle")}
+        title={keyId ? t("editTitle") : t("createTitle")}
         back
       />
 
@@ -166,20 +167,20 @@ export default function ApiKeyPage() {
         <div className="space-y-8 rounded-surface border border-border bg-surface p-6">
           <section className="space-y-5">
             <Title
-              title={t("apiKey.metadataTitle")}
-              description={t("apiKey.metadataDescription")}
+              title={t("metadataTitle")}
+              description={t("metadataDescription")}
             />
             <Input
               id="input-api-key-name"
-              label={t("apiKey.keyName")}
-              placeholder={t("apiKey.namePlaceholder")}
+              label={t("keyName")}
+              placeholder={t("namePlaceholder")}
               value={apiKeyName}
               onChange={(event) => setApiKeyName(event.target.value)}
             />
             <TextArea
               id="input-api-key-description"
-              label={t("apiKey.description")}
-              placeholder={t("apiKey.descriptionPlaceholder")}
+              label={tCommon("fields.description")}
+              placeholder={t("descriptionPlaceholder")}
               value={apiKeyDescription}
               onChange={(val) => setApiKeyDescription(val)}
             />
@@ -189,15 +190,15 @@ export default function ApiKeyPage() {
 
           <section className="space-y-5">
             <Title
-              title={t("apiKey.scope")}
-              description={t("apiKey.scopeDescription")}
+              title={t("scope")}
+              description={t("scopeDescription")}
             />
             <Table
               columns={columns}
               data={privateModels}
               getRowId={(model) => model.id}
               pageSize={5}
-              emptyMessage={t("apiKey.noPrivateModels")}
+              emptyMessage={t("noPrivateModels")}
             />
           </section>
 
@@ -205,8 +206,8 @@ export default function ApiKeyPage() {
 
           <section className="space-y-5">
             <Title
-              title={t("apiKey.python")}
-              description={t("apiKey.pythonDescription")}
+              title={t("python")}
+              description={t("pythonDescription")}
             />
             <div className="relative overflow-hidden rounded-surface border border-terminal-border bg-terminal">
               <pre className="custom-scrollbar overflow-x-auto p-4 font-mono text-style-code text-color-terminal-foreground">
@@ -284,10 +285,10 @@ export default function ApiKeyPage() {
                   navigator.clipboard.writeText(
                     `import requests\n\nAPI_URL = "http://localhost:5000/predict"\nAPI_KEY = "your_api_key_here"\n\nheaders = {\n    "X-API-Key": API_KEY,\n    "Content-Type": "application/json"\n}\n\npayload = {\n    "features": {\n        "Src Port": 443,\n        # Add other features...\n    }\n}\n\nresponse = requests.post(API_URL, json=payload, headers=headers)\nprint(response.json())`,
                   );
-                  toast.success(t("apiKey.codeCopied"));
+                  toast.success(t("codeCopied"));
                 }}
                 className="absolute right-3 top-3 rounded-compact bg-terminal-header p-2 text-color-terminal-muted shadow-sm ring-1 ring-terminal-border transition-colors hover:bg-terminal-border hover:text-color-terminal-foreground active:bg-terminal-muted"
-                title={t("apiKey.copyCode")}
+                title={t("copyCode")}
               >
                 <Copy className="h-4 w-4" />
               </button>
@@ -303,7 +304,7 @@ export default function ApiKeyPage() {
             disabled={saving}
             onClick={() => navigate("/dashboard/api-keys")}
           >
-            {t("apiKey.cancel")}
+            {tCommon("actions.cancel")}
           </Button>
           <Button
             type="button"
@@ -311,15 +312,15 @@ export default function ApiKeyPage() {
             loading={saving}
             onClick={handleSaveAPIKey}
           >
-            {keyId ? t("apiKey.save") : t("apiKey.createTitle")}
+            {keyId ? t("save") : t("createTitle")}
           </Button>
         </div>
       </div>
 
       {createdApiKey && (
         <ApiKeyDialog
-          title={t("apiKey.createdTitle")}
-          description={t("apiKey.createdDescription")}
+          title={t("createdTitle")}
+          description={t("createdDescription")}
           apiKey={createdApiKey.api_key}
           onClose={handleDone}
           onCopy={handleCopyCreatedKey}

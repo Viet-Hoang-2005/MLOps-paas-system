@@ -230,7 +230,7 @@ export function VariablesSecretDialog({
                         className="h-10 w-10 shrink-0"
                         disabled={busy || readOnly}
                         icon={<Trash2 className="h-4 w-4 text-color-danger" />}
-                        aria-label={t("studio.delete")}
+                        aria-label={t("actions.delete", { ns: "common" })}
                         onClick={() => void handleDeleteEnvironment(key)}
                       />
                     </div>
@@ -295,7 +295,7 @@ export function VariablesSecretDialog({
                         className="h-10 w-10 shrink-0"
                         disabled={busy || !canRevoke}
                         icon={<Trash2 className="h-4 w-4 text-color-danger" />}
-                        aria-label={t("studio.delete")}
+                        aria-label={t("actions.delete", { ns: "common" })}
                         onClick={() => void handleDeleteSecret(item.name)}
                       />
                       <div className="min-w-0 flex-1">
@@ -354,14 +354,14 @@ export function VariablesSecretDialog({
                 disabled={busy}
                 onClick={() => setEnvModalOpen(false)}
               >
-                {t("studio.cancel")}
+                {t("actions.cancel", { ns: "common" })}
               </Button>
               <Button
                 type="submit"
                 loading={busy}
                 disabled={!envFormName.trim()}
               >
-                {t("studio.save")}
+                {t("actions.save", { ns: "common" })}
               </Button>
             </div>
           </form>
@@ -403,14 +403,14 @@ export function VariablesSecretDialog({
                 disabled={busy}
                 onClick={() => setSecretModalOpen(false)}
               >
-                {t("studio.cancel")}
+                {t("actions.cancel", { ns: "common" })}
               </Button>
               <Button
                 type="submit"
                 loading={busy}
                 disabled={!secretFormName.trim() || !secretFormValue}
               >
-                {t("studio.save")}
+                {t("actions.save", { ns: "common" })}
               </Button>
             </div>
           </form>

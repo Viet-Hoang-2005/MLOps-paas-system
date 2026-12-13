@@ -148,8 +148,8 @@ export function InputSchemaCard({
         <AttributeDropzoneCard
           kind="input_schema"
           accept=".json"
-          title={t("workflow.inputSchemaTitle")}
-          hint={t("workflow.inputSchemaHint")}
+          title={t("modelAttributes.inputSchemaTitle", { ns: "common" })}
+          hint={t("modelAttributes.inputSchemaHint", { ns: "common" })}
           icon={<Table className="h-5 w-5 text-color-primary" />}
           projectId={projectId}
           onSuccess={onRefresh ?? (() => {})}
@@ -159,7 +159,7 @@ export function InputSchemaCard({
     }
     return (
       <AttributeMissingVersionCard
-        title={t("workflow.inputSchemaTitle")}
+        title={t("modelAttributes.inputSchemaTitle", { ns: "common" })}
         hint={t("workflow.missingAttributeInVersionHint")}
         icon={<Table className="h-5 w-5 text-color-primary" />}
         projectId={projectId}
@@ -178,7 +178,7 @@ export function InputSchemaCard({
       <div>
         <Title
           icon={<Table className="h-5 w-5 text-color-primary" />}
-          title={t("workflow.inputSchemaTitle")}
+          title={t("modelAttributes.inputSchemaTitle", { ns: "common" })}
           className="mb-6"
           action={
             <div className="flex items-center gap-2 flex-wrap">
@@ -200,7 +200,7 @@ export function InputSchemaCard({
                   {schemaRawView ? (
                     <>
                       <Table className="mr-1.5 h-3.5 w-3.5" />
-                      {t("workflow.inputSchemaTitle")}
+                      {t("modelAttributes.inputSchemaTitle", { ns: "common" })}
                     </>
                   ) : (
                     <>

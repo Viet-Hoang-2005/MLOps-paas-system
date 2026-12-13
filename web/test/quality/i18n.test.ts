@@ -13,6 +13,7 @@ describe("Frontend i18n Quality and Completeness", () => {
   const root = path.resolve("src");
   const namespaceFiles = new Map<string, string>([
     ["common", path.join(root, "shared", "i18n", "en.ts")],
+    ["apiKeys", path.join(root, "features", "api-keys", "i18n", "en.ts")],
     ["auth", path.join(root, "features", "auth", "i18n", "en.ts")],
     ["projects", path.join(root, "features", "projects", "i18n", "en.ts")],
     ["deployments", path.join(root, "features", "deployments", "i18n", "en.ts")],
@@ -77,9 +78,9 @@ describe("Frontend i18n Quality and Completeness", () => {
     expect(failures).toEqual([]);
   });
 
-  it("should have all namespaces registered in app/i18n.ts", () => {
+  it("should have all namespaces registered in app/i18n/i18n.ts", () => {
     const errors = validateRegistration(
-      fs.readFileSync(path.join(root, "app", "i18n.ts"), "utf8"),
+      fs.readFileSync(path.join(root, "app", "i18n", "i18n.ts"), "utf8"),
     );
     expect(errors).toEqual([]);
   });
@@ -89,10 +90,20 @@ describe("Frontend i18n Quality and Completeness", () => {
       evolution: { workspace: ["details", "insights", "metrics", "history"] },
       common: {
         statuses: ["preview", "registered", "running"],
+        flavors: ["sklearn", "xgboost", "pytorch", "tensorflow"],
         theme: ["light", "dark", "system"],
         language: ["en", "vi"],
       },
       projects: {
+        workflow: [
+          "preview",
+          "registered",
+          "running",
+          "deleting",
+          "delete_failed",
+        ],
+      },
+      deployments: {
         workflow: [
           "preview",
           "registered",
@@ -112,6 +123,14 @@ describe("Frontend i18n Quality and Completeness", () => {
         ],
       },
       training: {
+        quotaProfiles: [
+          "cpu_small",
+          "cpu_medium",
+          "cpu_large",
+          "gpu_local",
+          "t4",
+          "a10g",
+        ],
         "detail.statuses": [
           "pending",
           "queued",
@@ -467,9 +486,24 @@ describe("Frontend i18n Quality and Completeness", () => {
         ) {
           const configuredNamespace = translators.get(node.expression.text)!;
           const rawKey = node.arguments[0].text;
+          let overrideNs: string | undefined;
+          const secondArg = node.arguments[1];
+          if (secondArg && ts.isObjectLiteralExpression(secondArg)) {
+            for (const prop of secondArg.properties) {
+              if (
+                ts.isPropertyAssignment(prop) &&
+                prop.name.getText(sourceFile) === "ns" &&
+                ts.isStringLiteral(prop.initializer)
+              ) {
+                overrideNs = prop.initializer.text;
+              }
+            }
+          }
           const separator = rawKey.indexOf(":");
           const namespace =
-            separator >= 0 ? rawKey.slice(0, separator) : configuredNamespace;
+            separator >= 0
+              ? rawKey.slice(0, separator)
+              : (overrideNs ?? configuredNamespace);
           const key = separator >= 0 ? rawKey.slice(separator + 1) : rawKey;
           const keys = translationKeys.get(namespace);
           const pluralKeyExists =
@@ -508,5 +542,124 @@ describe("Frontend i18n Quality and Completeness", () => {
     }
 
     expect(failures).toEqual([]);
+  });
+
+  it("should not allow cross-feature or shared-to-feature i18n namespace calls", () => {
+    const featureDirToNamespace: Record<string, string> = {
+      "api-keys": "apiKeys",
+      auth: "auth",
+      projects: "projects",
+      deployments: "deployments",
+      training: "training",
+      evolution: "evolution",
+      monitoring: "monitoring",
+      settings: "settings",
+      notifications: "notifications",
+      overview: "overview",
+    };
+    const featureNamespaces = new Set(Object.values(featureDirToNamespace));
+
+    const files: string[] = [];
+    const visitDirectory = (directory: string) => {
+      for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+        const absolute = path.join(directory, entry.name);
+        if (entry.isDirectory()) {
+          if (entry.name !== "i18n") visitDirectory(absolute);
+        } else if (
+          /\.(ts|tsx)$/.test(entry.name) &&
+          !/\.test\.(ts|tsx)$/.test(entry.name)
+        ) {
+          files.push(absolute);
+        }
+      }
+    };
+    visitDirectory(path.join(root, "app"));
+    visitDirectory(path.join(root, "features"));
+    visitDirectory(path.join(root, "shared"));
+
+    const violations: string[] = [];
+    for (const file of files) {
+      const rel = path.relative(root, file).replace(/\\/g, "/");
+      const allowedNamespaces = new Set<string>(["common"]);
+      if (rel.startsWith("features/")) {
+        const featureDir = rel.split("/")[1];
+        const ownNs = featureDirToNamespace[featureDir];
+        if (ownNs) allowedNamespaces.add(ownNs);
+      }
+
+      const source = fs.readFileSync(file, "utf8");
+      const sourceFile = ts.createSourceFile(
+        file,
+        source,
+        ts.ScriptTarget.Latest,
+        true,
+        file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+      );
+
+      const checkNamespace = (ns: string, node: ts.Node) => {
+        if (featureNamespaces.has(ns) && !allowedNamespaces.has(ns)) {
+          const location = sourceFile.getLineAndCharacterOfPosition(
+            node.getStart(sourceFile),
+          );
+          violations.push(
+            `${rel}:${location.line + 1}:${location.character + 1} disallowed cross-namespace i18n reference "${ns}"`,
+          );
+        }
+      };
+
+      const walk = (node: ts.Node) => {
+        if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+          const spec = node.moduleSpecifier.text;
+          const match = spec.match(/features\/([^/]+)\/i18n/);
+          if (match) {
+            const targetNs = featureDirToNamespace[match[1]];
+            if (targetNs && !allowedNamespaces.has(targetNs)) {
+              checkNamespace(targetNs, node.moduleSpecifier);
+            }
+          }
+        }
+        if (
+          ts.isCallExpression(node) &&
+          ts.isIdentifier(node.expression) &&
+          node.expression.text === "useTranslation" &&
+          node.arguments[0]
+        ) {
+          const arg0 = node.arguments[0];
+          if (ts.isStringLiteral(arg0)) {
+            checkNamespace(arg0.text, arg0);
+          } else if (ts.isArrayLiteralExpression(arg0)) {
+            for (const element of arg0.elements) {
+              if (ts.isStringLiteral(element)) checkNamespace(element.text, element);
+            }
+          }
+        }
+        if (
+          ts.isPropertyAssignment(node) &&
+          node.name.getText(sourceFile) === "ns" &&
+          ts.isStringLiteral(node.initializer)
+        ) {
+          checkNamespace(node.initializer.text, node.initializer);
+        }
+        if (
+          ts.isCallExpression(node) &&
+          node.arguments[0] &&
+          ts.isStringLiteral(node.arguments[0]) &&
+          ((ts.isIdentifier(node.expression) &&
+            /^t([A-Z]|$)/.test(node.expression.text)) ||
+            (ts.isPropertyAccessExpression(node.expression) &&
+              node.expression.name.text === "t"))
+        ) {
+          const rawKey = node.arguments[0].text;
+          const colon = rawKey.indexOf(":");
+          if (colon > 0) {
+            checkNamespace(rawKey.slice(0, colon), node.arguments[0]);
+          }
+        }
+        ts.forEachChild(node, walk);
+      };
+      walk(sourceFile);
+    }
+
+    expect(violations).toEqual([]);
   });
 });

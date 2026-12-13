@@ -55,7 +55,6 @@ export default function ProjectOverviewPage() {
   const { modelId } = useParams();
   const { t } = useTranslation("overview");
   const { t: tCommon } = useTranslation("common");
-  const { t: tProjects } = useTranslation("projects");
   const { selectedModel, loading: isModelLoading } = useModelSelection();
   const { resolvedTheme } = useTheme();
   const navigate = useNavigate();
@@ -121,7 +120,7 @@ export default function ProjectOverviewPage() {
       await project.refetch();
       await client.invalidateQueries({ queryKey: catalogQueryKeys.projects() });
       await client.invalidateQueries({ queryKey: notificationQueryKeys.all });
-      toast.success(tProjects("messages.updateSuccess"));
+      toast.success(t("messages.updateSuccess"));
     },
   });
 
@@ -130,7 +129,7 @@ export default function ProjectOverviewPage() {
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: catalogQueryKeys.projects() });
       await client.invalidateQueries({ queryKey: notificationQueryKeys.all });
-      toast.success(tProjects("messages.deleteStarted"));
+      toast.success(t("messages.deleteStarted"));
       navigate("/dashboard/projects");
     },
   });
@@ -159,7 +158,7 @@ export default function ProjectOverviewPage() {
               icon={<Plus className="h-4 w-4" />}
               onClick={() => navigate(routes.newProject)}
             >
-              {tProjects("workflow.newProject")}
+              {tCommon("actions.newProject")}
             </Button>
           }
         />
@@ -181,7 +180,7 @@ export default function ProjectOverviewPage() {
     return (
       <div className="space-y-6">
         <PageHeader title={t("pageTitle")} actions={<ProjectPageSelect />} />
-        <p role="status">{t("workflow.loading")}</p>
+        <p role="status">{t("statuses.loading", { ns: "common" })}</p>
       </div>
     );
 
@@ -216,7 +215,7 @@ export default function ProjectOverviewPage() {
               </Badge>
             </div>
             <p className="text-color-muted-foreground">
-              {model.description || t("noDescription")}
+              {model.description || t("fields.noDescription", { ns: "common" })}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -281,7 +280,7 @@ export default function ProjectOverviewPage() {
               onClick: () => setParams({ tab: "data" }),
             },
             {
-              label: t("workflow.information"),
+              label: t("fields.information", { ns: "common" }),
               icon: Info,
               isActive: tab === "information",
               onClick: () => setParams({ tab: "information" }),

@@ -120,7 +120,7 @@ export function ModelArtifactFields({
   onRemoveAsset,
   readOnly = false,
 }: ModelArtifactFieldsProps) {
-  const { t } = useTranslation("deployments");
+  const { t } = useTranslation("projects");
   const flavorOptions: Array<{
     value: ModelFlavor;
     title: string;

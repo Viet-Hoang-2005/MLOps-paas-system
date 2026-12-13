@@ -88,7 +88,7 @@ export function ModelProjectTable({
       },
       {
         accessorKey: "description",
-        header: t("workflow.description"),
+        header: t("fields.description", { ns: "common" }),
         cell: ({ row }) => (
           <p
             className="max-w-70 md:max-w-sm lg:max-w-md whitespace-pre-line wrap-break-word text-color-muted-foreground"
@@ -109,12 +109,12 @@ export function ModelProjectTable({
       },
       {
         accessorKey: "access_mode",
-        header: t("workflow.accessMode"),
+        header: t("fields.accessMode", { ns: "common" }),
         cell: ({ row }) => (
           <Badge variant="neutral">
             {row.original.access_mode === "public"
-              ? t("workflow.public")
-              : t("workflow.private")}
+              ? t("fields.public", { ns: "common" })
+              : t("fields.private", { ns: "common" })}
           </Badge>
         ),
       },
@@ -179,7 +179,7 @@ export function ModelProjectTable({
       },
       {
         id: "actions",
-        header: t("workflow.actions"),
+        header: t("fields.actions", { ns: "common" }),
         cell: ({ row }) => (
           <div className="flex items-center gap-1 whitespace-nowrap">
             <Button

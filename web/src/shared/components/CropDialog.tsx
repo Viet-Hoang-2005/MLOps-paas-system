@@ -68,7 +68,7 @@ export function CropDialog({
   onConfirm,
   onError,
 }: CropDialogProps) {
-  const { t } = useTranslation("settings");
+  const { t } = useTranslation("common");
   const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
@@ -145,7 +145,7 @@ export function CropDialog({
             onClick={onClose}
             disabled={isBusy}
           >
-            {t("avatarDialog.cancel")}
+            {t("actions.cancel")}
           </Button>
           <Button
             type="button"

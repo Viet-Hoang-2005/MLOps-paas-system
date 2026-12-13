@@ -6,11 +6,11 @@ import NotFoundPage from "./NotFoundPage";
 
 export default function ProjectRouteBoundary() {
   const { modelId } = useParams();
-  const { t } = useTranslation("projects");
+  const { t } = useTranslation("common");
   const projects = useModelProjects();
   if (projects.isPending) return <RouteFallback />;
   if (projects.isError && !projects.data)
-    return <p role="alert">{t("workflow.failed")}</p>;
+    return <p role="alert">{t("statuses.failed")}</p>;
   if (!projects.data?.models.some((project) => project.id === modelId))
     return <NotFoundPage />;
   return <Outlet key={modelId} />;

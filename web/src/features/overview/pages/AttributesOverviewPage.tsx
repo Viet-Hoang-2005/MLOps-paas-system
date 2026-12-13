@@ -46,7 +46,7 @@ export function AttributesOverviewPage({
           </p>
           {onRetry && (
             <Button variant="secondary" size="sm" onClick={onRetry}>
-              {t("workflow.retry", "Retry")}
+              {t("actions.retry", { ns: "common" })}
             </Button>
           )}
         </div>

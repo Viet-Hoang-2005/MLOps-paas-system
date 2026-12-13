@@ -251,7 +251,7 @@ export function CodeOverviewPage({
                     loading={saving}
                     icon={<Save className="h-4 w-4" />}
                   >
-                    {saving ? t("workflow.savingFile") : t("workflow.saveFile")}
+                    {saving ? t("workflow.savingFile") : t("actions.save", { ns: "common" })}
                   </Button>
                   {isDirty && (
                     <Button
@@ -271,7 +271,7 @@ export function CodeOverviewPage({
                     disabled={saving || deleting}
                     icon={<Download className="h-4 w-4" />}
                   >
-                    {t("workflow.downloadFile")}
+                    {t("actions.download", { ns: "common" })}
                   </Button>
                   <Button
                     size="sm"
@@ -280,7 +280,7 @@ export function CodeOverviewPage({
                     disabled={saving || deleting}
                     icon={<Trash2 className="h-4 w-4" />}
                   >
-                    {t("workflow.deleteFile")}
+                    {t("actions.delete", { ns: "common" })}
                   </Button>
                 </>
               }
@@ -333,7 +333,7 @@ export function CodeOverviewPage({
                   onClick={handleDownload}
                   icon={<Download className="h-4 w-4" />}
                 >
-                  {t("workflow.downloadFile")}
+                  {t("actions.download", { ns: "common" })}
                 </Button>
               </>
             }

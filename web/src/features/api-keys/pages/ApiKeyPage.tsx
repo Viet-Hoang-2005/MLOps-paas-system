@@ -16,7 +16,8 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 export default function DeveloperSettingPage() {
-  const { t, i18n } = useTranslation("settings");
+  const { t, i18n } = useTranslation("apiKeys");
+  const { t: tCommon } = useTranslation("common");
   const navigate = useNavigate();
   const { data: modelsData } = useModelProjects();
   const models = useMemo(() => modelsData?.models ?? [], [modelsData?.models]);
@@ -45,8 +46,8 @@ export default function DeveloperSettingPage() {
 
   const scopeOptions = useMemo<SelectOption[]>(() => {
     const options: SelectOption[] = [
-      { value: "all", label: t("apiKey.allScopes") },
-      { value: "all_models", label: t("apiKey.allModels") },
+      { value: "all", label: t("allScopes") },
+      { value: "all_models", label: t("allModels") },
     ];
     const seenIds = new Set<string>();
     for (const model of models) {
@@ -62,7 +63,7 @@ export default function DeveloperSettingPage() {
           seenIds.add(id);
           options.push({
             value: id,
-            label: modelIdToName[id] || t("apiKey.unknownModel", { id }),
+            label: modelIdToName[id] || t("unknownModel", { id }),
           });
         }
       }
@@ -81,7 +82,7 @@ export default function DeveloperSettingPage() {
   const columns: ColumnDef<APIKeyRecord>[] = [
     {
       accessorKey: "name",
-      header: t("apiKey.name"),
+      header: tCommon("fields.name"),
       cell: ({ row }) => (
         <button
           type="button"
@@ -94,31 +95,31 @@ export default function DeveloperSettingPage() {
     },
     {
       accessorKey: "description",
-      header: t("apiKey.description"),
+      header: tCommon("fields.description"),
       cell: ({ row }) => (
         <span className="line-clamp-2 max-w-sm text-style-body text-color-muted-foreground">
-          {row.original.description || t("apiKey.noDescription")}
+          {row.original.description || t("noDescription")}
         </span>
       ),
     },
     {
       id: "models",
-      header: t("apiKey.modelScope"),
+      header: t("modelScope"),
       enableSorting: false,
       cell: ({ row }) => {
         const record = row.original;
         const scope = record.scope;
         if (scope === "all") {
-          return <Badge variant="primary">{t("apiKey.allModels")}</Badge>;
+          return <Badge variant="primary">{t("allModels")}</Badge>;
         }
         if (!record.allowed_models || record.allowed_models.length === 0) {
-          return <Badge variant="danger">{t("apiKey.noModels")}</Badge>;
+          return <Badge variant="danger">{t("noModels")}</Badge>;
         }
         return (
           <div className="flex max-w-xs flex-wrap gap-1">
             {record.allowed_models.map((id) => (
               <Badge key={id}>
-                {modelIdToName[id] || t("apiKey.unknownModel", { id })}
+                {modelIdToName[id] || t("unknownModel", { id })}
               </Badge>
             ))}
           </div>
@@ -127,7 +128,7 @@ export default function DeveloperSettingPage() {
     },
     {
       accessorKey: "created_at",
-      header: t("apiKey.created"),
+      header: t("created"),
       cell: ({ row }) => (
         <span className="whitespace-nowrap text-color-muted-foreground">
           {formatDateTime(row.original.created_at, i18n.language)}
@@ -136,7 +137,7 @@ export default function DeveloperSettingPage() {
     },
     {
       id: "actions",
-      header: t("apiKey.actions"),
+      header: tCommon("fields.actions"),
       enableSorting: false,
       cell: ({ row }) => {
         const record = row.original;
@@ -145,16 +146,16 @@ export default function DeveloperSettingPage() {
             <Button
               size="icon"
               border={false}
-              aria-label={t("apiKey.edit")}
-              title={t("apiKey.edit")}
+              aria-label={t("edit")}
+              title={t("edit")}
               icon={<Edit3 className="h-4 w-4" />}
               onClick={() => navigate(`/dashboard/api-keys/${record.id}`)}
             />
             <Button
               size="icon"
               border={false}
-              aria-label={t("apiKey.regenerate")}
-              title={t("apiKey.regenerate")}
+              aria-label={t("regenerate")}
+              title={t("regenerate")}
               icon={<RefreshCw className="h-4 w-4" />}
               onClick={() =>
                 setPendingAction({ kind: "regenerate", key: record })
@@ -163,8 +164,8 @@ export default function DeveloperSettingPage() {
             <Button
               size="icon"
               border={false}
-              aria-label={t("apiKey.delete")}
-              title={t("apiKey.delete")}
+              aria-label={t("delete")}
+              title={t("delete")}
               variant="danger-outline"
               icon={<Trash2 className="h-4 w-4" />}
               onClick={() => setPendingAction({ kind: "delete", key: record })}
@@ -177,7 +178,7 @@ export default function DeveloperSettingPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t("apiKey.developerTitle")} />
+      <PageHeader title={t("developerTitle")} />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="w-full sm:w-64">
@@ -186,7 +187,7 @@ export default function DeveloperSettingPage() {
             value={scopeFilter}
             onChange={setScopeFilter}
             options={scopeOptions}
-            placeholder={t("apiKey.filterByScope")}
+            placeholder={t("filterByScope")}
           />
         </div>
         <Button
@@ -195,7 +196,7 @@ export default function DeveloperSettingPage() {
           icon={<Plus className="h-4 w-4" />}
           onClick={() => navigate("/dashboard/api-keys/new")}
         >
-          {t("apiKey.createTitle")}
+          {t("createTitle")}
         </Button>
       </div>
 
@@ -206,14 +207,14 @@ export default function DeveloperSettingPage() {
         loading={loading}
         pageSize={10}
         emptyMessage={
-          scopeFilter !== "all" ? t("apiKey.noMatchingKeys") : t("apiKey.empty")
+          scopeFilter !== "all" ? t("noMatchingKeys") : t("empty")
         }
       />
 
       {createdApiKey && (
         <ApiKeyDialog
-          title={t("apiKey.regeneratedTitle")}
-          description={t("apiKey.regeneratedDescription")}
+          title={t("regeneratedTitle")}
+          description={t("regeneratedDescription")}
           apiKey={createdApiKey.api_key}
           onClose={handleDone}
           onCopy={handleCopyCreatedKey}
@@ -223,20 +224,20 @@ export default function DeveloperSettingPage() {
         open={Boolean(pendingAction)}
         title={
           pendingAction?.kind === "delete"
-            ? t("apiKey.delete")
-            : t("apiKey.regenerate")
+            ? t("delete")
+            : t("regenerate")
         }
         description={
           pendingAction?.kind === "delete"
-            ? t("apiKey.deleteDescription", { name: pendingAction.key.name })
-            : t("apiKey.regenerateDescription", {
+            ? t("deleteDescription", { name: pendingAction.key.name })
+            : t("regenerateDescription", {
                 name: pendingAction?.key.name,
               })
         }
         confirmText={
           pendingAction?.kind === "delete"
-            ? t("apiKey.deleteKey")
-            : t("apiKey.regenerateKey")
+            ? t("deleteKey")
+            : t("regenerateKey")
         }
         tone={pendingAction?.kind === "delete" ? "danger" : "default"}
         onConfirm={() => {

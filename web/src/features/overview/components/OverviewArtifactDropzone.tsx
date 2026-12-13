@@ -37,6 +37,7 @@ export function OverviewArtifactDropzone({
   onUploadSuccess,
 }: OverviewArtifactDropzoneProps) {
   const { t } = useTranslation("overview");
+  const { t: tCommon } = useTranslation("common");
   const client = useQueryClient();
   const [stagedFile, setStagedFile] = useState<File | null>(null);
 
@@ -68,7 +69,7 @@ export function OverviewArtifactDropzone({
         return;
       }
       if (file.size > MAX_REFERENCE_DATA_BYTES) {
-        toast.error(t("workflow.sizeErrorRef"));
+        toast.error(tCommon("referenceData.sizeErrorRef"));
         return;
       }
     }
@@ -173,7 +174,7 @@ export function OverviewArtifactDropzone({
               disabled={uploadMutation.isPending}
               onClick={() => setStagedFile(null)}
             >
-              {t("workflow.clear")}
+              {t("actions.clear", { ns: "common" })}
             </Button>
             <Button
               size="sm"

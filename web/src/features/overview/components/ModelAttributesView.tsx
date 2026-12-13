@@ -95,7 +95,7 @@ export function ModelAttributesView({
           onRequestRemove={() =>
             setRemovingAttribute({
               kind: "feature_importance",
-              title: t("workflow.featureImportanceTitle"),
+              title: t("modelAttributes.featureImportanceTitle", { ns: "common" }),
             })
           }
           onRefresh={handleRefresh}
@@ -111,7 +111,7 @@ export function ModelAttributesView({
           onRequestRemove={() =>
             setRemovingAttribute({
               kind: "label_mapping",
-              title: t("workflow.labelMappingTitle"),
+              title: t("modelAttributes.labelMappingTitle", { ns: "common" }),
             })
           }
           onRefresh={handleRefresh}
@@ -130,7 +130,7 @@ export function ModelAttributesView({
           onRequestRemove={() =>
             setRemovingAttribute({
               kind: "metrics",
-              title: t("workflow.metricsTitle"),
+              title: t("modelAttributes.metricsTitle", { ns: "common" }),
             })
           }
           onRefresh={handleRefresh}
@@ -145,7 +145,7 @@ export function ModelAttributesView({
           onRequestRemove={() =>
             setRemovingAttribute({
               kind: "params",
-              title: t("workflow.paramsTitle"),
+              title: t("modelAttributes.paramsTitle", { ns: "common" }),
             })
           }
           onRefresh={handleRefresh}
@@ -162,7 +162,7 @@ export function ModelAttributesView({
         onRequestRemove={() =>
           setRemovingAttribute({
             kind: "input_schema",
-            title: t("workflow.inputSchemaTitle"),
+            title: t("modelAttributes.inputSchemaTitle", { ns: "common" }),
           })
         }
         onRefresh={handleRefresh}
@@ -182,7 +182,7 @@ export function ModelAttributesView({
         onRequestRemove={() =>
           setRemovingAttribute({
             kind: "model_insights",
-            title: t("workflow.insightsTitle"),
+            title: t("modelAttributes.insightsTitle", { ns: "common" }),
           })
         }
         onRefresh={handleRefresh}
@@ -196,8 +196,9 @@ export function ModelAttributesView({
             <h3 className="text-style-heading text-color-foreground">
               {t(
                 kind === "model_insights"
-                  ? "workflow.insightsTitle"
-                  : "workflow.featureImportanceTitle",
+                  ? "modelAttributes.insightsTitle"
+                  : "modelAttributes.featureImportanceTitle",
+                { ns: "common" },
               )}
               {" · "}
               {t("workflow.supplementalSource")}

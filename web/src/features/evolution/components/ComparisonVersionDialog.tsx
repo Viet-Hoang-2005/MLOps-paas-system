@@ -99,7 +99,7 @@ export function ComparisonVersionDialog({
                 void right.refetch();
               }}
             >
-              {t("workspace.retry")}
+              {t("actions.retry", { ns: "common" })}
             </Button>
           </div>
         ) : left.isLoading || right.isLoading ? (
