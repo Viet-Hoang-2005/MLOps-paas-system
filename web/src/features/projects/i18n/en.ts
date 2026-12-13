@@ -1,4 +1,4 @@
-export const catalogEn = {
+export const projectsEn = {
   "access": {
     "privateDescription": "Requires a valid JWT or project API key.",
     "privateTitle": "Private API",

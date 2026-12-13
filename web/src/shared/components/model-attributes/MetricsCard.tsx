@@ -41,11 +41,9 @@ export function MetricsCard({
         {Object.entries(metrics!).map(([key, val]) => {
           const formattedVal =
             typeof val === "number"
-              ? Number.isInteger(val)
-                ? val.toLocaleString()
-                : formatNumber(val, i18n.language, {
-                    maximumFractionDigits: 6,
-                  })
+              ? formatNumber(val, i18n.language, {
+                  maximumFractionDigits: 6,
+                })
               : String(val);
           const source = summarySources?.[key];
           const sourceLabel =

@@ -3,13 +3,13 @@ import { initReactI18next } from "react-i18next";
 import { apiKeysEn } from "@/features/api-keys/i18n/en";
 import { apiKeysVi } from "@/features/api-keys/i18n/vi";
 import { authEn } from "@/features/auth/i18n/en";
-import { deployEn } from "@/features/deployments/i18n/en";
+import { deploymentsEn } from "@/features/deployments/i18n/en";
 import { ctEn } from "@/features/ct/i18n/en";
 import { ctVi } from "@/features/ct/i18n/vi";
-import { catalogEn } from "@/features/projects/i18n/en";
-import { driftEn } from "@/features/monitoring/i18n/en";
+import { projectsEn } from "@/features/projects/i18n/en";
+import { monitoringEn } from "@/features/monitoring/i18n/en";
 import { notificationsEn } from "@/features/notifications/i18n/en";
-import { registryEn } from "@/features/evolution/i18n/en";
+import { evolutionEn } from "@/features/evolution/i18n/en";
 import { settingsEn } from "@/features/settings/i18n/en";
 import { trainingEn } from "@/features/training/i18n/en";
 import { commonEn } from "@/shared/i18n/en";
@@ -72,11 +72,11 @@ export const resources = {
     common: commonEn,
     apiKeys: apiKeysEn,
     auth: authEn,
-    projects: catalogEn,
-    deployments: deployEn,
+    projects: projectsEn,
+    deployments: deploymentsEn,
     training: trainingEn,
-    evolution: registryEn,
-    monitoring: driftEn,
+    evolution: evolutionEn,
+    monitoring: monitoringEn,
     settings: settingsEn,
     notifications: notificationsEn,
     overview: overviewEn,

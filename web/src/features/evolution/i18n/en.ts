@@ -1,4 +1,4 @@
-export const registryEn = {
+export const evolutionEn = {
   "workspace": {
     "title": "Evolution Model",
     "lineage": "Version lineage",
