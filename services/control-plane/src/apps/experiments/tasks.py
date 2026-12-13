@@ -91,18 +91,52 @@ def maintenance_pending(session):
     return False
 
 
+def window_pending(session):
+    window = session.current_window
+    if not window or window.verification.get("terminal") or window.status == "decided":
+        return False
+    if window.status == "collecting":
+        session.wait_reason = "Waiting for CT evidence sealing."
+    elif window.drift_run_id and window.drift_run.status in {"pending", "queued", "running"}:
+        session.wait_reason = "Waiting for CT drift analysis."
+        session.deadline_at = window.drift_run.execution_deadline_at or window.drift_run.dispatch_deadline_at
+    else:
+        session.wait_reason = "Waiting for B4 evaluation."
+        decision = window.decisions.order_by("-evaluation_attempt").first()
+        if decision and decision.action == "hold" and (review := decision.evidence.get("review_at")):
+            session.deadline_at = parse_datetime(review)
+    return True
+
+
+def stop_pending(session, now):
+    # B4 may reserve more items on earlier windows between Stop and its terminal decision.
+    cancel_requests(session)
+    session.wait_reason = ""
+    session.deadline_at = session.budget.deadline_at
+    waiting = maintenance_pending(session) or window_pending(session)
+    if session.feedback_until and session.feedback_until > now:
+        session.wait_reason = (session.wait_reason + " Waiting for Evaluator delivery.").strip()
+        session.deadline_at = session.feedback_until
+        return True
+    if not waiting:
+        session.deadline_at = None
+    return waiting
+
+
 def progress(session):
     """Return True only when Evaluator work is due outside the project lock."""
     window = session.current_window
+    now = timezone.now()
     session.wait_reason = ""
     session.deadline_at = session.budget.deadline_at
-    requests = pending_requests(session)
-    now = timezone.now()
-    for request in requests.filter(expires_at__lte=now):
-        release(request)
-    pending = requests.first()
-    maintenance = maintenance_pending(session)
-    if session.state != "stopping" and not maintenance:
+    pending = None
+    if session.state != "stopping":
+        requests = pending_requests(session)
+        for request in requests.filter(expires_at__lte=now):
+            release(request)
+        if maintenance_pending(session):
+            return False
+        pending = requests.first()
         feeding = not window and session.state == "running" and not pending
         try:
             if not session.project.owner.has_perm("experiments.control_replay"):
@@ -125,9 +159,9 @@ def progress(session):
             session.state = "stopping"
 
     if session.state == "stopping":
-        if pending:
-            cancel_requests(session)
-    elif pending and not maintenance:
+        if not stop_pending(session, now):
+            settle(session, window, now)
+    elif pending:
         session.wait_reason = "Waiting for requested feedback."
         session.deadline_at = pending.expires_at
         if session.feedback_until and session.feedback_until > now:
@@ -135,19 +169,13 @@ def progress(session):
         # Cover the task time limit so duplicate deliveries cannot rotate each other's Evaluator token.
         session.feedback_until = now + timedelta(seconds=120)
         return True
-    if not maintenance:
+    elif not window_pending(session):
         settle(session, window, now)
     return False
 
 
 def settle(session, window, now):
     if window:
-        if not window.verification.get("terminal") and window.status != "decided":
-            session.wait_reason = "Waiting for CT evidence or B4 evaluation."
-            decision = window.decisions.order_by("-evaluation_attempt").first()
-            if decision and (review := decision.evidence.get("review_at")):
-                session.deadline_at = parse_datetime(review)
-            return
         if window.status == "invalid" or window.evidence_issue:
             if session.state != "stopping":
                 session.error = "CT rejected the replay evidence."

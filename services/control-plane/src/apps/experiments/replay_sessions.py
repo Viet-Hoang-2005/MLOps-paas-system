@@ -215,7 +215,7 @@ def cancel_requests(session):
 
 @transaction.atomic
 def command(user, session_id, action, expected_version, key):
-    from .tasks import reconcile_replay
+    from .tasks import reconcile_replay, stop_pending
 
     project = get_object_or_404(projects(user).select_for_update(of=("self",)), replay_sessions__public_id=session_id)
     session = project.replay_sessions.get(public_id=session_id)
@@ -224,9 +224,9 @@ def command(user, session_id, action, expected_version, key):
         if expected_version != session.version or action not in actions(session):
             raise Conflict("Refresh the replay before issuing this command.")
         if action == "stop":
-            cancel_requests(session)
             session.state = "stopping"
-            session.wait_reason = "Reconciling outstanding CT work."
+            if not stop_pending(session, timezone.now()):
+                session.wait_reason = "Finishing replay stop."
         elif action == "pause":
             session.state = "pausing" if session.current_window_id else "paused"
             if session.state == "paused":

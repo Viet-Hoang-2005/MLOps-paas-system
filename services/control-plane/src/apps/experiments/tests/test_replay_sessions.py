@@ -218,7 +218,9 @@ def test_feedback_and_stop_preserve_commits_and_wait_for_ct(demo):
     row = tick(demo)
     assert "Retrying" in row["wait_reason"] and "private detail" not in str(row)
     assert row["deadline_at"] == request.expires_at.isoformat()
-    action(demo, "stop")
+    stopping = action(demo, "stop")
+    assert "B4" in stopping["wait_reason"]
+    assert stopping["deadline_at"] == demo.budget.deadline_at.isoformat()
     assert tick(demo)["state"] == "stopping"
     demo.adapter.deliver_feedback.assert_called_once()
     demo.budget.refresh_from_db()
@@ -227,6 +229,45 @@ def test_feedback_and_stop_preserve_commits_and_wait_for_ct(demo):
     policy.terminal(demo.window)
     assert tick(demo)["state"] == "stopped"
     assert tick(demo)["state"] == "stopped"
+
+
+def test_stop_recovery_cancels_late_b4_requests_on_earlier_window(demo):
+    start_window(demo)
+    policy.terminal(demo.window)
+    assert tick(demo)["cursor"] == 1
+    action(demo, "advance")
+    second = create_window(demo.window.policy, demo.budget, demo.champion.pk, demo.window.ends_at, demo.now)
+    demo.adapter.register_next.return_value = second
+    row = tick(demo)
+    stopping = action(demo, "stop", key="stop")
+    assert "sealing" in stopping["wait_reason"]
+    assert stopping["window_id"] == str(second.public_id)
+
+    # B4 can request training and gate feedback from earlier sealed windows after Stop commits.
+    second.status = "sealed"
+    second.sealed_at = demo.now
+    second.verification = {"confirmed_harm": True, "confirmed_at": demo.now.isoformat()}
+    second.save()
+    event = test_automation.claimed(demo, "evaluate-window", second.public_id)
+    assert not policy.evaluate(event, second)
+    requests = list(demo.window.label_requests.filter(status="pending"))
+    assert requests
+    assert action(demo, "stop", version=row["version"], key="stop") == stopping
+    demo.publish.reset_mock()
+    scan_replays()
+    demo.publish.assert_called_once_with(row["id"])
+    reconcile_replay(row["id"])
+    assert tick(demo)["state"] == "stopping"
+    for request in requests:
+        request.refresh_from_db()
+        assert request.status == "cancelled"
+        assert request.ledger_entries.filter(entry_type="release").count() == 1
+    demo.budget.refresh_from_db()
+    assert demo.budget.train_held == demo.budget.gate_held == 0
+    demo.adapter.deliver_feedback.assert_not_called()
+    policy.terminal(second)
+    assert tick(demo)["state"] == "stopped"
+    assert tick(demo)["cursor"] == 2
 
 
 def test_earlier_request_and_expiration(demo):
@@ -280,16 +321,34 @@ def test_stop_during_feedback_and_late_error(demo):
     request = request_labels(demo)
 
     def deliver(session):
-        action(demo, "stop")
+        stopping = action(demo, "stop")
+        assert "Evaluator" in stopping["wait_reason"]
         request.refresh_from_db()
         assert request.status == "cancelled"
+        policy.terminal(demo.window)
+        assert tick(demo)["state"] == "stopping"
         raise ValueError("private detail")
 
     demo.adapter.deliver_feedback.side_effect = deliver
     result = tick(demo)
     assert result["state"] == "stopping" and result["error"] is None
-    policy.terminal(demo.window)
     assert tick(demo)["state"] == "stopped"
+
+
+def test_stop_recovers_after_evaluator_worker_loss(demo):
+    start_window(demo)
+    request = request_labels(demo)
+    until = timezone.now() + timedelta(minutes=2)
+    ReplaySession.objects.update(feedback_until=until)
+    policy.terminal(demo.window)
+    assert action(demo, "stop")["deadline_at"] == until.isoformat()
+    assert tick(demo)["state"] == "stopping"
+    request.refresh_from_db()
+    assert request.status == "cancelled"
+    ReplaySession.objects.update(feedback_until=timezone.now())
+    result = tick(demo)
+    assert result["state"] == "stopped" and not result["wait_reason"] and not result["deadline_at"]
+    demo.adapter.deliver_feedback.assert_not_called()
 
 
 def test_policy_replacement_after_maintenance_prevents_next_window(demo):
@@ -330,10 +389,10 @@ def test_maintenance_and_cleanup_block_stop(demo):
         deadline_at=demo.budget.deadline_at,
     )
     policy.terminal(demo.window)
-    row = tick(demo)
+    row = action(demo, "stop")
     assert row["run_id"] == str(run.public_id) and row["cursor"] == 0
+    assert run.state in row["wait_reason"]
     assert row["deadline_at"] == run.deadline_at.isoformat()
-    action(demo, "stop")
     assert tick(demo)["state"] == "stopping"
     run.state = "held"
     run.save()
