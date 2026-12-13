@@ -1,10 +1,9 @@
-import { cacheVersionUpdate } from "@/features/evolution/cache";
+import { useSupplementalArtifacts } from "@/features/evolution/hooks/useVersionActions";
+
 import { useTheme } from "@/app/theme/useTheme";
-import { addSupplementalArtifacts } from "@/features/evolution/api/evolutionApi";
-import {
-  useRunningSource,
-} from "@/features/overview/hooks/useProjectOverview";
-import type { ModelVersion } from "@/features/projects/types";
+
+import { useRunningSource } from "@/features/projects/hooks/useProjectAssets";
+import type { ModelVersion } from "@/features/evolution/types";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Badge } from "@/shared/components/Badge";
 import { Card } from "@/shared/components/Card";
@@ -14,7 +13,7 @@ import { Placeholder } from "@/shared/components/Placeholder";
 import { StagedFileDropzone } from "@/shared/components/StagedFileDropzone";
 import { Title } from "@/shared/components/Title";
 import { toast } from "@/shared/lib/toastStore";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+
 import { Code, Download, Lock } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -32,7 +31,6 @@ export function CodeEvolutionPage({
 }: CodeEvolutionPageProps) {
   const { t } = useTranslation("evolution");
   const { resolvedTheme } = useTheme();
-  const queryClient = useQueryClient();
 
   const [stagedFile, setStagedFile] = useState<File | null>(null);
   const sourceArtifact = version.artifacts.find(
@@ -83,22 +81,20 @@ export function CodeEvolutionPage({
     setStagedFile(file);
   };
 
-  const uploadMutation = useMutation({
-    mutationFn: async () => {
-      if (!stagedFile) return;
-      return await addSupplementalArtifacts(version.id, {
-        source_code_file: stagedFile,
-      });
+  const uploadMutation = useSupplementalArtifacts(
+    projectId,
+    version.id,
+    stagedFile ? { source_code_file: stagedFile } : null,
+    {
+      onSuccess: () => {
+        setStagedFile(null);
+        toast.success(t("workspace.supplementalSuccess"));
+      },
+      onError: (err) => {
+        toast.error(getApiErrorMessage(err, t("workspace.supplementalFailed")));
+      },
     },
-    onSuccess: (updated) => {
-      setStagedFile(null);
-      toast.success(t("workspace.supplementalSuccess"));
-      if (updated?.project_id === projectId) void cacheVersionUpdate(queryClient, updated);
-    },
-    onError: (err) => {
-      toast.error(getApiErrorMessage(err, t("workspace.supplementalFailed")));
-    },
-  });
+  );
 
   if (hasSourceCode) {
     if (sourceQuery.isLoading) {

@@ -17,15 +17,13 @@ import {
   registrationStatuses,
 } from "@/features/deployments/buildHistoryStatus";
 import { useBuildActions } from "@/features/deployments/hooks/useBuildActions";
-import {
-  useBuildHistory,
-  useDeployments,
-} from "@/features/deployments/hooks/useDeploymentFlow";
-import { useProjectOverview } from "@/features/overview/hooks/useProjectOverview";
+import { useBuildHistory } from "@/features/deployments/hooks/useBuildQueries";
+import { useDeployments } from "@/features/deployments/hooks/useDeploymentQueries";
+import { useModelProject } from "@/features/projects/hooks/useModelProject";
 import { routes } from "@/app/router/paths";
 import { Placeholder } from "@/shared/components/Placeholder";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
-import type { Build } from "@/features/projects/types";
+import type { Build } from "@/features/deployments/types";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Badge } from "@/shared/components/Badge";
 import { Button } from "@/shared/components/Button";
@@ -50,7 +48,7 @@ export default function DeploymentPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const builds = useBuildHistory(modelId);
   const deployments = useDeployments();
-  const project = useProjectOverview(modelId);
+  const project = useModelProject(modelId);
   const { rebuild, remove } = useBuildActions(modelId);
   const [action, setAction] = useState<{
     kind: "rebuild" | "delete";
@@ -116,7 +114,9 @@ export default function DeploymentPage() {
       header: t("workflow.buildStatus"),
       cell: ({ row }) => {
         if (isBuildImageMissing(row.original)) {
-          return <Badge variant="warning">{t("workflow.buildImageMissing")}</Badge>;
+          return (
+            <Badge variant="warning">{t("workflow.buildImageMissing")}</Badge>
+          );
         }
         const status = buildStatuses[row.original.status];
         return <Badge variant={status.tone}>{t(status.label)}</Badge>;

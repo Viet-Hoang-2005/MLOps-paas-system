@@ -1,5 +1,5 @@
 import { ModelAttributesView } from "@/features/overview/components/ModelAttributesView";
-import type { ModelAttributesResponse } from "@/shared/api/catalogApi";
+import type { ModelAttributesResponse } from "@/shared/types/modelAttributes";
 import { Loading } from "@/shared/components/Loading";
 import { Placeholder } from "@/shared/components/Placeholder";
 import { useTranslation } from "react-i18next";

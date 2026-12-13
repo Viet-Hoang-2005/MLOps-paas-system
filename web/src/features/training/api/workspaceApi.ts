@@ -4,47 +4,14 @@ import { readCsvPreview } from "@/shared/api/csvPreview";
 import { controlPlaneURL } from "@/shared/api/config";
 import { stageCsvUpload } from "@/shared/api/s3Upload";
 import type {
-  InputFileKind,
   InputFileSelection,
   TrainingJob,
 } from "@/features/training/types";
 
-export interface WorkspaceEntry {
-  id: string;
-  path: string;
-  kind: InputFileKind | "folder";
-  size_bytes: number;
-  download_url?: string;
-}
-export interface TrainingWorkspace extends Pick<
-  TrainingJob,
-  | "id"
-  | "entry_point"
-  | "model_flavor"
-  | "vcpu"
-  | "memory_mb"
-  | "max_runtime_seconds"
-  | "accelerator_type"
-  | "accelerator_count"
-  | "accelerator_model"
-  | "local_gpu_id"
-  | "created_at"
-  | "updated_at"
-  | "deletion_requested_at"
-  | "deletion_error"
-> {
-  status: "ready" | "preparing" | "running" | "deleting" | "delete_failed";
-  job_count: number;
-  active_job_id: string | null;
-  outputs_purged_at?: string | null;
-  id: string;
-  revision: number;
-  entry_point: string;
-  entries: WorkspaceEntry[];
-  environment: Record<string, string>;
-  secrets: { name: string; updated_at: string }[];
-  secrets_available: boolean;
-}
+import type {
+  TrainingWorkspace,
+  WorkspaceEntry,
+} from "@/features/training/workspaceTypes";
 const url = (id?: string) =>
   controlPlaneURL(`/training-workspaces/${id ? `${id}/` : ""}`);
 export const createTrainingWorkspace = async () =>
@@ -99,12 +66,15 @@ export async function saveWorkspaceEntry(
   form.append("path", selection.path);
   form.append("kind", selection.kind);
   if (selection.kind === "data" && (selection.file || content !== undefined)) {
-    const file = selection.file ?? new File(
-      [content ?? ""],
-      selection.path.split("/").pop()!,
-      { type: "text/csv" },
+    const file =
+      selection.file ??
+      new File([content ?? ""], selection.path.split("/").pop()!, {
+        type: "text/csv",
+      });
+    form.append(
+      "csv_upload_token",
+      await stageCsvUpload("workspace", id, file, revision),
     );
-    form.append("csv_upload_token", await stageCsvUpload("workspace", id, file, revision));
   } else {
     if (selection.file) form.append("file", selection.file);
     if (content !== undefined) form.append("content", content);
@@ -151,20 +121,6 @@ export const deleteWorkspaceSecret = async (
       { data: { revision } },
     )
   ).data;
-export const getRunInput = async (id: string) =>
-  (
-    await apiClient.get<{ entries: WorkspaceEntry[]; entry_point: string }>(
-      controlPlaneURL(`/training-jobs/${id}/input/`),
-    )
-  ).data;
-export const getRunFile = async (id: string, path: string) =>
-  (
-    await apiClient.get<{ content: string }>(
-      controlPlaneURL(`/training-jobs/${id}/input/`),
-      { params: { path } },
-    )
-  ).data.content;
-
 export async function downloadWorkspaceSelection(
   id: string,
   area: "input" | "outputs",
@@ -206,50 +162,10 @@ export async function downloadWorkspaceSelection(
     filename: encoded ? decodeURIComponent(encoded) : (plain ?? fallback),
   };
 }
-export const downloadRunOutput = async (id: string, outputId: string) =>
-  (
-    await apiClient.get<{ download_url: string }>(
-      controlPlaneURL(`/training-jobs/${id}/outputs/${outputId}/download/`),
-    )
-  ).data.download_url;
-export async function assignTrainingProject(
-  id: string,
-  outputRevision: number,
-  project:
-    | { project_id: string }
-    | {
-        new_project: {
-          id: string;
-          name: string;
-          description: string;
-          access_mode: "private" | "public";
-        };
-      },
-  selection: {
-    modelId: string;
-    artifacts: Record<string, string>;
-    files: Record<string, File | null>;
-  },
-) {
-  const data = new FormData();
-  data.append("output_revision", String(outputRevision));
-  data.append("model_id", selection.modelId);
-  data.append("artifacts", JSON.stringify(selection.artifacts));
-  if ("project_id" in project) data.append("project_id", project.project_id);
-  else data.append("new_project", JSON.stringify(project.new_project));
-  for (const [slot, file] of Object.entries(selection.files))
-    if (file) data.append(slot + "_file", file);
-  return (
-    await apiClient.post<TrainingJob>(
-      controlPlaneURL(`/training-jobs/${id}/project/`),
-      data,
-    )
-  ).data;
-}
-
 export async function readEntry(entry: WorkspaceEntry) {
   if (!entry.download_url) return "";
-  if (entry.kind === "data") return readCsvPreview(entry.download_url, entry.size_bytes);
+  if (entry.kind === "data")
+    return readCsvPreview(entry.download_url, entry.size_bytes);
   const response = await fetch(entry.download_url, {
     credentials: "omit",
     signal: AbortSignal.timeout(30000),

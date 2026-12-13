@@ -7,3 +7,5 @@ export function useModelProjects() {
     refetchInterval: 5000,
   });
 }
+
+export const useProjectList = () => useQuery(projectListOptions());

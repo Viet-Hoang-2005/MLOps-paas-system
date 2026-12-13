@@ -9,10 +9,8 @@ import {
   useDriftMonitor,
   useProductionData,
 } from "@/features/monitoring/hooks/useDriftMonitoring";
-import {
-  useProjectOverview,
-  useSnapshotText,
-} from "@/features/overview/hooks/useProjectOverview";
+import { useModelProject } from "@/features/projects/hooks/useModelProject";
+import { useSnapshotText } from "@/features/projects/hooks/useProjectAssets";
 import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
 import { useModelProjects } from "@/features/projects/hooks/useModelProjects";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,7 +32,7 @@ export function useDriftMonitorForm(
   const existing = useDriftMonitor(monitorId);
   const deleting = Boolean(existing.data?.deletion_requested);
   const projectId = existing.data?.project_id || requestedProjectId;
-  const project = useProjectOverview(projectId);
+  const project = useModelProject(projectId);
   const endpoint = project.data?.active_endpoint;
   const versionId = monitorId
     ? existing.data?.version_id

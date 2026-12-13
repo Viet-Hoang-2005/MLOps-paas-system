@@ -1,11 +1,8 @@
-import { invalidateProject, removeProjectCache } from "@/features/projects/cache";
-import { notificationQueryKeys } from "@/features/notifications/queryKeys";
+import { useProjectActions } from "@/features/projects/hooks/useProjectActions";
+
 import { EditMetadataDialog } from "@/features/projects/components/EditMetadataDialog";
 import type { ModelProject } from "@/features/projects/types";
-import {
-  deleteModelProject,
-  updateModelProject,
-} from "@/shared/api/catalogApi";
+
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Badge } from "@/shared/components/Badge";
 import { Button } from "@/shared/components/Button";
@@ -14,7 +11,7 @@ import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
 import { ModelStatusBadge } from "@/shared/components/ModelStatusBadge";
 import { Table } from "@/shared/components/Table";
 import { formatDateTime } from "@/shared/i18n/formatters";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+
 import type { ColumnDef } from "@tanstack/react-table";
 import { PenLine, Settings2, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -34,7 +31,6 @@ export function ModelProjectTable({
 }: ModelProjectTableProps) {
   const { t, i18n } = useTranslation("projects");
   const navigate = useNavigate();
-  const client = useQueryClient();
   const [editingProject, setEditingProject] = useState<ModelProject | null>(
     null,
   );
@@ -42,33 +38,9 @@ export function ModelProjectTable({
     null,
   );
 
-  const update = useMutation({
-    mutationFn: async ({
-      id,
-      payload,
-    }: {
-      id: string;
-      payload: {
-        name: string;
-        description: string;
-        access_mode: "private" | "public";
-      };
-    }) => updateModelProject(id, payload),
-    onSuccess: async (_, { id }) => {
-      setEditingProject(null);
-      await Promise.all([
-        invalidateProject(client, id),
-        client.invalidateQueries({ queryKey: notificationQueryKeys.all }),
-      ]);
-    },
-  });
-
-  const remove = useMutation({
-    mutationFn: async (id: string) => deleteModelProject(id),
-    onSuccess: async (_, id) => {
-      setDeletingProject(null);
-      await removeProjectCache(client, id);
-    },
+  const { update, remove } = useProjectActions({
+    onUpdated: () => setEditingProject(null),
+    onDeletionRequested: () => setDeletingProject(null),
   });
 
   const columns = useMemo<ColumnDef<ModelProject>[]>(

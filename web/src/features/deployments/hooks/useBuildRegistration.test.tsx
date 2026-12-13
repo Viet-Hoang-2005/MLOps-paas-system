@@ -2,9 +2,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import * as api from "@/features/deployments/api/lifecycleApi";
+import * as api from "@/features/deployments/api/buildApi";
 import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
-import type { Build } from "@/features/projects/types";
+import type { Build } from "@/features/deployments/types";
 import { useBuildRegistration } from "./useBuildRegistration";
 
 afterEach(() => vi.restoreAllMocks());

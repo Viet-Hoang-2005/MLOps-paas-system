@@ -1,5 +1,5 @@
 import type { DragEvent } from "react";
-import type { WorkspaceEntry } from "@/features/training/api/jobWorkspaceApi";
+import type { WorkspaceEntry } from "@/features/training/workspaceTypes";
 import type { InputFileKind } from "@/features/training/types";
 import type { SourceTreeNode } from "@/shared/types/sourceTreeModel";
 

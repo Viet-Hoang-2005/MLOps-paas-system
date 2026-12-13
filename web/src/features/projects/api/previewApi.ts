@@ -1,46 +1,16 @@
 import { apiClient } from "@/shared/api/client";
 import { controlPlaneURL } from "@/shared/api/config";
 import { uploadFileToPresignedUrl } from "@/shared/api/s3Upload";
+import type { ModelBuildFormValues } from "@/features/projects/previewTypes";
+import type { ModelProject } from "@/features/projects/types";
+
 import type {
-  ModelBuildFormValues,
-  ModelProject,
-  ModelFlavor,
-  ModelArtifactFormat,
-} from "@/features/projects/types";
-
-export interface PreviewAsset {
-  kind: string;
-  name: string;
-  download_url: string;
-  size_bytes?: number;
-}
-
-export interface ModelPreview {
-  revision: number;
-  flavor: ModelFlavor | "";
-  artifact_format: ModelArtifactFormat;
-  requirements_text: string;
-  assets: PreviewAsset[];
-}
-
-export interface PresignedUploadItem {
-  kind: string;
-  filename: string;
-  s3_uri: string;
-  upload_url: string;
-  content_type: string;
-}
-
-export interface PresignedUploadResponse {
-  project_id: string;
-  files: PresignedUploadItem[];
-}
-
-export interface UploadedAssetReference {
-  kind: string;
-  name: string;
-  s3_uri: string;
-}
+  ModelPreview,
+  PresignedUploadItem,
+  PresignedUploadResponse,
+  UploadedAssetReference,
+  PreviewSingleAssetKind,
+} from "@/features/projects/previewTypes";
 
 interface PendingUploadFile {
   kind: string;
@@ -48,8 +18,11 @@ interface PendingUploadFile {
 }
 
 export const getPreview = async (id: string): Promise<ModelPreview> =>
-  (await apiClient.get<ModelPreview>(controlPlaneURL(`/projects/${id}/preview/`)))
-    .data;
+  (
+    await apiClient.get<ModelPreview>(
+      controlPlaneURL(`/projects/${id}/preview/`),
+    )
+  ).data;
 
 function extractFilesFromForm(form: ModelBuildFormValues): PendingUploadFile[] {
   const fileEntries: Array<[string, File | null | undefined]> = [
@@ -240,17 +213,6 @@ export async function updatePreview(
   ).data;
 }
 
-export type PreviewSingleAssetKind =
-  | "source_code"
-  | "reference_data"
-  | "calibration"
-  | "label_mapping"
-  | "input_schema"
-  | "metrics"
-  | "params"
-  | "model_insights"
-  | "feature_importance";
-
 function getAssetContentType(kind: string, file: File): string {
   if (file.type) return file.type;
   switch (kind) {
@@ -324,6 +286,9 @@ export async function uploadPreviewSingleAsset(
     )
   ).data;
 }
+
+export const projectPreviewReferenceDownloadPath = (projectId: string) =>
+  `/projects/${projectId}/preview/reference-data/download/`;
 
 export async function removePreviewAsset(
   projectId: string,

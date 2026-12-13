@@ -1,8 +1,10 @@
-import { invalidateWorkspaceJobs } from "@/features/training/cache";
-import { deploymentQueryKeys } from "@/features/deployments/queryKeys";
-import { trainingQueryKeys } from "@/features/training/queryKeys";
+import {
+  useTrainingJobs,
+  useTrainingJobDeletion,
+} from "@/features/training/hooks/useTrainingJobs";
+
 import { useCallback, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+
 import type { ColumnDef } from "@tanstack/react-table";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -17,8 +19,7 @@ import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
 import { formatDateTime } from "@/shared/i18n/formatters";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { toast } from "@/shared/lib/toastStore";
-import { listWorkspaceJobs } from "@/features/training/api/jobWorkspaceApi";
-import { deleteTrainingJob } from "@/features/training/api/trainingApi";
+
 import { getJobStatusVariant } from "@/features/training/lib/status";
 import type { TrainingJob, TrainingJobStatus } from "@/features/training/types";
 
@@ -44,15 +45,11 @@ export function TrainingJobDialog({
 }) {
   const { t, i18n } = useTranslation("training");
   const navigate = useNavigate();
-  const client = useQueryClient();
+  const { remove, refresh, clear } = useTrainingJobDeletion(workspaceId);
   const [statusFilter, setStatusFilter] = useState("all");
   const [deleting, setDeleting] = useState<TrainingJob | null>(null);
   const [busy, setBusy] = useState(false);
-  const query = useQuery({
-    queryKey: trainingQueryKeys.workspaceJobs(workspaceId),
-    queryFn: () => listWorkspaceJobs(workspaceId),
-    refetchInterval: 4000,
-  });
+  const query = useTrainingJobs(workspaceId);
 
   const handleStatusFilterChange = (value: string) => {
     setStatusFilter(value);
@@ -208,15 +205,10 @@ export function TrainingJobDialog({
           if (!deleting) return;
           setBusy(true);
           try {
-            await deleteTrainingJob(deleting.id);
+            await remove(deleting.id);
             if (deleting.id === currentJobId) open();
-            client.removeQueries({ queryKey: trainingQueryKeys.job(deleting.id) });
-            client.removeQueries({ queryKey: trainingQueryKeys.workspaceJob(workspaceId, deleting.id) });
-            await Promise.all([
-              invalidateWorkspaceJobs(client, workspaceId),
-              client.invalidateQueries({ queryKey: trainingQueryKeys.workspace(workspaceId), exact: true }),
-              client.invalidateQueries({ queryKey: deploymentQueryKeys.jobs() }),
-            ]);
+            clear(deleting.id);
+            await refresh();
             setDeleting(null);
           } catch (error) {
             toast.error(getApiErrorMessage(error, t("studio.failed")));

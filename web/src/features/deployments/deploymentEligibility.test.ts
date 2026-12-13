@@ -4,7 +4,7 @@ import {
   isRegisteredBuild,
   projectDeploymentBlocked,
 } from "@/features/deployments/deploymentEligibility";
-import type { Build, Deployment } from "@/features/projects/types";
+import type { Build, Deployment } from "@/features/deployments/types";
 import { describe, expect, it } from "vitest";
 
 describe("Deployment Eligibility & Build Matching", () => {

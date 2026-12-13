@@ -1,14 +1,11 @@
-import { deploymentQueryKeys } from "@/features/deployments/queryKeys";
-import {
-  listProjectBuilds,
-  listDeployments,
-} from "@/features/deployments/api/deployApi";
+import { useDeploymentOverview } from "@/features/overview/hooks/useDeploymentOverview";
+
 import type { ModelProject } from "@/features/projects/types";
 import { Badge } from "@/shared/components/Badge";
 import { Card } from "@/shared/components/Card";
 import { InfoItem } from "@/shared/components/InfoItem";
 import { formatDateTime } from "@/shared/i18n/formatters";
-import { useQuery } from "@tanstack/react-query";
+
 import { useTranslation } from "react-i18next";
 
 export interface InformationOverviewPageProps {
@@ -21,24 +18,7 @@ export function InformationOverviewPage({
 }: InformationOverviewPageProps) {
   const { t, i18n } = useTranslation("overview");
 
-  const buildHistory = useQuery({
-    queryKey: deploymentQueryKeys.history(model.id),
-    queryFn: () => listProjectBuilds(model.id),
-    enabled: Boolean(model.id),
-    staleTime: 10000,
-  });
-
-  const deployments = useQuery({
-    queryKey: deploymentQueryKeys.deployments(),
-    queryFn: listDeployments,
-    staleTime: 10000,
-  });
-
-  const latestBuild = buildHistory.data?.[0];
-  const projectBuildIds = new Set(buildHistory.data?.map((build) => build.id));
-  const latestDeployment =
-    deployments.data?.find((d) => d.build_id === latestBuild?.id) ??
-    deployments.data?.find((d) => projectBuildIds.has(d.build_id));
+  const { latestBuild, latestDeployment } = useDeploymentOverview(model.id);
 
   // 1. Version
   const versionNumber =

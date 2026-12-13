@@ -140,6 +140,87 @@ describe("Frontend Architecture Boundaries", () => {
     expect(boundaryErrors).toEqual([]);
   });
 
+  it("keeps domain transport and server state in their owning features", () => {
+    const migrated = new Set([
+      "projects",
+      "overview",
+      "evolution",
+      "deployments",
+      "training",
+    ]);
+    const paths = new Set([
+      "projectPreviewReferenceDownloadPath",
+      "versionReferenceDownloadPath",
+    ]);
+    const violations: string[] = [];
+    expect(modules.has("shared/api/catalogApi")).toBe(false);
+
+    for (const [id, file] of modules) {
+      const tree = ts.createSourceFile(
+        file,
+        fs.readFileSync(file, "utf8"),
+        ts.ScriptTarget.Latest,
+        true,
+      );
+      const owner = /^features\/([^/]+)\//.exec(id)?.[1];
+      const migratedUi =
+        owner && migrated.has(owner) && /\/(pages|components)\//.test(id);
+      for (const statement of tree.statements) {
+        if (
+          !ts.isImportDeclaration(statement) ||
+          !ts.isStringLiteral(statement.moduleSpecifier)
+        )
+          continue;
+        const target = statement.moduleSpecifier.text;
+        const named = statement.importClause?.namedBindings;
+        const symbols = named && ts.isNamedImports(named) ? named.elements : [];
+        if (
+          migratedUi &&
+          target === "@tanstack/react-query" &&
+          symbols.some((symbol) =>
+            ["useQuery", "useQueries", "useMutation"].includes(
+              (symbol.propertyName ?? symbol.name).text,
+            ),
+          )
+        ) {
+          violations.push(id + " declares server state in UI");
+        }
+        const foreignApi = /^@\/features\/([^/]+)\/api\//.exec(target)?.[1];
+        if (
+          owner &&
+          foreignApi &&
+          foreignApi !== owner &&
+          (migrated.has(owner) || migrated.has(foreignApi)) &&
+          !statement.importClause?.isTypeOnly &&
+          !(
+            symbols.length &&
+            symbols.every(
+              (symbol) =>
+                symbol.isTypeOnly ||
+                paths.has((symbol.propertyName ?? symbol.name).text),
+            )
+          )
+        ) {
+          violations.push(
+            id + " imports another feature's transport " + target,
+          );
+        }
+      }
+      for (const target of graph.get(id) ?? []) {
+        if (
+          /^shared\/(api|types)\//.test(id) &&
+          /^(features|app)\//.test(target)
+        ) {
+          violations.push(id + " imports " + target);
+        }
+        if (/^features\/[^/]+\/api\//.test(id) && /\/hooks\//.test(target)) {
+          violations.push(id + " imports hook " + target);
+        }
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
   it("keeps query key factories and literals in feature queryKeys modules", () => {
     const violations: string[] = [];
     const directMethods = new Set([

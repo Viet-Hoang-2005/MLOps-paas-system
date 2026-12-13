@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getProjectVersions } from "@/features/deployments/api/deployApi";
+import { getProjectVersions } from "@/features/evolution/api/evolutionApi";
 import { getVersionDetail } from "@/features/evolution/api/evolutionApi";
 import { evolutionQueryKeys } from "./queryKeys";
 

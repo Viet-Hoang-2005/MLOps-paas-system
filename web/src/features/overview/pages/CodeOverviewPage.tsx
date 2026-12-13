@@ -1,9 +1,7 @@
+import { usePreviewActions } from "@/features/projects/hooks/usePreviewActions";
 import { OverviewArtifactDropzone } from "@/features/overview/components/OverviewArtifactDropzone";
-import {
-  removePreviewAsset,
-  uploadPreviewSingleAsset,
-  type PreviewAsset,
-} from "@/features/projects/api/previewApi";
+
+import { type PreviewAsset } from "@/features/projects/previewTypes";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Badge } from "@/shared/components/Badge";
 import { Button } from "@/shared/components/Button";
@@ -58,6 +56,7 @@ export function CodeOverviewPage({
   onUploadSuccess,
 }: CodeOverviewPageProps) {
   const { t } = useTranslation("overview");
+  const { upload, remove } = usePreviewActions(modelId ?? "");
   const navigate = useNavigate();
   const [editorContainerEl, setEditorContainerEl] =
     useState<HTMLDivElement | null>(null);
@@ -102,7 +101,7 @@ export function CodeOverviewPage({
       const file = new File([codeContent], fileName, {
         type: "text/x-python",
       });
-      await uploadPreviewSingleAsset(modelId, "source_code", file);
+      await upload("source_code", file);
       toast.success(t("workflow.fileSaved"));
       setEditedCode(null);
       await onUploadSuccess();
@@ -117,7 +116,7 @@ export function CodeOverviewPage({
     if (!isPreview) return;
     try {
       setDeleting(true);
-      await removePreviewAsset(modelId, "source_code");
+      await remove("source_code");
       toast.success(t("workflow.fileDeleted"));
       setDeleteOpen(false);
       setEditedCode(null);
@@ -220,7 +219,9 @@ export function CodeOverviewPage({
                     loading={saving}
                     icon={<Save className="h-4 w-4" />}
                   >
-                    {saving ? t("workflow.savingFile") : t("actions.save", { ns: "common" })}
+                    {saving
+                      ? t("workflow.savingFile")
+                      : t("actions.save", { ns: "common" })}
                   </Button>
                   {isDirty && (
                     <Button

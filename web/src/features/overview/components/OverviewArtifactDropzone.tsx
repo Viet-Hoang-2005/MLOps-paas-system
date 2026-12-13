@@ -1,4 +1,5 @@
-import { uploadPreviewSingleAsset } from "@/features/projects/api/previewApi";
+import { useUploadPreviewAsset } from "@/features/projects/hooks/usePreviewActions";
+
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { MAX_REFERENCE_DATA_BYTES } from "@/shared/api/s3Upload";
 import { Badge } from "@/shared/components/Badge";
@@ -7,7 +8,7 @@ import { StagedFileDropzone } from "@/shared/components/StagedFileDropzone";
 import { formatBytes } from "@/shared/i18n/formatters";
 import { cn } from "@/shared/lib/cn";
 import { toast } from "@/shared/lib/toastStore";
-import { useMutation } from "@tanstack/react-query";
+
 import { Code2, FileSpreadsheet } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -67,11 +68,7 @@ export function OverviewArtifactDropzone({
     setStagedFile(file);
   };
 
-  const uploadMutation = useMutation({
-    mutationFn: async () => {
-      if (!stagedFile) return;
-      return await uploadPreviewSingleAsset(projectId, kind, stagedFile);
-    },
+  const uploadMutation = useUploadPreviewAsset(projectId, kind, stagedFile, {
     onSuccess: async () => {
       setStagedFile(null);
       toast.success(t("workflow.uploadSuccess"));

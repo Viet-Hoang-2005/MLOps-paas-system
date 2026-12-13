@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
-import * as catalog from "@/shared/api/catalogApi";
+import * as catalog from "@/features/projects/api/projectApi";
 import { deploymentQueryKeys } from "@/features/deployments/queryKeys";
 import { removeVersionCache } from "@/features/evolution/cache";
 import { evolutionQueryKeys } from "@/features/evolution/queryKeys";

@@ -3,7 +3,7 @@ import { deploymentQueryKeys } from "@/features/deployments/queryKeys";
 import { driftQueryKeys } from "@/features/monitoring/queryKeys";
 import { invalidateProject } from "@/features/projects/cache";
 import { projectQueryKeys } from "@/features/projects/queryKeys";
-import type { ModelVersion } from "@/features/projects/types";
+import type { ModelVersion } from "@/features/evolution/types";
 import { evolutionQueryKeys } from "./queryKeys";
 
 export async function cacheVersionUpdate(

@@ -4,19 +4,21 @@ import { projectQueryKeys } from "@/features/projects/queryKeys";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { deployBuild } from "@/features/deployments/api/deployApi";
+import { deployBuild } from "@/features/deployments/api/deploymentApi";
 import {
   deploymentMatchesBuild,
   isDeployableBuild,
   projectDeploymentBlocked,
 } from "@/features/deployments/deploymentEligibility";
-import { useProjectOverview } from "@/features/overview/hooks/useProjectOverview";
+import { useModelProject } from "@/features/projects/hooks/useModelProject";
 import {
   useBuild,
   useBuildHistory,
+} from "@/features/deployments/hooks/useBuildQueries";
+import {
   useDeployment,
   useDeployments,
-} from "./useDeploymentFlow";
+} from "@/features/deployments/hooks/useDeploymentQueries";
 
 export function useRunDeployment(
   projectId: string,
@@ -26,7 +28,7 @@ export function useRunDeployment(
   const { t } = useTranslation("deployments");
   const client = useQueryClient();
   const build = useBuild(buildId);
-  const project = useProjectOverview(projectId);
+  const project = useModelProject(projectId);
   const history = useBuildHistory(projectId);
   const attempts = useDeployments();
   const requested = useDeployment(deploymentId);

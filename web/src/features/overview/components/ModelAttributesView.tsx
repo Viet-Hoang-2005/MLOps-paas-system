@@ -1,5 +1,6 @@
+import { useRemovePreviewAsset } from "@/features/projects/hooks/usePreviewActions";
 import { invalidatePreview } from "@/features/projects/cache";
-import type { ModelAttributesResponse } from "@/shared/api/catalogApi";
+import type { ModelAttributesResponse } from "@/shared/types/modelAttributes";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { CodeBlock } from "@/shared/components/CodeBlock";
 import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
@@ -11,11 +12,9 @@ import { LabelMappingCard } from "@/shared/components/model-attributes/LabelMapp
 import { MetricsCard } from "@/shared/components/model-attributes/MetricsCard";
 import { Title } from "@/shared/components/Title";
 import { toast } from "@/shared/lib/toastStore";
-import {
-  removePreviewAsset,
-  type PreviewSingleAssetKind,
-} from "@/features/projects/api/previewApi";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+
+import { type PreviewSingleAssetKind } from "@/features/projects/previewTypes";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
   Gauge,
@@ -63,10 +62,7 @@ export function ModelAttributesView({
     await invalidatePreview(client, projectId);
   };
 
-  const removeMutation = useMutation({
-    mutationFn: async (kind: PreviewSingleAssetKind) => {
-      return await removePreviewAsset(projectId, kind);
-    },
+  const removeMutation = useRemovePreviewAsset(projectId, {
     onSuccess: (_, kind) => {
       const removedTitle = removingAttribute?.title || kind;
       setRemovingAttribute(null);

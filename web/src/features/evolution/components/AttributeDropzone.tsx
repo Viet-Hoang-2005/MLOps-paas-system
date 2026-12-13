@@ -1,15 +1,12 @@
-import { cacheVersionUpdate } from "@/features/evolution/cache";
-import {
-  addSupplementalArtifacts,
-  type SupplementalArtifactsPayload,
-} from "@/features/evolution/api/evolutionApi";
+import { useSupplementalArtifacts } from "@/features/evolution/hooks/useVersionActions";
+
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Badge } from "@/shared/components/Badge";
 import { Card } from "@/shared/components/Card";
 import { StagedFileDropzone } from "@/shared/components/StagedFileDropzone";
 import { Title } from "@/shared/components/Title";
 import { toast } from "@/shared/lib/toastStore";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -43,7 +40,6 @@ export function AttributeDropzoneCard({
   className = "",
 }: AttributeDropzoneProps) {
   const { t } = useTranslation("evolution");
-  const queryClient = useQueryClient();
   const [stagedFile, setStagedFile] = useState<File | null>(null);
 
   const handleFileChange = (file: File | null) => {
@@ -66,24 +62,21 @@ export function AttributeDropzoneCard({
     setStagedFile(file);
   };
 
-  const uploadMutation = useMutation({
-    mutationFn: async () => {
-      if (!stagedFile) return;
-      const payload: SupplementalArtifactsPayload = {
-        [`${kind}_file`]: stagedFile,
-      };
-      return await addSupplementalArtifacts(versionId, payload);
+  const uploadMutation = useSupplementalArtifacts(
+    projectId,
+    versionId,
+    stagedFile ? { [kind + "_file"]: stagedFile } : null,
+    {
+      onSuccess: () => {
+        setStagedFile(null);
+        toast.success(t("workspace.supplementalSuccess"));
+      },
+      afterUpdate: onSuccess,
+      onError: (err) => {
+        toast.error(getApiErrorMessage(err, t("workspace.supplementalFailed")));
+      },
     },
-    onSuccess: (updated) => {
-      setStagedFile(null);
-      toast.success(t("workspace.supplementalSuccess"));
-      if (updated?.project_id === projectId) void cacheVersionUpdate(queryClient, updated);
-      onSuccess?.();
-    },
-    onError: (err) => {
-      toast.error(getApiErrorMessage(err, t("workspace.supplementalFailed")));
-    },
-  });
+  );
 
   return (
     <Card

@@ -6,7 +6,7 @@ import { driftQueryKeys } from "@/features/monitoring/queryKeys";
 import { notificationQueryKeys } from "@/features/notifications/queryKeys";
 import { overviewQueryKeys } from "@/features/overview/queryKeys";
 import { projectQueryKeys } from "./queryKeys";
-import type { ModelVersion } from "./types";
+import type { ModelVersion } from "@/features/evolution/types";
 
 export function invalidateProject(client: QueryClient, id: string) {
   return Promise.all([

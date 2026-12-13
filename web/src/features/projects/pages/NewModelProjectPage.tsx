@@ -1,14 +1,11 @@
-import { invalidatePreview } from "@/features/projects/cache";
-import {
-  createPreviewProject,
-  updatePreview,
-} from "@/features/projects/api/previewApi";
+import { useSavePreview } from "@/features/projects/hooks/usePreviewActions";
+
 import { CodeDataFields } from "@/features/projects/components/CodeDataFields";
 import { ModelArtifactFields } from "@/features/projects/components/ModelArtifactFields";
 import { ModelMetadataFields } from "@/features/projects/components/ModelMetadataFields";
 import { usePreview } from "@/features/projects/hooks/usePreview";
-import { notificationQueryKeys } from "@/features/notifications/queryKeys";
-import type { ModelBuildFormValues } from "@/features/projects/types";
+
+import type { ModelBuildFormValues } from "@/features/projects/previewTypes";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Button } from "@/shared/components/Button";
 import { Callout } from "@/shared/components/Callout";
@@ -18,7 +15,7 @@ import { Divider } from "@/shared/components/Divider";
 import { Loading } from "@/shared/components/Loading";
 import { PageHeader } from "@/shared/components/PageHeader";
 import { toast } from "@/shared/lib/toastStore";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useBlocker, useNavigate, useParams } from "react-router-dom";
@@ -39,7 +36,6 @@ export default function NewModelProjectPage() {
   const { modelId } = useParams();
   const { t } = useTranslation("projects");
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const preview = usePreview(modelId);
   const [form, setForm] = useState(emptyForm);
   const [dirty, setDirty] = useState(false);
@@ -184,98 +180,49 @@ export default function NewModelProjectPage() {
     });
   };
 
-  const save = useMutation({
-    mutationFn: async () => {
-      const fileEntries: Array<[string, File | null | undefined]> = [
-        ["source_artifact", form.source_artifact],
-        ["source_code", form.source_code_file],
-        ["reference_data", form.reference_data_file],
-        ["label_mapping", form.label_mapping_file],
-        ["transformer", form.transformer_file],
-        ["calibration", form.calibration_file],
-        ["metrics", form.metrics_file],
-        ["params", form.params_file],
-        ["model_insights", form.model_insights_file],
-        ["feature_importance", form.feature_importance_file],
-        ["input_schema", form.input_schema_file],
-      ];
-      const pendingFiles = fileEntries
-        .filter((entry): entry is [string, File] => Boolean(entry[1]))
-        .map(([kind, file]) => ({ kind, file }));
-
-      const totalBytes = pendingFiles.reduce(
-        (acc, item) => acc + item.file.size,
-        0,
-      );
-
-      if (pendingFiles.length === 0) {
-        setIsIndeterminate(true);
-        setUploadStatusText(t("workflow.validatingAndSaving"));
-      } else {
-        setIsIndeterminate(false);
-        setUploadProgress(0);
-        setUploadStatusText(
-          getFileKindLabel(pendingFiles[0].kind, pendingFiles[0].file.name),
-        );
-      }
-
-      const uploadedBytesMap = new Map<string, number>();
-
-      const handleProgress = (kind: string, percent: number) => {
-        const currentFile = pendingFiles.find((f) => f.kind === kind);
-        const currentFileSize = currentFile?.file.size ?? 0;
-        const currentLoaded = Math.round((percent / 100) * currentFileSize);
-        uploadedBytesMap.set(kind, currentLoaded);
-
-        const totalLoaded = Array.from(uploadedBytesMap.values()).reduce(
-          (a, b) => a + b,
-          0,
-        );
-        const calculatedPercent =
-          totalBytes > 0
-            ? Math.min(99, Math.round((totalLoaded / totalBytes) * 100))
-            : 100;
-
-        setUploadProgress(calculatedPercent);
-        if (calculatedPercent >= 99) {
-          setUploadStatusText(t("workflow.validatingAndSaving"));
-        } else {
-          setUploadStatusText(getFileKindLabel(kind, currentFile?.file.name));
+  const save = useSavePreview(
+    form,
+    modelId && preview.data
+      ? {
+          id: modelId,
+          revision: preview.data.revision,
+          removedKinds: Array.from(removedAssetKinds),
         }
-      };
-
-      let resultId: string;
-      if (modelId) {
-        await updatePreview(
-          modelId,
-          preview.data!.revision,
-          form,
-          Array.from(removedAssetKinds),
-          handleProgress,
+      : undefined,
+    {
+      onStart: (first) => {
+        setIsIndeterminate(!first);
+        if (first) {
+          setUploadProgress(0);
+          setUploadStatusText(getFileKindLabel(first.kind, first.file.name));
+        } else setUploadStatusText(t("workflow.validatingAndSaving"));
+      },
+      onProgress: (percent, kind, filename) => {
+        setUploadProgress(percent);
+        setUploadStatusText(
+          percent >= 99
+            ? t("workflow.validatingAndSaving")
+            : getFileKindLabel(kind, filename),
         );
-        resultId = modelId;
-      } else {
-        const created = await createPreviewProject(form, handleProgress);
-        resultId = created.id;
-      }
-
-      setUploadProgress(100);
-      setUploadStatusText(t("workflow.validatingAndSaving"));
-      return resultId;
+      },
+      onComplete: () => {
+        setUploadProgress(100);
+        setUploadStatusText(t("workflow.validatingAndSaving"));
+      },
     },
-    onSuccess: async (id) => {
-      allowExit.current = true;
-      setDirty(false);
-      await Promise.all([
-        invalidatePreview(queryClient, id),
-        queryClient.invalidateQueries({ queryKey: notificationQueryKeys.all }),
-      ]);
-      toast.success(
-        t(modelId ? "messages.updateSuccess" : "messages.createSuccess"),
-      );
-      navigate(`/dashboard/projects/${id}/overview`);
+    {
+      onSaved: () => {
+        allowExit.current = true;
+        setDirty(false);
+      },
+      afterRefresh: (id) => {
+        toast.success(
+          t(modelId ? "messages.updateSuccess" : "messages.createSuccess"),
+        );
+        navigate("/dashboard/projects/" + id + "/overview");
+      },
     },
-  });
+  );
   return (
     <div className="space-y-6">
       <PageHeader
@@ -286,6 +233,7 @@ export default function NewModelProjectPage() {
         className="space-y-6"
         onSubmit={(event) => {
           event.preventDefault();
+          if (modelId && !preview.data) return;
           if (missingTransformerSchema) {
             toast.error(t("workflow.transformerSchemaRequired"));
             return;

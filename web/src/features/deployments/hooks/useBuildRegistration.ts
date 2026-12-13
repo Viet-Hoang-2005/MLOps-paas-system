@@ -4,12 +4,12 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { registerBuild } from "@/features/deployments/api/lifecycleApi";
+import { registerBuild } from "@/features/deployments/api/buildApi";
 import { isRegisteredBuild } from "@/features/deployments/deploymentEligibility";
 import { deploymentQueryKeys } from "@/features/deployments/queryKeys";
 import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
 import { invalidateProject } from "@/features/projects/cache";
-import type { Build } from "@/features/projects/types";
+import type { Build } from "@/features/deployments/types";
 
 function refreshRegistration(client: QueryClient, build: Build) {
   void client.invalidateQueries({

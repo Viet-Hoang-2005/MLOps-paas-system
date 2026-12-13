@@ -3,7 +3,8 @@ import { MAX_REFERENCE_DATA_BYTES } from "@/shared/api/s3Upload";
 import { FileDropzone } from "@/shared/components/FileDropzone";
 import { toast } from "@/shared/lib/toastStore";
 import { useTranslation } from "react-i18next";
-import type { CodeDataForm, ModelProject } from "@/features/projects/types";
+import type { CodeDataForm } from "@/features/projects/previewTypes";
+import type { ModelProject } from "@/features/projects/types";
 
 const MAX_SOURCE_CODE_BYTES = 5 * 1024 * 1024;
 

@@ -43,16 +43,15 @@ vi.mock("@/features/training/components/WorkspaceEditor", () => ({
     />
   ),
 }));
-vi.mock("@/features/training/api/jobWorkspaceApi", async (original) => ({
-  ...(await original<
-    typeof import("@/features/training/api/jobWorkspaceApi")
-  >()),
-  getTrainingWorkspace: (...args: unknown[]) => mockGetTrainingWorkspace(...args),
+vi.mock("@/features/training/api/workspaceApi", async (original) => ({
+  ...(await original<typeof import("@/features/training/api/workspaceApi")>()),
+  getTrainingWorkspace: (...args: unknown[]) =>
+    mockGetTrainingWorkspace(...args),
   getWorkspaceJob: (...args: unknown[]) => mockGetWorkspaceJob(...args),
-  getRunInput: (...args: unknown[]) => mockGetRunInput(...args),
 }));
 vi.mock("@/features/training/api/trainingApi", async (original) => ({
   ...(await original<typeof import("@/features/training/api/trainingApi")>()),
+  getRunInput: (...args: unknown[]) => mockGetRunInput(...args),
   getTrainingUsage: () => Promise.resolve(null),
   getTrainingRuntimeCapabilities: () =>
     Promise.resolve({
@@ -71,9 +70,7 @@ describe("Input preparation UI", () => {
       id: "workspace",
       status: "preparing",
       revision: 1,
-      entries: [
-        { id: "e1", path: "train.py", kind: "script", size_bytes: 10 },
-      ],
+      entries: [{ id: "e1", path: "train.py", kind: "script", size_bytes: 10 }],
       environment: {},
       secrets: [],
       job_count: 1,
@@ -158,9 +155,7 @@ describe("Input preparation UI", () => {
       id: "workspace",
       status: "running",
       revision: 3,
-      entries: [
-        { id: "e1", path: "train.py", kind: "script", size_bytes: 10 },
-      ],
+      entries: [{ id: "e1", path: "train.py", kind: "script", size_bytes: 10 }],
       environment: {},
       secrets: [],
       job_count: 1,

@@ -42,14 +42,16 @@ import { FileViewer } from "./FileViewer";
 import {
   deleteWorkspaceEntry,
   downloadWorkspaceSelection,
-  downloadRunOutput,
-  getRunFile,
   readEntry,
   saveWorkspaceEntry,
   updateTrainingWorkspace,
+} from "@/features/training/api/workspaceApi";
+import { downloadRunOutput } from "@/features/training/api/trainingOutputApi";
+import { getRunFile } from "@/features/training/api/trainingApi";
+import {
   type TrainingWorkspace,
   type WorkspaceEntry,
-} from "@/features/training/api/jobWorkspaceApi";
+} from "@/features/training/workspaceTypes";
 import { CSV_PREVIEW_BYTES, completeCsvPreview, readCsvPreview } from "@/shared/api/csvPreview";
 import { downloadOriginal } from "@/shared/api/files";
 import {
