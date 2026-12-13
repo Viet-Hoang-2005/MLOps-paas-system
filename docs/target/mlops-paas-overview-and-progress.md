@@ -2,7 +2,7 @@
 
 Tài liệu này là bản tóm tắt định hướng và hiện trạng nền tảng MLOps PaaS cho Khóa luận tốt nghiệp (KLTN). Để xem chi tiết từng bước cài đặt, schema, bảng quyết định và tiêu chí nghiệm thu, xem [Lộ trình triển khai chi tiết](mlops-paas-implementation-roadmap.md).
 
-- **Tài liệu đối chiếu gốc:** [Đề cương KLTN](../../graduate/target/references/DeCuongKLTN_HoangTNV_ThaiBN.pdf) · [Tổng quan phát triển hệ thống](../../graduate/target/summary/System_Development_Summary.pdf)
+- **Tài liệu đối chiếu gốc:** [Đề cương KLTN](../../graduate/topic/references/DeCuongKLTN_HoangTNV_ThaiBN.pdf) · [Tổng quan phát triển hệ thống](../../graduate/topic/summary/System_Development_Summary.pdf)
 - **Mốc hoàn thành trong đề cương:** **25/12/2026**
 
 ---
@@ -90,14 +90,3 @@ Bảng dưới đây tổng hợp 6 điểm chốt bắt buộc tuân thủ khi 
 | **4. Interface `train.py` & `EvaluationGate`** | Cập nhật `train.py` của cả hai model nhận thêm `--retrain_csv` và `--calibration_csv` (`raw features + Label`) để dùng chung 1 script cho train đầu và CT retrain. `EvaluationGate` chạy qua runner độc lập (container/Argo Pod) chấm HTTP song song Staging Candidate và Champion. |
 | **5. Quy ước dữ liệu Kịch bản `S0–S5`** | **BAF:** `S0` (`month 6`), `S1` (`Variant I/II`), `S2` (`Variant III/IV/V` + xen kẽ lặp lại), `S3` (concept/calibration shift cục bộ), `S4` (feedback lệch theo `customer_age`/`payment_type`), `S5` (`S2` + trễ nhãn + quota chặt + biến thể không feedback). **Diabetes:** 4-way split theo `patient_nbr` + shift theo `age`/`admission_source_id`/`medical_specialty` và `P(Y\|X)`. |
 | **6. Observability & Build** | Theo dõi 3 metric chính trên Prometheus/Grafana (`budget_remaining`, `maintenance_run_state`, `mttr_seconds`). Argo Build Workflow dùng **BuildKit Rootless + Skopeo** (đã thay Kaniko). |
-
----
-
-## 5. Hiện trạng nền tảng & Danh sách việc cần làm
-
-| Thành phần | Đã có trong repo | Việc cần làm tiếp |
-| --- | --- | --- |
-| **1. Models & Serving** (`models/`, `services/model-server/`, `services/*-serving/`) | - [BAF trainer](../../models/baf-mlp/training/train.py) & [Diabetes trainer](../../models/diabetes-logreg/training/train.py) đã chạy Training → Build → Deploy → Predict trên Docker Compose.<br>- Argo Build Workflow đã chuyển sang BuildKit Rootless + Skopeo. | - Xuất và nạp `calibration.json` trong `train.py` và serving.<br>- Thêm tham số `retrain_csv` + `calibration_csv` vào `train.py`.<br>- Kiểm tra parity xác suất `< 1e-5` giữa script gốc và HTTP API. |
-| **2. Telemetry & Consumer** (`services/model-server/`, `services/consumer/`) | - [PredictionRecord](../../services/control-plane/src/apps/production/models.py) đã có cột cho xác suất lớp dương, threshold, class mapping, calibration version.<br>- [Consumer](../../services/consumer/src/database.py) đang ghi `{}` / `""` mặc định cho một số trường CT.<br>- Đã có `DriftRun` và outbox cho automatic drift. | - Model Server phát đủ 4 trường CT mới vào Redpanda.<br>- Consumer parse và lưu đầy đủ vào `PredictionRecord` (giữ idempotency theo `prediction_id` và fallback `null`/`{}` cho model ngoài CT). |
-| **3. Control Plane CT** (`services/control-plane/src/apps/ct/`) | - Đã có 13 model DB, migration nền và test ràng buộc ([CT models](../../services/control-plane/src/apps/ct/models/__init__.py), [Model tests](../../services/control-plane/src/apps/ct/tests/test_models.py)). | - Thêm migration cho `CTOutboxEvent`, `previous_deployment`, `verifying_cutover`, `rolled_back`.<br>- Implement Evidence Window & Snapshot SHA-256.<br>- Implement Budget Ledger (Reserve/Commit/Release + Idempotency).<br>- Implement CBPE/ATC, Newcombe–Wilson & Policy B4.<br>- Implement `EvaluationGate` runner và luồng Cutover/Rollback. |
-| **4. Replay, Benchmark & AWS/K3s** (`k8s/`, `replay/`) | - Đã có script chuẩn bị dữ liệu (`prepare_baf_data.py`, `prepare_diabetes_data.py`), Docker Compose/MinIO, và [Argo training workflow](../../k8s/argo/workflows/training/workflow.yaml).<br>- Cụm AWS/K3s đang tạm dọn để phát triển local. | - Xây Replay Engine (`S0–S5 × B0–B5`) dùng chung logic policy/estimator.<br>- Chạy Pilot khóa tham số, sau đó chạy Benchmark RQ1.<br>- Dựng lại AWS/K3s, thêm Prometheus/Grafana CT panels, chạy Argo EvaluationGate Pod, thực hiện Fault Injection và đo MTTR (RQ2). |

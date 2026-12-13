@@ -1,289 +1,289 @@
-# Lộ trình triển khai Continuous Training
+# Lộ trình triển khai Continuous Training (KLTN)
 
-Tài liệu này là **hướng dẫn triển khai từng bước** để hiện thực hóa [mục tiêu KLTN và kiến trúc tổng quan](mlops-paas-overview-and-progress.md).
+Tài liệu này theo dõi **toàn bộ tiến độ đã hoàn thành** và **kế hoạch triển khai tiếp theo** cho đề tài Khóa luận tốt nghiệp: *Continuous Training thích ứng với Data Drift dưới ngân sách gán nhãn hạn chế*, đối chiếu trực tiếp với [Tổng quan hướng đi khóa luận](../../graduate/topic/summary/System_Development_Summary.tex).
 
-- **Môi trường phát triển:** Docker Compose + MinIO + Redpanda + PostgreSQL.
-- **Môi trường nghiệm thu RQ2:** AWS/K3s + Argo Workflows (BuildKit Rootless & Skopeo) + Kubeflow Trainer.
-- **Mốc hoàn thành trong đề cương:** **25/12/2026** (ghi chú rõ các hạng mục phụ thuộc lịch dựng cụm AWS/K3s).
-- **Tài liệu đối chiếu:** Đề cương §4–5 ([PDF](../../graduate/target/references/DeCuongKLTN_HoangTNV_ThaiBN.pdf)) và Tổng quan hệ thống §4, §7–8 ([PDF](../../graduate/target/summary/System_Development_Summary.pdf)).
+- **Cập nhật tiến độ:** 13/12/2026
+- **Mốc hoàn thành trong đề cương:** **25/12/2026**
+- **Môi trường phát triển:** Docker Compose + MinIO + Redpanda + PostgreSQL
+- **Môi trường nghiệm thu RQ2:** AWS/K3s + Argo Workflows (BuildKit Rootless & Skopeo) + Kubeflow Trainer + Prometheus/Grafana
+- **Tài liệu đối chiếu:**
+  - [Tổng quan mục tiêu & các điểm chốt kiến trúc](mlops-paas-overview-and-progress.md)
+  - [Đề cương KLTN (PDF)](../../graduate/topic/references/DeCuongKLTN_HoangTNV_ThaiBN.pdf)
+  - [Tổng quan hướng đi khóa luận (`System_Development_Summary.tex`)](../../graduate/topic/summary/System_Development_Summary.tex) · [PDF](../../graduate/topic/summary/System_Development_Summary.pdf)
+  - [Hướng dẫn vận hành CT Core & K3s Production](../dev/control-plane-ct-core.md)
+  - [Hướng dẫn Pilot & Replay Engine RQ1](../../replay/README.md)
+
+---
+
+## Tổng quan tiến độ (đối chiếu 4 giai đoạn KLTN)
 
 ```mermaid
 flowchart LR
-    P1["Giai đoạn 1<br/>Contract, Calibration & Pilot"] --> P2A["Giai đoạn 2A<br/>Replay Engine RQ1"]
-    P1 --> P2B["Giai đoạn 2B<br/>Control Plane CT Core"]
-    P2A --> P3["Giai đoạn 3<br/>Policy B4, Gate & Local E2E"]
+    P1["Giai đoạn 1 ✅<br/>Contract, Calibration & Pilot"] --> P2A["Giai đoạn 2A ✅<br/>Replay Engine RQ1"]
+    P1 --> P2B["Giai đoạn 2B ✅<br/>Control Plane CT Core"]
+    P2A --> P3["Giai đoạn 3 ✅<br/>Policy B4, Gate, K3s Wiring & CT UI"]
     P2B --> P3
-    P3 --> P4A["Giai đoạn 4A<br/>Benchmark RQ1"]
-    P3 --> P4B["Giai đoạn 4B<br/>AWS/K3s & Fault Injection RQ2"]
+    P3 --> P4A["Giai đoạn 4A 🚧<br/>Benchmark RQ1 (B0-B5)"]
+    P3 --> P4B["Giai đoạn 4B 🚧<br/>Observability, AWS/K3s & Fault Injection RQ2"]
+    P4A --> P4C["Giai đoạn 4C ⏳<br/>Tổng hợp số liệu, Báo cáo & Demo"]
+    P4B --> P4C
 ```
+
+| Giai đoạn | Mốc đề cương | Trạng thái | Thành quả đã có trong codebase | Việc còn lại / Chuyển tiếp |
+| --- | --- | --- | --- | --- |
+| **GĐ1** — Contract, Calibration, Data Split & Pilot | 07/09 – 04/10 | **Hoàn thành** | `calibration.json` (Temperature & Platt Scaling), `PredictionEvent` v1 + Consumer idempotency, 4-way split + SHA-256 `DatasetSnapshot`, chuẩn hóa `train.py`, Pilot config lock v2 (`replay/pilot-config.lock.json`). | Xuất & lưu trữ ảnh/bảng calibration reliability và log telemetry E2E vào thư mục bằng chứng báo cáo. |
+| **GĐ2 (2A & 2B)** — Replay Engine & Control Plane CT Core | 05/10 – 01/11 | **Hoàn thành** | **2A:** `replay/rq1/` (`S0–S5 × B0–B5` + ATC + ablation), Evaluator tách private/public, nghiệm thu 630 ô fixture & Pilot seed `1701`.<br>**2B:** `apps/ct/` (Evidence Window + SHA-256 snapshot, `ct_statistics.py` dùng chung, Evidently runner, LabelRequest/Feedback/Evaluator token, Budget Ledger nguyên tử + test 20 concurrent Postgres reservations). | Xử lý các ô `BLOCKED` của `S1/S2/S5` trên Pilot trước khi mở khóa Benchmark chính thức (chuyển sang đầu GĐ4A). |
+| **GĐ3** — Policy B4, Điều phối Pipeline, Gate, K3s Wiring & CT UI | 02/11 – 29/11 | **Hoàn thành** | Policy B4 (Newcombe–Wilson, `min_positive_labels`, `τ_disagree`), Outbox + Reconciler + `MaintenanceRun` (`verifying_cutover`/`rolled_back`/`applied`/`superseded`), `services/evaluation-gate/runner.py`, Local E2E (`applied` & `rolled_back`), K3s Production wiring + Argo `evaluation-gate` WorkflowTemplate (`50a7c0dd`), CT Dashboard UI (`web/src/features/ct/`, PR #126) & refactor kiến trúc FE. | Merge nhánh `refactor/feature-driven-architecture` sau khi smoke test Docker luồng Training Workspace → Run → Assign & CT Dashboard. |
+| **GĐ4 (4A, 4B & 4C)** — Benchmark RQ1, AWS/K3s & Fault Injection RQ2, Báo cáo | 30/11 – 25/12 | **Đang triển khai (Trọng tâm hiện tại)** | Đã có sẵn hạ tầng K8s/Argo/GitOps (`validate` pass), BuildKit Rootless + Skopeo, Runner Gate K3s, Replay CLI `prepare/run/summarize`. | **(1)** Chạy Benchmark RQ1 thật (`2101–2103`) + Candidate retrain/gate + Fairlearn subgroup;<br>**(2)** Thêm Prometheus CT metrics & Grafana CT panel;<br>**(3)** Dựng cụm AWS/K3s, chạy E2E & 5 ca Fault Injection đo MTTR;<br>**(4)** Hoàn thiện báo cáo KLTN & demo. |
 
 ---
 
 <a id="giai-doan-1"></a>
 
-## Giai đoạn 1 — Prediction Contract, Calibration & Pilot
+## Giai đoạn 1 — Prediction Contract, Calibration, Phân tập dữ liệu & Pilot *(Đã hoàn thành)*
 
-**Mục tiêu:** Đảm bảo mọi prediction từ serving đều xuất xác suất lớp dương đã hiệu chuẩn, lưu đủ metadata CT xuống PostgreSQL, chuẩn hóa interface huấn luyện lại (`train.py`) và chạy pilot để khóa bộ tham số cho toàn bộ thực nghiệm.
+**Mục tiêu:** Đảm bảo mọi prediction từ serving đều xuất xác suất lớp dương đã hiệu chuẩn, lưu đủ metadata CT xuống PostgreSQL, chuẩn hóa interface huấn luyện lại (`train.py`) và chạy Pilot khóa bộ tham số trước khi chạm tập benchmark.
 
-### 1.1. Calibration & Prediction Contract v1
+### 1.1. Calibration & Prediction Contract v1 *(Đã triển khai — commit `2c7c8e74`)*
 
-#### Việc cần làm
 1. **Đóng gói `calibration.json` & Hậu xử lý tại Serving:**
-   - Chỉ lưu tham số số học và `calibration_version` trong `calibration.json` (tuyệt đối không serialize custom Python class vào `.pt`/`.skops`).
-   - **`BAF-MLP`** (`deep-learning-serving`): áp dụng **Temperature Scaling** trên logit thô.
-   - **`Diabetes-Logreg`** (`machine-learning-serving`): giữ `class_weight="balanced"` khi train, sau đó áp dụng **Platt Scaling** trên tập `calibration` để đưa xác suất về đúng base-rate thực tế.
+   - Chỉ lưu tham số số học và `calibration_version` trong `calibration.json` (không serialize custom Python class vào `.pt`/`.skops`).
+   - **`BAF-MLP`** (`services/deep-learning-serving/`): áp dụng **Temperature Scaling** trên logit thô; từ chối khởi động nếu thiếu file calibration (`test_calibrated_service_refuses_to_start_when_calibration_missing`).
+   - **`Diabetes-Logreg`** (`services/machine-learning-serving/`): giữ `class_weight="balanced"` khi train, sau đó áp dụng **Platt Scaling** trên tập `calibration` để đưa xác suất về đúng base-rate thực tế.
 2. **Chuẩn hóa Output & Event (`services/model-server/`):**
-   - Serving trả về: `positive_class_probability` $\in [0, 1]$, `decision_threshold` thực tế đang áp dụng, `calibration_version`, `class_mapping`, và giữ nguyên `confidence` (`%`) cho caller hiện tại.
-   - Model Server gắn thêm `prediction_id`, `request_id`, `observed_at` (UTC), `latency`, `project_id`, `model_version_id` rồi publish `PredictionEvent` v1 qua Redpanda.
+   - Serving trả về `positive_class_probability` $\in [0, 1]$, `decision_threshold` thực tế đang áp dụng, `calibration_version`, `class_mapping`, và giữ nguyên `confidence` (`%`) cho caller cũ.
+   - Model Server gắn `prediction_id`, `request_id`, `observed_at` (UTC), `latency`, `project_id`, `model_version_id` và phát `PredictionEvent` v1 qua Redpanda.
 3. **Lưu trữ tại Consumer (`services/consumer/`):**
-   - Parse đủ 4 trường CT mới và ghi vào `PredictionRecord` trong PostgreSQL với idempotency theo `prediction_id`.
-   - Các model ngoài phạm vi CT (ví dụ `NIDS-XGBoost` multiclass) giữ fallback `null`/`{}` cho metadata CT.
-   - Nếu bản ghi thuộc model CT nhưng thiếu xác suất hoặc metadata calibration, đánh dấu là *thiếu dữ liệu* khi chốt Evidence Window.
+   - Parse và ghi đầy đủ metadata CT vào `PredictionRecord` trong PostgreSQL với idempotency theo `prediction_id`, trong cùng transaction với outbox.
+   - Model ngoài phạm vi CT (`NIDS-XGBoost` multiclass) giữ fallback `null`/`{}`.
 
-### 1.2. Phân tập dữ liệu & Chuẩn hóa `train.py`
-
-#### Quy ước chia tập (4-way split không rò rỉ)
+### 1.2. Phân tập dữ liệu 4-way & Chuẩn hóa `train.py` *(Đã triển khai — commit `b4eb21b3`)*
 
 | Vai trò phân tập | **BAF-MLP** (theo `month`) | **Diabetes-Logreg** (theo `patient_nbr`) |
 | --- | --- | --- |
 | **1. Initial Train** | Tháng `0–3` | Cụm bệnh nhân 1 (train ban đầu) |
-| **2. Validation & Calibration** | Tháng `4` (tách riêng phần Validation để chọn cấu hình/ngưỡng, và phần Calibration để fit bộ hiệu chuẩn + CBPE/ATC) | Cụm bệnh nhân 2 (tách riêng Validation và Calibration theo cùng nguyên tắc) |
-| **3. Reference & Historical Holdout** | Tháng `5` (tách riêng Reference cho Evidently/mốc lỗi, và Historical Holdout cho Evaluation Gate) | Cụm bệnh nhân 3 (tách riêng Reference và Historical Holdout) |
-| **4. Replay Stream** | Tháng `6–7` (giữ `month` làm metadata thứ tự) | Cụm bệnh nhân 4 (episode, thứ tự, độ trễ nhãn mô phỏng theo seed) |
+| **2. Validation & Calibration** | Tháng `4` (tách riêng Validation chọn ngưỡng và Calibration fit hiệu chuẩn + CBPE/ATC) | Cụm bệnh nhân 2 (tách riêng Validation và Calibration) |
+| **3. Reference & Historical Holdout** | Tháng `5` (tách riêng Reference cho Evidently/mốc lỗi và Historical Holdout cho Gate) | Cụm bệnh nhân 3 (tách riêng Reference và Historical Holdout) |
+| **4. Replay Stream** | Tháng `6–7` (giữ `month` trong metadata; chia tách Pilot 20% và Benchmark 80%) | Cụm bệnh nhân 4 (chia tách Pilot 20% và Benchmark 80% theo bệnh nhân) |
 
-#### Việc cần làm
-1. **Tạo Manifest & DatasetSnapshot bất biến:**
-   - Sinh manifest từ dữ liệu gốc gồm: ID mẫu ổn định, khóa nhóm (`patient_nbr` nếu có), nguồn dữ liệu, phân tập, episode/thứ tự, seed, schema, số mẫu và checksum từng file.
-   - Định danh `DatasetSnapshot` bằng hash **SHA-256** của manifest + checksum payload. Giữ `month` và ID bệnh nhân trong metadata.
-2. **Cập nhật `train.py` cho cả 2 model:**
-   - Bổ sung tham số `--retrain_csv` và `--calibration_csv` (nhận trực tiếp `raw features + Label`) để dùng chung 1 script cho cả Initial Train và CT Retrain.
-   - Khi retrain, `retrain_csv` ghép **Initial Train** với các mẫu đã mở nhãn thuộc pool `train` theo recipe đã chốt; dùng `calibration_csv` (partition calibration đã niêm phong) để fit `calibration.json` mới cho Candidate.
+- **Manifest & `DatasetSnapshot` bất biến (`models/dataset_snapshot.py`):** Sinh manifest có ID mẫu ổn định, khóa nhóm, phân tập, schema, checksum từng file và định danh bằng SHA-256.
+- **Chuẩn hóa `train.py` (`models/baf-mlp/training/train.py`, `models/diabetes-logreg/training/train.py`):** Hỗ trợ `--retrain_csv` và `--calibration_csv` dùng chung cho cả Initial Train và CT Retrain; tự sinh `brier_score` trong `training_report.json` và biểu đồ `calibration_reliability.png`.
 
-### 1.3. Chạy Pilot khóa cấu hình
+### 1.3. Chạy Pilot khóa cấu hình *(Đã triển khai — commit `d3ec3584`)*
 
-Dùng một episode riêng để pilot và **khóa phiên bản cấu hình** trước khi mở nhãn benchmark:
-- Seed chính thức, kích thước Evidence Window, độ trễ nhãn mô phỏng.
-- Lịch audit `k`, kích thước 2 lượt mở nhãn `m1`, `m2`, ngưỡng `min_positive_labels` (cho BAF).
-- Quota tổng và quota từng pool (`verify`, `train`, `gate`), số mẫu tối thiểu để retrain/gate.
-- Ngưỡng policy (`δ_keep`, `δ_harm`, `τ_disagree`), tiêu chí Gate, thời gian giữ `previous_deployment` (`verifying_cutover`) và timeout phục hồi.
-- Xuất bảng thống kê số mẫu & số nhãn dương theo từng phân tập, kịch bản và pool. Nếu pool nào thiếu mẫu, điều chỉnh recipe/window/quota và chạy lại pilot.
+- Đã hoàn tất Pilot v2 trên dữ liệu thật cho cả hai model với 3 seed Pilot (`1701–1703`), tách độc lập hoàn toàn với 3 seed Benchmark (`2101–2103`).
+- Cấu hình đã khóa và xác minh SHA-256 trong [pilot-config.lock.json](../../replay/pilot-config.lock.json) (chi tiết trong [replay/README.md](../../replay/README.md)):
 
-**Kết quả Pilot offline:** Cả hai model đạt điều kiện cung cấp nhãn với cấu hình
-v2. Quota Train và Gate có 10% dự phòng cho nhãn đến sau hạn. Các ngưỡng xác
-minh và Gate giữ nguyên từ v1. Cấu hình khóa và số liệu Pilot có trong
-[Pilot config v2](../../replay/pilot-config.lock.json) và [báo cáo Pilot](../../replay/README.md).
+| Model | Dòng Pilot | Dòng Benchmark | Window | Audit `k` | `m1` / `m2` | Quota Pilot (`verify / train / gate`) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **BAF-MLP** | 41.001 | 164.010 | 8.192 | 3 | 512 / 512 | `3.072 / 550 / 990` (tổng 4.612) |
+| **Diabetes-Logreg** | 3.314 | 13.346 | 512 | 3 | 96 / 128 | `896 / 220 / 330` (tổng 1.446) |
+
+- Quota Train và Gate v2 cộng thêm **10% dự phòng** cho nhãn đến sau hạn. Ở cả 3 seed, hai model đều thu đủ nhãn Train/Gate trong ca suy giảm ẩn; ca trễ nhãn + quota chặt và ca không feedback đều trả `HOLD` an toàn.
 
 ### Checklist nghiệm thu Giai đoạn 1
-- [ ] **Prediction parity:** Chạy cùng raw input qua script gốc và HTTP Serving API cho cả BAF và Diabetes → sai số tuyệt đối xác suất `< 1e-5`, nhãn dự đoán và `decision_threshold` khớp 100%.
-- [ ] **Calibration report:** Báo cáo Brier score và biểu đồ reliability trên dữ liệu chưa từng dùng để fit `calibration.json`.
-- [ ] **End-to-end Telemetry:** Gửi qua luồng Model Server → Redpanda → Consumer → PostgreSQL các ca: lớp dương, lớp âm, gần ngưỡng, và gửi lặp event (kiểm tra idempotency theo `prediction_id`). Đọc lại đủ contract từ DB.
-- [x] **Pilot Config:** Đã khóa version và xác minh SHA-256. Báo cáo có bảng đếm mẫu và nhãn dương của Pilot.
+- [x] **Prediction parity (Automated):** Unit/integration test xác minh sai số xác suất, nhãn dự đoán và `decision_threshold` giữa script train và Serving API cho cả BAF (`test_predict_calibrated_pytorch_temperature_scaling_and_parity`) và Diabetes (`test_run_calibrated_inference_platt_scaling_parity`, `test_end_to_end_training_outputs_and_parity`).
+- [x] **Calibration pipeline:** `train.py` xuất Brier score (`training_report.json`) và biểu đồ `calibration_reliability.png` trên tập chưa dùng để fit `calibration.json` *(cần trích ảnh/bảng từ run Champion chính thức vào báo cáo KLTN)*.
+- [x] **Telemetry contract & idempotency (Automated):** Unit test xác minh `PredictionEvent` v1 tại Model Server (`test_predict_proxy_success_and_background_event`) và ghi PostgreSQL + fallback legacy tại Consumer (`test_prediction_batch_preserves_calibration_and_legacy_defaults`, `test_prediction_and_webhook_outbox_share_transaction`).
+- [x] **Pilot Config Lock v2:** Đã khóa SHA-256 (`replay/pilot-config.lock.json`) và xác minh số mẫu/nhãn dương qua 3 seed Pilot.
 
 ---
 
 <a id="giai-doan-2"></a>
 
-## Giai đoạn 2 — Replay Engine (2A) & Control Plane CT Core (2B)
+## Giai đoạn 2 — Replay Engine (2A) & Control Plane CT Core (2B) *(Đã hoàn thành)*
 
-Hai nhánh **2A** và **2B** có thể triển khai song song sau Giai đoạn 1, và **bắt buộc dùng chung** module chia pool, estimator (CBPE/ATC) và logic verification.
+Hai nhánh **2A** và **2B** dùng chung **một nguồn thuật toán duy nhất** tại [ct_statistics.py](../../services/control-plane/src/ct_statistics.py) (được `replay/ct_core.py` nạp trực tiếp) cho `stable_hash`, `pool_and_rank`, `wilson`, `newcombe`, `cbpe_error`, `fit_atc`, `atc_error`, `verify_error` và `decide_b4`.
 
-### 2A. Replay Engine & Ma trận thực nghiệm RQ1
+### 2A. Replay Engine & Ma trận thực nghiệm RQ1 *(Đã triển khai — commit `3490e9f9`)*
 
-Replay Engine offline dùng [thiết kế RQ1 v1](../../replay/rq1-design-v1.json)
-và Pilot lock v2. [Hướng dẫn chạy](../../replay/README.md#replay-engine-cho-rq1)
-bao gồm chuẩn bị bundle, chạy Evaluator riêng, chạy từng ô hoặc cả ma trận
-và tổng hợp chênh lệch ghép cặp. Train, Gate và Promote trên fixture là
-các bước mô phỏng. Chất lượng Candidate và thời gian phục hồi được đo khi
-pipeline của giai đoạn 3 sẵn sàng.
-
-Nghiệm thu 2A chạy 630 ô fixture trên ba seed. Smoke Pilot cách ly Replay
-và Evaluator bằng hai container. Cửa sổ đầu của BAF (8.192 prediction) và
-Diabetes (512 prediction) khớp CT Core về pool/rank, CBPE, ATC và Evidently.
-Ở seed Pilot `1701`, BAF S0/S3/S4 đã sẵn sàng. Variant I/II chưa vượt ngưỡng
-input drift của S1. Variant III/IV/V và ca xen kẽ chưa đạt tiêu chí suy giảm
-ghép cặp cho S2/S5. Diabetes có bảy biến thể đủ điều kiện. S1 theo nhóm
-tuổi vượt biên suy giảm cho phép của kịch bản covariate shift.
-
-#### Nguyên tắc thiết kế Replay
-- Phát dữ liệu theo `observed_at` và từng cửa sổ.
-- Dùng khóa mẫu ổn định + seed cố định để gán sẵn nhãn thuộc pool `verify`, `train`, `gate` trước khi mở nhãn.
-- **Tách biệt Ground Truth:** Evaluator là nơi duy nhất giữ toàn bộ nhãn thật để tính metric đánh giá; policy và pipeline CT chỉ được đọc nhãn thông qua yêu cầu mở nhãn hợp lệ trong quota.
-- Khi so sánh `B0–B4`, giữ cố định: episode, lịch nhãn đến, phân bổ pool và thứ tự lấy mẫu.
+- **Cài đặt:** Module `replay/rq1/` (`contracts.py`, `drift.py`, `engine.py`, `evaluator.py`, `prepare.py`, `quality.py`, `report.py`), thiết kế [rq1-design-v1.json](../../replay/rq1-design-v1.json), bộ regression `replay/tests/test_rq1.py`.
+- **Nguyên tắc cách ly:** Tách rạch ròi thư mục `*-public` (features, prediction Champion, thống kê Reference) và `*-private` (ground truth, lịch feedback). Evaluator có thể chạy như container độc lập qua HTTP (`replay.rq1 serve`), chỉ mở nhãn theo request hợp lệ trong quota và trả kết quả tổng hợp.
+- **Kết quả nghiệm thu 2A:**
+  - Chạy đủ **630 ô fixture** trên 3 seed (6 policy `B0–B5`, đối chứng `ATC`, 4 cấu hình ablation BAF).
+  - Smoke test cách ly Replay và Evaluator bằng 2 container Docker; cửa sổ đầu BAF (8.192 dòng) và Diabetes (512 dòng) khớp 100% với CT Core về pool/rank, CBPE, ATC và Evidently.
+  - **Lưu ý chuyển sang GĐ4A (từ kết quả Pilot seed `1701`):** BAF `S0/S3/S4` đã sẵn sàng; tuy nhiên `Variant I/II` chưa vượt ngưỡng input drift của `S1`, còn `Variant III/IV/V` + ca xen kẽ chưa đạt tiêu chí suy giảm ghép cặp cho `S2/S5` (đang đánh dấu `BLOCKED`). Diabetes có 7 biến thể đạt, riêng `S1` theo nhóm tuổi vượt biên suy giảm cho phép của kịch bản covariate shift. Ngoài ra, bước Train/Gate/Promote trên fixture hiện là `simulated`, cần đo bằng Candidate thật ở GĐ4A.
 
 <a id="ma-tran-rq1"></a>
 
-#### Ma trận Kịch bản (`S0–S5`)
+#### Ma trận Kịch bản (`S0–S5`) & Đối chứng (`B0–B5`)
 
-| Mã | Kịch bản | Quy ước dữ liệu cho **BAF** & **Diabetes** |
-| --- | --- | --- |
-| **`S0`** | Ổn định (đo false trigger/retrain sai) | **BAF:** dùng `month 6` giữ phân phối gần `month 5`.<br>**Diabetes:** cụm replay gốc ổn định. |
-| **`S1`** | Covariate shift (chất lượng vẫn đạt) | **BAF:** `Variant I/II` (shift input, giữ $P(Y\|X)$).<br>**Diabetes:** shift `age` / `admission_source_id` giữ $P(Y\|X)$. |
-| **`S2`** | Drift gây suy giảm chất lượng | **BAF:** `Variant III/IV/V` + biến thể drift lặp lại xen kẽ (`month 6 ↔ Variant`).<br>**Diabetes:** shift theo nhóm `medical_specialty` làm giảm Balanced Accuracy. |
-| **`S3`** | Suy giảm ẩn (concept/calibration shift) | Tiêm shift $P(Y\|X)$ cục bộ theo nhóm tuổi hoặc kênh thanh toán dù input drift chưa rõ; ghi nhận loại shift và chất lượng thực. |
-| **`S4`** | Nhãn ẩn + Quota hữu hạn | Biến thể feedback đến lệch theo `customer_age >= 50` / `payment_type` (BAF) hoặc nhóm tuổi/chuyên khoa (Diabetes). Ghi mức độ sai lệch so với ground truth. |
-| **`S5`** | Drift có hại + Trễ nhãn + Ngân sách chặt | Kết hợp `S2` + độ trễ nhãn + quota chặt. Thêm biến thể **không cung cấp feedback** để kiểm tra hành vi `HOLD` an toàn khi thiếu nhãn. |
+| Kịch bản | Mục tiêu kiểm chứng | Đối chứng | Quy tắc quyết định |
+| --- | --- | --- | --- |
+| **`S0`** | Ổn định (đo false trigger / retrain thừa) | **`B0`** | Không làm gì (giữ nguyên Champion ban đầu) |
+| **`S1`** | Covariate shift (input đổi, chất lượng vẫn đạt) | **`B1`** | Trigger retrain ngay khi **Evidently** báo drift |
+| **`S2`** | Drift gây suy giảm chất lượng (bao gồm drift lặp xen kẽ) | **`B2`** | Trigger retrain khi **CBPE** báo suy giảm (kèm đối chứng phụ **ATC**) |
+| **`S3`** | Suy giảm ẩn (concept/calibration shift cục bộ dù input drift mờ) | **`B3`** | Mở nhãn ngẫu nhiên theo lịch & batch cố định, so sánh error rate |
+| **`S4`** | Nhãn ẩn + feedback đến lệch nhóm + quota hữu hạn | **`B4`** | **Đề xuất:** Audit định kỳ mỗi `k` cửa sổ + tín hiệu sớm + verify 2 lượt (Newcombe–Wilson) |
+| **`S5`** | Drift có hại + trễ nhãn + ngân sách chặt (+ ca không có feedback) | **`B5`** | **Oracle:** Đọc toàn bộ nhãn thật để trigger (Train & Gate vẫn chịu quota chung) |
 
-#### Ma trận Đối chứng (`B0–B5`)
+> **Ablation (riêng BAF):** B4 bỏ audit định kỳ, B4 bỏ lượt verification thứ 2, và khảo sát độ nhạy theo mức quota.
 
-| Mã | Quy tắc quyết định |
-| --- | --- |
-| **`B0`** | Không làm gì (giữ nguyên Champion ban đầu). |
-| **`B1`** | Trigger retrain ngay khi **Evidently** báo drift. |
-| **`B2`** | Trigger retrain khi **CBPE** báo suy giảm (chạy thêm **ATC** làm đối chứng phụ cùng điều kiện). |
-| **`B3`** | Mở nhãn ngẫu nhiên theo lịch & batch size cố định, so sánh error rate với mốc đã khóa. |
-| **`B4`** | **Đề xuất:** Audit định kỳ mỗi `k` cửa sổ + tín hiệu sớm, xác minh 2 lượt bằng nhãn thật theo khoảng tin cậy Newcombe–Wilson. |
-| **`B5`** | **Oracle:** Đọc toàn bộ nhãn thật để trigger (chỉ dùng cho giám sát trigger; bước Train và Gate vẫn tuân thủ pool và quota chung). |
+### 2B. Control Plane CT Core (`services/control-plane/src/apps/ct/`) *(Đã triển khai — commit `acdd9154`)*
 
-> **Ablation (riêng BAF):** Chạy thêm cấu hình B4 bỏ audit định kỳ, bỏ lượt verification thứ 2, và khảo sát độ nhạy theo mức quota.
-
-#### Chỉ số Evaluator cần ghi nhận
-- **Chất lượng phát hiện:** Detection rate, Missed degradation rate, False trigger rate (trên các cửa sổ ổn định).
-- **Hiệu quả vận hành:** Số trigger / số lần train / số lần promote; thời gian từ lúc suy giảm → trigger → bắt đầu train → phục hồi về biên chấp nhận (đánh dấu nếu hết episode vẫn chưa phục hồi).
-- **Chi phí & Estimator:** MAE của CBPE/ATC, metric từng case, số nhãn mở theo từng pool (`verify`/`train`/`gate`), số nhãn dương thu được, số Candidate bị Gate loại, chi phí compute/latency.
-
----
-
-### 2B. Control Plane CT Core (`services/control-plane/src/apps/ct/`)
-
-CT Core trên Docker Compose có hướng dẫn [khởi tạo episode, tạo Evidence
-Window và sử dụng API feedback](../dev/control-plane-ct-core.md). Chế độ
-vận hành dùng cửa sổ UTC. Chế độ Replay dùng khoảng sự kiện theo manifest
-và kích thước đã chốt ở Pilot.
-
-Smoke test trên Docker Compose đã niêm phong 8.192 prediction của BAF-MLP
-và 512 prediction của Diabetes-Logreg. Cả hai snapshot khớp SHA-256 khi đọc
-lại từ MinIO, có kết quả CBPE/ATC và Evidently, và hoàn tất
-`reserve(2) → commit(1) → release(1)` qua API. Prediction được chấm offline
-bằng Champion của Pilot rồi nạp vào PostgreSQL để kiểm thử trực tiếp tầng
-CT. Kiểm thử đồng thời trên PostgreSQL xác nhận 20 yêu cầu reserve không
-thể tiêu vượt quota. Nghiệm thu Replay Engine và Evaluator của 2.A được
-theo dõi ở checklist chung bên dưới.
-
-#### Việc cần làm
-1. **Bổ sung Migration cho Schema mở rộng:**
-   - Thêm bảng **`CTOutboxEvent`** (Transactional Outbox cho điều phối CT).
-   - Thêm trường **`previous_deployment`** và hai trạng thái **`verifying_cutover`**, **`rolled_back`** vào model `MaintenanceRun`.
-2. **Evidence Window & Snapshot:**
-   - Gom `PredictionRecord` theo `observed_at` trong `[start, end)` theo Project, policy và Champion; chốt cửa sổ sau grace period cho event đến muộn (event đến sau khi chốt ghi nhận riêng, không sửa snapshot đã niêm phong).
-   - Tính và lưu checksum SHA-256 của snapshot cùng kết quả Evidently Drift, CBPE (chính) và ATC (đối chứng).
-3. **Pool & Label Request API:**
-   - Gán nhãn thuộc pool `verify`, `train` hoặc `gate` trước khi mở; enforce quy tắc nhãn thuộc pool nào chỉ được đọc ở bước tương ứng.
-   - Xây API tạo `LabelRequest` và nhận `Feedback` theo Project, window, purpose và ID mẫu.
-4. **Budget Ledger (Giao dịch nguyên tử):**
-   - **Reserve:** Khóa quota theo episode (`held += n`), cố định danh sách mẫu được phép mở.
-   - **Commit:** Ghi feedback hợp lệ, chuyển `held` → `used` và ghi `LedgerEntry`. Mỗi nhãn đã mở tính 1 đơn vị (kể cả khi kết quả dẫn tới `KEEP` hoặc `HOLD`).
-   - **Release:** Giải phóng phần chưa mở khi hủy hoặc hết hạn. Từ chối feedback đến sau khi đã release.
-   - **Idempotency:** Retry cùng `idempotency_key` và payload trả kết quả cũ; cùng key nhưng khác payload thì từ chối (`409 Conflict`).
+- **Data model & migrations (`0001`–`0005`):** `MaintenancePolicy`, `CTServingPeriod`, `EvidenceWindow`, `EvidenceWindowSample`, `LabelBudget`, `LabelRequest`, `LabelRequestItem`, `Feedback`, `BudgetLedgerEntry`, `MaintenanceDecision`, `MaintenanceRun`, `CTOutboxEvent`, `CTCommandReceipt`.
+- **Evidence Window & Snapshot (`evidence.py`):** Hỗ trợ cả chế độ `live` (theo mốc UTC + grace period) và `replay` (theo manifest). Niêm phong snapshot lên MinIO/S3 kèm SHA-256; prediction đến muộn ghi nhận riêng không làm thay đổi membership hay checksum đã chốt.
+- **Labeling & Budget Ledger (`labeling.py`, `api.py`):**
+  - Gán cố định pool `verify`/`train`/`gate` trước khi mở; truy vấn nhãn bắt buộc lọc đúng `purpose`.
+  - API owner (`/api/projects/{project_id}/ct/...`) và API Evaluator (`/internal/ct/label-requests/{request_id}/feedback/` với token riêng theo request).
+  - Giao dịch nguyên tử `reserve → commit → release` kèm `Idempotency-Key` (trùng key + cùng payload trả kết quả cũ; khác payload trả `409 Conflict`).
+- **Kết quả smoke test Docker Compose:** Đã niêm phong 8.192 prediction BAF-MLP và 512 prediction Diabetes-Logreg, khớp 100% SHA-256 khi đọc lại từ MinIO, tính đủ CBPE/ATC + Evidently, hoàn tất `reserve(2) → commit(1) → release(1)`.
 
 ### Checklist nghiệm thu Giai đoạn 2
-- [x] **Replay Determinism:** Cùng manifest, seed và config sinh ra chính xác cùng cửa sổ, phân bổ pool, thứ tự yêu cầu và lịch nhãn đến trong fixture của cả hai model.
-- [x] **Data Isolation:** Ma trận fixture xác minh các pool không giao nhau, mẫu được yêu cầu thuộc cửa sổ đã chốt và Evaluator giữ ground truth ngoài bundle của runner.
-- [ ] **Concurrency & Ledger Invariant:** Test PostgreSQL với 20 request `reserve` đồng thời, `feedback` trùng, `feedback` quá hạn, retry sau lỗi commit → tổng `held + used` không bao giờ vượt quota và khớp chính xác với số dòng Ledger.
-- [ ] **Snapshot Integrity:** Đọc lại snapshot đã chốt khớp 100% SHA-256 checksum ngay cả khi có prediction event đến muộn.
+- [x] **Replay Determinism:** Cùng manifest, seed và config sinh ra chính xác cùng cửa sổ, phân bổ pool, thứ tự yêu cầu và lịch nhãn đến (`test_rq1.py`, `test_pilot.py`).
+- [x] **Data Isolation:** Pool không giao nhau, Evaluator từ chối request tương lai hoặc sai pool, bundle public và report không rò nhãn thô (`test_evaluator_rejects_future_and_cross_pool_requests`, `test_cli_public_bundle_and_reports_have_no_raw_labels`).
+- [x] **Concurrency & Ledger Invariant:** Đã kiểm thử trên PostgreSQL với 20 request `reserve` đồng thời, retry sau lỗi ghi ledger, feedback trùng/quá hạn và release (`test_20_concurrent_postgres_reservations`, `test_label_budget_feedback_release_and_idempotency`, `test_failed_ledger_write_rolls_back_and_retry_can_commit`).
+- [x] **Snapshot Integrity:** Đã kiểm thử unit & smoke Docker Compose — snapshot đã chốt giữ nguyên membership và SHA-256 checksum dù có lỗi storage tạm thời hoặc prediction event đến muộn (`test_seal_freezes_membership_across_failed_storage_and_late_events`).
 
 ---
 
 <a id="giai-doan-3"></a>
 
-## Giai đoạn 3 — Policy B4, Điều phối Pipeline & Evaluation Gate (Local)
+## Giai đoạn 3 — Policy B4, Điều phối Pipeline, Evaluation Gate, K3s Wiring & CT Dashboard *(Đã hoàn thành)*
 
-**Mục tiêu:** Hiện thực hóa bộ não ra quyết định B4 và vòng lặp điều phối khép kín trên Docker Compose từ Evidence → Retrain → Build → Evaluation Gate → Cutover/Rollback an toàn.
+**Mục tiêu:** Hiện thực hóa bộ não ra quyết định B4, vòng lặp điều phối khép kín an toàn trên Docker Compose, tích hợp đầy đủ execution backend cho K3s Production (Argo Workflows + Kubeflow Trainer) và xây dựng giao diện vận hành CT Dashboard.
 
-[Hướng dẫn vận hành CT tự động](../dev/control-plane-ct-core.md#tự-động-hóa-b4-trên-docker-compose)
-bao gồm cách bật theo Project, thu feedback và truy vết Maintenance Run.
-Trên Docker Compose, fixture có kiểm soát đi hết vòng đến `applied`. Gate
-đo Balanced Accuracy 0,50 cho Champion và 1,00 cho Candidate. Sau cutover,
-cùng URL Champion trả UUID Candidate, baseline mới được kích hoạt và runtime
-cũ được dừng. Fixture dùng cửa sổ xác minh ngắn để kiểm thử. Cấu hình Pilot
-vẫn áp dụng 600 giây xác minh và ngưỡng 120 giây trước rollback.
-Ở lượt kiểm thử lỗi, dừng container Candidate sau cutover làm run chuyển
-sang `rolled_back`. Route Champion trở lại HTTP 200 và trả UUID Version cũ.
+### 3.1. Verification Engine & Bảng quyết định B4 *(Đã triển khai — commit `110044f6`)*
 
-BAF S3 chốt sáu cửa sổ, mở 797 nhãn verify và xác nhận suy giảm ở hai cửa
-sổ. Ca này chỉ cấp feedback verify nên dừng ở bước thu Train/Gate. Diabetes
-S5 có nhãn trễ ghi 256 nhãn verify rồi `HOLD` vì bằng chứng còn bất định.
-Biến thể không feedback `HOLD` với 0 nhãn sử dụng. Các lần chạy này là
-nghiệm thu hệ thống và Pilot. Benchmark RQ1 thuộc giai đoạn 4A.
-
-### 3.1. Verification Engine & Bảng quyết định B4
-
-- **Cách tính suy giảm:** Đo chênh lệch error rate $(e_t - e_{\text{ref}})$ giữa cửa sổ hiện tại và tập `reference` tại **đúng `decision_threshold` đang phục vụ** (tính $e_{\text{ref}}$ ở cùng ngưỡng đó).
-- **Khoảng tin cậy:** Tính khoảng $[L, U]$ theo **Newcombe–Wilson** có xét sai số mẫu của cả hai tập (tránh khoảng tin cậy sụp về `0` khi số lỗi ít).
-- **Hai lớp bảo vệ bổ sung:**
-  1. **`min_positive_labels`** (BAF): Nếu lượt 1 chưa đủ số nhãn dương tối thiểu, không được kết luận `KEEP` mù.
-  2. **Estimator disagreement:** Nếu $|\hat{e}_{\text{CBPE}} - \hat{e}_{\text{label}}| > \tau_{\text{disagree}}$, yêu cầu kiểm chứng thêm.
-
-#### Bảng quy tắc quyết định B4
+- Đo chênh lệch error rate $(e_t - e_{\text{ref}})$ tại đúng `decision_threshold` đang phục vụ với khoảng tin cậy **Newcombe–Wilson 95%** $[L, U]$ xét sai số mẫu của cả hai tập (`ct_statistics.py`, `policy.py`).
+- Áp dụng hai lớp bảo vệ: `min_positive_labels` (tránh kết luận `KEEP` mù khi lớp dương hiếm ở BAF) và ngưỡng bất đồng estimator $|\hat{e}_{\text{CBPE}} - \hat{e}_{\text{label}}| > \tau_{\text{disagree}}$.
 
 | Điều kiện đầu vào | Hành động |
 | --- | --- |
-| Chưa có tín hiệu drift/estimator và chưa tới lịch audit `k` | `KEEP` *(ghi lý do: tiếp tục giám sát, chưa xác nhận bằng nhãn)* |
-| Đến lịch audit `k` hoặc có tín hiệu, chưa verify lượt 1 và còn quota | `REQUEST_LABELS` *(lượt 1: mở $m_1$ mẫu)* |
-| Đã có bằng chứng đủ độ tin cậy và `U ≤ δ_keep` | `KEEP` *(đã xác minh chất lượng đạt)* |
-| Sau lượt 1 vẫn bất định (`L ≤ δ_harm < U`), hoặc thiếu `min_positive_labels`, hoặc CBPE bất đồng (`> τ_disagree`), và còn quota | `REQUEST_LABELS` *(lượt 2: mở thêm tối đa $m_2$ mẫu)* |
-| Đủ bằng chứng và `L > δ_harm`, **VÀ** đủ nhãn pool `train` + đủ quota pool `gate` | `RETRAIN` |
-| Đã xác nhận suy giảm (`L > δ_harm`), nhưng thiếu nhãn `train` hoặc cần chuẩn bị quota `gate` | `HOLD` *(kèm lý do; phát yêu cầu thu nhãn train/gate nếu còn quota để xét lại)* |
-| Còn bất định sau 2 lượt, thiếu feedback đến hạn, hoặc hết quota | `HOLD` *(kèm lý do và điều kiện/thời điểm xét lại)* |
+| Chưa có tín hiệu drift/estimator và chưa tới lịch audit `k` | `KEEP` *(tiếp tục giám sát)* |
+| Đến lịch audit `k` hoặc có tín hiệu, chưa verify lượt 1 và còn quota | `REQUEST_LABELS` *(lượt 1: $m_1$ mẫu)* |
+| Đủ bằng chứng và `U ≤ δ_keep` | `KEEP` *(đã xác minh đạt)* |
+| Sau lượt 1 vẫn bất định (`L ≤ δ_harm < U`), hoặc thiếu `min_positive_labels`, hoặc bất đồng CBPE (`> τ_disagree`), và còn quota | `REQUEST_LABELS` *(lượt 2: tối đa $m_2$ mẫu)* |
+| Đủ bằng chứng `L > δ_harm`, **VÀ** đủ nhãn `train` + đủ quota `gate` | `RETRAIN` |
+| Xác nhận suy giảm (`L > δ_harm`) nhưng thiếu nhãn `train` hoặc `gate` | `HOLD` *(phát yêu cầu thu thêm nhãn train/gate nếu còn quota)* |
+| Bất định sau 2 lượt, thiếu feedback đến hạn, hoặc hết quota | `HOLD` *(ghi rõ lý do và điều kiện xét lại)* |
 
-> Mọi quyết định phải lưu vết: `policy_version`, `evidence_snapshot_id`, `expected_champion_id`, `round`, `reason_code`, và số nhãn sử dụng.
+### 3.2. Điều phối 4 bước, Evaluation Gate & Bảo vệ Champion *(Đã triển khai — commit `110044f6`)*
 
-### 3.2. Luồng điều phối 4 bước & Bảo vệ Champion
+1. **Khởi tạo & Huấn luyện (`datasets.py`, `pipeline.py`):** Tạo duy nhất 1 active `MaintenanceRun`/Project, tổng hợp `retrain_csv` + `calibration_csv` từ snapshot đã niêm phong và nhãn `train` hợp lệ trong ledger; đẩy qua `CTOutboxEvent` → `TrainingJob` → `Build/Register` → `Candidate` với `idempotency_key` tránh tạo job logic trùng.
+2. **Staging & `EvaluationGate` Runner (`services/evaluation-gate/runner.py`, `gate.py`):**
+   - Triển khai Candidate ở chế độ staging nội bộ (không nhận traffic production).
+   - Runner độc lập gọi HTTP song song tới Staging Candidate và Expected Champion trên `gate_snapshot` + `historical holdout`, chấm **Average Precision** (BAF) / **Balanced Accuracy** (Diabetes) cùng guardrail Recall và Brier score; kiểm tra fail-closed nếu sai `model_version_id`.
+   - Sau khi Gate đạt, runner tái chấm Reference và Calibration để chuẩn bị baseline cho Candidate mới.
+3. **Cutover & Rollback (`publication.py`, `tasks.py`):**
+   - Kiểm tra `expected_champion_id` dưới khóa Project trước khi cutover (nếu Champion đã bị đổi thủ công → chuyển `superseded`).
+   - Chuyển sang **`verifying_cutover`**, giữ sống `previous_deployment` suốt cửa sổ quan sát (600s theo Pilot lock), tự động **`rolled_back`** nếu Candidate lỗi liên tục quá ngưỡng (120s), hoặc dừng runtime cũ và chốt **`applied`** khi khỏe.
+4. **Kết quả Local E2E trên Docker Compose:**
+   - **Happy path → `applied`:** Fixture có kiểm soát đi hết vòng Evidence → Train → Build → Gate (Balanced Accuracy 0,50 → 1,00) → Cutover → `applied`; cùng URL `/projects/{project_id}/champion/predict` chuyển sang UUID Candidate, kích hoạt baseline mới và dừng runtime cũ.
+   - **Rollback path → `rolled_back`:** Dừng container Candidate sau cutover làm run tự chuyển sang `rolled_back`; route Champion khôi phục HTTP 200 trả UUID Version cũ.
+   - **Smoke BAF S3 & Diabetes S5:** BAF S3 chốt 6 cửa sổ, mở 797 nhãn verify và xác nhận suy giảm ẩn ở 2 cửa sổ; Diabetes S5 nhãn trễ ghi 256 nhãn verify rồi `HOLD` khi bằng chứng còn bất định; biến thể không feedback `HOLD` với 0 nhãn sử dụng.
 
-1. **Khởi tạo & Huấn luyện (`RETRAIN` → `Candidate`):**
-   - Tạo 1 logical `MaintenanceRun` và chốt snapshot/recipe. Sinh `retrain_csv` + `calibration_csv` từ snapshot đã niêm phong.
-   - Ghi `CTOutboxEvent` trong cùng DB transaction để đẩy qua pipeline: `TrainingJob` → `Build/Register` → `Candidate`.
-   - Mọi bước dùng `idempotency_key` (`run_id/step/attempt`), lease và runtime ID để reconciler tra cứu trạng thái thực trước khi retry; callback trùng hoặc cũ bị bỏ qua an toàn.
-2. **Staging & `EvaluationGate` Runner:**
-   - Khởi động Candidate ở chế độ **staging** (chưa nhận production traffic), kiểm tra readiness và smoke predict.
-   - Chạy **`EvaluationGate` Runner** độc lập (Docker container trên local / Argo Workflow Pod trên K3s): đọc `gate_snapshot` và `historical holdout` từ S3, gọi **HTTP song song** tới Staging Candidate và Expected Champion trên cùng tập ID mẫu (kiểm chứng trọn vẹn stack `ServingTransformer` + `calibration.json` + model).
-   - Chấm **Average Precision** (BAF) / **Balanced Accuracy** (Diabetes), kiểm tra margin thắng, guardrail Recall/FNR và Brier/calibration. Thiếu nhãn → `HOLD`; không đạt → dừng Candidate staging, giữ Champion.
-3. **Cutover có kiểm soát (`verifying_cutover`):**
-   - Dưới khóa Project ngay trước cutover, kiểm tra lại Champion hiện tại có khớp `expected_champion_id` không. Nếu đã bị thay đổi thủ công/bởi run khác → đánh dấu `superseded`.
-   - Nếu khớp: lưu `previous_deployment`, chuyển `MaintenanceRun` sang **`verifying_cutover`**, cập nhật alias Champion & con trỏ deployment trong cùng transaction, đồng bộ cache định tuyến.
-4. **Kiểm chứng sau Cutover & Rollback (`applied` / `rolled_back`):**
-   - Giữ `previous_deployment` sống suốt cửa sổ kiểm chứng.
-   - Nếu Candidate lỗi (readiness/probe fail) trong pha này: chỉ rollback về `previous_deployment` (chuyển run sang **`rolled_back`**) nếu Candidate vẫn là deployment đang phục vụ (tránh ghi đè lần chuyển mới hơn).
-   - Nếu cửa sổ kiểm chứng đạt → dừng `previous_deployment` và chốt **`applied`**.
+### 3.3. Tích hợp vòng CT cho K3s Production *(Đã triển khai — commits `031b0dc2`, `50a7c0dd`)*
+
+- **BuildKit Rootless + Skopeo:** Đã thay Kaniko hoàn toàn trong Argo Build Workflow (`k8s/argo/workflows/build/`).
+- **Argo Evaluation Gate WorkflowTemplate:** Đã bổ sung `k8s/argo/workflows/evaluation-gate/` (`workflow.yaml`, `network-policy.yaml`, `kustomization.yaml`), EventSource/Sensor (`k8s/argo/events/`), `services/control-plane/src/apps/ct/argo_gate.py`, migration `0005_gate_workflow_observation`, cấu hình CI/CD build & promote image `evaluation-gate` (`.github/workflows/ci.yml`, `.github/workflows/cd.yml`).
+- **Static K8s Validation:** Đã cập nhật `k8s/verify/validate/validate_execution.py` kiểm tra manifest render, RBAC, NetworkPolicy và trạng thái Workflow.
+
+### 3.4. Giao diện Continuous Training Dashboard & Refactor FE *(Đã triển khai — PR #126 & nhánh `refactor/feature-driven-architecture`)*
+
+- **CT Dashboard (`web/src/features/ct/`):** Đã triển khai đầy đủ giao diện quản lý CT theo Project gồm danh sách & chi tiết **Evidence Windows**, **Label Requests** (nhập feedback, hủy request, cấp **Evaluator Token**), và **Maintenance Runs** (timeline tiến độ, kết quả Gate, trạng thái `verifying_cutover`/`applied`/`rolled_back`/`superseded`), hỗ trợ song ngữ EN/VI và 15 unit test (`ContinuousTrainingPage.test.tsx`).
+- **Chuẩn hóa kiến trúc FE (`refactor/feature-driven-architecture`):** Đã chuẩn hóa i18n, design tokens, gom nhóm `shared/components/`, chuẩn hóa query keys & cache Project/Version, tách Training Workspace/Editor/Assign flow và dọn mã thừa (50/50 test file, 204/204 test, `quality`, `lint`, `build` đều xanh).
 
 ### Checklist nghiệm thu Giai đoạn 3
-- [ ] **Parity Logic:** Quyết định của Control Plane và Replay Engine khớp 100% trên bộ fixture chung (các ca biên, thiếu lớp dương, cạn quota, nhãn trễ, trigger từ estimator).
-- [x] **Local E2E Happy Path:** Fixture có kiểm soát chạy từ Evidence → Train → Build → Gate → Cutover → `applied`. BAF S3 kiểm thử suy giảm ẩn với Transformer. Diabetes S5 kiểm thử nhãn trễ, quota chặt và biến thể không feedback.
-- [ ] **Safety & Failure Cases (Local):** Kiểm chứng đủ 4 tình huống: (1) Gate fail giữ Champion, (2) Candidate không ready không cutover, (3) Lỗi sau cutover tự `rolled_back` về `previous_deployment`, (4) Đổi Champion thủ công giữa chừng khiến run chuyển `superseded`.
-- [ ] **Lineage:** 100% quyết định truy vết được snapshot, policy, ledger, training job, build, gate và deployment.
+- [x] **Shared Decision Engine:** Control Plane (`apps/ct/policy.py`) và Replay Engine (`replay/rq1/engine.py`) thực thi chung một module thuật toán `ct_statistics.py`, đã kiểm thử các ca biên (`min_positive_labels`, `τ_disagree`, cạn quota, nhãn trễ, không feedback).
+- [x] **Local E2E Happy Path & Rollback:** Đã chạy thành công trên Docker Compose tới `applied`, kích hoạt `rolled_back` khi dừng Candidate, và kiểm thử BAF S3 / Diabetes S5.
+- [x] **Safety & Failure Cases (Automated):** Đã kiểm thử đầy đủ 4 tình huống trong `test_automation.py`: (1) Gate fail giữ Champion, (2) Candidate lỗi không publish / tự `rolled_back`, (3) Manual rollout làm run không publish (`superseded`), (4) Repeat delivery tái sử dụng job identity.
+- [x] **K3s Production Wiring & CT Dashboard:** Đã hoàn thiện WorkflowTemplate `evaluation-gate`, Argo Events/Sensor, CI/CD promotion và CT Dashboard UI.
+- [ ] **Merge & Smoke Test FE cuối cùng:** Kiểm thử thủ công trên Docker Compose nhánh `refactor/feature-driven-architecture` (luồng Training Workspace → Run → Assign và trang CT Dashboard) rồi merge về `main` để đóng băng bản code chuẩn bị cho GĐ4B.
 
 ---
 
 <a id="giai-doan-4"></a>
 
-## Giai đoạn 4 — Benchmark RQ1 & Nghiệm thu AWS/K3s RQ2
+## Giai đoạn 4 — Benchmark RQ1, AWS/K3s & Fault Injection RQ2, Báo cáo KLTN *(Đang triển khai — Trọng tâm từ 13/12 đến 25/12/2026)*
 
-### 4A. Thực nghiệm Benchmark RQ1
+Đây là **giai đoạn quyết định chất lượng KLTN**, tập trung vào thu thập đầy đủ bằng chứng định lượng cho **RQ1** và **RQ2**, hoàn thiện observability CT, và tổng hợp báo cáo/demo.
 
-- Chạy đầy đủ ma trận **`S0–S5 × B0–B5`** trên cả `BAF-MLP` và `Diabetes-Logreg`, kèm ablation trên `BAF-MLP`.
-- Lưu trữ đầy đủ artifact thực nghiệm: seed, manifest SHA-256, phiên bản recipe/policy, decision log, chi phí nhãn theo từng pool, chi phí compute, và độ bất định qua các seed ghép cặp.
-- Tổng hợp bảng so sánh riêng cho BAF và Diabetes, nêu rõ giới hạn của môi trường replay mô phỏng.
+### Việc cần làm ngay (Pre-flight trước khi bấm chạy thực nghiệm)
 
-### 4B. Nghiệm thu Hệ thống & Fault Injection RQ2 (AWS/K3s)
+1. **Merge nhánh FE về `main`:** Smoke test nhanh trên Docker Compose (Workspace chỉnh sửa → Run → Assign, xem lại CT Dashboard) và merge `refactor/feature-driven-architecture` → `main` để mọi image promote lên AWS/K3s đồng bộ một nhánh duy nhất.
+2. **Đóng băng bằng chứng GĐ1–GĐ3 cho báo cáo:** Lưu lại bảng/ảnh `calibration_reliability.png` + Brier score của Champion BAF-MLP và Diabetes-Logreg, cùng log 1 lượt E2E telemetry (Model Server → Redpanda → Consumer → PostgreSQL) cho phần mô tả hệ thống.
+3. **Giải quyết các ô `BLOCKED` của kịch bản `S1/S2/S5` trên Pilot (chỉ dùng dữ liệu Pilot `1701–1703`):**
+   - Kiểm tra nguyên nhân `Variant I/II` (BAF `S1`), `Variant III/IV/V` + ca xen kẽ (BAF `S2/S5`), và `age` shift (Diabetes `S1`) chưa khớp ngưỡng trong `replay/rq1-design-v1.json`.
+   - Điều chỉnh thiết kế kịch bản (ví dụ cường độ shift hoặc tổ hợp biến thể trong `rq1-design-v2.json`) và xác minh lại 100% ô không còn `BLOCKED` trên Pilot trước khi chạm vào tập Benchmark.
 
-1. **Dựng cụm & Observability:**
-   - Dựng lại cụm AWS/K3s với GitOps; xác nhận Argo Workflows (**BuildKit Rootless + Skopeo**, **Kubeflow Trainer**, **Argo EvaluationGate Pod**) hoạt động.
-   - Bổ sung Prometheus metrics (**`budget_remaining`**, **`maintenance_run_state`**, **`mttr_seconds`**) và Grafana CT panels.
-   - Chạy **ít nhất 1 vòng CT hoàn chỉnh** trên cụm thật từ prediction/feedback tới Candidate Gate và cutover có kiểm soát.
-2. **Thực hiện 5 kịch bản Fault Injection & Đo MTTR:**
+---
 
-| Ca lỗi (Fault Injection) | Bằng chứng cần thu thập |
-| --- | --- |
-| **1. Request/Feedback trùng & Tranh chấp quota** | Ledger và counter sau replay chứng minh `held + used` luôn trong quota, mỗi nhãn chỉ tính 1 lần. |
-| **2. Worker chết sau commit hoặc trước callback** | Outbox/Reconciler nối lại đúng logical run và job; có log trace `attempt` trước và sau khi phục hồi. |
-| **3. Mất callback, trễ, trùng hoặc đảo thứ tự** | Reconciler tra cứu trạng thái runtime và xử lý callback bảo toàn đúng phiên bản và thứ tự bước. |
-| **4. Training/Build/Gate timeout, lỗi S3 hoặc sai checksum** | Pipeline retry đúng hoặc dừng có lý do; snapshot đã chốt còn nguyên vẹn; Champion không bị ảnh hưởng. |
-| **5. Đổi Champion thủ công, Gate fail, hoặc lỗi sau cutover** | Trace `expected_champion_id`, gate result và predict probe; chứng minh traffic an toàn trước cutover hoặc rollback đúng sau cutover (không ghi đè lần chuyển mới). |
+### 4A. Thực nghiệm Benchmark RQ1 (`S0–S5 × B0–B5` + Ablation + Subgroup) *(Cần triển khai)*
 
-3. **Mở rộng UI (`web/`):** Chỉ thực hiện cập nhật giao diện sau khi đã thu thập đủ bằng chứng nghiệm thu cho RQ1 và RQ2.
+#### Bước thực hiện
+1. **Chuẩn bị bundle Benchmark đã niêm phong:**
+   - Chạy `python -m replay.rq1 prepare <model> benchmark ... --benchmark <bundle-benchmark-v2>` với 3 seed chính thức **`2101`, `2102`, `2103`** cho cả `baf-mlp` và `diabetes-logreg`.
+   - Lưu tách biệt `*-public` và `*-private` (chỉ Evaluator đọc `*-private`, không đưa nhãn thật vào Git).
+2. **Chạy toàn bộ ma trận `S0–S5 × B0–B5` + ATC + Ablation (BAF):**
+   - Thu thập đầy đủ `result.json`, `timing.json`, `cells.csv`, `paired.csv`, `summary.json` qua 3 seed ghép cặp.
+   - Ghi nhận: Detection rate, Missed degradation rate, False trigger rate, số trigger / retrain / promote, số nhãn mở theo từng pool (`verify`/`train`/`gate`), số nhãn dương thu được, MAE của CBPE/ATC.
+3. **Đo chất lượng Candidate & Thời gian phục hồi thực tế (End-to-End Retrain + Gate):**
+   - Hiện tại Replay Engine offline đánh dấu bước Train/Gate/Promote là `simulated` (hoặc `READY_FOR_RETRAIN` trên Pilot).
+   - Cần chạy huấn luyện Candidate thật (`train.py --retrain_csv ... --calibration_csv ...`) và chấm Evaluation Gate thật trên các trigger của `B1–B5` ở các kịch bản suy giảm (`S2`, `S3`, `S5`) để đo chính xác:
+     - Mức cải thiện Average Precision (BAF) / Balanced Accuracy (Diabetes) sau khi promote;
+     - Tỷ lệ Candidate bị Gate loại (do không đủ margin hoặc vi phạm guardrail);
+     - **Thời gian phục hồi chất lượng** (số cửa sổ / thời gian từ lúc bắt đầu suy giảm → trigger → train → promote về lại biên chấp nhận).
+4. **Phân tích phụ (Fairness subgroup cho Diabetes):**
+   - Theo `System_Development_Summary.tex` §4.2, chạy bổ sung `Fairlearn MetricFrame` trên kết quả Champion và Candidate của `Diabetes-Logreg` theo subgroup (tuổi/giới tính/chuyên khoa) để bổ sung vào phần đánh giá tổng quát hóa (không tách thành RQ độc lập).
+5. **Tổng hợp bảng biểu & phân tích độ bất định:**
+   - Xuất bảng so sánh riêng cho **BAF-MLP** và **Diabetes-Logreg** (trung bình ± độ lệch chuẩn qua 3 seed ghép cặp `2101–2103`, chênh lệch B4 so với từng baseline B0–B3 và khoảng cách tới B5 Oracle).
+   - Ghi rõ giới hạn của môi trường replay mô phỏng và lý do các trường hợp `HOLD`.
 
-### Tiêu chí nghiệm thu cuối cùng (Giai đoạn 4)
-- [ ] **0** lần vi phạm budget/quota.
-- [ ] **0** logical job hoặc cập nhật deployment trùng lặp.
-- [ ] **0** lần chuyển sai Champion.
-- [ ] **100%** quyết định có đầy đủ lineage xuyên suốt từ evidence đến deployment.
-- [ ] Đo và báo cáo đầy đủ **MTTR trung vị và p95** (kèm các ca timeout nếu có) qua Prometheus/Grafana, trạng thái DB và predict probe trên cụm AWS/K3s.
+---
+
+### 4B. Observability CT, Triển khai AWS/K3s & Fault Injection RQ2 *(Cần triển khai)*
+
+#### 1. Bổ sung Prometheus Metrics & Grafana Dashboard cho CT *(Chưa có — cần làm trước khi dựng cụm)*
+Hiện `services/control-plane/src/common/telemetry/metrics.py` mới có HTTP/Celery metrics, và `k8s/platform/observability/prometheus-rule.yaml` mới có alert hạ tầng node. Cần bổ sung:
+- **Metrics phía Control Plane (`apps/ct/`):**
+  - `ct_budget_remaining` (`Gauge`, labels: `project_id`, `episode`, `pool`) — theo dõi ngân sách còn lại theo từng pool `verify`/`train`/`gate`.
+  - `ct_maintenance_run_state` (`Gauge`, labels: `project_id`, `state`) — theo dõi trạng thái state machine (`verifying_cutover`, `applied`, `rolled_back`, `superseded`, ...).
+  - `ct_recovery_mttr_seconds` (`Histogram`, labels: `fault_type`, `outcome`) — đo thời gian từ khi thành phần lỗi hoạt động lại / phát hiện sự cố đến khi vòng CT phục hồi hoặc rollback xong.
+  - Bổ sung counter cho quyết định B4 (`ct_decisions_total` theo `action`) và kết quả Gate (`ct_gate_evaluations_total` theo `verdict`).
+- **Grafana CT Dashboard & Alert Rules (`k8s/platform/observability/`):**
+  - Tạo ConfigMap dashboard Grafana hiển thị trực tiếp `budget_remaining`, `maintenance_run_state`, `mttr_seconds` (median/p95), trạng thái label request và tỷ lệ lỗi predict probe.
+
+#### 2. Dựng cụm AWS/K3s & Chạy 1 vòng CT E2E trên cụm thật
+1. Provision hạ tầng AWS/K3s bằng Terraform + Ansible và đồng bộ ArgoCD GitOps (`k8s/gitops/production/`).
+2. Promote đầy đủ image `control-plane`, `model-server`, `evidently`, `evaluation-gate` (thay tag `bootstrap` bằng commit SHA qua CD) và xác nhận `pytest k8s/verify/validate -q` xanh.
+3. Kiểm tra Job migration đã chạy xong `ct.0005_gate_workflow_observation`; bật `CT_ENABLED=true` trong ConfigMap Production cho API, Celery worker và Beat.
+4. Cấu hình Project demo bằng `configure_ct provision` (chọn `--training-cpu-profile large` cho BAF hoặc `medium` cho Diabetes).
+5. Chạy **ít nhất 1 vòng CT hoàn chỉnh trên cụm thật** từ `Prediction` → `EvidenceWindow` → `B4` → **Argo + Kubeflow Trainer** → **BuildKit Rootless + Skopeo** → **Argo `evaluation-gate` Pod** → `verifying_cutover` → `applied`.
+   - Lưu bằng chứng: Staging Candidate không nhận traffic production; cùng endpoint `/projects/{project_id}/champion/predict` đổi sang `model_version_id` mới sau cutover; lineage hiển thị đầy đủ trên CT Dashboard.
+
+#### 3. Thực thi 5 kịch bản Fault Injection & Đo MTTR (RQ2)
+Thực hiện lặp lại có kiểm soát trên cụm AWS/K3s (ghi nhận run ID, Workflow UID, timestamp sự cố, timestamp phục hồi, trạng thái DB/Ledger và kết quả predict probe liên tục):
+
+| Ca lỗi (Fault Injection) | Cách gây lỗi trên AWS/K3s | Bằng chứng & Chỉ số cần thu thập |
+| --- | --- | --- |
+| **1. Request/Feedback trùng & Tranh chấp quota** | Gửi burst request `reserve` và `feedback` trùng/sai payload/quá hạn đồng thời vào API. | Ledger & counter chứng minh `held + used ≤ quota`, mỗi nhãn chỉ tính đúng 1 lần, sai payload trả `409`. |
+| **2. Worker chết sau commit hoặc trước callback** | `kubectl delete pod` đối với Celery worker / Control Plane pod ngay sau khi ghi outbox hoặc giữa bước điều phối. | Outbox/Reconciler nối lại đúng 1 logical `MaintenanceRun` và job; trace `attempt` trước & sau phục hồi; đo MTTR. |
+| **3. Mất callback, trễ, trùng hoặc đảo thứ tự** | Chặn/drop callback tạm thời hoặc gửi lại callback cũ / callback sai thứ tự từ Argo Events. | Reconciler tra cứu trạng thái Workflow trực tiếp từ Kubernetes API, bỏ qua callback trùng/cũ an toàn; `0` job trùng. |
+| **4. Training/Build/Gate timeout, lỗi S3 hoặc sai checksum** | Gây timeout/fail pod hoặc làm sai lệch checksum object S3 đầu vào/đầu ra. | Pipeline retry theo cấu hình hoặc dừng có `reason_code`; snapshot đã niêm phong còn nguyên vẹn; Champion không bị ảnh hưởng. |
+| **5. Đổi Champion thủ công, Gate fail, hoặc lỗi sau cutover** | (a) Chạy Gate với Candidate kém; (b) đổi Champion thủ công khi run đang chạy; (c) kill pod Candidate trong pha `verifying_cutover`. | Trace `expected_champion_id` → `superseded`, Gate fail giữ Champion, và lỗi sau cutover tự `rolled_back` về `previous_deployment`; predict probe giữ HTTP 200 (đo thời gian gián đoạn & MTTR). |
+
+---
+
+### 4C. Tổng hợp kết quả, Báo cáo KLTN & Demo bảo vệ *(Hạn 25/12/2026)*
+
+1. **Cập nhật tài liệu tổng quan:** Cập nhật lại bảng hiện trạng và kết quả trong [System_Development_Summary.tex](../../graduate/topic/summary/System_Development_Summary.tex) để phản ánh đúng trạng thái đã triển khai.
+2. **Hoàn thiện báo cáo KLTN:**
+   - Chương kiến trúc & thiết kế (dẫn chiếu hợp đồng dữ liệu, state machine, sơ đồ K3s/Argo/Kubeflow, CT Dashboard).
+   - Chương thực nghiệm **RQ1** (bảng so sánh `B0–B5`, biểu đồ trade-off label cost vs. detection/recovery, ablation BAF, subgroup Diabetes).
+   - Chương thực nghiệm **RQ2** (bảng kết quả 5 ca Fault Injection, bất biến an toàn, bảng **MTTR trung vị và p95**, ảnh chụp Grafana CT panel và CT Dashboard).
+   - Phân tích rủi ro, chi phí vận hành và giới hạn phạm vi (trung thực theo `System_Development_Summary.tex` §6).
+3. **Chuẩn bị gói tái lập & kịch bản Demo bảo vệ:**
+   - Lưu đủ commit hash, `pilot-config.lock.json`, `rq1-design`, manifest SHA-256, seed và câu lệnh chạy lại.
+   - Chuẩn bị kịch bản demo trực tiếp (hoặc video dự phòng kèm ảnh chụp cụm AWS/K3s) đi qua vòng CT trên giao diện CT Dashboard.
+
+---
+
+### Tiêu chí nghiệm thu cuối cùng của KLTN (Giai đoạn 4)
+
+- [ ] **0** lần vi phạm ngân sách nhãn ($B_{\text{verify}} + B_{\text{train}} + B_{\text{gate}} \le B_{\text{total}}$) trên cả RQ1 và RQ2.
+- [ ] **0** logical job hoặc cập nhật deployment trùng lặp dưới retry, mất callback và crash worker.
+- [ ] **0** lần chuyển sai Champion; Candidate fail / `HOLD` / crash-loop không làm gián đoạn Champion đang phục vụ.
+- [ ] **100%** quyết định có đầy đủ lineage xuyên suốt (Evidence Snapshot → Policy → Label Ledger → Training/Build/Gate → Deployment).
+- [ ] Hoàn tất bảng so sánh **`S0–S5 × B0–B5`** trên tập Benchmark (`2101–2103`) cho cả **BAF-MLP** (kèm ablation) và **Diabetes-Logreg** (kèm Fairlearn subgroup), bao gồm chất lượng Candidate thật và thời gian phục hồi.
+- [ ] Có Prometheus metrics (`ct_budget_remaining`, `ct_maintenance_run_state`, `ct_recovery_mttr_seconds`), Grafana CT Dashboard, ít nhất **1 vòng CT E2E trên AWS/K3s**, và báo cáo **MTTR trung vị + p95** cho đủ **5 kịch bản Fault Injection**.
