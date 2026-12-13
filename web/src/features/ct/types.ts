@@ -8,6 +8,75 @@ export type DecisionAction = "keep" | "request_labels" | "hold" | "retrain";
 export type LabelPurpose = "verify" | "train" | "gate";
 export type BinaryLabel = "0" | "1";
 
+interface EpisodeSettings {
+  episode: string;
+  mode: "live" | "replay";
+  deadline: string;
+  seed: number;
+  window_seconds: number;
+  grace_seconds: number;
+  bundle_id: string;
+  lock_id: string;
+}
+
+interface AutomationPair {
+  snapshot_id: string;
+  recipe_id: string;
+}
+
+interface Pilot {
+  window_size: number;
+  audit_k: number;
+  m1: number;
+  m2: number;
+  min_positive_labels: number;
+  delta_keep: number;
+  delta_harm: number;
+  tau_disagree: number;
+  train_rows: number;
+  gate_rows: number;
+  pool_percent: Record<LabelPurpose, number>;
+}
+
+interface ConfigurationChoice {
+  model: string;
+  lock_id: string;
+  bundle_id: string;
+  calibration_version: string;
+  threshold: number;
+  pilot: Pilot;
+  automation: AutomationPair | null;
+}
+
+export interface CtConfiguration {
+  version: number;
+  champion_id: string | null;
+  champion_version: string | null;
+  choices: ConfigurationChoice[];
+  profiles: string[];
+  missing: ("champion" | "catalog" | "drift")[];
+  automation_missing: ("pair" | "watchers" | "capacity")[];
+  current:
+    | (EpisodeSettings &
+        Omit<ConfigurationChoice, "automation"> & {
+          champion_id: string | null;
+          quota: Record<LabelPurpose, number>;
+          snapshot_id: string | null;
+          recipe_id: string | null;
+          training_cpu_profile: string | null;
+        })
+    | null;
+}
+
+export type ConfigurationInput = EpisodeSettings &
+  Record<LabelPurpose, number> & {
+    expected_version: number;
+    champion_id: string;
+    snapshot_id?: string;
+    recipe_id?: string;
+    training_cpu_profile?: string;
+  };
+
 export type CtOverview =
   | { configured: false }
   | {
