@@ -8,6 +8,41 @@ export type DecisionAction = "keep" | "request_labels" | "hold" | "retrain";
 export type LabelPurpose = "verify" | "train" | "gate";
 export type BinaryLabel = "0" | "1";
 
+export type CtOverview =
+  | { configured: false }
+  | {
+      configured: true;
+      project_name: string;
+      episode_key: string;
+      episode_keys: string[];
+      episode_active: boolean;
+      deadline_at: string | null;
+      updated_at: string;
+      mode: "live" | "replay" | null;
+      champion_id: string | null;
+      champion_version: string | null;
+      policy_version: number | null;
+      policy_checksum: string | null;
+      latest_window: Pick<EvidenceWindow, "id" | "ordinal" | "status"> | null;
+      latest_request: Pick<LabelRequest, "id" | "purpose" | "status"> | null;
+      latest_run: Pick<MaintenanceRun, "id" | "state"> | null;
+    };
+
+interface LabelCounts {
+  quota: number;
+  held: number;
+  used: number;
+  available: number;
+  ledger_used: number;
+}
+
+export interface LabelBudget {
+  episode_key: string;
+  pools: Record<LabelPurpose, LabelCounts>;
+  total: LabelCounts;
+  unallocated: number;
+}
+
 export interface EvidenceWindow {
   id: string;
   ordinal: number;
@@ -30,6 +65,21 @@ export interface EvidenceWindow {
 }
 
 export interface WindowDecision {
+  evidence?:
+    | { recorded: false }
+    | {
+        recorded: true;
+        triggers: ("audit" | "drift" | "cbpe")[];
+        round: number;
+        sample_count: number;
+        positive_labels: number;
+        observed_error: number | null;
+        interval: [number, number] | null;
+        delta_harm: number | null;
+        min_positive_labels: number | null;
+        disagreement: number | null;
+        tau_disagree: number | null;
+      };
   id: string;
   action: DecisionAction;
   reason: string;
@@ -40,6 +90,36 @@ export interface WindowDecision {
 export interface EvidenceDetail extends EvidenceWindow {
   late_count: number;
   decisions: WindowDecision[];
+}
+
+export type QualityEvent =
+  | {
+      kind: "label_request";
+      at: string;
+      request_id: string;
+      purpose: LabelPurpose;
+    }
+  | {
+      kind: "trigger" | "gate" | "cutover" | "rollback";
+      at: string;
+      run_id: string;
+      status?: GateStatus;
+    };
+
+export interface QualityPoint extends Pick<
+  EvidenceWindow,
+  "id" | "ordinal" | "champion_id" | "policy_version" | "starts_at" | "ends_at"
+> {
+  episode_key: string;
+  policy_checksum: string;
+  reference_error: number | null;
+  cbpe_error: number | null;
+  atc_error: number | null;
+  observed_error: number | null;
+  labels_observed: number;
+  has_drift: boolean | null;
+  drift_score: number | null;
+  events: QualityEvent[];
 }
 
 export interface LabelRequest {
