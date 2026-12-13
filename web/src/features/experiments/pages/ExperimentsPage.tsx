@@ -9,14 +9,32 @@ import {
   ReportMeta,
 } from "@/features/experiments/components/ReportMeta";
 import { useBenchmarks } from "@/features/experiments/hooks/useBenchmarks";
+import { useReplays } from "@/features/experiments/hooks/useReplays";
+import { accessDenied } from "@/features/experiments/api/experimentsApi";
+import { ReplayCatalogSection } from "@/features/experiments/components/ReplayCatalog";
+import { ReplayError } from "@/features/experiments/components/ReplayDetails";
 
 export default function ExperimentsPage() {
   const { t } = useTranslation("experiments");
   const reports = useBenchmarks();
+  const replays = useReplays(true);
+  const noReports = accessDenied(reports.error);
+  const noReplays = accessDenied(replays.error);
   return (
     <div className="space-y-5">
-      <PageHeader title={t("title")} />
-      {reports.isPending ? (
+      <PageHeader title={t("common:navigation.experiments")} />
+      {noReports && noReplays && (
+        <Placeholder variant="error" title={t("denied")} />
+      )}
+      {replays.isPending ? (
+        <Loading />
+      ) : noReplays ? null : replays.isError ? (
+        <ReplayError error={replays.error} retry={replays.refetch} />
+      ) : (
+        <ReplayCatalogSection catalog={replays.data} />
+      )}
+      {!noReports && <h2 className="text-style-section-title">{t("title")}</h2>}
+      {noReports ? null : reports.isPending ? (
         <Loading />
       ) : reports.isError ? (
         <ReportError error={reports.error} retry={reports.refetch} />

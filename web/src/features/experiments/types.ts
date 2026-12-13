@@ -1,3 +1,59 @@
+interface ReplaySource {
+  id: string;
+  project_id: string;
+  project_name: string;
+  episode_key: string;
+  model: string;
+  scenario: string;
+  variant: string;
+  seed: number;
+  checksum: string;
+  total_windows: number;
+  policy_version: number;
+  source_kind: string;
+}
+
+export interface ReplayBundle extends ReplaySource {
+  issues: string[];
+}
+
+export type ReplayMode = "step" | "continuous";
+export const replayActions = [
+  "start",
+  "pause",
+  "resume",
+  "advance",
+  "stop",
+] as const;
+export type ReplayAction = (typeof replayActions)[number];
+
+export interface ReplaySession extends ReplaySource {
+  bundle_id: string;
+  mode: ReplayMode;
+  state:
+    | "ready"
+    | "running"
+    | "pausing"
+    | "paused"
+    | "stopping"
+    | "stopped"
+    | "completed"
+    | "failed";
+  version: number;
+  cursor: number;
+  allowed_actions: string[];
+  wait_reason: string | null;
+  error: string | null;
+  deadline_at: string | null;
+  window_id: string | null;
+  run_id: string | null;
+}
+
+export interface ReplayCatalog {
+  bundles: ReplayBundle[];
+  sessions: ReplaySession[];
+}
+
 export interface Benchmark {
   id: string;
   name: string;
