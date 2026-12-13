@@ -63,3 +63,53 @@ class PairedRow(models.Model):
 
     def __str__(self):
         return self.row["metric"]
+
+
+REPLAY_TERMINAL = ("stopped", "completed", "failed")
+
+
+class ReplaySession(models.Model):
+    STATES = ("ready", "running", "pausing", "paused", "stopping", *REPLAY_TERMINAL)
+    MODES = ("step", "continuous")
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    project = models.ForeignKey("catalog.ModelProject", on_delete=models.CASCADE, related_name="replay_sessions")
+    policy = models.ForeignKey("ct.MaintenancePolicy", on_delete=models.CASCADE)
+    policy_version = models.PositiveIntegerField()
+    config_digest = models.CharField(max_length=64)
+    budget = models.ForeignKey("ct.LabelBudget", on_delete=models.CASCADE)
+    episode_key = models.CharField(max_length=160)
+    bundle_id = models.CharField(max_length=255)
+    checksum = models.CharField(max_length=64)
+    model = models.CharField(max_length=160)
+    scenario = models.CharField(max_length=160)
+    variant = models.CharField(max_length=160)
+    source_kind = models.CharField(max_length=64)
+    seed = models.BigIntegerField()
+    total_windows = models.PositiveIntegerField()
+    mode = models.CharField(max_length=16, choices=[(key, key) for key in MODES])
+    state = models.CharField(max_length=16, choices=[(key, key) for key in STATES], default="ready")
+    version = models.PositiveBigIntegerField(default=1)
+    cursor = models.PositiveIntegerField(default=0)
+    pause_after_window = models.BooleanField(default=False)
+    windows = models.ManyToManyField("ct.EvidenceWindow", related_name="replay_sessions")
+    current_window = models.ForeignKey("ct.EvidenceWindow", on_delete=models.SET_NULL, null=True, related_name="+")
+    latest_window_id = models.UUIDField(null=True)
+    run_id = models.UUIDField(null=True)
+    wait_reason = models.CharField(max_length=160, blank=True)
+    error = models.CharField(max_length=160, blank=True)
+    deadline_at = models.DateTimeField(null=True)
+    feedback_until = models.DateTimeField(null=True)
+    checked_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        permissions = [("control_replay", "Can control demo replay sessions")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["project"], condition=~models.Q(state__in=REPLAY_TERMINAL), name="one_active_replay_per_project"
+            ),
+            models.CheckConstraint(condition=models.Q(cursor__lte=models.F("total_windows")), name="replay_cursor_bound"),
+        ]
+
+    def __str__(self):
+        return f"Replay {self.public_id}"
