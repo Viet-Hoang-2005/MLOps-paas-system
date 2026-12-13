@@ -4,12 +4,12 @@ import { EditMetadataDialog } from "@/features/projects/components/EditMetadataD
 import type { ModelProject } from "@/features/projects/types";
 
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { Callout } from "@/shared/components/Callout";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { ModelStatusBadge } from "@/shared/components/ModelStatusBadge";
-import { Table } from "@/shared/components/Table";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { ModelStatusBadge } from "@/shared/components/ui/ModelStatusBadge";
+import { Table } from "@/shared/components/data-display/Table";
 import { formatDateTime } from "@/shared/i18n/formatters";
 
 import type { ColumnDef } from "@tanstack/react-table";

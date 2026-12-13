@@ -6,14 +6,14 @@ import {
 import type { ModelVersion } from "@/features/evolution/types";
 import { versionReferenceDownloadPath } from "@/features/evolution/api/evolutionApi";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { Card } from "@/shared/components/Card";
-import { DataViewer } from "@/shared/components/DataViewer";
-import { Loading } from "@/shared/components/Loading";
-import { Placeholder } from "@/shared/components/Placeholder";
-import { StagedFileDropzone } from "@/shared/components/StagedFileDropzone";
-import { Title } from "@/shared/components/Title";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Card } from "@/shared/components/ui/Card";
+import { DataViewer } from "@/shared/components/viewers/DataViewer";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { StagedFileDropzone } from "@/shared/components/files/StagedFileDropzone";
+import { Title } from "@/shared/components/layout/Title";
 import { useOriginalDownload } from "@/shared/hooks/useOriginalDownload";
 import { toast } from "@/shared/lib/toastStore";
 

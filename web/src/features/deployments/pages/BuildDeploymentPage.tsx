@@ -21,14 +21,14 @@ import type {
   CodeDataForm,
 } from "@/features/projects/previewTypes";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { Callout } from "@/shared/components/Callout";
-import { Card } from "@/shared/components/Card";
-import { Divider } from "@/shared/components/Divider";
-import { PageHeader } from "@/shared/components/PageHeader";
-import { Select, type SelectOption } from "@/shared/components/Select";
-import { TerminalViewer } from "@/shared/components/TerminalViewer";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Card } from "@/shared/components/ui/Card";
+import { Divider } from "@/shared/components/ui/Divider";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Select, type SelectOption } from "@/shared/components/ui/Select";
+import { TerminalViewer } from "@/shared/components/viewers/TerminalViewer";
 import { useRuntimeLogStream } from "@/shared/hooks/useRuntimeLogStream";
 import { toast } from "@/shared/lib/toastStore";
 

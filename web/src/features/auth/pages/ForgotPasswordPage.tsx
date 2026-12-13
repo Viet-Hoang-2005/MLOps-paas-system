@@ -8,9 +8,9 @@ import { OtpVerificationStep } from "@/features/auth/components/OtpVerificationS
 import { useForm } from "@/features/auth/hooks/useForm";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { clearAuthSession } from "@/shared/api/authSession";
-import { Back } from "@/shared/components/Back";
-import { Button } from "@/shared/components/Button";
-import { Input, InputPassword } from "@/shared/components/Input";
+import { Back } from "@/shared/components/ui/Back";
+import { Button } from "@/shared/components/ui/Button";
+import { Input, InputPassword } from "@/shared/components/ui/Input";
 import { toast } from "@/shared/lib/toastStore";
 import { LockKeyhole, Mail } from "lucide-react";
 import { useState } from "react";

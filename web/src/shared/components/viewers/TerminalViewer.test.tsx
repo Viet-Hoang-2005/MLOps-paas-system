@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { TerminalViewer } from "@/shared/components/TerminalViewer";
+import { TerminalViewer } from "@/shared/components/viewers/TerminalViewer";
 import { renderWithProviders } from "test/renderWithProviders";
 
 describe("TerminalViewer Component", () => {

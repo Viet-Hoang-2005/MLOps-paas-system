@@ -18,13 +18,13 @@ import {
   buildDeploymentPath,
   runDeploymentPath,
 } from "@/features/deployments/navigation";
-import { Callout } from "@/shared/components/Callout";
-import { Card, CardContent, CardHeader } from "@/shared/components/Card";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Card, CardContent, CardHeader } from "@/shared/components/ui/Card";
 import {
   ProgressLine,
   type ProgressLineState,
-} from "@/shared/components/ProgressLine";
-import { Table } from "@/shared/components/Table";
+} from "@/shared/components/feedback/ProgressLine";
+import { Table } from "@/shared/components/data-display/Table";
 import {
   CtContent,
   CtDetailLink,

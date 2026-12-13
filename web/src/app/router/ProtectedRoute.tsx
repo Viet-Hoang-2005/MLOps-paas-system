@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate } from "react-router-dom";
 import { isInvalidRefreshSession } from "@/shared/api/authErrors";
-import { Placeholder } from "@/shared/components/Placeholder";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { RouteFallback } from "./RouteFallback";
 
 export function ProtectedRoute({ children }: { children: ReactNode }) {

@@ -1,15 +1,15 @@
 import { useDriftReportData } from "@/features/monitoring/hooks/useDriftMonitoring";
 import { DriftDistributionModal } from "@/features/monitoring/components/DriftDistributionModal";
 import type { DriftColumnReport } from "@/features/monitoring/types";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { CardSummary } from "@/shared/components/Card";
-import { Loading } from "@/shared/components/Loading";
-import { PageHeader } from "@/shared/components/PageHeader";
-import { Placeholder } from "@/shared/components/Placeholder";
-import { Search } from "@/shared/components/Search";
-import { Select } from "@/shared/components/Select";
-import { Table } from "@/shared/components/Table";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { CardSummary } from "@/shared/components/ui/Card";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Search } from "@/shared/components/ui/Search";
+import { Select } from "@/shared/components/ui/Select";
+import { Table } from "@/shared/components/data-display/Table";
 import { formatNumber } from "@/shared/i18n/formatters";
 import type { ColumnDef } from "@tanstack/react-table";
 import {

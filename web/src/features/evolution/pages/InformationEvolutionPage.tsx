@@ -2,13 +2,13 @@ import { useTrainingJob } from "@/features/training/hooks/useTrainingJob";
 
 import type { Build } from "@/features/deployments/types";
 import type { ModelVersion } from "@/features/evolution/types";
-import { Badge } from "@/shared/components/Badge";
-import { CardSummary } from "@/shared/components/Card";
-import { Table } from "@/shared/components/Table";
-import { TextArea } from "@/shared/components/TextArea";
-import { Title } from "@/shared/components/Title";
+import { Badge } from "@/shared/components/ui/Badge";
+import { CardSummary } from "@/shared/components/ui/Card";
+import { Table } from "@/shared/components/data-display/Table";
+import { TextArea } from "@/shared/components/ui/TextArea";
+import { Title } from "@/shared/components/layout/Title";
 import { formatBytes, formatDateTime } from "@/shared/i18n/formatters";
-import { Button } from "@/shared/components/Button";
+import { Button } from "@/shared/components/ui/Button";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   Activity,

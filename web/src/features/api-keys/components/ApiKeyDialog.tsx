@@ -1,8 +1,8 @@
 import { Clipboard } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { BaseDialog } from "@/shared/components/BaseDialog";
-import { Button } from "@/shared/components/Button";
-import { Callout } from "@/shared/components/Callout";
+import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
 
 interface ApiKeyDialogProps {
   title: string;

@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { Download, FileCode2, FolderOpen, Plus } from "lucide-react";
-import { Button } from "@/shared/components/Button";
+import { Button } from "@/shared/components/ui/Button";
 
-import { Placeholder } from "@/shared/components/Placeholder";
-import { Loading } from "@/shared/components/Loading";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Loading } from "@/shared/components/feedback/Loading";
 
 import { FileViewer } from "./FileViewer";
 

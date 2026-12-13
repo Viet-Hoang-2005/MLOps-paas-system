@@ -1,8 +1,8 @@
 import { getFileLanguage } from "@/features/training/lib/workspaceFiles";
 import { useTheme } from "@/app/theme/useTheme";
-import { CodeViewer } from "@/shared/components/CodeViewer";
-import { DataViewer } from "@/shared/components/DataViewer";
-import { MarkdownPreview } from "@/shared/components/MarkdownPreview";
+import { CodeViewer } from "@/shared/components/viewers/CodeViewer";
+import { DataViewer } from "@/shared/components/viewers/DataViewer";
+import { MarkdownPreview } from "@/shared/components/viewers/MarkdownPreview";
 
 export interface FileViewerProps {
   path: string;

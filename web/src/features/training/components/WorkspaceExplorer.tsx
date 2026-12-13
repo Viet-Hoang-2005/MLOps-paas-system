@@ -4,9 +4,9 @@ import type { SourceTreeNode } from "@/shared/types/sourceTreeModel";
 import { type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Download, FilePlus, FolderPlus, PenLine, Trash2 } from "lucide-react";
-import { Button } from "@/shared/components/Button";
+import { Button } from "@/shared/components/ui/Button";
 
-import { Loading } from "@/shared/components/Loading";
+import { Loading } from "@/shared/components/feedback/Loading";
 
 import { DirectoryTree } from "./DirectoryTree";
 

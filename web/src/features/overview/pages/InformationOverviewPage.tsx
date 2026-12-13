@@ -1,9 +1,9 @@
 import { useDeploymentOverview } from "@/features/overview/hooks/useDeploymentOverview";
 
 import type { ModelProject } from "@/features/projects/types";
-import { Badge } from "@/shared/components/Badge";
-import { Card } from "@/shared/components/Card";
-import { InfoItem } from "@/shared/components/InfoItem";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Card } from "@/shared/components/ui/Card";
+import { InfoItem } from "@/shared/components/data-display/InfoItem";
 import { formatDateTime } from "@/shared/i18n/formatters";
 
 import { useTranslation } from "react-i18next";

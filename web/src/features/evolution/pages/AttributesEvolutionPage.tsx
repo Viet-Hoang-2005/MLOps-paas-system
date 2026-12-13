@@ -6,8 +6,8 @@ import { InputSchemaCard } from "@/shared/components/model-attributes/InputSchem
 import { InsightsCard } from "@/shared/components/model-attributes/InsightsCard";
 import { LabelMappingCard } from "@/shared/components/model-attributes/LabelMappingCard";
 import { MetricsCard } from "@/shared/components/model-attributes/MetricsCard";
-import { Loading } from "@/shared/components/Loading";
-import { Placeholder } from "@/shared/components/Placeholder";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { AttributeDropzoneCard } from "@/features/evolution/components/AttributeDropzone";
 import {
   BarChart2,

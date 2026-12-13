@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Badge } from "@/shared/components/Badge";
-import BaseDialog from "@/shared/components/BaseDialog";
-import { Button } from "@/shared/components/Button";
-import { FileDropzone } from "@/shared/components/FileDropzone";
-import { Input } from "@/shared/components/Input";
-import { Select, type SelectOption } from "@/shared/components/Select";
+import { Badge } from "@/shared/components/ui/Badge";
+import BaseDialog from "@/shared/components/dialogs/BaseDialog";
+import { Button } from "@/shared/components/ui/Button";
+import { FileDropzone } from "@/shared/components/files/FileDropzone";
+import { Input } from "@/shared/components/ui/Input";
+import { Select, type SelectOption } from "@/shared/components/ui/Select";
 import type { InputFileKind, InputFileSelection } from "@/features/training/types";
 
 export interface InputFileDialogProps {

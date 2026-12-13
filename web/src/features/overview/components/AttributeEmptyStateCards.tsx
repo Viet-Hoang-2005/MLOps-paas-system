@@ -2,12 +2,12 @@ import { useUploadPreviewAsset } from "@/features/projects/hooks/usePreviewActio
 import type { PreviewSingleAssetKind } from "@/features/projects/previewTypes";
 
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { Card } from "@/shared/components/Card";
-import { Placeholder } from "@/shared/components/Placeholder";
-import { StagedFileDropzone } from "@/shared/components/StagedFileDropzone";
-import { Title } from "@/shared/components/Title";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Card } from "@/shared/components/ui/Card";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { StagedFileDropzone } from "@/shared/components/files/StagedFileDropzone";
+import { Title } from "@/shared/components/layout/Title";
 import { formatBytes } from "@/shared/i18n/formatters";
 import { toast } from "@/shared/lib/toastStore";
 

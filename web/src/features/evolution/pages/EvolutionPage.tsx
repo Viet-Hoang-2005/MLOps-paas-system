@@ -19,16 +19,16 @@ import {
   runDeploymentPath,
 } from "@/features/deployments/navigation";
 import { routes } from "@/app/router/paths";
-import { Placeholder } from "@/shared/components/Placeholder";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Button } from "@/shared/components/Button";
-import { Callout } from "@/shared/components/Callout";
-import { Card } from "@/shared/components/Card";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { Loading } from "@/shared/components/Loading";
-import { PageHeader } from "@/shared/components/PageHeader";
-import { PageTabs } from "@/shared/components/PageTabs";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Card } from "@/shared/components/ui/Card";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageTabs } from "@/shared/components/layout/PageTabs";
 
 import {
   Activity,

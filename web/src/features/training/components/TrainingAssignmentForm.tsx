@@ -4,22 +4,22 @@ import {
   type RequirementsMode,
 } from "@/features/training/hooks/useTrainingAssignmentForm";
 
-import { Input } from "@/shared/components/Input";
-import { Select } from "@/shared/components/Select";
-import { FileDropzone } from "@/shared/components/FileDropzone";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
+import { Input } from "@/shared/components/ui/Input";
+import { Select } from "@/shared/components/ui/Select";
+import { FileDropzone } from "@/shared/components/files/FileDropzone";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 
-import { Title } from "@/shared/components/Title";
-import { Badge } from "@/shared/components/Badge";
-import { TextArea } from "@/shared/components/TextArea";
-import { Picker } from "@/shared/components/Picker";
-import { Callout } from "@/shared/components/Callout";
-import { Card } from "@/shared/components/Card";
+import { Title } from "@/shared/components/layout/Title";
+import { Badge } from "@/shared/components/ui/Badge";
+import { TextArea } from "@/shared/components/ui/TextArea";
+import { Picker } from "@/shared/components/ui/Picker";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Card } from "@/shared/components/ui/Card";
 
 import { getJobStatusVariant } from "@/features/training/lib/status";
 import type { TrainingJob } from "@/features/training/types";
 
-import { Button } from "@/shared/components/Button";
+import { Button } from "@/shared/components/ui/Button";
 
 interface SectionProps {
   form: TrainingAssignmentFormState;

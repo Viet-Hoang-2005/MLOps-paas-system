@@ -1,10 +1,10 @@
-import { Picker } from "@/shared/components/Picker";
+import { Picker } from "@/shared/components/ui/Picker";
 import { useTranslation } from "react-i18next";
 import type { ModelProject } from "@/features/projects/types";
 import type { ProjectMetadataForm } from "@/features/projects/previewTypes";
-import { Input } from "@/shared/components/Input";
-import { Title } from "@/shared/components/Title";
-import { TextArea } from "@/shared/components/TextArea";
+import { Input } from "@/shared/components/ui/Input";
+import { Title } from "@/shared/components/layout/Title";
+import { TextArea } from "@/shared/components/ui/TextArea";
 
 interface ModelMetadataFieldsProps {
   form: ProjectMetadataForm;

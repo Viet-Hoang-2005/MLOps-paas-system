@@ -2,15 +2,15 @@ import { Bell, CheckCheck } from "lucide-react";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
-} from "@/shared/components/DropdownMenu";
-import { Loading } from "@/shared/components/Loading";
-import { Placeholder } from "@/shared/components/Placeholder";
+} from "@/shared/components/ui/DropdownMenu";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import {
   useDeleteNotification,
   useMarkAllNotificationsRead,

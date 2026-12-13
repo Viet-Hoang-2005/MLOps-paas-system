@@ -1,7 +1,7 @@
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, type ButtonProps } from "@/shared/components/Button";
+import { Button, type ButtonProps } from "@/shared/components/ui/Button";
 import { toast } from "@/shared/lib/toastStore";
 
 export interface CopyButtonProps extends Omit<

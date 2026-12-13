@@ -21,7 +21,7 @@ vi.mock("@/features/settings/api/profileApi", async (original) => ({
   getProfile: vi.fn(),
   updateProfileAvatar: vi.fn(),
 }));
-vi.mock("@/shared/components/CropDialog", () => ({
+vi.mock("@/shared/components/dialogs/CropDialog", () => ({
   CropDialog: ({
     imageSrc,
     onConfirm,

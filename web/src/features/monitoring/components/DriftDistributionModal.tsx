@@ -1,7 +1,7 @@
-import { BaseDialog } from "@/shared/components/BaseDialog";
-import { Card } from "@/shared/components/Card";
-import { Chart } from "@/shared/components/Chart";
-import { Placeholder } from "@/shared/components/Placeholder";
+import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
+import { Card } from "@/shared/components/ui/Card";
+import { Chart } from "@/shared/components/data-display/Chart";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import type { DriftColumnReport } from "@/features/monitoring/types";
 import { formatNumber } from "@/shared/i18n/formatters";
 import { useTranslation } from "react-i18next";

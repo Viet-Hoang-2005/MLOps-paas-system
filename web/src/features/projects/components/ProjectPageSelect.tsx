@@ -1,5 +1,5 @@
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
-import { Select } from "@/shared/components/Select";
+import { Select } from "@/shared/components/ui/Select";
 import { useTranslation } from "react-i18next";
 
 export function ProjectPageSelect() {

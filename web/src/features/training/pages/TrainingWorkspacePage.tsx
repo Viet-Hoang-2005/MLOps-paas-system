@@ -22,16 +22,16 @@ import {
 } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Pause, Play, RotateCcw } from "lucide-react";
-import { Button } from "@/shared/components/Button";
-import { Badge } from "@/shared/components/Badge";
-import { Callout } from "@/shared/components/Callout";
+import { Button } from "@/shared/components/ui/Button";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Callout } from "@/shared/components/feedback/Callout";
 
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { PageHeader } from "@/shared/components/PageHeader";
-import { Placeholder } from "@/shared/components/Placeholder";
-import { type SelectOption } from "@/shared/components/Select";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { type SelectOption } from "@/shared/components/ui/Select";
 import { getJobStatusVariant } from "@/features/training/lib/status";
-import { type TerminalActionItem } from "@/shared/components/TerminalViewer";
+import { type TerminalActionItem } from "@/shared/components/viewers/TerminalViewer";
 import { useRuntimeLogStream } from "@/shared/hooks/useRuntimeLogStream";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { formatNumber } from "@/shared/i18n/formatters";

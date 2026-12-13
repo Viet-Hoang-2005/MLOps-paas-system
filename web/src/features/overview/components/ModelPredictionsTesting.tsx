@@ -15,13 +15,13 @@ import {
 } from "lucide-react";
 import type { ModelProject } from "@/features/projects/types";
 
-import { Button } from "@/shared/components/Button";
-import { Card, CardSummary } from "@/shared/components/Card";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { DataViewer } from "@/shared/components/DataViewer";
-import { FileDropzone } from "@/shared/components/FileDropzone";
-import { Title } from "@/shared/components/Title";
-import { TerminalViewer } from "@/shared/components/TerminalViewer";
+import { Button } from "@/shared/components/ui/Button";
+import { Card, CardSummary } from "@/shared/components/ui/Card";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { DataViewer } from "@/shared/components/viewers/DataViewer";
+import { FileDropzone } from "@/shared/components/files/FileDropzone";
+import { Title } from "@/shared/components/layout/Title";
+import { TerminalViewer } from "@/shared/components/viewers/TerminalViewer";
 import { formatNumber } from "@/shared/i18n/formatters";
 
 export function ModelPredictionsTesting({ model }: { model: ModelProject }) {

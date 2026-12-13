@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Badge } from "@/shared/components/Badge";
+import { Badge } from "@/shared/components/ui/Badge";
 
 export interface ModelStatusBadgeProps {
   deletionState?: string | null;

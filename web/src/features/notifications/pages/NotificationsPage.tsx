@@ -1,10 +1,10 @@
-import { Badge } from "@/shared/components/Badge";
-import { Loading } from "@/shared/components/Loading";
-import { PageHeader } from "@/shared/components/PageHeader";
-import { Pagination } from "@/shared/components/Pagination";
-import { Placeholder } from "@/shared/components/Placeholder";
-import { Search } from "@/shared/components/Search";
-import { Select, type SelectOption } from "@/shared/components/Select";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Pagination } from "@/shared/components/data-display/Pagination";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Search } from "@/shared/components/ui/Search";
+import { Select, type SelectOption } from "@/shared/components/ui/Select";
 import {
   Activity,
   AlertTriangle,

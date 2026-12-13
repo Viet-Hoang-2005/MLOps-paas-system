@@ -7,16 +7,16 @@ import {
   type DriftMonitoringJob,
 } from "@/features/monitoring/hooks/useDriftMonitoring";
 import { routes } from "@/app/router/paths";
-import { Placeholder } from "@/shared/components/Placeholder";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { Callout } from "@/shared/components/Callout";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { PageHeader } from "@/shared/components/PageHeader";
-import { Select, type SelectOption } from "@/shared/components/Select";
-import { Table } from "@/shared/components/Table";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Select, type SelectOption } from "@/shared/components/ui/Select";
+import { Table } from "@/shared/components/data-display/Table";
 import { formatDateTime } from "@/shared/i18n/formatters";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Edit, LineChart, Play, Plus, Trash2 } from "lucide-react";

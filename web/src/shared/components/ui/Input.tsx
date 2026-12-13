@@ -8,7 +8,7 @@ import {
 import { cn } from "@/shared/lib/cn";
 import { Eye, EyeOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/shared/components/Button";
+import { Button } from "@/shared/components/ui/Button";
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;

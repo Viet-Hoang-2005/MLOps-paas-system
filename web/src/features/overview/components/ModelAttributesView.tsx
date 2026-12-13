@@ -2,15 +2,15 @@ import { useRemovePreviewAsset } from "@/features/projects/hooks/usePreviewActio
 import { invalidatePreview } from "@/features/projects/cache";
 import type { ModelAttributesResponse } from "@/shared/types/modelAttributes";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { CodeBlock } from "@/shared/components/CodeBlock";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
+import { CodeBlock } from "@/shared/components/viewers/CodeBlock";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { FeatureImportanceCard } from "@/shared/components/model-attributes/FeatureImportanceCard";
 import { HyperparametersCard } from "@/shared/components/model-attributes/HyperparametersCard";
 import { InputSchemaCard } from "@/shared/components/model-attributes/InputSchemaCard";
 import { InsightsCard } from "@/shared/components/model-attributes/InsightsCard";
 import { LabelMappingCard } from "@/shared/components/model-attributes/LabelMappingCard";
 import { MetricsCard } from "@/shared/components/model-attributes/MetricsCard";
-import { Title } from "@/shared/components/Title";
+import { Title } from "@/shared/components/layout/Title";
 import { toast } from "@/shared/lib/toastStore";
 
 import { type PreviewSingleAssetKind } from "@/features/projects/previewTypes";

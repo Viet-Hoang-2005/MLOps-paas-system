@@ -3,13 +3,13 @@ import {
   useDriftMonitor,
   type DriftMonitoringResult,
 } from "@/features/monitoring/hooks/useDriftMonitoring";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { CardSummary } from "@/shared/components/Card";
-import { Loading } from "@/shared/components/Loading";
-import { Placeholder } from "@/shared/components/Placeholder";
-import { Table } from "@/shared/components/Table";
-import { Title } from "@/shared/components/Title";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { CardSummary } from "@/shared/components/ui/Card";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Table } from "@/shared/components/data-display/Table";
+import { Title } from "@/shared/components/layout/Title";
 import { formatDateTime, formatNumber } from "@/shared/i18n/formatters";
 import type { ColumnDef } from "@tanstack/react-table";
 import {

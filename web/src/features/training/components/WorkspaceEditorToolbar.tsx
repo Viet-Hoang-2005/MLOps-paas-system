@@ -8,11 +8,11 @@ import {
   Save,
   Trash2,
 } from "lucide-react";
-import { Button } from "@/shared/components/Button";
+import { Button } from "@/shared/components/ui/Button";
 
 
 
-import { PageTabs } from "@/shared/components/PageTabs";
+import { PageTabs } from "@/shared/components/layout/PageTabs";
 
 import { type WorkspaceEntry } from "@/features/training/workspaceTypes";
 

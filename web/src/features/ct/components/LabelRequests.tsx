@@ -16,13 +16,13 @@ import type {
   LabelRequestStatus,
 } from "@/features/ct/types";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { BaseDialog } from "@/shared/components/BaseDialog";
-import { Button } from "@/shared/components/Button";
-import { Callout } from "@/shared/components/Callout";
-import { Card, CardContent, CardHeader } from "@/shared/components/Card";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { Select } from "@/shared/components/Select";
-import { Table } from "@/shared/components/Table";
+import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Card, CardContent, CardHeader } from "@/shared/components/ui/Card";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { Select } from "@/shared/components/ui/Select";
+import { Table } from "@/shared/components/data-display/Table";
 import { toast } from "@/shared/lib/toastStore";
 import {
   CtContent,

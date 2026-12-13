@@ -3,9 +3,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCountdown } from "@/features/auth/hooks/useCountdown";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Back } from "@/shared/components/Back";
-import { Button } from "@/shared/components/Button";
-import { OTPInput } from "@/shared/components/OTPInput";
+import { Back } from "@/shared/components/ui/Back";
+import { Button } from "@/shared/components/ui/Button";
+import { OTPInput } from "@/shared/components/ui/OTPInput";
 import { toast } from "@/shared/lib/toastStore";
 
 export interface OtpVerificationStepProps {

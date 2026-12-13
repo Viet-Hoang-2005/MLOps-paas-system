@@ -1,10 +1,10 @@
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { BaseDialog } from "@/shared/components/BaseDialog";
-import { Button } from "@/shared/components/Button";
-import { Callout } from "@/shared/components/Callout";
-import { Input } from "@/shared/components/Input";
-import { Picker } from "@/shared/components/Picker";
-import { TextArea } from "@/shared/components/TextArea";
+import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Input } from "@/shared/components/ui/Input";
+import { Picker } from "@/shared/components/ui/Picker";
+import { TextArea } from "@/shared/components/ui/TextArea";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 

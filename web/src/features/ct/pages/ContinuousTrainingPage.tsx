@@ -17,10 +17,10 @@ import { labelRequestStatuses } from "@/features/ct/status";
 import type { LabelRequestStatus } from "@/features/ct/types";
 import { ProjectPageSelect } from "@/features/projects/components/ProjectPageSelect";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
-import { Loading } from "@/shared/components/Loading";
-import { PageHeader } from "@/shared/components/PageHeader";
-import { PageTabs } from "@/shared/components/PageTabs";
-import { Placeholder } from "@/shared/components/Placeholder";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageTabs } from "@/shared/components/layout/PageTabs";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 
 const tabs = ["windows", "labels", "runs"] as const;
 const filters: readonly string[] = [...labelRequestStatuses, "all"];

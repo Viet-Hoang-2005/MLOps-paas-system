@@ -1,4 +1,4 @@
-import { Back } from "./Back";
+import { Back } from "@/shared/components/ui/Back";
 import { PageTabs } from "./PageTabs";
 import React from "react";
 

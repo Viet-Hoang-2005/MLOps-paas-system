@@ -1,10 +1,10 @@
 import { ModelProjectTable } from "@/features/projects/components/ModelProjectTable";
 import { useModelProjects } from "@/features/projects/hooks/useModelProjects";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Button } from "@/shared/components/Button";
-import { Callout } from "@/shared/components/Callout";
-import { PageHeader } from "@/shared/components/PageHeader";
-import { Search } from "@/shared/components/Search";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Search } from "@/shared/components/ui/Search";
 import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";

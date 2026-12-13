@@ -2,15 +2,15 @@ import { TrainingAssignmentForm } from "@/features/training/components/TrainingA
 
 import { useWorkspaceJob } from "@/features/training/hooks/useTrainingJob";
 
-import { Loading } from "@/shared/components/Loading";
-import { Placeholder } from "@/shared/components/Placeholder";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 
 import { useNavigate, useParams } from "react-router-dom";
 
 import { useTranslation } from "react-i18next";
 
-import { PageHeader } from "@/shared/components/PageHeader";
-import { Button } from "@/shared/components/Button";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Button } from "@/shared/components/ui/Button";
 import { getApiErrorMessage } from "@/shared/api/errors";
 
 export default function TrainingJobProjectPage() {

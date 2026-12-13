@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useRuntimeMetrics } from "@/features/overview/hooks/useRuntimeMetrics";
-import { Card } from "@/shared/components/Card";
-import { Chart } from "@/shared/components/Chart";
-import { Select } from "@/shared/components/Select";
-import { Title } from "@/shared/components/Title";
+import { Card } from "@/shared/components/ui/Card";
+import { Chart } from "@/shared/components/data-display/Chart";
+import { Select } from "@/shared/components/ui/Select";
+import { Title } from "@/shared/components/layout/Title";
 import { formatDateTime, formatNumber } from "@/shared/i18n/formatters";
 
 export function ResourceUsageChart({
