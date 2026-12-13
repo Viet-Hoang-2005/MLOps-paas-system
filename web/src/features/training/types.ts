@@ -1,5 +1,5 @@
 import type { ResourceId } from "@/shared/types";
-import type { ModelFlavor } from "@/features/projects/types";
+import type { ModelFlavor, BuildStatus } from "@/shared/types/model";
 
 export type TrainingJobStatus =
   | "pending"
@@ -15,11 +15,7 @@ export type TrainingAcceleratorModel = "" | "t4" | "a10g";
 export type TrainingModelStatus = "none" | "trained" | "built" | "deployed";
 
 export type InputFileKind =
-  | "script"
-  | "data"
-  | "config"
-  | "document"
-  | "requirements";
+  "script" | "data" | "config" | "document" | "requirements";
 
 export interface InputFileSelection {
   path: string;
@@ -34,7 +30,7 @@ export interface TrainingBuild {
   version_id: ResourceId | null;
   version_number: string | null;
   flavor: ModelFlavor;
-  status: "pending" | "queued" | "building" | "ready" | "failed" | "cancelled";
+  status: BuildStatus;
   image_uri: string;
   image_digest: string;
   error_message: string;

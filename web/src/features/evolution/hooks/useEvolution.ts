@@ -1,8 +1,8 @@
+import { useVersionDetail } from "@/features/evolution/hooks/useVersionDetail";
 import { useProjectVersions } from "@/features/evolution/hooks/useProjectVersions";
-import { versionDetailOptions } from "@/features/evolution/queryOptions";
-import { useQuery } from "@tanstack/react-query";
-import { useBuildHistory } from "@/features/deployments/hooks/useDeploymentFlow";
-import { useProjectOverview } from "@/features/overview/hooks/useProjectOverview";
+
+import { useBuildHistory } from "@/features/deployments/hooks/useBuildQueries";
+import { useModelProject } from "@/features/projects/hooks/useModelProject";
 import { useDriftMonitoringJobs } from "@/features/monitoring/hooks/useDriftMonitoring";
 import {
   registeredVersionBuild,
@@ -16,7 +16,7 @@ export function useEvolution(
   onRemoved: (ids: string[]) => void,
 ) {
   const versions = useProjectVersions(projectId, onRemoved);
-  const project = useProjectOverview(projectId);
+  const project = useModelProject(projectId);
   const builds = useBuildHistory(projectId);
   const monitors = useDriftMonitoringJobs(projectId);
   const runningId = runningVersionId(project.data);
@@ -25,10 +25,10 @@ export function useEvolution(
     requestedId,
     runningId,
   );
-  const detail = useQuery({
-    ...versionDetailOptions(selected?.id ?? ""),
-    enabled: Boolean(selected && !selected.deletion_requested),
-  });
+  const detail = useVersionDetail(
+    selected?.id ?? "",
+    Boolean(selected && !selected.deletion_requested),
+  );
   // Never render a response from another project, including cached detail.
   const version =
     detail.data?.project_id === projectId && detail.data.id === selected?.id

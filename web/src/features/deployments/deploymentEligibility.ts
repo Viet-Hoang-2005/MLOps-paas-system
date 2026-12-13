@@ -1,4 +1,4 @@
-import type { Build, Deployment } from "@/features/projects/types";
+import type { Build, Deployment } from "@/features/deployments/types";
 
 export function isRegisteredBuild(build?: Build): boolean {
   return Boolean(

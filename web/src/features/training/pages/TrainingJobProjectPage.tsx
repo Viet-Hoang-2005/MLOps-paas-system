@@ -1,6 +1,13 @@
-import { projectListOptions } from "@/features/projects/queryOptions";
-import { cacheAssignment } from "@/features/training/cache";
-import { deploymentQueryKeys } from "@/features/deployments/queryKeys";
+import { useTrainingAssignment } from "@/features/training/hooks/useTrainingAssignment";
+import { useTrainingAssignmentJobs } from "@/features/training/hooks/useTrainingAssignmentJobs";
+import {
+  useTrainingOutput,
+  useTrainingOutputActions,
+} from "@/features/training/hooks/useTrainingOutput";
+import { useWorkspaceJob } from "@/features/training/hooks/useTrainingJob";
+import { useTrainingInput } from "@/features/training/hooks/useTrainingInput";
+import { useProjectList } from "@/features/projects/hooks/useModelProjects";
+
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/shared/components/Input";
 import { Select } from "@/shared/components/Select";
@@ -17,23 +24,15 @@ import { Loading } from "@/shared/components/Loading";
 import { Placeholder } from "@/shared/components/Placeholder";
 import { getJobStatusVariant } from "@/features/training/lib/status";
 import type { TrainingJob } from "@/features/training/types";
-import {
-  assignTrainingProject,
-  getWorkspaceJob,
-  getRunInput,
-  downloadWorkspaceSelection,
-  listAllWorkspaceJobs,
-} from "@/features/training/api/jobWorkspaceApi";
-import {
-  getModelOutputSummary,
-  isTrainingRevisionConflict,
-  patchModelOutput,
-} from "@/features/training/api/trainingApi";
+
+import { downloadWorkspaceSelection } from "@/features/training/api/workspaceApi";
+
+import { isTrainingRevisionConflict } from "@/features/training/api/trainingApi";
 
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+
 import { useTranslation } from "react-i18next";
-import { trainingQueryKeys } from "@/features/training/queryKeys";
+
 import { PageHeader } from "@/shared/components/PageHeader";
 import { Button } from "@/shared/components/Button";
 import { getApiErrorMessage } from "@/shared/api/errors";
@@ -42,10 +41,7 @@ export default function TrainingJobProjectPage() {
   const { workspaceId = "", jobId = "" } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation("training");
-  const query = useQuery({
-    queryKey: trainingQueryKeys.workspaceJob(workspaceId, jobId),
-    queryFn: () => getWorkspaceJob(workspaceId, jobId),
-  });
+  const query = useWorkspaceJob(workspaceId, jobId);
   const back = () =>
     navigate(`/dashboard/training/workspaces/${workspaceId}/job/${jobId}`);
   const job = query.data;
@@ -81,7 +77,8 @@ type RequirementsMode = "none" | "from_input" | "upload";
 
 function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
   const { t } = useTranslation("training");
-  const queryClient = useQueryClient();
+  const assign = useTrainingAssignment();
+  const { patch } = useTrainingOutputActions();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const suggestedProject = params.get("project") ?? undefined;
@@ -89,31 +86,17 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
     navigate(
       `/dashboard/training/workspaces/${job.workspace_id}/job/${job.id}`,
     );
-  const inputQuery = useQuery({
-    queryKey: trainingQueryKeys.input(job.id),
-    queryFn: () => getRunInput(job.id),
-    staleTime: Infinity,
-  });
+  const inputQuery = useTrainingInput(job.id, true, Infinity);
   const [inputModes, setInputModes] = useState<Record<string, string>>({});
   const [inputChoices, setInputChoices] = useState<Record<string, string>>({});
   const [pendingJob, setPendingJob] = useState<string | null>(null);
-  const jobsQuery = useQuery({
-    queryKey: trainingQueryKeys.assignmentJobs(job.workspace_id),
-    queryFn: () => listAllWorkspaceJobs(job.workspace_id),
-    enabled: Boolean(job.workspace_id),
-  });
+  const jobsQuery = useTrainingAssignmentJobs(job.workspace_id);
   const selectJob = (id: string) =>
     navigate(
       `/dashboard/training/workspaces/${job.workspace_id}/job/${id}/project`,
     );
-  const outputKey = trainingQueryKeys.modelOutput(job.id);
-  const outputQuery = useQuery({
-    queryKey: outputKey,
-    queryFn: () => getModelOutputSummary(job.id),
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-  });
-  const { data: projects } = useQuery(projectListOptions());
+  const outputQuery = useTrainingOutput(job.id);
+  const { data: projects } = useProjectList();
   const [projectId, setProjectId] = useState(
     job.project_id ?? suggestedProject ?? "new",
   );
@@ -217,16 +200,13 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
   ];
 
   const originalRequirements =
-    outputQuery.data?.build_requirements_text ??
-    job.requirements_text ??
-    "";
+    outputQuery.data?.build_requirements_text ?? job.requirements_text ?? "";
   const effectiveRequirements =
     requirementsMode === "none"
       ? ""
       : (buildRequirements ?? originalRequirements);
   const requirementsChanged =
-    effectiveRequirements !== originalRequirements ||
-    Boolean(requirementsFile);
+    effectiveRequirements !== originalRequirements || Boolean(requirementsFile);
 
   async function save() {
     setBusy(true);
@@ -255,7 +235,7 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
         removed.length ||
         requirementsChanged
       ) {
-        output = await patchModelOutput(job.id, {
+        output = await patch(job.id, {
           output_revision: output.output_revision,
           source_code_file: supplementalFiles.source_code,
           reference_data_file: supplementalFiles.reference_data,
@@ -264,13 +244,11 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
             ? { build_requirements_text: effectiveRequirements }
             : {}),
         });
-        queryClient.setQueryData(outputKey, output);
-        void queryClient.invalidateQueries({ queryKey: deploymentQueryKeys.jobs() });
         setRemoved([]);
         setBuildRequirements(null);
         setRequirementsFile(null);
       }
-      const assigned = await assignTrainingProject(
+      await assign(
         job.id,
         output.output_revision,
         projectId === "new"
@@ -297,7 +275,6 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
           ),
         },
       );
-      await cacheAssignment(queryClient, assigned, assigned.project_id ?? (projectId === "new" ? newId : projectId));
       navigate("/dashboard/training");
     } catch (error) {
       if (isTrainingRevisionConflict(error)) setConflict(true);
@@ -342,7 +319,9 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
                 ["source_code", "reference_data"].some(
                   (kind) =>
                     (inputModes[kind] ?? "none") !==
-                    (outputQuery.data?.[kind as "source_code" | "reference_data"]
+                    (outputQuery.data?.[
+                      kind as "source_code" | "reference_data"
+                    ]
                       ? "upload"
                       : "none"),
                 ) ||
@@ -354,7 +333,8 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
                 modelId !== (saved?.model_id ?? "") ||
                 slots.some(
                   (slot) =>
-                    (choices[slot] ?? "") !== (saved?.artifacts?.[slot] ?? "") ||
+                    (choices[slot] ?? "") !==
+                      (saved?.artifacts?.[slot] ?? "") ||
                     (modes[slot] ?? "none") !==
                       (saved?.artifacts?.[slot] ? "metadata" : "none"),
                 );
@@ -449,10 +429,7 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
                 onChange={() => {}}
                 options={accessOptions}
               />
-              <Callout
-                variant="info"
-                title={t("studio.metadataReadOnly")}
-              />
+              <Callout variant="info" title={t("studio.metadataReadOnly")} />
             </div>
           )}
         </section>
@@ -531,7 +508,9 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
                     subtitle={t("studio.artifactSelection.jsonLimit")}
                     hasFile={Boolean(files[slot])}
                     disabled={busy}
-                    onRemove={() => setFiles((old) => ({ ...old, [slot]: null }))}
+                    onRemove={() =>
+                      setFiles((old) => ({ ...old, [slot]: null }))
+                    }
                     onChange={(file) =>
                       setFiles((old) => ({ ...old, [slot]: file }))
                     }
@@ -553,7 +532,8 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
           <div className="grid gap-4 md:grid-cols-2">
             {(["source_code", "reference_data"] as const).map((kind) => {
               const mode = inputModes[kind] ?? "none";
-              const existing = !removed.includes(kind) && outputQuery.data?.[kind];
+              const existing =
+                !removed.includes(kind) && outputQuery.data?.[kind];
               return (
                 <div key={kind} className="space-y-2">
                   <Select
@@ -561,7 +541,10 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
                     value={mode}
                     disabled={busy}
                     options={[
-                      { value: "none", label: t("studio.artifactSelection.none") },
+                      {
+                        value: "none",
+                        label: t("studio.artifactSelection.none"),
+                      },
                       {
                         value: "input",
                         label: t(`studio.artifactSelection.${kind}Input`),
@@ -597,7 +580,9 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
                               entry.kind !== "folder" &&
                               entry.path
                                 .toLowerCase()
-                                .endsWith(kind === "source_code" ? ".py" : ".csv"),
+                                .endsWith(
+                                  kind === "source_code" ? ".py" : ".csv",
+                                ),
                           )
                           .map((entry) => ({
                             value: entry.path,
@@ -633,7 +618,9 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
                       }}
                       onChange={(file) => {
                         setFiles((old) => ({ ...old, [kind]: file }));
-                        setRemoved((old) => old.filter((item) => item !== kind));
+                        setRemoved((old) =>
+                          old.filter((item) => item !== kind),
+                        );
                       }}
                     />
                   )}

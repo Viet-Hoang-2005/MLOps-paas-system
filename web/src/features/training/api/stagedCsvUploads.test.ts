@@ -3,23 +3,33 @@ import { createDriftMonitoringJob } from "@/features/monitoring/api/driftApi";
 import { apiClient } from "@/shared/api/client";
 import * as s3Upload from "@/shared/api/s3Upload";
 import { afterEach, expect, it, vi } from "vitest";
-import { saveWorkspaceEntry } from "./jobWorkspaceApi";
-import { patchModelOutput } from "./trainingApi";
+import { saveWorkspaceEntry } from "./workspaceApi";
+import { patchModelOutput } from "./trainingOutputApi";
 
 afterEach(() => vi.restoreAllMocks());
 
 it("sends upload tokens instead of CSV bodies in all four commit requests", async () => {
   const file = new File(["column\nrow\n"], "data.csv", { type: "text/csv" });
-  const stage = vi.spyOn(s3Upload, "stageCsvUpload").mockImplementation((purpose) =>
-    Promise.resolve(`token-${purpose}`),
-  );
-  const request = vi.spyOn(apiClient, "request").mockResolvedValue({ data: {} });
+  const stage = vi
+    .spyOn(s3Upload, "stageCsvUpload")
+    .mockImplementation((purpose) => Promise.resolve(`token-${purpose}`));
+  const request = vi
+    .spyOn(apiClient, "request")
+    .mockResolvedValue({ data: {} });
   const patch = vi.spyOn(apiClient, "patch").mockResolvedValue({ data: {} });
   const post = vi.spyOn(apiClient, "post").mockResolvedValue({ data: {} });
   const script = new File(["print(1)"], "train.py", { type: "text/plain" });
 
-  await saveWorkspaceEntry("workspace-id", 2, { path: "data.csv", kind: "data", file });
-  await patchModelOutput("job-id", { output_revision: 3, reference_data_file: file, source_code_file: script });
+  await saveWorkspaceEntry("workspace-id", 2, {
+    path: "data.csv",
+    kind: "data",
+    file,
+  });
+  await patchModelOutput("job-id", {
+    output_revision: 3,
+    reference_data_file: file,
+    source_code_file: script,
+  });
   await addSupplementalArtifacts("version-id", { reference_data_file: file });
   await createDriftMonitoringJob({
     project_id: "project-id",

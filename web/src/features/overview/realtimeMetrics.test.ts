@@ -1,4 +1,4 @@
-import type { RuntimeMetricsResponse } from "@/features/overview/api/metricsApi";
+import type { RuntimeMetricsResponse } from "@/features/overview/types";
 import { createRealtimeSession } from "@/features/overview/realtimeMetrics";
 import { describe, expect, it } from "vitest";
 

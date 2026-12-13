@@ -1,12 +1,12 @@
+import { useDeleteVersion } from "@/features/evolution/hooks/useVersionActions";
 import { RouteFallback } from "@/app/router/RouteFallback";
-import { deleteModelVersion } from "@/features/evolution/api/evolutionApi";
-import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
+
 import { useEvolution } from "@/features/evolution/hooks/useEvolution";
 import {
   evolutionParams,
   normalizeEvolutionTab,
 } from "@/features/evolution/evolutionState";
-import type { ModelVersion } from "@/features/projects/types";
+
 import { VersionLineage } from "@/features/evolution/components/VersionLineage";
 import { InformationEvolutionPage } from "@/features/evolution/pages/InformationEvolutionPage";
 import { MonitoringEvolutionPage } from "@/features/evolution/pages/MonitoringEvolutionPage";
@@ -29,8 +29,7 @@ import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
 import { Loading } from "@/shared/components/Loading";
 import { PageHeader } from "@/shared/components/PageHeader";
 import { PageTabs } from "@/shared/components/PageTabs";
-import { toast } from "@/shared/lib/toastStore";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+
 import {
   Activity,
   Code,
@@ -101,7 +100,6 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const compareButton = useRef<HTMLButtonElement | null>(null);
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
 
   const state = useEvolution(projectId, params.get("versionId"), (removed) => {
     if (removed.includes(params.get("versionId") ?? "")) {
@@ -117,30 +115,9 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
   });
   const tab = normalizeEvolutionTab(params.get("tab"));
   const version = state.version;
-  const versionsKey = evolutionQueryKeys.versions(projectId);
-
-  const deleteMutation = useMutation({
-    mutationFn: (target: ModelVersion) => deleteModelVersion(target.id),
-    onSuccess: async (_data, target) => {
-      setConfirmDelete(false);
-      await queryClient.cancelQueries({ queryKey: versionsKey });
-      queryClient.setQueryData<ModelVersion[]>(versionsKey, (items) =>
-        items?.map((item) =>
-          item.id === target.id ? { ...item, deletion_requested: true } : item,
-        ),
-      );
-      toast.success(
-        t("workspace.deleteVersionQueued", { version: target.version }),
-      );
-      await queryClient.invalidateQueries({
-        queryKey: versionsKey,
-      });
-    },
-    onError: (err) => {
-      setConfirmDelete(false);
-      toast.error(getApiErrorMessage(err, t("workspace.deleteVersionFailed")));
-    },
-  });
+  const deleteMutation = useDeleteVersion(projectId, () =>
+    setConfirmDelete(false),
+  );
 
   const loadFailed = Boolean(state.error);
   const blocked = loadFailed && (!state.versions.data || !state.project.data);
@@ -179,7 +156,10 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
         />
         <Placeholder
           variant="error"
-          description={getApiErrorMessage(state.error, t("workspace.loadFailed"))}
+          description={getApiErrorMessage(
+            state.error,
+            t("workspace.loadFailed"),
+          )}
           onRetry={() => void state.refresh()}
         />
       </div>
@@ -243,7 +223,10 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
           )}
 
           {!state.selected ? (
-            <Placeholder variant="error" description={t("workspace.notFound")} />
+            <Placeholder
+              variant="error"
+              description={t("workspace.notFound")}
+            />
           ) : state.selected.deletion_requested ? (
             <Placeholder>
               <Loading

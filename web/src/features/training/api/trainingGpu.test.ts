@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "@/shared/api/client";
 import { controlPlaneURL } from "@/shared/api/config";
 import { getTrainingRuntimeCapabilities } from "./trainingApi";
-import { updateTrainingWorkspace } from "./jobWorkspaceApi";
+import { updateTrainingWorkspace } from "./workspaceApi";
 
 describe("training GPU payload", () => {
   beforeEach(() => vi.restoreAllMocks());

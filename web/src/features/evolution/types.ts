@@ -1,23 +1,10 @@
+import type { ResourceId } from "@/shared/types";
+import type { ModelFlavor } from "@/shared/types/model";
+import type { ModelInsightsSummary } from "@/shared/types/modelAttributes";
 export type RegistryStage =
   "none" | "candidate" | "staging" | "production" | "archived";
 export type RegistryDeployabilityStatus =
   "unknown" | "deployable" | "track_only" | "invalid";
-
-export interface RegistryModelInsightItem {
-  name: string;
-  value: number;
-  abs_value?: number;
-  class_name?: string;
-  rank?: number;
-}
-
-export interface RegistryModelInsightsSummary {
-  schema_version?: string;
-  kind?: "feature_importance" | "coefficients" | (string & {});
-  source?: string;
-  feature_count?: number;
-  items?: RegistryModelInsightItem[];
-}
 
 export interface VersionArtifact {
   id: string;
@@ -29,6 +16,34 @@ export interface VersionArtifact {
   content_type: string;
   metadata: Record<string, unknown>;
   created_at: string;
+}
+
+export interface ModelVersion {
+  id: ResourceId;
+  project_id: ResourceId;
+  version: string;
+  source_job_id: ResourceId | null;
+  requirements_snapshot: string;
+  flavor: ModelFlavor | "";
+  stage: RegistryStage;
+  deployability: RegistryDeployabilityStatus;
+  deployability_reason: string;
+  deletion_requested?: boolean;
+  metrics_summary: Record<string, unknown>;
+  params_summary: Record<string, unknown>;
+  insights_summary: ModelInsightsSummary;
+  supplemental_summaries?: Record<
+    string,
+    {
+      value: unknown;
+      uploaded_by: string | null;
+      uploaded_at: string | null;
+    }
+  >;
+  artifacts: VersionArtifact[];
+  metrics: VersionMetric[];
+  events: VersionEvent[];
+  registered_at: string;
 }
 
 export interface VersionMetric {

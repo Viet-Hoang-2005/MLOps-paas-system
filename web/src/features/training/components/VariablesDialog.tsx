@@ -15,8 +15,8 @@ import {
   deleteWorkspaceSecret,
   putWorkspaceSecret,
   updateTrainingWorkspace,
-  type TrainingWorkspace,
-} from "@/features/training/api/jobWorkspaceApi";
+} from "@/features/training/api/workspaceApi";
+import { type TrainingWorkspace } from "@/features/training/workspaceTypes";
 
 export interface VariablesDialogProps {
   workspace: TrainingWorkspace;

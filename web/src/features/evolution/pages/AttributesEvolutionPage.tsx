@@ -1,5 +1,5 @@
-import { useRunningAttributes } from "@/features/overview/hooks/useProjectOverview";
-import type { ModelVersion } from "@/features/projects/types";
+import { useRunningAttributes } from "@/features/projects/hooks/useProjectAssets";
+import type { ModelVersion } from "@/features/evolution/types";
 import { FeatureImportanceCard } from "@/shared/components/model-attributes/FeatureImportanceCard";
 import { HyperparametersCard } from "@/shared/components/model-attributes/HyperparametersCard";
 import { InputSchemaCard } from "@/shared/components/model-attributes/InputSchemaCard";
@@ -173,7 +173,9 @@ export function AttributesEvolutionPage({
               kind="params"
               title={tCommon("modelAttributes.paramsTitle")}
               hint={tCommon("modelAttributes.paramsHint")}
-              icon={<SlidersHorizontal className="h-5 w-5 text-color-primary" />}
+              icon={
+                <SlidersHorizontal className="h-5 w-5 text-color-primary" />
+              }
               versionId={version.id}
               projectId={projectId}
             />

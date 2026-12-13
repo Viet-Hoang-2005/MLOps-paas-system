@@ -1,5 +1,6 @@
-import type { PreviewSingleAssetKind } from "@/features/projects/api/previewApi";
-import { uploadPreviewSingleAsset } from "@/features/projects/api/previewApi";
+import { useUploadPreviewAsset } from "@/features/projects/hooks/usePreviewActions";
+import type { PreviewSingleAssetKind } from "@/features/projects/previewTypes";
+
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Badge } from "@/shared/components/Badge";
 import { Button } from "@/shared/components/Button";
@@ -9,7 +10,7 @@ import { StagedFileDropzone } from "@/shared/components/StagedFileDropzone";
 import { Title } from "@/shared/components/Title";
 import { formatBytes } from "@/shared/i18n/formatters";
 import { toast } from "@/shared/lib/toastStore";
-import { useMutation } from "@tanstack/react-query";
+
 import { GitBranch, Lock } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -61,11 +62,7 @@ export function AttributeDropzoneCard({
     setStagedFile(file);
   };
 
-  const uploadMutation = useMutation({
-    mutationFn: async () => {
-      if (!stagedFile) return;
-      return await uploadPreviewSingleAsset(projectId, kind, stagedFile);
-    },
+  const uploadMutation = useUploadPreviewAsset(projectId, kind, stagedFile, {
     onSuccess: () => {
       setStagedFile(null);
       toast.success(t("workflow.attributeUploaded", { name: title }));

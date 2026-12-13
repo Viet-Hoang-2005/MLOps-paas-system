@@ -1,7 +1,11 @@
-import { projectListOptions } from "@/features/projects/queryOptions";
-import { trainingQueryKeys } from "@/features/training/queryKeys";
+import {
+  useTrainingWorkspaces,
+  useTrainingWorkspaceActions,
+} from "@/features/training/hooks/useTrainingWorkspaces";
+import { useProjectList } from "@/features/projects/hooks/useModelProjects";
+
 import { useCallback, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
 import type { ColumnDef } from "@tanstack/react-table";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -16,12 +20,8 @@ import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
 import { formatDateTime } from "@/shared/i18n/formatters";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { toast } from "@/shared/lib/toastStore";
-import {
-  listTrainingWorkspaces,
-  deleteTrainingWorkspace,
-  createTrainingWorkspace,
-  type TrainingWorkspace,
-} from "@/features/training/api/jobWorkspaceApi";
+
+import { type TrainingWorkspace } from "@/features/training/workspaceTypes";
 
 const getWorkspaceStatusTone = (
   status: TrainingWorkspace["status"],
@@ -45,29 +45,18 @@ const getWorkspaceStatusTone = (
 export default function TrainingModelPage() {
   const { t, i18n } = useTranslation("training");
   const navigate = useNavigate();
-  const client = useQueryClient();
   const [project, setProject] = useState("all");
   const [status, setStatus] = useState("all");
   const [deleting, setDeleting] = useState<TrainingWorkspace | null>(null);
   const [busy, setBusy] = useState(false);
-  const create = useMutation({
-    mutationFn: () => createTrainingWorkspace(),
-    retry: false,
-    onSuccess: (workspace) => {
-      void client.invalidateQueries({ queryKey: trainingQueryKeys.workspaces() });
-      navigate(`/dashboard/training/workspaces/${workspace.id}`);
+  const { create, remove, refresh, clear } = useTrainingWorkspaceActions(
+    (workspace) => {
+      void navigate("/dashboard/training/workspaces/" + workspace.id);
     },
-    onError: (error) => {
-      toast.error(getApiErrorMessage(error, t("studio.failed")));
-    },
-  });
-  const projects = useQuery(projectListOptions());
-  const query = useQuery({
-    queryKey: trainingQueryKeys.workspaceList(project),
-    queryFn: () =>
-      listTrainingWorkspaces(project === "all" ? undefined : project),
-    refetchInterval: 4000,
-  });
+    (error) => toast.error(getApiErrorMessage(error, t("studio.failed"))),
+  );
+  const projects = useProjectList();
+  const query = useTrainingWorkspaces(project);
   const open = useCallback(
     (id: string, run = false) =>
       navigate(
@@ -145,7 +134,8 @@ export default function TrainingModelPage() {
                 icon={<Trash2 className="h-4 w-4" />}
                 className="text-color-danger hover:text-color-danger-hover"
                 disabled={
-                  row.original.status === "deleting" || row.original.job_count > 0
+                  row.original.status === "deleting" ||
+                  row.original.job_count > 0
                 }
                 aria-label={t(
                   row.original.job_count > 0
@@ -246,10 +236,10 @@ export default function TrainingModelPage() {
           if (!deleting) return;
           setBusy(true);
           try {
-            await deleteTrainingWorkspace(deleting.id);
+            await remove(deleting.id);
             setDeleting(null);
-            client.removeQueries({ queryKey: trainingQueryKeys.workspace(deleting.id) });
-            await client.invalidateQueries({ queryKey: trainingQueryKeys.workspaces() });
+            clear(deleting.id);
+            await refresh();
           } catch (error) {
             toast.error(getApiErrorMessage(error, t("studio.failed")));
           } finally {

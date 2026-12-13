@@ -1,5 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getModelProject, listModelProjects } from "@/shared/api/catalogApi";
+import {
+  getModelProject,
+  listModelProjects,
+} from "@/features/projects/api/projectApi";
 import { projectQueryKeys } from "./queryKeys";
 
 export const projectListOptions = () =>

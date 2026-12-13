@@ -1,11 +1,10 @@
-import { cacheVersionUpdate } from "@/features/evolution/cache";
 import {
-  addSupplementalArtifacts,
-  getVersionReferencePreview,
-} from "@/features/evolution/api/evolutionApi";
-import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
-import type { ModelVersion } from "@/features/projects/types";
-import { versionReferenceDownloadPath } from "@/shared/api/catalogApi";
+  useSupplementalArtifacts,
+  useVersionReferencePreview,
+} from "@/features/evolution/hooks/useVersionActions";
+
+import type { ModelVersion } from "@/features/evolution/types";
+import { versionReferenceDownloadPath } from "@/features/evolution/api/evolutionApi";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Badge } from "@/shared/components/Badge";
 import { Button } from "@/shared/components/Button";
@@ -17,7 +16,7 @@ import { StagedFileDropzone } from "@/shared/components/StagedFileDropzone";
 import { Title } from "@/shared/components/Title";
 import { useOriginalDownload } from "@/shared/hooks/useOriginalDownload";
 import { toast } from "@/shared/lib/toastStore";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
 import { Download, FileSpreadsheet, Lock } from "lucide-react";
 import Papa from "papaparse";
 import { useState } from "react";
@@ -36,7 +35,6 @@ export function DataEvolutionPage({
 }: DataEvolutionPageProps) {
   const { t } = useTranslation("evolution");
   const { t: tCommon } = useTranslation("common");
-  const queryClient = useQueryClient();
   const original = useOriginalDownload(tCommon("referenceData.downloadFailed"));
 
   const [stagedFile, setStagedFile] = useState<File | null>(null);
@@ -46,11 +44,8 @@ export function DataEvolutionPage({
   );
   const hasRefData = Boolean(refArtifact);
 
-  const { data: refPreview, isLoading: loadingPreview } = useQuery({
-    queryKey: evolutionQueryKeys.referencePreview(version.id),
-    queryFn: () => getVersionReferencePreview(version.id),
-    enabled: Boolean(hasRefData),
-  });
+  const { data: refPreview, isLoading: loadingPreview } =
+    useVersionReferencePreview(version.id, hasRefData);
 
   const csvContent = refPreview
     ? Papa.unparse({
@@ -66,7 +61,9 @@ export function DataEvolutionPage({
       variant="secondary"
       loading={original.loading}
       icon={<Download className="h-4 w-4" />}
-      onClick={() => void original.download(versionReferenceDownloadPath(version.id))}
+      onClick={() =>
+        void original.download(versionReferenceDownloadPath(version.id))
+      }
     >
       {tCommon("referenceData.downloadOriginal")}
     </Button>
@@ -92,31 +89,26 @@ export function DataEvolutionPage({
     setStagedFile(file);
   };
 
-  const uploadMutation = useMutation({
-    mutationFn: async () => {
-      if (!stagedFile) return;
-      return await addSupplementalArtifacts(version.id, {
-        reference_data_file: stagedFile,
-      });
+  const uploadMutation = useSupplementalArtifacts(
+    projectId,
+    version.id,
+    stagedFile ? { reference_data_file: stagedFile } : null,
+    {
+      onSuccess: () => {
+        setStagedFile(null);
+        toast.success(t("workspace.supplementalSuccess"));
+      },
+      onError: (err) => {
+        toast.error(getApiErrorMessage(err, t("workspace.supplementalFailed")));
+      },
     },
-    onSuccess: (updated) => {
-      setStagedFile(null);
-      toast.success(t("workspace.supplementalSuccess"));
-      if (updated?.project_id === projectId) void cacheVersionUpdate(queryClient, updated);
-    },
-    onError: (err) => {
-      toast.error(getApiErrorMessage(err, t("workspace.supplementalFailed")));
-    },
-  });
+  );
 
   if (hasRefData) {
     if (loadingPreview) {
       return (
         <Placeholder role="tabpanel" className="flex-1 min-h-105">
-          <Loading
-            size="lg"
-            text={tCommon("referenceData.loadingData")}
-          />
+          <Loading size="lg" text={tCommon("referenceData.loadingData")} />
           {originalDownload}
         </Placeholder>
       );

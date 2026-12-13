@@ -1,7 +1,7 @@
 import { BarChart3 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { ModelInsightItem } from "@/shared/api/catalogApi";
+import type { ModelInsightItem } from "@/shared/types/modelAttributes";
 import { Button } from "@/shared/components/Button";
 import { formatNumber } from "@/shared/i18n/formatters";
 import { AttributeCardShell } from "./AttributeCardShell";

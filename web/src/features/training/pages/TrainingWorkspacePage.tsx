@@ -1,7 +1,15 @@
-import { invalidateWorkspaceJobs } from "@/features/training/cache";
-import { deploymentQueryKeys } from "@/features/deployments/queryKeys";
+import { useTrainingOutputActions } from "@/features/training/hooks/useTrainingOutput";
+import { useTrainingInput } from "@/features/training/hooks/useTrainingInput";
+import { useTrainingJobMetrics } from "@/features/training/hooks/useTrainingJobMetrics";
+import { useTrainingWorkspace } from "@/features/training/hooks/useTrainingWorkspace";
+import {
+  useWorkspaceJob,
+  isActiveTrainingJob,
+} from "@/features/training/hooks/useTrainingJob";
+import { useTrainingRuntime } from "@/features/training/hooks/useTrainingRuntime";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+
 import {
   useBlocker,
   useNavigate,
@@ -37,22 +45,10 @@ import { formatNumber } from "@/shared/i18n/formatters";
 import { computeElapsed } from "@/shared/lib/formatDuration";
 import { toast } from "@/shared/lib/toastStore";
 import { getTrainingStartError } from "@/features/training/api/quotaErrors";
-import {
-  cancelTrainingJob,
-  deleteTrainingOutputs,
-  getTrainingJobMetrics,
-  getTrainingRuntimeCapabilities,
-  getTrainingUsage,
-} from "@/features/training/api/trainingApi";
+
 import { formatQuotaDuration } from "@/features/training/api/quotaFormatting";
-import {
-  getRunInput,
-  getTrainingWorkspace,
-  getWorkspaceJob,
-  isRunResponseError,
-  updateTrainingWorkspace,
-  runTrainingWorkspace,
-} from "@/features/training/api/jobWorkspaceApi";
+
+import { isRunResponseError } from "@/features/training/api/workspaceApi";
 import {
   WorkspaceEditor,
   WorkspaceEditorLoading,
@@ -60,16 +56,9 @@ import {
 } from "@/features/training/components/WorkspaceEditor";
 import { TrainingJobDialog } from "@/features/training/components/TrainingJobDialog";
 import { VariablesSecretDialog } from "@/features/training/components/VariablesDialog";
-import { trainingQueryKeys } from "@/features/training/queryKeys";
-import type {
-  TrainingJob,
-  TrainingJobFormValues,
-} from "@/features/training/types";
 
-const active = (job: TrainingJob) =>
-  ["pending", "queued", "running", "uploading", "cancelling"].includes(
-    job.status,
-  );
+import type { TrainingJobFormValues } from "@/features/training/types";
+
 const gpuKey = (item: { type: string; device_id?: string; model?: string }) =>
   item.type === "none" ? "none" : item.device_id || item.model || "gpu";
 
@@ -116,24 +105,18 @@ function TrainingTrainingWorkspace() {
   const { workspaceId = "", jobId = "" } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { t, i18n } = useTranslation("training");
-  const workspaceKey = trainingQueryKeys.workspace(workspaceId);
-  const workspaceQuery = useQuery({
-    queryKey: workspaceKey,
-    queryFn: () => getTrainingWorkspace(workspaceId),
-    refetchInterval: (query) =>
-      query.state.data && query.state.data.status !== "ready" ? 3000 : false,
-  });
-  const capsQuery = useQuery({
-    queryKey: trainingQueryKeys.capabilities(),
-    queryFn: () => getTrainingRuntimeCapabilities(),
-  });
-  const usageQuery = useQuery({
-    queryKey: trainingQueryKeys.usage(),
-    queryFn: getTrainingUsage,
-    refetchInterval: 15000,
-  });
+  const {
+    workspaceQuery,
+    refresh,
+    update,
+    run: startRun,
+    cancel: cancelRun,
+    invalidateJobs,
+  } = useTrainingWorkspace(workspaceId);
+  const { capsQuery, usageQuery } = useTrainingRuntime();
+
+  const { remove: removeOutput } = useTrainingOutputActions();
   const usage = usageQuery.data;
   const [busy, setBusy] = useState(false);
   const [editorBusy, setEditorBusy] = useState(false);
@@ -153,13 +136,7 @@ function TrainingTrainingWorkspace() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const initialized = useRef("");
-  const jobQuery = useQuery({
-    queryKey: trainingQueryKeys.workspaceJob(workspaceId, jobId),
-    queryFn: () => getWorkspaceJob(workspaceId, jobId),
-    enabled: Boolean(jobId),
-    refetchInterval: (query) =>
-      query.state.data && active(query.state.data) ? 3000 : false,
-  });
+  const jobQuery = useWorkspaceJob(workspaceId, jobId, true);
   const draft = workspaceQuery.data;
   const selectedJob = jobQuery.data;
   useEffect(() => {
@@ -191,19 +168,18 @@ function TrainingTrainingWorkspace() {
     selectedJob?.status === "pending" && !selectedJob.submitted_at;
   const matchesWorkspaceRevision = Boolean(
     draft &&
-      selectedJob?.input_revision != null &&
-      selectedJob.input_revision === draft.revision,
+    selectedJob?.input_revision != null &&
+    selectedJob.input_revision === draft.revision,
   );
   const useWorkspaceInput = Boolean(
     !jobId || isPreparing || matchesWorkspaceRevision,
   );
-  const snapshotQuery = useQuery({
-    queryKey: trainingQueryKeys.input(jobId),
-    queryFn: () => getRunInput(jobId),
-    enabled: Boolean(selectedJob?.submitted_at && !useWorkspaceInput),
-  });
+  const snapshotQuery = useTrainingInput(
+    jobId,
+    Boolean(selectedJob?.submitted_at && !useWorkspaceInput),
+  );
   const hasActiveRun = Boolean(
-    selectedJob?.submitted_at && active(selectedJob),
+    selectedJob?.submitted_at && isActiveTrainingJob(selectedJob),
   );
   const locked = busy || editorBusy || hasActiveRun || !isDraft;
   const logStream = useRuntimeLogStream({
@@ -211,21 +187,11 @@ function TrainingTrainingWorkspace() {
     enabled: Boolean(selectedJob?.submitted_at),
     terminalStatuses: ["completed", "failed", "cancelled"],
   });
-  const refresh = useCallback(async () => {
-    const data = await getTrainingWorkspace(workspaceId);
-    queryClient.setQueryData(trainingQueryKeys.workspace(workspaceId), data);
-    return data;
-  }, [queryClient, workspaceId]);
-  const metricsQuery = useQuery({
-    queryKey: trainingQueryKeys.metrics(jobId),
-    queryFn: () => getTrainingJobMetrics(jobId),
-    enabled: Boolean(jobId) && hasActiveRun,
-    refetchInterval: hasActiveRun
-      ? selectedJob?.backend === "docker"
-        ? 5000
-        : 10000
-      : false,
-  });
+  const metricsQuery = useTrainingJobMetrics(
+    jobId,
+    hasActiveRun,
+    selectedJob?.backend,
+  );
   const latestMetric = hasActiveRun
     ? (metricsQuery.data?.latest ?? null)
     : null;
@@ -341,13 +307,9 @@ function TrainingTrainingWorkspace() {
       )
     )
       return;
-    await updateTrainingWorkspace(
-      workspaceId,
-      revision ?? current.revision,
-      settingsValue,
-    );
+    await update(revision ?? current.revision, settingsValue);
     await refresh();
-  }, [settingsValue, workspaceId, refresh]);
+  }, [settingsValue, update, refresh]);
   useEffect(() => {
     if (!isDraft || !settingsValue || initialized.current !== settingsScope)
       return;
@@ -372,15 +334,7 @@ function TrainingTrainingWorkspace() {
       await persistSettings();
       const revision = await editor.current!.saveAll();
       runKey.current ??= crypto.randomUUID();
-      const job = await runTrainingWorkspace(
-        workspaceId,
-        revision,
-        runKey.current,
-      );
-      queryClient.setQueryData(
-        trainingQueryKeys.workspaceJob(workspaceId, job.id),
-        job,
-      );
+      const job = await startRun(revision, runKey.current);
       setDirty(false);
       setSaveError("");
       allowNavigation.current = true;
@@ -388,7 +342,7 @@ function TrainingTrainingWorkspace() {
         "/dashboard/training/workspaces/" + workspaceId + "/job/" + job.id,
       );
       await refresh();
-      void invalidateWorkspaceJobs(queryClient, workspaceId);
+      void invalidateJobs();
     } catch (error) {
       if (isRunResponseError(error)) runKey.current = null;
       void refresh();
@@ -400,10 +354,7 @@ function TrainingTrainingWorkspace() {
   async function stop() {
     setBusy(true);
     try {
-      await cancelTrainingJob(jobId);
-      void invalidateWorkspaceJobs(queryClient, workspaceId);
-      void queryClient.invalidateQueries({ queryKey: trainingQueryKeys.workspaceJob(workspaceId, jobId) });
-      await refresh();
+      await cancelRun(jobId);
     } catch (error) {
       toast.error(getApiErrorMessage(error, t("studio.failed")));
     } finally {
@@ -674,7 +625,9 @@ function TrainingTrainingWorkspace() {
   const runtimeProgressHelper = `${formatDurationLive(currentElapsed ?? 0)} / ${formatDurationLimit(totalMaxRuntime)}`;
   const runtimeProgressTone = runtimePct > 90 ? "warning" : "default";
 
-  const isJobActive = Boolean(selectedJob?.submitted_at && active(selectedJob));
+  const isJobActive = Boolean(
+    selectedJob?.submitted_at && isActiveTrainingJob(selectedJob),
+  );
   const currentStatus = selectedJob?.status ?? workspace?.status;
   const statusBadge = currentStatus ? (
     <Badge variant={getJobStatusVariant(currentStatus)}>
@@ -802,7 +755,9 @@ function TrainingTrainingWorkspace() {
           />
         )}
       </Card>
-      {!useWorkspaceInput && selectedJob?.submitted_at && snapshotQuery.isError ? (
+      {!useWorkspaceInput &&
+      selectedJob?.submitted_at &&
+      snapshotQuery.isError ? (
         <Placeholder
           variant="error"
           compact
@@ -823,8 +778,8 @@ function TrainingTrainingWorkspace() {
           ref={editor}
           loading={Boolean(
             !useWorkspaceInput &&
-              selectedJob?.submitted_at &&
-              snapshotQuery.isLoading,
+            selectedJob?.submitted_at &&
+            snapshotQuery.isLoading,
           )}
           workspace={workspace}
           entries={
@@ -844,10 +799,7 @@ function TrainingTrainingWorkspace() {
           onOpenEnvironment={() => setEnvironmentOpen(true)}
           onDeleteOutputs={async () => {
             if (selectedJob) {
-              await deleteTrainingOutputs(selectedJob.id);
-              void queryClient.invalidateQueries({ queryKey: trainingQueryKeys.job(selectedJob.id) });
-              void queryClient.invalidateQueries({ queryKey: deploymentQueryKeys.jobs() });
-              void invalidateWorkspaceJobs(queryClient, workspaceId);
+              await removeOutput(workspaceId, selectedJob.id);
               await jobQuery.refetch();
               await refresh();
             }

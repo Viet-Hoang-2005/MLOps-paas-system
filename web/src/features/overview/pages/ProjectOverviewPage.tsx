@@ -1,13 +1,10 @@
-import { invalidateProject, invalidatePreview, removeProjectCache } from "@/features/projects/cache";
+import { useProjectActions } from "@/features/projects/hooks/useProjectActions";
+import { useProjectOverview } from "@/features/overview/hooks/useProjectOverview";
+import { invalidatePreview } from "@/features/projects/cache";
 import { routes } from "@/app/router/paths";
 import { RouteFallback } from "@/app/router/RouteFallback";
 import { useTheme } from "@/app/theme/useTheme";
-import {
-  useProjectOverview,
-  useRunningAttributes,
-  useRunningSource,
-  useSnapshotText,
-} from "@/features/overview/hooks/useProjectOverview";
+
 import { AttributesOverviewPage } from "@/features/overview/pages/AttributesOverviewPage";
 import { CodeOverviewPage } from "@/features/overview/pages/CodeOverviewPage";
 import { DataOverviewPage } from "@/features/overview/pages/DataOverviewPage";
@@ -16,13 +13,9 @@ import { InformationOverviewPage } from "@/features/overview/pages/InformationOv
 import { EditMetadataDialog } from "@/features/projects/components/EditMetadataDialog";
 import { Placeholder } from "@/shared/components/Placeholder";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
-import { usePreview } from "@/features/projects/hooks/usePreview";
-import { notificationQueryKeys } from "@/features/notifications/queryKeys";
+
 import { toast } from "@/shared/lib/toastStore";
-import {
-  deleteModelProject,
-  updateModelProject,
-} from "@/shared/api/catalogApi";
+
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Button } from "@/shared/components/Button";
 import { Callout } from "@/shared/components/Callout";
@@ -32,7 +25,7 @@ import { Loading } from "@/shared/components/Loading";
 import { ModelStatusBadge } from "@/shared/components/ModelStatusBadge";
 import { PageHeader } from "@/shared/components/PageHeader";
 import { PageTabs } from "@/shared/components/PageTabs";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Box,
   Code,
@@ -64,75 +57,28 @@ export default function ProjectOverviewPage() {
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") || "deployment";
-  const project = useProjectOverview(modelId);
-  const model = project.data;
-  const hasRunning = model?.active_endpoint?.deployment_status === "succeeded";
-  const isPreview = Boolean(model) && !hasRunning;
-  const effectiveVersionId = hasRunning
-    ? model?.active_endpoint?.version_id
-    : undefined;
-
-  const source = useRunningSource(
-    hasRunning && tab === "code" ? modelId : undefined,
-    effectiveVersionId,
-  );
-  const reference = useSnapshotText(
-    modelId ?? "",
-    hasRunning && tab === "data"
-      ? model?.reference_data?.download_url
-      : undefined,
-    model?.reference_data ? `${effectiveVersionId}:reference:${model.reference_data.checksum}` : undefined,
-    model?.reference_data?.size_bytes ?? null,
-  );
-  const attributes = useRunningAttributes(
-    modelId,
-    effectiveVersionId,
+  const {
+    project,
+    model,
+    hasRunning,
     isPreview,
-  );
-
-  const preview = usePreview(isPreview ? modelId : undefined);
-  const previewSourceAsset = preview.data?.assets.find(
-    (a) => a.kind === "source_code",
-  );
-  const previewRefAsset = preview.data?.assets.find(
-    (a) => a.kind === "reference_data",
-  );
-  const previewSource = useSnapshotText(
-    modelId ?? "",
-    isPreview && tab === "code" ? previewSourceAsset?.download_url : undefined,
-    isPreview && previewSourceAsset
-      ? `preview-source-${modelId}-${preview.data?.revision}`
-      : undefined,
-  );
-  const previewReference = useSnapshotText(
-    modelId ?? "",
-    isPreview && tab === "data" ? previewRefAsset?.download_url : undefined,
-    isPreview && previewRefAsset
-      ? `preview-ref-${modelId}-${preview.data?.revision}`
-      : undefined,
-    previewRefAsset?.size_bytes ?? null,
-  );
+    effectiveVersionId,
+    source,
+    reference,
+    attributes,
+    preview,
+    previewSourceAsset,
+    previewRefAsset,
+    previewSource,
+    previewReference,
+  } = useProjectOverview(modelId, tab);
   const [editMetadataOpen, setEditMetadataOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const update = useMutation({
-    mutationFn: async (payload: {
-      name: string;
-      description: string;
-      access_mode: "private" | "public";
-    }) => updateModelProject(modelId!, payload),
-    onSuccess: async () => {
-      setEditMetadataOpen(false);
-      await invalidateProject(client, modelId!);
-      await client.invalidateQueries({ queryKey: notificationQueryKeys.all });
-      toast.success(t("messages.updateSuccess"));
-    },
-  });
-
-  const remove = useMutation({
-    mutationFn: () => deleteModelProject(modelId!),
-    onSuccess: async () => {
-      await removeProjectCache(client, modelId!);
+  const { update, remove } = useProjectActions({
+    onUpdated: () => setEditMetadataOpen(false),
+    afterUpdate: () => toast.success(t("messages.updateSuccess")),
+    afterDelete: () => {
       toast.success(t("messages.deleteStarted"));
       navigate("/dashboard/projects");
     },
@@ -370,9 +316,12 @@ export default function ProjectOverviewPage() {
           model={model}
           onUpdateAccessMode={(accessMode) =>
             update.mutate({
-              name: model.name,
-              description: model.description,
-              access_mode: accessMode,
+              id: modelId,
+              payload: {
+                name: model.name,
+                description: model.description,
+                access_mode: accessMode,
+              },
             })
           }
         />
@@ -384,7 +333,7 @@ export default function ProjectOverviewPage() {
         description={t("workflow.deleteHint")}
         tone="danger"
         loading={remove.isPending}
-        onConfirm={() => remove.mutate()}
+        onConfirm={() => remove.mutate(modelId)}
         onCancel={() => setDeleting(false)}
       />
       {remove.isError && (
@@ -401,7 +350,7 @@ export default function ProjectOverviewPage() {
           description: model.description,
           access_mode: model.access_mode,
         }}
-        onSave={(payload) => update.mutateAsync(payload)}
+        onSave={(payload) => update.mutateAsync({ id: modelId, payload })}
         loading={update.isPending}
         error={update.error}
       />

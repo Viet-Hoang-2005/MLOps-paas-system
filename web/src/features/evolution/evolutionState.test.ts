@@ -8,13 +8,9 @@ import {
   runningVersionId,
   selectEvolutionVersion,
 } from "@/features/evolution/evolutionState";
-import type {
-  ApiHealthStatus,
-  Build,
-  Deployment,
-  ModelProject,
-  ModelVersion,
-} from "@/features/projects/types";
+import type { ApiHealthStatus, ModelProject } from "@/features/projects/types";
+import type { Build, Deployment } from "@/features/deployments/types";
+import type { ModelVersion } from "@/features/evolution/types";
 import type { VersionMetric } from "./types";
 import { describe, expect, it } from "vitest";
 

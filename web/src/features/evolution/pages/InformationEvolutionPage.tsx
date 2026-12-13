@@ -1,7 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
-import { getTrainingJob } from "@/features/training/api/trainingApi";
-import { trainingQueryKeys } from "@/features/training/queryKeys";
-import type { Build, ModelVersion } from "@/features/projects/types";
+import { useTrainingJob } from "@/features/training/hooks/useTrainingJob";
+
+import type { Build } from "@/features/deployments/types";
+import type { ModelVersion } from "@/features/evolution/types";
 import { Badge } from "@/shared/components/Badge";
 import { CardSummary } from "@/shared/components/Card";
 import { Table } from "@/shared/components/Table";
@@ -38,11 +38,7 @@ export function InformationEvolutionPage({
 }: InformationEvolutionPageProps) {
   const { t, i18n } = useTranslation("evolution");
 
-  const sourceJob = useQuery({
-    queryKey: trainingQueryKeys.job(version.source_job_id ?? ""),
-    queryFn: () => getTrainingJob(version.source_job_id!),
-    enabled: Boolean(version.source_job_id),
-  });
+  const sourceJob = useTrainingJob(version.source_job_id);
   const isRunning = version.id === runningId;
 
   let statusText = t("workspace.registered");
@@ -113,7 +109,11 @@ export function InformationEvolutionPage({
       },
       {
         id: "status",
-        header: () => <div className="text-right">{t("fields.status", { ns: "common" })}</div>,
+        header: () => (
+          <div className="text-right">
+            {t("fields.status", { ns: "common" })}
+          </div>
+        ),
         cell: () => (
           <div className="flex justify-end">
             <Badge variant="neutral" className="inline-flex items-center gap-1">

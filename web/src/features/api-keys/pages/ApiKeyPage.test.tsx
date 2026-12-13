@@ -3,7 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import ApiKeyPage from "./ApiKeyPage";
 import { renderWithProviders } from "test/renderWithProviders";
 import * as apiKeysApi from "@/features/api-keys/api/apiKeysApi";
-import * as catalogApi from "@/shared/api/catalogApi";
+import * as catalogApi from "@/features/projects/api/projectApi";
 import type { APIKeyRecord } from "@/features/api-keys/types";
 
 const mockNavigate = vi.fn();
@@ -23,7 +23,7 @@ vi.mock("@/features/api-keys/api/apiKeysApi", () => ({
   regenerateAPIKey: vi.fn(),
 }));
 
-vi.mock("@/shared/api/catalogApi", () => ({
+vi.mock("@/features/projects/api/projectApi", () => ({
   listModelProjects: vi.fn(),
 }));
 

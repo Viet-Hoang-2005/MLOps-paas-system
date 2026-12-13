@@ -1,8 +1,5 @@
-import type {
-  BuildInputForm,
-  ModelArtifactFormat,
-  ModelFlavor,
-} from "@/features/projects/types";
+import type { BuildInputForm } from "@/features/projects/previewTypes";
+import type { ModelArtifactFormat, ModelFlavor } from "@/shared/types/model";
 import { useTranslation } from "react-i18next";
 import { Callout } from "@/shared/components/Callout";
 import { Card } from "@/shared/components/Card";
@@ -476,7 +473,9 @@ export function ModelArtifactFields({
                   subtitle={t(
                     "uploadFlow.build.attachments.labelMappingSubtitle",
                   )}
-                  hint={t("uploadFlow.build.attachments.labelMappingIndicators")}
+                  hint={t(
+                    "uploadFlow.build.attachments.labelMappingIndicators",
+                  )}
                   hasFile={hasLabelMapping}
                   onRemove={() => {
                     onRemoveAsset?.("label_mapping");
@@ -496,90 +495,94 @@ export function ModelArtifactFields({
                   )}
                 />
               ) : null}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <FileDropzone
-                accept=".json"
-                disabled={readOnly}
-                title={
-                  form.metrics_file?.name ||
-                  existingAssets?.metrics ||
-                  t("uploadFlow.build.attachments.metrics")
-                }
-                subtitle={t("uploadFlow.build.attachments.metricsSubtitle")}
-                hint={t("uploadFlow.build.attachments.metricsIndicators")}
-                hasFile={Boolean(form.metrics_file || existingAssets?.metrics)}
-                onRemove={() => {
-                  onRemoveAsset?.("metrics");
-                  setField("metrics_file", null);
-                }}
-                onChange={(file) => handleJsonFileChange(file, "metrics_file")}
-              />
-              <FileDropzone
-                accept=".json"
-                disabled={readOnly}
-                title={
-                  form.params_file?.name ||
-                  existingAssets?.params ||
-                  t("uploadFlow.build.attachments.params")
-                }
-                subtitle={t("uploadFlow.build.attachments.paramsSubtitle")}
-                hint={t("uploadFlow.build.attachments.paramsIndicators")}
-                hasFile={Boolean(form.params_file || existingAssets?.params)}
-                onRemove={() => {
-                  onRemoveAsset?.("params");
-                  setField("params_file", null);
-                }}
-                onChange={(file) => handleJsonFileChange(file, "params_file")}
-              />
-              <FileDropzone
-                accept=".json"
-                disabled={readOnly}
-                title={
-                  form.model_insights_file?.name ||
-                  existingAssets?.model_insights ||
-                  t("uploadFlow.build.attachments.insights")
-                }
-                subtitle={t("uploadFlow.build.attachments.insightsSubtitle")}
-                hint={t("uploadFlow.build.attachments.insightsIndicators")}
-                hasFile={Boolean(
-                  form.model_insights_file || existingAssets?.model_insights,
-                )}
-                onRemove={() => {
-                  onRemoveAsset?.("model_insights");
-                  setField("model_insights_file", null);
-                }}
-                onChange={(file) =>
-                  handleJsonFileChange(file, "model_insights_file")
-                }
-              />
-              <FileDropzone
-                accept=".json"
-                disabled={readOnly}
-                title={
-                  form.feature_importance_file?.name ||
-                  existingAssets?.feature_importance ||
-                  t("uploadFlow.build.attachments.featureImportance")
-                }
-                subtitle={t(
-                  "uploadFlow.build.attachments.featureImportanceSubtitle",
-                )}
-                hint={t(
-                  "uploadFlow.build.attachments.featureImportanceIndicators",
-                )}
-                hasFile={Boolean(
-                  form.feature_importance_file ||
-                  existingAssets?.feature_importance,
-                )}
-                onRemove={() => {
-                  onRemoveAsset?.("feature_importance");
-                  setField("feature_importance_file", null);
-                }}
-                onChange={(file) =>
-                  handleJsonFileChange(file, "feature_importance_file")
-                }
-              />
-            </div>
-          </details>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <FileDropzone
+                  accept=".json"
+                  disabled={readOnly}
+                  title={
+                    form.metrics_file?.name ||
+                    existingAssets?.metrics ||
+                    t("uploadFlow.build.attachments.metrics")
+                  }
+                  subtitle={t("uploadFlow.build.attachments.metricsSubtitle")}
+                  hint={t("uploadFlow.build.attachments.metricsIndicators")}
+                  hasFile={Boolean(
+                    form.metrics_file || existingAssets?.metrics,
+                  )}
+                  onRemove={() => {
+                    onRemoveAsset?.("metrics");
+                    setField("metrics_file", null);
+                  }}
+                  onChange={(file) =>
+                    handleJsonFileChange(file, "metrics_file")
+                  }
+                />
+                <FileDropzone
+                  accept=".json"
+                  disabled={readOnly}
+                  title={
+                    form.params_file?.name ||
+                    existingAssets?.params ||
+                    t("uploadFlow.build.attachments.params")
+                  }
+                  subtitle={t("uploadFlow.build.attachments.paramsSubtitle")}
+                  hint={t("uploadFlow.build.attachments.paramsIndicators")}
+                  hasFile={Boolean(form.params_file || existingAssets?.params)}
+                  onRemove={() => {
+                    onRemoveAsset?.("params");
+                    setField("params_file", null);
+                  }}
+                  onChange={(file) => handleJsonFileChange(file, "params_file")}
+                />
+                <FileDropzone
+                  accept=".json"
+                  disabled={readOnly}
+                  title={
+                    form.model_insights_file?.name ||
+                    existingAssets?.model_insights ||
+                    t("uploadFlow.build.attachments.insights")
+                  }
+                  subtitle={t("uploadFlow.build.attachments.insightsSubtitle")}
+                  hint={t("uploadFlow.build.attachments.insightsIndicators")}
+                  hasFile={Boolean(
+                    form.model_insights_file || existingAssets?.model_insights,
+                  )}
+                  onRemove={() => {
+                    onRemoveAsset?.("model_insights");
+                    setField("model_insights_file", null);
+                  }}
+                  onChange={(file) =>
+                    handleJsonFileChange(file, "model_insights_file")
+                  }
+                />
+                <FileDropzone
+                  accept=".json"
+                  disabled={readOnly}
+                  title={
+                    form.feature_importance_file?.name ||
+                    existingAssets?.feature_importance ||
+                    t("uploadFlow.build.attachments.featureImportance")
+                  }
+                  subtitle={t(
+                    "uploadFlow.build.attachments.featureImportanceSubtitle",
+                  )}
+                  hint={t(
+                    "uploadFlow.build.attachments.featureImportanceIndicators",
+                  )}
+                  hasFile={Boolean(
+                    form.feature_importance_file ||
+                    existingAssets?.feature_importance,
+                  )}
+                  onRemove={() => {
+                    onRemoveAsset?.("feature_importance");
+                    setField("feature_importance_file", null);
+                  }}
+                  onChange={(file) =>
+                    handleJsonFileChange(file, "feature_importance_file")
+                  }
+                />
+              </div>
+            </details>
           </div>
         )}
       </section>

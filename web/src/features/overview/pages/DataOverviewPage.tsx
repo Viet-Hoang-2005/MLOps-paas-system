@@ -1,13 +1,9 @@
+import { usePreviewActions } from "@/features/projects/hooks/usePreviewActions";
 import { OverviewArtifactDropzone } from "@/features/overview/components/OverviewArtifactDropzone";
-import {
-  removePreviewAsset,
-  uploadPreviewSingleAsset,
-  type PreviewAsset,
-} from "@/features/projects/api/previewApi";
-import {
-  projectPreviewReferenceDownloadPath,
-  versionReferenceDownloadPath,
-} from "@/shared/api/catalogApi";
+
+import { type PreviewAsset } from "@/features/projects/previewTypes";
+import { projectPreviewReferenceDownloadPath } from "@/features/projects/api/previewApi";
+import { versionReferenceDownloadPath } from "@/features/evolution/api/evolutionApi";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { CSV_PREVIEW_BYTES } from "@/shared/api/csvPreview";
 import { Badge } from "@/shared/components/Badge";
@@ -63,6 +59,7 @@ export function DataOverviewPage({
   onUploadSuccess,
 }: DataOverviewPageProps) {
   const { t } = useTranslation("overview");
+  const { upload, remove } = usePreviewActions(modelId ?? "");
   const { t: tCommon } = useTranslation("common");
   const original = useOriginalDownload(tCommon("referenceData.downloadFailed"));
   const navigate = useNavigate();
@@ -87,7 +84,8 @@ export function DataOverviewPage({
   const sample = isPreview
     ? (previewReference.asset?.size_bytes ?? Infinity) > CSV_PREVIEW_BYTES
     : (reference.sizeBytes ?? Infinity) > CSV_PREVIEW_BYTES;
-  const isDirty = isPreview && !sample && editedCsv !== null && editedCsv !== initialData;
+  const isDirty =
+    isPreview && !sample && editedCsv !== null && editedCsv !== initialData;
 
   const handleDiscard = () => {
     setEditedCsv(null);
@@ -109,7 +107,8 @@ export function DataOverviewPage({
 
   const originalPath = isPreview
     ? previewReference.asset && projectPreviewReferenceDownloadPath(modelId)
-    : effectiveVersionId && (referenceDataName || reference.data) &&
+    : effectiveVersionId &&
+      (referenceDataName || reference.data) &&
       versionReferenceDownloadPath(effectiveVersionId);
   const originalDownload = originalPath && (
     <Button
@@ -131,7 +130,7 @@ export function DataOverviewPage({
       const file = new File([csvContent], fileName, {
         type: "text/csv",
       });
-      await uploadPreviewSingleAsset(modelId, "reference_data", file);
+      await upload("reference_data", file);
       toast.success(t("workflow.fileSaved"));
       setEditedCsv(null);
       await onUploadSuccess();
@@ -146,7 +145,7 @@ export function DataOverviewPage({
     if (!isPreview) return;
     try {
       setDeleting(true);
-      await removePreviewAsset(modelId, "reference_data");
+      await remove("reference_data");
       toast.success(t("workflow.fileDeleted"));
       setDeleteOpen(false);
       setEditedCsv(null);
@@ -229,7 +228,13 @@ export function DataOverviewPage({
               title={fileName}
               badge={
                 <>
-                  <Badge variant="info">{t(sample ? "workflow.csvSampleBadge" : "workflow.previewBadge")}</Badge>
+                  <Badge variant="info">
+                    {t(
+                      sample
+                        ? "workflow.csvSampleBadge"
+                        : "workflow.previewBadge",
+                    )}
+                  </Badge>
                   {isDirty && (
                     <Badge variant="warning">
                       {t("workflow.unsavedBadge")}
@@ -239,16 +244,20 @@ export function DataOverviewPage({
               }
               actions={
                 <>
-                  {!sample && <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={handleSave}
-                    disabled={!isDirty || saving}
-                    loading={saving}
-                    icon={<Save className="h-4 w-4" />}
-                  >
-                    {saving ? t("workflow.savingFile") : t("actions.save", { ns: "common" })}
-                  </Button>}
+                  {!sample && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleSave}
+                      disabled={!isDirty || saving}
+                      loading={saving}
+                      icon={<Save className="h-4 w-4" />}
+                    >
+                      {saving
+                        ? t("workflow.savingFile")
+                        : t("actions.save", { ns: "common" })}
+                    </Button>
+                  )}
                   {isDirty && (
                     <Button
                       variant="secondary"

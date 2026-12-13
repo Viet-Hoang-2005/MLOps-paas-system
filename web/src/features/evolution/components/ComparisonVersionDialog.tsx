@@ -1,8 +1,9 @@
-import { versionDetailOptions } from "@/features/evolution/queryOptions";
+import { useVersionDetail } from "@/features/evolution/hooks/useVersionDetail";
+
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+
 import { useTranslation } from "react-i18next";
-import type { ModelVersion } from "@/features/projects/types";
+import type { ModelVersion } from "@/features/evolution/types";
 import { comparisonRows } from "@/features/evolution/evolutionState";
 import { BaseDialog } from "@/shared/components/BaseDialog";
 import { Callout } from "@/shared/components/Callout";
@@ -30,14 +31,14 @@ export function ComparisonVersionDialog({
   const [rightId, setRightId] = useState(
     versions.find((version) => version.id !== selectedId)?.id ?? "",
   );
-  const left = useQuery({
-    ...versionDetailOptions(leftId),
-    enabled: versions.some((version) => version.id === leftId),
-  });
-  const right = useQuery({
-    ...versionDetailOptions(rightId),
-    enabled: versions.some((version) => version.id === rightId),
-  });
+  const left = useVersionDetail(
+    leftId,
+    versions.some((version) => version.id === leftId),
+  );
+  const right = useVersionDetail(
+    rightId,
+    versions.some((version) => version.id === rightId),
+  );
   const valid =
     leftId !== rightId &&
     left.data?.id === leftId &&
@@ -102,7 +103,10 @@ export function ComparisonVersionDialog({
         ) : left.isLoading || right.isLoading ? (
           <Loading size="md" text={t("workspace.loading")} className="py-8" />
         ) : !valid ? (
-          <Callout variant="info" description={t("workspace.chooseDifferent")} />
+          <Callout
+            variant="info"
+            description={t("workspace.chooseDifferent")}
+          />
         ) : (
           <VersionRecords
             key={`${leftId}:${rightId}`}

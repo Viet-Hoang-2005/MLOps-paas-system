@@ -1,9 +1,7 @@
 import { Picker } from "@/shared/components/Picker";
 import { useTranslation } from "react-i18next";
-import type {
-  ModelProject,
-  ProjectMetadataForm,
-} from "@/features/projects/types";
+import type { ModelProject } from "@/features/projects/types";
+import type { ProjectMetadataForm } from "@/features/projects/previewTypes";
 import { Input } from "@/shared/components/Input";
 import { Title } from "@/shared/components/Title";
 import { TextArea } from "@/shared/components/TextArea";

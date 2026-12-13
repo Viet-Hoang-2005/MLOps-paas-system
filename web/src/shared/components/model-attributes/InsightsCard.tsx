@@ -1,7 +1,7 @@
 import { Layers } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { ModelInsightsSummary } from "@/shared/api/catalogApi";
+import type { ModelInsightsSummary } from "@/shared/types/modelAttributes";
 import { CodeBlock } from "@/shared/components/CodeBlock";
 import { AttributeCardShell } from "./AttributeCardShell";
 

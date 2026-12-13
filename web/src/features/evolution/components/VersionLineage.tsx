@@ -1,4 +1,4 @@
-import type { ModelVersion } from "@/features/projects/types";
+import type { ModelVersion } from "@/features/evolution/types";
 import { chronologicalVersions } from "@/features/evolution/evolutionState";
 import { Badge } from "@/shared/components/Badge";
 import { formatDateTime } from "@/shared/i18n/formatters";

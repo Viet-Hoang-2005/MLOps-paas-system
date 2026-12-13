@@ -1,5 +1,5 @@
 import { VersionLineage } from "@/features/evolution/components/VersionLineage";
-import type { ModelVersion } from "@/features/projects/types";
+import type { ModelVersion } from "@/features/evolution/types";
 import { renderWithProviders } from "test/renderWithProviders";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -73,6 +73,8 @@ describe("VersionLineage Component", () => {
       { language: "en" },
     );
 
-    expect(screen.getByRole("button", { name: /deleting/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /deleting/i }),
+    ).toBeInTheDocument();
   });
 });
