@@ -1,6 +1,8 @@
 """B4 evaluation on sealed evidence and request-scoped feedback."""
 
+from collections import Counter
 from datetime import timedelta
+from heapq import nsmallest
 
 from django.db import transaction
 from django.utils import timezone
@@ -8,8 +10,8 @@ from django.utils.dateparse import parse_datetime
 
 from apps.ct.evidence import event_is_current
 from apps.ct.labeling import enqueue, project_lock, release, reserve
-from apps.ct.models import Feedback, LabelRequest, MaintenanceDecision, MaintenanceRun
-from ct_statistics import POOLS, decide_b4, verify_error
+from apps.ct.models import EvidenceWindowSample, Feedback, LabelRequest, MaintenanceDecision, MaintenanceRun
+from ct_statistics import POOLS, decide_b4, stable_hash, verify_error
 
 
 def label_rows(windows, purpose):
@@ -46,15 +48,19 @@ def record(window, action, reason, *, round_number=0, counts=None, details=None)
     )
 
 
-def available(window, pool, maximum):
+def remaining_quota(window, pool):
     window.budget.refresh_from_db()
     budget = window.budget
     if budget.status != "open":
         return 0
     used = sum(getattr(budget, f"{name}_{state}") for name in POOLS for state in ("used", "held"))
     remaining = getattr(budget, f"{pool}_quota") - getattr(budget, f"{pool}_held") - getattr(budget, f"{pool}_used")
+    return max(0, min(remaining, budget.total_quota - used))
+
+
+def available(window, pool, maximum):
     samples = window.samples.filter(pool=pool, label_request_item__isnull=True).count()
-    return max(0, min(maximum, remaining, budget.total_quota - used, samples))
+    return min(maximum, remaining_quota(window, pool), samples)
 
 
 def request_labels(window, pool, number, count, deadline):
@@ -74,6 +80,20 @@ def collection_windows(window):
         champion_id=window.champion_id, budget_id=window.budget_id, status="sealed", evidence_issue="",
         sealed_at__isnull=False,
     ).order_by("ordinal")
+
+
+def replay_counts(window, windows, pool):
+    limit = remaining_quota(window, pool)
+    if not limit:
+        return {}
+    requested = LabelRequest.objects.filter(window__in=windows, purpose=pool, request_round=1)
+    samples = EvidenceWindowSample.objects.filter(
+        window__in=windows, pool=pool, label_request_item__isnull=True,
+    ).exclude(window_id__in=requested.values("window_id")).values_list("sample_key", "window_id")
+    # RQ1 ranks across sealed windows. Each window's share is a prefix of its frozen local rank.
+    seed = window.budget.seed
+    ranked = ((stable_hash(seed, "rank", key), key, pk) for key, pk in samples.iterator())
+    return Counter(pk for _, _, pk in nsmallest(limit, ranked))
 
 
 def terminal(window):
@@ -113,13 +133,23 @@ def collect(project, window, now):
         return terminal(window)
     collection_start = parse_datetime(window.verification["confirmed_at"])
     deadline = min(window.budget.deadline_at, collection_start + timedelta(seconds=config["window_seconds"]))
-    if now >= deadline:
+    budget = window.budget
+    exhausted = (
+        config["mode"] == "replay" and budget.train_used == budget.train_quota and budget.gate_used == budget.gate_quota
+    )
+    if now >= deadline or exhausted:
         record(window, "hold", "insufficient_train_or_gate_labels", counts=counts)
         return terminal(window)
     record(window, "hold", "collecting_train_and_gate_labels", counts=counts,
            details={"review_at": deadline.isoformat()})
     for pool, key in (("train", "retrain"), ("gate", "gate")):
         if support(labels[pool], policy[key]):
+            continue
+        if config["mode"] == "replay":
+            allocation = replay_counts(window, windows, pool)
+            for eligible in windows:
+                if count := allocation.get(eligible.pk):
+                    request_labels(eligible, pool, 1, count, deadline)
             continue
         for eligible in windows:
             if eligible.label_requests.filter(purpose=pool, request_round=1).exists():
@@ -191,6 +221,10 @@ def evaluate(event, window):
     seconds = config["window_seconds"] // 2 if not current else config["window_seconds"]
     deadline = min(window.budget.deadline_at, window.sealed_at + timedelta(seconds=seconds))
     count = available(window, "verify", policy["m1" if not current else "m2"]) if due or current else 0
+    # Offline Replay reviews round one half a window later, capped at the final tick.
+    remaining = window.verification.get("replay_remaining")
+    if current and remaining is not None and remaining <= policy["window_size"] // 2:
+        count = 0
     action, reason = decide_b4(
         due=due, round_number=round_number, evidence=evidence,
         new_labels=any(row.request_item.request_id == current.pk for row in labels) if current else False,

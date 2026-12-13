@@ -50,6 +50,7 @@ def test_replay_sealed_bundle_through_owner_api(demo, monkeypatch):
         reconcile_replay(session["id"])
         window = ReplaySession.objects.get().current_window
         assert window.ordinal == ordinal
+        assert window.verification["replay_remaining"] == (2 - ordinal) * 512
         assert project.evidence_windows.count() == ordinal
         assert PredictionRecord.objects.count() == ordinal * 512
         event = project.ct_outbox_events.get(kind="seal-window", aggregate_id=window.public_id)
