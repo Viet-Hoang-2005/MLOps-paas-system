@@ -1,0 +1,46 @@
+# Optional local demo only. No published Evaluator port and no restricted mount on the application.
+x-replay: &replay
+  RQ1_REPLAY_CATALOG: /rq1/public/catalog.json
+  RQ1_REPLAY_EVALUATOR_URL: http://rq1-evaluator:8090/deliver
+  RQ1_REPLAY_EVALUATOR_KEY: ${RQ1_REPLAY_EVALUATOR_KEY:?Set a fresh shared demo key}
+
+services:
+  control-plane:
+    environment: *replay
+    volumes:
+      - ./data/rq1-demo/public:/rq1/public:ro
+      - ./data/rq1-demo/provision:/rq1/provision:ro
+    networks:
+      - rq1-feedback
+  celery-worker:
+    environment: *replay
+    volumes:
+      - ./data/rq1-demo/public:/rq1/public:ro
+    networks:
+      - rq1-feedback
+  rq1-evaluator:
+    image: mlops-paas-control-plane
+    working_dir: /rq1
+    user: "65532:65532"
+    read_only: true
+    environment:
+      RQ1_REPLAY_EVALUATOR_KEY: ${RQ1_REPLAY_EVALUATOR_KEY:?Set a fresh shared demo key}
+    volumes:
+      - ./replay:/rq1/replay:ro
+      - ./models/dataset_snapshot.py:/rq1/models/dataset_snapshot.py:ro
+      - ./services/control-plane/src/ct_statistics.py:/rq1/services/control-plane/src/ct_statistics.py:ro
+      - ./data/rq1-demo/public:/rq1/public:ro
+      - ./data/rq1-demo/restricted:/rq1/restricted:ro
+    command:
+      - python
+      - -m
+      - replay.ct_evaluator
+      - --bundle
+      - public/${RQ1_EPISODE:-diabetes-logreg/1701/S0/base}
+      - restricted/${RQ1_EPISODE:-diabetes-logreg/1701/S0/base}
+    networks:
+      - rq1-feedback
+
+networks:
+  rq1-feedback:
+    internal: true
