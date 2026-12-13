@@ -188,6 +188,9 @@ def register_next(session):
         })
         require(window.ordinal == session.cursor + 1 and window.budget_id == budget.pk
                 and window.champion_id == session.policy.config["champion_pk"])
+        if not last or last.ordinal == session.cursor:
+            window.verification = {"replay_remaining": m["windows"][-1]["end"] - interval["end"]}
+            window.save(update_fields=["verification"])
         return window
 
 
