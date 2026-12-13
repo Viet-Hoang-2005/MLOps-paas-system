@@ -23,10 +23,17 @@ def label_rows(windows, purpose):
     )
 
 
+def verification_errors(labels):
+    return sum(row.prediction.class_mapping.get(row.true_label) != row.prediction.prediction for row in labels)
+
+
 def record(window, action, reason, *, round_number=0, counts=None, details=None):
     last = window.decisions.order_by("-evaluation_attempt").first()
     counts = counts or {}
-    evidence = {"checksum": window.prediction_manifest_checksum, "round": round_number, **(details or {})}
+    evidence = {
+        "checksum": window.prediction_manifest_checksum, "round": round_number,
+        **window.verification.get("confirmed_evidence", {}), **(details or {}),
+    }
     fields = {
         "action": action, "reason_code": reason, "evidence": evidence,
         **{f"{pool}_label_count": counts.get(pool, 0) for pool in POOLS},
@@ -154,11 +161,14 @@ def evaluate(event, window):
         window.sample_count == policy["window_size"] if config["mode"] == "replay"
         else window.ends_at - window.starts_at == timedelta(seconds=config["window_seconds"])
     )
-    due = (
-        (full and window.ordinal % policy["audit_k"] == 0)
-        or window.drift.get("has_drift", False)
-        or (estimate is not None and estimate - reference["errors"] / reference["rows"] > policy["delta_harm"])
-    )
+    triggers = []
+    if full and window.ordinal % policy["audit_k"] == 0:
+        triggers.append("audit")
+    if window.drift.get("has_drift"):
+        triggers.append("drift")
+    if estimate is not None and estimate - reference["errors"] / reference["rows"] > policy["delta_harm"]:
+        triggers.append("cbpe")
+    due = bool(triggers)
     requests = window.label_requests.filter(purpose="verify").order_by("request_round")
     current = requests.last()
     if current and current.status == "pending":
@@ -166,10 +176,15 @@ def evaluate(event, window):
     round_number = current.request_round if current else 0
     labels = list(label_rows([window], "verify")) if current else []
     positives = sum(row.true_label == "1" for row in labels)
-    errors = sum(row.prediction.class_mapping.get(row.true_label) != row.prediction.prediction for row in labels)
+    errors = verification_errors(labels)
     evidence = verify_error(errors, len(labels), positives, reference, estimate, policy) if current else {}
+    evidence.update(
+        triggers=triggers, sample_count=len(labels), positive_labels=positives,
+        observed_error=errors / len(labels) if labels else None,
+    )
     if round_number > 2:
-        record(window, "hold", "unsupported_verification_round")
+        record(window, "hold", "unsupported_verification_round", round_number=round_number,
+               counts={"verify": len(labels)}, details=evidence)
         return terminal(window)
     # Deadlines are anchored to the sealed evidence, including on reconciliation.
     next_round = round_number + 1
@@ -184,12 +199,13 @@ def evaluate(event, window):
     if action == "REQUEST_LABELS":
         result = request_labels(window, "verify", next_round, count, deadline)
         record(window, "request_labels", reason, round_number=next_round, counts={"verify": len(labels)},
-               details={"request_id": result["id"], "review_at": deadline.isoformat()})
+               details={**evidence, "request_id": result["id"], "review_at": deadline.isoformat()})
         return False
     if action == "HARM":
         record(window, "hold", "confirmed_harm", round_number=round_number, counts={"verify": len(labels)}, details=evidence)
         window.verification = {
             **window.verification, "confirmed_harm": True, "confirmed_at": now.isoformat(),
+            "confirmed_evidence": {**evidence, "round": round_number},
         }
         window.save(update_fields=["verification", "updated_at"])
         return collect(project, window, now)

@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "apps.observability.apps.ObservabilityConfig",
     "apps.production.apps.ProductionConfig",
     "apps.ct.apps.ContinuousTrainingConfig",
+    "apps.experiments.apps.ExperimentsConfig",
     "apps.notifications.apps.NotificationsConfig",
 ]
 

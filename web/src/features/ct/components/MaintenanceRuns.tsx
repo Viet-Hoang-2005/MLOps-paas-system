@@ -29,6 +29,7 @@ import {
   CtContent,
   CtDetailLink,
   CtHeading,
+  WindowLink,
   CtId,
   CtList,
   CtMetadata,
@@ -64,7 +65,7 @@ export function MaintenanceRuns({
   ...route
 }: CtListRoute & { projectId: string }) {
   const { t, date } = useCtFormatters();
-  const query = useMaintenanceRuns(projectId, route.page);
+  const query = useMaintenanceRuns(projectId, route.page, route.episode);
   const columns: ColumnDef<MaintenanceRun>[] = [
     {
       id: "run",
@@ -285,10 +286,7 @@ function RunDetails({
               [t("fields.id"), <CtId value={run.id} />],
               [
                 t("labels.window"),
-                <CtId
-                  value={run.window_id}
-                  to={`?id=${encodeURIComponent(run.window_id)}`}
-                />,
+                <WindowLink id={run.window_id} />,
               ],
               [t("fields.candidate"), <CtId value={run.candidate_id} />],
               [

@@ -27,6 +27,7 @@ describe("Frontend i18n Quality and Completeness", () => {
     ],
     ["overview", path.join(root, "features", "overview", "i18n", "en.ts")],
     ["ct", path.join(root, "features", "ct", "i18n", "en.ts")],
+    ["experiments", path.join(root, "features", "experiments", "i18n", "en.ts")],
   ]);
 
   const displayProps = new Set([

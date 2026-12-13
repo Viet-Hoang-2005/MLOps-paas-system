@@ -6,6 +6,8 @@ import { authEn } from "@/features/auth/i18n/en";
 import { deploymentsEn } from "@/features/deployments/i18n/en";
 import { ctEn } from "@/features/ct/i18n/en";
 import { ctVi } from "@/features/ct/i18n/vi";
+import { experimentsEn } from "@/features/experiments/i18n/en";
+import { experimentsVi } from "@/features/experiments/i18n/vi";
 import { projectsEn } from "@/features/projects/i18n/en";
 import { monitoringEn } from "@/features/monitoring/i18n/en";
 import { notificationsEn } from "@/features/notifications/i18n/en";
@@ -67,6 +69,7 @@ export const resources = {
     evolution: evolutionVi,
     overview: overviewVi,
     ct: ctVi,
+    experiments: experimentsVi,
   },
   en: {
     common: commonEn,
@@ -81,6 +84,7 @@ export const resources = {
     notifications: notificationsEn,
     overview: overviewEn,
     ct: ctEn,
+    experiments: experimentsEn,
   },
 } as const;
 

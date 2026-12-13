@@ -4,17 +4,12 @@ import {
   useEvidenceWindow,
   useEvidenceWindows,
 } from "@/features/ct/hooks/useCtQueries";
-import type {
-  EvidenceWindow,
-  LabelPurpose,
-  WindowDecision,
-} from "@/features/ct/types";
+import type { EvidenceWindow } from "@/features/ct/types";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Card, CardContent, CardHeader } from "@/shared/components/ui/Card";
-import { Table } from "@/shared/components/data-display/Table";
-import { formatNumber } from "@/shared/i18n/formatters";
+import { DecisionEvidence } from "./Quality";
 import {
   CtContent,
   CtDetailLink,
@@ -26,19 +21,10 @@ import {
   type CtListRoute,
 } from "./CtContent";
 
-const purposes: LabelPurpose[] = ["verify", "train", "gate"];
-
 function Estimator({ window }: { window: EvidenceWindow }) {
-  const { t, i18n } = useTranslation("ct");
+  const { t, percent } = useCtFormatters();
   const { cbpe_error, atc_error } = window.estimator;
   if (cbpe_error == null && atc_error == null) return "—";
-  const percent = (value: number | undefined) =>
-    value == null
-      ? "—"
-      : formatNumber(value, i18n.language, {
-          style: "percent",
-          maximumFractionDigits: 2,
-        });
 
   return (
     <div className="whitespace-nowrap">
@@ -69,7 +55,7 @@ export function EvidenceWindows({
   ...route
 }: CtListRoute & { projectId: string }) {
   const { t, date, number } = useCtFormatters();
-  const query = useEvidenceWindows(projectId, route.page);
+  const query = useEvidenceWindows(projectId, route.page, route.episode);
   const columns: ColumnDef<EvidenceWindow>[] = [
     {
       id: "ordinal",
@@ -142,34 +128,6 @@ export function EvidenceWindowDetail({
 }) {
   const { t, date, number } = useCtFormatters();
   const query = useEvidenceWindow(projectId, id);
-  const columns: ColumnDef<WindowDecision>[] = [
-    {
-      id: "action",
-      header: t("windows.decision"),
-      cell: ({ row }) => <CtStatusBadge status={row.original.action} />,
-    },
-    {
-      id: "reason",
-      header: t("fields.reason"),
-      cell: ({ row }) => {
-        const { reason } = row.original;
-        // i18next treats the API's round suffixes as plural categories.
-        if (reason === "round_one") return t("reasons.firstRound");
-        if (reason === "round_two") return t("reasons.secondRound");
-        return t(`reasons.${reason}`, { defaultValue: reason });
-      },
-    },
-    ...purposes.map((purpose): ColumnDef<WindowDecision> => ({
-      id: purpose,
-      header: t(`purpose.${purpose}`),
-      cell: ({ row }) => number(row.original.labels[purpose]),
-    })),
-    {
-      id: "decided",
-      header: t("windows.decided"),
-      cell: ({ row }) => date(row.original.decided_at),
-    },
-  ];
   return (
     <CtContent query={query}>
       {(window) => (
@@ -210,17 +168,7 @@ export function EvidenceWindowDetail({
               )}
             </CardContent>
           </Card>
-          <Card>
-            <CardContent className="space-y-3">
-              <h2 className="text-style-heading">{t("windows.decisions")}</h2>
-              <Table
-                data={window.decisions}
-                getRowId={(row) => row.id}
-                columns={columns}
-                emptyMessage={t("windows.noDecisions")}
-              />
-            </CardContent>
-          </Card>
+          <DecisionEvidence decisions={window.decisions} />
         </>
       )}
     </CtContent>
