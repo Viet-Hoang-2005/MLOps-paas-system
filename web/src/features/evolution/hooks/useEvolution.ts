@@ -1,27 +1,21 @@
+import { useProjectVersions } from "@/features/evolution/hooks/useProjectVersions";
+import { versionDetailOptions } from "@/features/evolution/queryOptions";
 import { useQuery } from "@tanstack/react-query";
-import { getProjectVersions } from "@/features/deployments/api/deployApi";
 import { useBuildHistory } from "@/features/deployments/hooks/useDeploymentFlow";
 import { useProjectOverview } from "@/features/overview/hooks/useProjectOverview";
 import { useDriftMonitoringJobs } from "@/features/monitoring/hooks/useDriftMonitoring";
-import { getVersionDetail } from "@/features/evolution/api/evolutionApi";
-import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
 import {
   registeredVersionBuild,
   runningVersionId,
   selectEvolutionVersion,
 } from "@/features/evolution/evolutionState";
 
-export function useEvolution(projectId: string, requestedId: string | null) {
-  const versions = useQuery({
-    queryKey: evolutionQueryKeys.versions(projectId),
-    queryFn: () => getProjectVersions(projectId),
-    enabled: Boolean(projectId),
-    staleTime: 0,
-    refetchInterval: (query) =>
-      query.state.data?.some((version) => version.deletion_requested)
-        ? 3000
-        : false,
-  });
+export function useEvolution(
+  projectId: string,
+  requestedId: string | null,
+  onRemoved: (ids: string[]) => void,
+) {
+  const versions = useProjectVersions(projectId, onRemoved);
   const project = useProjectOverview(projectId);
   const builds = useBuildHistory(projectId);
   const monitors = useDriftMonitoringJobs(projectId);
@@ -32,8 +26,7 @@ export function useEvolution(projectId: string, requestedId: string | null) {
     runningId,
   );
   const detail = useQuery({
-    queryKey: evolutionQueryKeys.snapshot(selected?.id ?? ""),
-    queryFn: ({ signal }) => getVersionDetail(selected!.id, signal),
+    ...versionDetailOptions(selected?.id ?? ""),
     enabled: Boolean(selected && !selected.deletion_requested),
   });
   // Never render a response from another project, including cached detail.

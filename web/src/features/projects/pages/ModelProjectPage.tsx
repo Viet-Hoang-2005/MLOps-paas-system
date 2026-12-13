@@ -76,7 +76,6 @@ export default function ModelProjectPage() {
           emptyMessage={
             searchQuery.trim() ? t("workflow.noMatches") : undefined
           }
-          onRefresh={() => projects.refetch()}
         />
       )}
     </div>

@@ -1,3 +1,6 @@
+import { invalidateProject } from "@/features/projects/cache";
+import { deploymentQueryKeys } from "@/features/deployments/queryKeys";
+import { projectQueryKeys } from "@/features/projects/queryKeys";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,16 +10,12 @@ import {
   isDeployableBuild,
   projectDeploymentBlocked,
 } from "@/features/deployments/deploymentEligibility";
-import {
-  useProjectOverview,
-  overviewQueryKeys,
-} from "@/features/overview/hooks/useProjectOverview";
+import { useProjectOverview } from "@/features/overview/hooks/useProjectOverview";
 import {
   useBuild,
   useBuildHistory,
   useDeployment,
   useDeployments,
-  deploymentFlowKeys,
 } from "./useDeploymentFlow";
 
 export function useRunDeployment(
@@ -44,9 +43,15 @@ export function useRunDeployment(
     ) {
       // Overview intentionally stops health polling without Running. A deploy
       // result must therefore refresh its pointer, even on the first deployment.
-      void client.invalidateQueries({
-        queryKey: overviewQueryKeys.detail(projectId),
-      });
+      void Promise.all([
+        invalidateProject(client, projectId),
+        client.invalidateQueries({
+          queryKey: deploymentQueryKeys.deployments(),
+        }),
+        client.invalidateQueries({
+          queryKey: deploymentQueryKeys.history(projectId),
+        }),
+      ]);
     }
   }, [client, projectId, selectedId, selectedStatus]);
   const mismatch = Boolean(
@@ -86,16 +91,16 @@ export function useRunDeployment(
       return deployBuild(buildId);
     },
     onSuccess: async (result) => {
-      client.setQueryData(deploymentFlowKeys.deployment(result.id), result);
+      client.setQueryData(deploymentQueryKeys.deployment(result.id), result);
       await Promise.all([
         client.invalidateQueries({
-          queryKey: deploymentFlowKeys.deployments(),
+          queryKey: deploymentQueryKeys.deployments(),
         }),
         client.invalidateQueries({
-          queryKey: deploymentFlowKeys.history(projectId),
+          queryKey: deploymentQueryKeys.history(projectId),
         }),
         client.invalidateQueries({
-          queryKey: overviewQueryKeys.detail(projectId),
+          queryKey: projectQueryKeys.detail(projectId),
         }),
       ]);
     },

@@ -12,7 +12,7 @@ test.describe("Navigation & i18n Switching", () => {
     await page.goto("/dashboard/projects");
     await expect(page.getByText("Diabetes-Logreg")).toBeVisible();
 
-    await page.getByRole("link", { name: "Training" }).click();
+    await page.getByRole("link", { name: "Training", exact: true }).click();
     await expect(page).toHaveURL(
       /\/dashboard\/(?:projects\/[^/]+\/)?training$/,
     );

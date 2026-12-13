@@ -1,9 +1,8 @@
+import { cacheVersionUpdate } from "@/features/evolution/cache";
 import { useTheme } from "@/app/theme/useTheme";
 import { addSupplementalArtifacts } from "@/features/evolution/api/evolutionApi";
-import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
 import {
   useRunningSource,
-  overviewQueryKeys,
 } from "@/features/overview/hooks/useProjectOverview";
 import type { ModelVersion } from "@/features/projects/types";
 import { getApiErrorMessage } from "@/shared/api/errors";
@@ -94,25 +93,7 @@ export function CodeEvolutionPage({
     onSuccess: (updated) => {
       setStagedFile(null);
       toast.success(t("workspace.supplementalSuccess"));
-      queryClient.setQueryData(
-        evolutionQueryKeys.snapshot(version.id),
-        updated,
-      );
-      void queryClient.invalidateQueries({
-        queryKey: evolutionQueryKeys.versions(projectId),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: evolutionQueryKeys.snapshot(version.id),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: overviewQueryKeys.source(projectId, version.id),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["overview"],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["catalog", "projects"],
-      });
+      if (updated?.project_id === projectId) void cacheVersionUpdate(queryClient, updated);
     },
     onError: (err) => {
       toast.error(getApiErrorMessage(err, t("workspace.supplementalFailed")));

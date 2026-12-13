@@ -1,5 +1,7 @@
+import { projectListOptions } from "@/features/projects/queryOptions";
+import { cacheAssignment } from "@/features/training/cache";
+import { deploymentQueryKeys } from "@/features/deployments/queryKeys";
 import { useEffect, useRef, useState } from "react";
-import { listModelProjects } from "@/shared/api/catalogApi";
 import { Input } from "@/shared/components/Input";
 import { Select } from "@/shared/components/Select";
 import { FileDropzone } from "@/shared/components/FileDropzone";
@@ -41,7 +43,7 @@ export default function TrainingJobProjectPage() {
   const navigate = useNavigate();
   const { t } = useTranslation("training");
   const query = useQuery({
-    queryKey: ["training", "workspace-job", workspaceId, jobId],
+    queryKey: trainingQueryKeys.workspaceJob(workspaceId, jobId),
     queryFn: () => getWorkspaceJob(workspaceId, jobId),
   });
   const back = () =>
@@ -88,7 +90,7 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
       `/dashboard/training/workspaces/${job.workspace_id}/job/${job.id}`,
     );
   const inputQuery = useQuery({
-    queryKey: ["training", "input", job.id],
+    queryKey: trainingQueryKeys.input(job.id),
     queryFn: () => getRunInput(job.id),
     staleTime: Infinity,
   });
@@ -96,7 +98,7 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
   const [inputChoices, setInputChoices] = useState<Record<string, string>>({});
   const [pendingJob, setPendingJob] = useState<string | null>(null);
   const jobsQuery = useQuery({
-    queryKey: ["training", "assignment-jobs", job.workspace_id],
+    queryKey: trainingQueryKeys.assignmentJobs(job.workspace_id),
     queryFn: () => listAllWorkspaceJobs(job.workspace_id),
     enabled: Boolean(job.workspace_id),
   });
@@ -104,17 +106,14 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
     navigate(
       `/dashboard/training/workspaces/${job.workspace_id}/job/${id}/project`,
     );
-  const outputKey = ["training", "assignment-output", job.id];
+  const outputKey = trainingQueryKeys.modelOutput(job.id);
   const outputQuery = useQuery({
     queryKey: outputKey,
     queryFn: () => getModelOutputSummary(job.id),
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
-  const { data: projects } = useQuery({
-    queryKey: ["training", "assignment-projects"],
-    queryFn: listModelProjects,
-  });
+  const { data: projects } = useQuery(projectListOptions());
   const [projectId, setProjectId] = useState(
     job.project_id ?? suggestedProject ?? "new",
   );
@@ -266,6 +265,7 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
             : {}),
         });
         queryClient.setQueryData(outputKey, output);
+        void queryClient.invalidateQueries({ queryKey: deploymentQueryKeys.jobs() });
         setRemoved([]);
         setBuildRequirements(null);
         setRequirementsFile(null);
@@ -297,14 +297,7 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
           ),
         },
       );
-      void queryClient.invalidateQueries({ queryKey: outputKey });
-      queryClient.setQueryData(
-        ["training", "workspace-job", job.workspace_id, assigned.id],
-        assigned,
-      );
-      queryClient.setQueryData(trainingQueryKeys.job(assigned.id), assigned);
-      void queryClient.invalidateQueries({ queryKey: ["training"] });
-      void queryClient.invalidateQueries({ queryKey: ["models"] });
+      await cacheAssignment(queryClient, assigned, assigned.project_id ?? (projectId === "new" ? newId : projectId));
       navigate("/dashboard/training");
     } catch (error) {
       if (isTrainingRevisionConflict(error)) setConflict(true);

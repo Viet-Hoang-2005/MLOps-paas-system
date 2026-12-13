@@ -1,3 +1,4 @@
+import { deploymentQueryKeys } from "@/features/deployments/queryKeys";
 import { useQuery } from "@tanstack/react-query";
 import {
   getBuild,
@@ -7,33 +8,30 @@ import {
 import { getDeployment } from "@/features/deployments/api/lifecycleApi";
 import { listTrainingJobs } from "@/features/training/api/trainingApi";
 
-import { deploymentFlowKeys } from "@/features/deployments/queryKeys";
-
-export { deploymentFlowKeys };
 export const useBuild = (id: string | null) =>
   useQuery({
-    queryKey: deploymentFlowKeys.build(id ?? ""),
+    queryKey: deploymentQueryKeys.build(id ?? ""),
     queryFn: () => getBuild(id!),
     enabled: Boolean(id),
     refetchInterval: 2000,
   });
 export const useDeployment = (id: string | null) =>
   useQuery({
-    queryKey: deploymentFlowKeys.deployment(id ?? ""),
+    queryKey: deploymentQueryKeys.deployment(id ?? ""),
     queryFn: () => getDeployment(id!),
     enabled: Boolean(id),
     refetchInterval: 2000,
   });
 export const useBuildHistory = (id?: string) =>
   useQuery({
-    queryKey: deploymentFlowKeys.history(id ?? ""),
+    queryKey: deploymentQueryKeys.history(id ?? ""),
     queryFn: () => listProjectBuilds(id!),
     enabled: Boolean(id),
     refetchInterval: 5000,
   });
 export const useBuildTrainingSources = () =>
   useQuery({
-    queryKey: deploymentFlowKeys.jobs(),
+    queryKey: deploymentQueryKeys.jobs(),
     queryFn: listTrainingJobs,
     // The output_revision in this list must match the server's when a build starts, and it
     // changes whenever outputs are edited elsewhere; never trust a cached copy on entry.
@@ -41,7 +39,7 @@ export const useBuildTrainingSources = () =>
   });
 export const useDeployments = () =>
   useQuery({
-    queryKey: deploymentFlowKeys.deployments(),
+    queryKey: deploymentQueryKeys.deployments(),
     queryFn: listDeployments,
     refetchInterval: 5000,
   });

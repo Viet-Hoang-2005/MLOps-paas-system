@@ -1,3 +1,4 @@
+import { invalidatePreview } from "@/features/projects/cache";
 import type { ModelAttributesResponse } from "@/shared/api/catalogApi";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { CodeBlock } from "@/shared/components/CodeBlock";
@@ -14,8 +15,6 @@ import {
   removePreviewAsset,
   type PreviewSingleAssetKind,
 } from "@/features/projects/api/previewApi";
-import { overviewQueryKeys } from "@/features/overview/queryKeys";
-import { previewKeys } from "@/features/projects/hooks/usePreview";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
@@ -61,15 +60,7 @@ export function ModelAttributesView({
   const inputSchema = attributes?.input_schema ?? null;
 
   const handleRefresh = async () => {
-    await client.invalidateQueries({
-      queryKey: overviewQueryKeys.attributes(
-        projectId,
-        isPreview ? "preview" : (versionId ?? ""),
-      ),
-    });
-    await client.invalidateQueries({
-      queryKey: previewKeys.detail(projectId),
-    });
+    await invalidatePreview(client, projectId);
   };
 
   const removeMutation = useMutation({

@@ -1,6 +1,5 @@
+import { useProjectVersions } from "@/features/evolution/hooks/useProjectVersions";
 import { RouteFallback } from "@/app/router/RouteFallback";
-import { getProjectVersions } from "@/features/deployments/api/deployApi";
-import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
 import {
   useDeleteDriftMonitoringJob,
   useDriftMonitoringJobs,
@@ -19,7 +18,6 @@ import { PageHeader } from "@/shared/components/PageHeader";
 import { Select, type SelectOption } from "@/shared/components/Select";
 import { Table } from "@/shared/components/Table";
 import { formatDateTime } from "@/shared/i18n/formatters";
-import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Edit, LineChart, Play, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -45,11 +43,7 @@ export default function DriftMonitoringPage() {
     error: jobsError,
   } = useDriftMonitoringJobs(modelId);
 
-  const { data: projectVersions } = useQuery({
-    queryKey: evolutionQueryKeys.versions(modelId ?? ""),
-    queryFn: () => getProjectVersions(modelId!),
-    enabled: Boolean(modelId),
-  });
+  const { data: projectVersions } = useProjectVersions(modelId ?? "");
 
   const {
     mutate: deleteJob,

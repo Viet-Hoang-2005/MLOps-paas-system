@@ -1,5 +1,5 @@
 import { createAPIKey, updateAPIKey } from "@/features/api-keys/api/apiKeysApi";
-import { apiTokenQueryKeys } from "@/features/api-keys/queryKeys";
+import { apiKeyQueryKeys } from "@/features/api-keys/queryKeys";
 import type {
   APIKeyRecord,
   CreatedAPIKeyResponse,
@@ -40,7 +40,7 @@ export function useApiKeyForm(initialData?: APIKeyRecord | null) {
 
   const refreshAPIKeys = async () => {
     await queryClient.invalidateQueries({
-      queryKey: apiTokenQueryKeys.apiKeys(),
+      queryKey: apiKeyQueryKeys.apiKeys(),
     });
   };
 

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import fs from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 describe("Frontend Architecture Boundaries", () => {
@@ -137,6 +138,88 @@ describe("Frontend Architecture Boundaries", () => {
     }
 
     expect(boundaryErrors).toEqual([]);
+  });
+
+  it("keeps query key factories and literals in feature queryKeys modules", () => {
+    const violations: string[] = [];
+    const directMethods = new Set([
+      "setQueryData",
+      "getQueryData",
+      "getQueryState",
+      "setQueryDefaults",
+      "getQueryDefaults",
+    ]);
+    for (const [id, file] of modules) {
+      if (/^features\/[^/]+\/queryKeys$/.test(id)) continue;
+      const source = fs.readFileSync(file, "utf8");
+      if (!/queryKey|Keys\b|QueryData|QueryState|QueryDefaults/i.test(source))
+        continue;
+      const tree = ts.createSourceFile(
+        file,
+        source,
+        ts.ScriptTarget.Latest,
+        true,
+      );
+      function report(node: ts.Node) {
+        const { line } = tree.getLineAndCharacterOfPosition(node.getStart());
+        violations.push(
+          id + ":" + (line + 1) + " " + node.getText().slice(0, 90),
+        );
+      }
+      function isArray(node: ts.Expression): boolean {
+        if (
+          ts.isAsExpression(node) ||
+          ts.isParenthesizedExpression(node) ||
+          ts.isSatisfiesExpression(node)
+        )
+          return isArray(node.expression);
+        return ts.isArrayLiteralExpression(node);
+      }
+      function visit(node: ts.Node) {
+        if (
+          ts.isPropertyAssignment(node) &&
+          node.name.getText() === "queryKey" &&
+          isArray(node.initializer)
+        )
+          report(node);
+        if (
+          ts.isCallExpression(node) &&
+          ts.isPropertyAccessExpression(node.expression) &&
+          directMethods.has(node.expression.name.text) &&
+          node.arguments[0] &&
+          isArray(node.arguments[0])
+        )
+          report(node);
+        if (
+          ts.isVariableDeclaration(node) &&
+          node.initializer &&
+          ((/Key$/.test(node.name.getText()) && isArray(node.initializer)) ||
+            (/Keys$/.test(node.name.getText()) &&
+              ts.isObjectLiteralExpression(node.initializer)))
+        ) {
+          report(node);
+        }
+        if (
+          ts.isImportDeclaration(node) &&
+          ts.isStringLiteral(node.moduleSpecifier) &&
+          /(?:^|\/)use[A-Z]|\/hooks\//.test(node.moduleSpecifier.text)
+        ) {
+          const bindings = node.importClause?.namedBindings;
+          if (
+            bindings &&
+            ts.isNamedImports(bindings) &&
+            bindings.elements.some((item) =>
+              /Keys$/.test((item.propertyName ?? item.name).text),
+            )
+          ) {
+            report(node);
+          }
+        }
+        ts.forEachChild(node, visit);
+      }
+      visit(tree);
+    }
+    expect(violations).toEqual([]);
   });
 
   it("should not leave orphan component files with zero importers", () => {
