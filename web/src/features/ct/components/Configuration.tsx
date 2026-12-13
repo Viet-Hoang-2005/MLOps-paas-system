@@ -165,7 +165,8 @@ export function Configuration({ projectId }: { projectId: string }) {
                 key={revision}
                 data={data}
                 pending={save.isPending}
-                disabled={conflict || !!query.error || query.isFetching}
+                conflict={conflict}
+                disabled={!!query.error || query.isFetching}
                 submit={(input) =>
                   save.mutate(input, { onSuccess: () => reset((n) => n + 1) })
                 }
@@ -250,11 +251,13 @@ function EpisodeForm({
   data,
   submit,
   pending,
+  conflict,
   disabled,
 }: {
   data: CtConfiguration;
   submit: (input: ConfigurationInput) => void;
   pending: boolean;
+  conflict: boolean;
   disabled: boolean;
 }) {
   const { t } = useCtFormatters();
@@ -294,10 +297,11 @@ function EpisodeForm({
     data.choices !== choices ||
     data.profiles !== profiles ||
     data.automation_missing !== automation_missing;
+  const locked = pending || stale || conflict;
 
   function activate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending || disabled || stale || !champion_id) return;
+    if (locked || disabled || !champion_id) return;
     const fields = new FormData(event.currentTarget);
     submit({
       expected_version: version,
@@ -320,10 +324,10 @@ function EpisodeForm({
 
   return (
     <form onSubmit={activate} className="space-y-5">
-      {stale && !pending && (
+      {stale && !pending && !conflict && (
         <Callout variant="warning" title={t("configuration.conflict")} />
       )}
-      <fieldset disabled={pending || stale} className="min-w-0 space-y-5">
+      <fieldset disabled={locked} className="min-w-0 space-y-5">
         <Card as="section" padding="md" className="space-y-4">
           <CtHeading title={t("configuration.resources")} />
           <div className="grid gap-4 md:grid-cols-2">
@@ -474,11 +478,7 @@ function EpisodeForm({
             ))}
           </div>
           <div className="flex justify-end">
-            <Button
-              type="submit"
-              loading={pending}
-              disabled={disabled || stale}
-            >
+            <Button type="submit" loading={pending} disabled={disabled}>
               {t("configuration.activate")}
             </Button>
           </div>
