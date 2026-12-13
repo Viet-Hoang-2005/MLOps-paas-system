@@ -6,6 +6,8 @@
 
 Báo cáo demo dùng fixture seed `1701` của cả hai model, gồm 210 ô và 1.940 dòng so sánh ghép cặp theo chỉ số. Đã đối chiếu hai ô B4 ở S3 và một cặp B4 với B0 trên giao diện. Xem [hướng dẫn nhập báo cáo](rq1-web-experiments-api.md). Các seed benchmark `2101–2103` và kết quả phục hồi thực tế vẫn còn thiếu.
 
+Đã nhập riêng `data/rq1-2a-final/pilot-summary/` với nguồn `pilot`, seed `1701`. API khớp 52 ô hoàn thành, 18 ô bị chặn và 426 dòng so sánh. Diabetes có 49 ô hoàn thành cho B0–B5 và B2-ATC. BAF chỉ có B4 ở S0, S3 và S4. Chưa thể so sánh B4 với đối chứng hay ablation trên BAF bằng báo cáo này.
+
 **Câu hỏi cần trả lời** — Với cùng hạn mức nhãn và quy trình tái huấn luyện, B4 phát hiện suy giảm và phục hồi chất lượng tốt hơn các đối chứng B0–B3 đến đâu, với chi phí bao nhiêu nhãn và khoảng cách bao xa so với B5 Oracle?
 
 Người xem cần đi từ một quyết định cụ thể của B4 đến kết quả so sánh trên nhiều kịch bản. Mỗi con số phải truy được về đúng model, Champion, episode, policy, dữ liệu và lần chạy.
@@ -111,9 +113,18 @@ Hỗ trợ lọc theo `episode_key` cho các truy vấn liên quan. Truy vấn e
 
 ### 3.3. Kết nối kết quả Candidate thật
 
+**Tiêu chí Recovery Windows** — Bắt đầu tính khi `error > reference_error + delta_harm`. Xác nhận phục hồi khi `error <= reference_error + delta_keep` trong hai cửa sổ đầy đủ liên tiếp. Dùng ngưỡng từ [Pilot 1.3 Design v2](../../replay/pilot-config.lock.json) và giữ nguyên Gate.
+
+| Model | Số mẫu mỗi cửa sổ đầy đủ | `delta_harm` | `delta_keep` |
+| --- | ---: | ---: | ---: |
+| BAF-MLP | 8.192 | 0,02 | 0,005 |
+| Diabetes-LogReg | 512 | 0,06 | 0,02 |
+
+Phân biệt phục hồi sau cập nhật, phục hồi tự nhiên, chưa phục hồi và chưa đủ thời gian quan sát. Khi chưa đo Candidate hoặc Recovery, giữ giá trị số `null` và trạng thái `not_measured`. [Evaluator](../../replay/rq1/evaluator.py) đã tính `harm` theo Reference. Cả 31 đoạn suy giảm trong kết quả Pilot hiện tại đều ghi `not_measured`.
+
 - [ ] Mở rộng báo cáo theo phiên bản để gắn trigger với Training Job, Candidate, Gate, cutover và điểm chất lượng sau cập nhật. Ghi rõ nguồn `simulated`, `READY_FOR_RETRAIN` hoặc thực thi thật cho từng bước.
 - [ ] Giai đoạn 4A chạy Candidate thật cho các trigger B1–B5 trên S2, S3, S5. Hiển thị Average Precision của BAF, Balanced Accuracy của Diabetes, chênh lệch Candidate − Champion, tỷ lệ Gate loại và lý do.
-- [ ] Chốt tiêu chí phục hồi theo thiết kế thực nghiệm trước khi xem kết quả. Ghi mốc bắt đầu suy giảm, trigger, train, promote và cửa sổ đầu tiên đạt lại biên chấp nhận. Báo cáo số cửa sổ và thời gian theo đồng hồ đã định nghĩa. Tách thời gian chạy Evaluator khỏi thời gian phục hồi chất lượng.
+- [ ] Ghi mốc bắt đầu suy giảm, trigger, train, promote, cửa sổ đầu tiên đạt lại biên chấp nhận và cửa sổ xác nhận. Báo cáo Recovery Windows là chỉ số chính. Tách thời gian chạy Evaluator khỏi thời gian phục hồi chất lượng.
 - [ ] Với episode chưa phục hồi, ghi nhận trạng thái và thời gian theo dõi đến cuối kỳ. Hiển thị số episode phục hồi trên tổng số episode suy giảm bên cạnh thống kê thời gian.
 - [ ] **Nghiệm thu** — So sánh thủ công một ô mỗi model và một cặp B4 với báo cáo gốc. Kiểm thử thiếu seed, mẫu số 0, một cặp, trùng manifest, checksum sai, ô bị chặn và report mô phỏng. Chỉ hiển thị kết luận phục hồi khi có đủ bằng chứng thật.
 
