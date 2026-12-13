@@ -1,6 +1,6 @@
 # Roadmap triển khai RQ1 trên Web
 
-**Trạng thái ngày 13/12/2026** — [PR #134](https://github.com/Viet-Hoang-2005/MLOps-paas-system/pull/134) đã bổ sung CT Overview, bằng chứng B4 và Benchmark Results. Phạm vi ưu tiên là Docker local, phục vụ thực nghiệm Giai đoạn 4A và demo bảo vệ Giai đoạn 4C.
+**Trạng thái ngày 14/12/2026** — [PR #134](https://github.com/Viet-Hoang-2005/MLOps-paas-system/pull/134) đã bổ sung CT Overview, bằng chứng B4 và Benchmark Results. Đợt 3 đã có Configuration và Replay Console. Phạm vi ưu tiên là Docker local, phục vụ thực nghiệm Giai đoạn 4A và demo bảo vệ Giai đoạn 4C.
 
 Đã đối soát ba pool nhãn trên ba episode Docker và kiểm tra cập nhật Gate bằng phiên thử nghiệm. Các quyết định cũ thiếu snapshot vẫn hiển thị “Chưa ghi nhận”. Cần chạy lại trọn vòng B4 trên Docker với phiên bản mới để nghiệm thu mục 2.4.
 
@@ -21,7 +21,7 @@ Tài liệu này cụ thể hóa [câu hỏi nghiên cứu](../target/mlops-paas
 | 3 · P0 cho demo tương tác | Configuration và Replay Console | CT Core hoạt động, dữ liệu replay hợp lệ, Evaluator riêng | Điều khiển một episode B4 từ Web, tiếp tục sau refresh và retry an toàn |
 | 4 · P1 cho UI, cần cho báo cáo | Ablation, subgroup, xuất kết quả và diễn tập | Báo cáo chính thức và kết quả Candidate thật | Hoàn thành bảng kiểm cuối tài liệu |
 
-**Mốc demo với dữ liệu chuẩn bị trước** đạt sau đợt 1 và 2. **Mốc demo tương tác** cần thêm đợt 3. Việc chốt kết luận RQ1 phụ thuộc thực nghiệm thật ở Giai đoạn 4A, kể cả khi giao diện đã hoàn thành.
+**Mốc demo với dữ liệu chuẩn bị trước** đạt sau đợt 1 và 2. **Mốc demo tương tác** còn chờ chạy trọn vòng trên Docker với Champion khớp Pilot lock. Việc chốt kết luận RQ1 phụ thuộc thực nghiệm thật ở Giai đoạn 4A.
 
 ### 1.1. Điểm xuất phát
 
@@ -119,13 +119,17 @@ Hỗ trợ lọc theo `episode_key` cho các truy vấn liên quan. Truy vấn e
 
 ## 4. Đợt 3 — Cấu hình CT và điều khiển Replay
 
+Vận hành cần chuẩn bị [tài nguyên CT](rq1-ct-configuration.md), [bundle và Evaluator](rq1-replay-input.md), rồi [cấp quyền Replay cho chủ Project demo](rq1-replay-api.md). Không dùng chung Project với luồng live.
+
+Đã kiểm tra trên Chrome với API Django và PostgreSQL tạm. Phiên thử dùng dữ liệu tổng hợp, Pilot lock riêng cho test, đăng nhập mô phỏng và worker chạy đồng bộ. Sau khi nhấn đúp Next, mất phản hồi HTTP rồi tải lại, phiên hoàn thành đúng hai cửa sổ với 1.024 prediction. Khi mô phỏng hết hạn mà chưa nhận feedback, B4 trả HOLD và giải phóng toàn bộ hạn mức đã giữ. [Bài kiểm thử tích hợp](../../services/control-plane/src/apps/experiments/tests/test_replay_flow.py) kiểm tra lại cursor, đăng ký cửa sổ và ledger. Luồng này bỏ qua Drift bên ngoài và chưa chạy Training, Build hay Gate.
+
 ### 4.1. Configuration
 
-- [ ] Tách logic provision dùng chung giữa [management command](../../services/control-plane/src/apps/ct/management/commands/configure_ct.py) và API. Web chọn ID của bundle, lock, snapshot và recipe đã xác minh. Backend phân giải ID trong phạm vi được phép.
-- [ ] Thêm `GET /api/projects/{project_id}/ct/configuration/` để đọc cấu hình và điều kiện còn thiếu. Dùng `PUT` cùng route để tạo hoặc kích hoạt cấu hình theo episode với khóa idempotency và phiên bản kỳ vọng.
-- [ ] Form hiển thị Champion, calibration, mode live/replay, episode, deadline có múi giờ, seed, thời lượng cửa sổ, grace period, quota ba pool, snapshot, recipe và CPU profile. Hiển thị tham số Pilot đã khóa ở chế độ chỉ đọc.
-- [ ] Kiểm tra Champion đang hoạt động, checksum, hạn mức, deadline, watcher và cặp snapshot/recipe. Nêu rõ khi Project chỉ sẵn sàng quan sát. Cờ bật CT toàn môi trường do vận hành quản lý.
-- [ ] Khi cấu hình thay đổi, tạo phiên bản mới và bảo toàn lịch sử. Trả `409` nếu cùng episode có cấu hình xung đột hoặc Champion đã đổi khi người dùng đang chỉnh sửa.
+- [x] Tách logic provision dùng chung giữa [management command](../../services/control-plane/src/apps/ct/management/commands/configure_ct.py) và API. Web chọn ID của bundle, lock, snapshot và recipe đã xác minh. Backend phân giải ID trong phạm vi được phép.
+- [x] Thêm `GET /api/projects/{project_id}/ct/configuration/` để đọc cấu hình và điều kiện còn thiếu. Dùng `PUT` cùng route để tạo hoặc kích hoạt cấu hình theo episode với khóa idempotency và phiên bản kỳ vọng.
+- [x] Form hiển thị Champion, calibration, mode live/replay, episode, deadline có múi giờ, seed, thời lượng cửa sổ, grace period, quota ba pool, snapshot, recipe và CPU profile. Hiển thị tham số Pilot đã khóa ở chế độ chỉ đọc.
+- [x] Kiểm tra Champion đang hoạt động, checksum, hạn mức, deadline, watcher và cặp snapshot/recipe. Nêu rõ khi Project chỉ sẵn sàng quan sát. Cờ bật CT toàn môi trường do vận hành quản lý.
+- [x] Khi cấu hình thay đổi, tạo phiên bản mới và bảo toàn lịch sử. Trả `409` nếu cùng episode có cấu hình xung đột hoặc Champion đã đổi khi người dùng đang chỉnh sửa.
 
 ### 4.2. Replay Console
 
@@ -139,11 +143,11 @@ Hỗ trợ lọc theo `episode_key` cho các truy vấn liên quan. Truy vấn e
 | `POST {id}/advance/` | Xử lý đúng một cửa sổ khi ở chế độ từng bước hoặc đang tạm dừng |
 | `POST {id}/stop/` | Kết thúc cấp dữ liệu, xử lý công việc đang chạy theo quy tắc hủy của CT và lưu lịch sử |
 
-- [ ] Lưu trạng thái `ready`, `running`, `pausing`, `paused`, `stopping`, `stopped`, `completed`, `failed` và cursor trong DB. Mỗi lệnh thay đổi trạng thái kiểm tra quyền, phiên bản và idempotency key. Chỉ cho phép một phiên điều khiển cùng Project tại một thời điểm.
-- [ ] Worker đưa prediction vào telemetry hoặc nhập fixture đã xác minh. Chờ đủ `PredictionRecord` thuộc đúng Project, Champion và khoảng UTC trước khi gọi logic `register_replay`. Dùng khóa mẫu ổn định và lưu ánh xạ tới Evidence Window để retry không tạo cửa sổ trùng.
-- [ ] Evaluator nhận quyền theo Label Request, chỉ trả feedback cho mẫu đã được yêu cầu. Tôn trọng pool, độ trễ, ca thiếu feedback và thời hạn. Giữ token ngoài URL, log và cache trình duyệt. Phân biệt Evaluator offline với API feedback nội bộ của CT khi xây dựng adapter.
-- [ ] Chỉ tiến cursor sau khi cửa sổ đạt trạng thái đã định. Khi chờ nhãn hoặc pipeline, hiển thị lý do và deadline. Pause dừng cấp cửa sổ mới, đồng hồ deadline CT vẫn chạy. Khi đổi Champion, kiểm tra baseline và policy phù hợp trước khi tiếp tục.
-- [ ] Stop phải nêu rõ những tác vụ đã khởi chạy còn đang xử lý. Bảo toàn nhãn đã mở, giải phóng reservation qua nghiệp vụ hủy hoặc hết hạn. Chờ đối soát công việc đang chạy trước khi báo kết thúc.
+- [x] Lưu trạng thái `ready`, `running`, `pausing`, `paused`, `stopping`, `stopped`, `completed`, `failed` và cursor trong DB. Mỗi lệnh thay đổi trạng thái kiểm tra quyền, phiên bản và idempotency key. Chỉ cho phép một phiên điều khiển cùng Project tại một thời điểm.
+- [x] Worker đưa prediction vào telemetry hoặc nhập fixture đã xác minh. Chờ đủ `PredictionRecord` thuộc đúng Project, Champion và khoảng UTC trước khi gọi logic `register_replay`. Dùng khóa mẫu ổn định và lưu ánh xạ tới Evidence Window để retry không tạo cửa sổ trùng.
+- [x] Evaluator nhận quyền theo Label Request, chỉ trả feedback cho mẫu đã được yêu cầu. Tôn trọng pool, độ trễ, ca thiếu feedback và thời hạn. Giữ token ngoài URL, log và cache trình duyệt. Phân biệt Evaluator offline với API feedback nội bộ của CT khi xây dựng adapter.
+- [x] Chỉ tiến cursor sau khi cửa sổ đạt trạng thái đã định. Khi chờ nhãn hoặc pipeline, hiển thị lý do và deadline. Pause dừng cấp cửa sổ mới, đồng hồ deadline CT vẫn chạy. Khi đổi Champion, kiểm tra baseline và policy phù hợp trước khi tiếp tục.
+- [x] Stop phải nêu rõ những tác vụ đã khởi chạy còn đang xử lý. Bảo toàn nhãn đã mở, giải phóng reservation qua nghiệp vụ hủy hoặc hết hạn. Chờ đối soát công việc đang chạy trước khi báo kết thúc.
 - [ ] **Nghiệm thu** — Chạy được từ Web với bundle đã chuẩn bị. Nhấn Next hai lần, mở hai tab, refresh, mất phản hồi HTTP hoặc khởi động lại worker đều giữ đúng cursor, một cửa sổ logic, một lần tính phí mỗi nhãn và tối đa một pipeline cho cùng quyết định.
 
 ## 5. Đợt 4 — Phân tích bổ sung và diễn tập
