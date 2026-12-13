@@ -1,6 +1,4 @@
-import { overviewQueryKeys } from "@/features/overview/queryKeys";
 import { uploadPreviewSingleAsset } from "@/features/projects/api/previewApi";
-import { previewKeys } from "@/features/projects/hooks/usePreview";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { MAX_REFERENCE_DATA_BYTES } from "@/shared/api/s3Upload";
 import { Badge } from "@/shared/components/Badge";
@@ -9,7 +7,7 @@ import { StagedFileDropzone } from "@/shared/components/StagedFileDropzone";
 import { formatBytes } from "@/shared/i18n/formatters";
 import { cn } from "@/shared/lib/cn";
 import { toast } from "@/shared/lib/toastStore";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Code2, FileSpreadsheet } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,7 +18,7 @@ interface OverviewArtifactDropzoneProps {
   projectId: string;
   kind: "source_code" | "reference_data";
   className?: string;
-  onUploadSuccess?: () => void | Promise<void>;
+  onUploadSuccess: () => void | Promise<void>;
 }
 
 export function OverviewArtifactDropzone({
@@ -31,7 +29,6 @@ export function OverviewArtifactDropzone({
 }: OverviewArtifactDropzoneProps) {
   const { t } = useTranslation("overview");
   const { t: tCommon } = useTranslation("common");
-  const client = useQueryClient();
   const [stagedFile, setStagedFile] = useState<File | null>(null);
 
   const isSource = kind === "source_code";
@@ -78,17 +75,7 @@ export function OverviewArtifactDropzone({
     onSuccess: async () => {
       setStagedFile(null);
       toast.success(t("workflow.uploadSuccess"));
-      await Promise.all([
-        client.invalidateQueries({
-          queryKey: previewKeys.detail(projectId),
-        }),
-        client.invalidateQueries({
-          queryKey: overviewQueryKeys.detail(projectId),
-        }),
-      ]);
-      if (onUploadSuccess) {
-        await onUploadSuccess();
-      }
+      await onUploadSuccess();
     },
     onError: (err) => {
       toast.error(getApiErrorMessage(err, t("workflow.uploadFailed")));

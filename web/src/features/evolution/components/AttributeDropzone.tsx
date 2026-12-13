@@ -1,9 +1,8 @@
+import { cacheVersionUpdate } from "@/features/evolution/cache";
 import {
   addSupplementalArtifacts,
   type SupplementalArtifactsPayload,
 } from "@/features/evolution/api/evolutionApi";
-import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
-import { overviewQueryKeys } from "@/features/overview/queryKeys";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Badge } from "@/shared/components/Badge";
 import { Card } from "@/shared/components/Card";
@@ -78,19 +77,7 @@ export function AttributeDropzoneCard({
     onSuccess: (updated) => {
       setStagedFile(null);
       toast.success(t("workspace.supplementalSuccess"));
-      queryClient.setQueryData(evolutionQueryKeys.snapshot(versionId), updated);
-      void queryClient.invalidateQueries({
-        queryKey: evolutionQueryKeys.versions(projectId),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: evolutionQueryKeys.snapshot(versionId),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: overviewQueryKeys.attributes(projectId, versionId),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["catalog", "projects"],
-      });
+      if (updated?.project_id === projectId) void cacheVersionUpdate(queryClient, updated);
       onSuccess?.();
     },
     onError: (err) => {

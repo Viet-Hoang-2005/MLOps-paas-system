@@ -1,9 +1,9 @@
+import { deploymentQueryKeys } from "@/features/deployments/queryKeys";
 import { useQuery } from "@tanstack/react-query";
 import { ctApi, CtDisabledError, isCtNotFound } from "@/features/ct/api/ctApi";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { activeRun, activeWindow } from "@/features/ct/status";
 import { getDeployment } from "@/features/deployments/api/lifecycleApi";
-import { deploymentFlowKeys } from "@/features/deployments/queryKeys";
 import { getTrainingJob } from "@/features/training/api/trainingApi";
 import { trainingQueryKeys } from "@/features/training/queryKeys";
 import type { LabelRequestStatus } from "@/features/ct/types";
@@ -93,7 +93,7 @@ export function useRunTrainingJob(id: string | null) {
 
 export function usePreviousDeployment(id: string | null) {
   return useQuery({
-    queryKey: deploymentFlowKeys.deployment(id ?? ""),
+    queryKey: deploymentQueryKeys.deployment(id ?? ""),
     queryFn: () => getDeployment(id!),
     enabled: Boolean(id),
   });

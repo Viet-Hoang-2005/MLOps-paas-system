@@ -1,3 +1,4 @@
+import { deploymentQueryKeys } from "@/features/deployments/queryKeys";
 import {
   cancelBuildById,
   rebuildById,
@@ -10,7 +11,6 @@ import { canRebuild, isBuildImageMissing } from "@/features/deployments/buildAct
 import { isRegisteredBuild } from "@/features/deployments/deploymentEligibility";
 import { useBuildRegistration } from "@/features/deployments/hooks/useBuildRegistration";
 import {
-  deploymentFlowKeys,
   useBuild,
   useBuildTrainingSources,
 } from "@/features/deployments/hooks/useDeploymentFlow";
@@ -253,9 +253,9 @@ function BuildDeploymentContent() {
           ? buildTraining(jobId, selectedJob!.output_revision)
           : buildPreview(activeProjectId, preview.data!.revision),
     onSuccess: (result) => {
-      client.setQueryData(deploymentFlowKeys.build(result.id), result);
+      client.setQueryData(deploymentQueryKeys.build(result.id), result);
       void client.invalidateQueries({
-        queryKey: deploymentFlowKeys.history(result.project_id),
+        queryKey: deploymentQueryKeys.history(result.project_id),
       });
       setParams({ projectId: result.project_id, buildId: result.id });
     },
@@ -267,7 +267,7 @@ function BuildDeploymentContent() {
       // The training output changed since this list was loaded: reload it so the next
       // attempt carries the current output_revision.
       if (status === 409) {
-        void client.invalidateQueries({ queryKey: deploymentFlowKeys.jobs() });
+        void client.invalidateQueries({ queryKey: deploymentQueryKeys.jobs() });
       }
     },
   });
@@ -276,13 +276,13 @@ function BuildDeploymentContent() {
     mutationFn: () => cancelBuildById(buildId!),
     onSuccess: () =>
       client.invalidateQueries({
-        queryKey: deploymentFlowKeys.build(buildId!),
+        queryKey: deploymentQueryKeys.build(buildId!),
       }),
   });
 
   const awaitingRegistrationRef = useRef(false);
 
-  const register = useBuildRegistration(buildId, activeProjectId);
+  const register = useBuildRegistration(build.data);
   const imageMissing = isBuildImageMissing(build.data);
   const isRegistering =
     register.isPending ||

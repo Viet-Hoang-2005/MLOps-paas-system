@@ -1,3 +1,4 @@
+import { invalidateProject, invalidatePreview, removeProjectCache } from "@/features/projects/cache";
 import { routes } from "@/app/router/paths";
 import { RouteFallback } from "@/app/router/RouteFallback";
 import { useTheme } from "@/app/theme/useTheme";
@@ -16,7 +17,6 @@ import { EditMetadataDialog } from "@/features/projects/components/EditMetadataD
 import { Placeholder } from "@/shared/components/Placeholder";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
 import { usePreview } from "@/features/projects/hooks/usePreview";
-import { catalogQueryKeys } from "@/features/projects/queryKeys";
 import { notificationQueryKeys } from "@/features/notifications/queryKeys";
 import { toast } from "@/shared/lib/toastStore";
 import {
@@ -77,10 +77,11 @@ export default function ProjectOverviewPage() {
     effectiveVersionId,
   );
   const reference = useSnapshotText(
+    modelId ?? "",
     hasRunning && tab === "data"
       ? model?.reference_data?.download_url
       : undefined,
-    effectiveVersionId,
+    model?.reference_data ? `${effectiveVersionId}:reference:${model.reference_data.checksum}` : undefined,
     model?.reference_data?.size_bytes ?? null,
   );
   const attributes = useRunningAttributes(
@@ -97,12 +98,14 @@ export default function ProjectOverviewPage() {
     (a) => a.kind === "reference_data",
   );
   const previewSource = useSnapshotText(
+    modelId ?? "",
     isPreview && tab === "code" ? previewSourceAsset?.download_url : undefined,
     isPreview && previewSourceAsset
       ? `preview-source-${modelId}-${preview.data?.revision}`
       : undefined,
   );
   const previewReference = useSnapshotText(
+    modelId ?? "",
     isPreview && tab === "data" ? previewRefAsset?.download_url : undefined,
     isPreview && previewRefAsset
       ? `preview-ref-${modelId}-${preview.data?.revision}`
@@ -120,8 +123,7 @@ export default function ProjectOverviewPage() {
     }) => updateModelProject(modelId!, payload),
     onSuccess: async () => {
       setEditMetadataOpen(false);
-      await project.refetch();
-      await client.invalidateQueries({ queryKey: catalogQueryKeys.projects() });
+      await invalidateProject(client, modelId!);
       await client.invalidateQueries({ queryKey: notificationQueryKeys.all });
       toast.success(t("messages.updateSuccess"));
     },
@@ -130,8 +132,7 @@ export default function ProjectOverviewPage() {
   const remove = useMutation({
     mutationFn: () => deleteModelProject(modelId!),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: catalogQueryKeys.projects() });
-      await client.invalidateQueries({ queryKey: notificationQueryKeys.all });
+      await removeProjectCache(client, modelId!);
       toast.success(t("messages.deleteStarted"));
       navigate("/dashboard/projects");
     },
@@ -324,8 +325,7 @@ export default function ProjectOverviewPage() {
           theme={resolvedTheme}
           onUploadSuccess={async () => {
             if (isPreview) {
-              await preview.refetch();
-              await project.refetch();
+              await invalidatePreview(client, modelId);
             } else {
               await project.refetch();
               await source.refetch();
@@ -356,8 +356,7 @@ export default function ProjectOverviewPage() {
           }}
           onUploadSuccess={async () => {
             if (isPreview) {
-              await preview.refetch();
-              await project.refetch();
+              await invalidatePreview(client, modelId);
             } else {
               await project.refetch();
               await reference.refetch();

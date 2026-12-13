@@ -1,5 +1,6 @@
+import { invalidateProject, removeProjectCache } from "@/features/projects/cache";
+import { notificationQueryKeys } from "@/features/notifications/queryKeys";
 import { EditMetadataDialog } from "@/features/projects/components/EditMetadataDialog";
-import { catalogQueryKeys } from "@/features/projects/queryKeys";
 import type { ModelProject } from "@/features/projects/types";
 import {
   deleteModelProject,
@@ -24,14 +25,12 @@ export interface ModelProjectTableProps {
   data: ModelProject[];
   loading?: boolean;
   emptyMessage?: string;
-  onRefresh?: () => Promise<unknown> | void;
 }
 
 export function ModelProjectTable({
   data,
   loading = false,
   emptyMessage,
-  onRefresh,
 }: ModelProjectTableProps) {
   const { t, i18n } = useTranslation("projects");
   const navigate = useNavigate();
@@ -55,19 +54,20 @@ export function ModelProjectTable({
         access_mode: "private" | "public";
       };
     }) => updateModelProject(id, payload),
-    onSuccess: async () => {
+    onSuccess: async (_, { id }) => {
       setEditingProject(null);
-      await onRefresh?.();
-      await client.invalidateQueries({ queryKey: catalogQueryKeys.projects() });
+      await Promise.all([
+        invalidateProject(client, id),
+        client.invalidateQueries({ queryKey: notificationQueryKeys.all }),
+      ]);
     },
   });
 
   const remove = useMutation({
     mutationFn: async (id: string) => deleteModelProject(id),
-    onSuccess: async () => {
+    onSuccess: async (_, id) => {
       setDeletingProject(null);
-      await onRefresh?.();
-      await client.invalidateQueries({ queryKey: catalogQueryKeys.projects() });
+      await removeProjectCache(client, id);
     },
   });
 

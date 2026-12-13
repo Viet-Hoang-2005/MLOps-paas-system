@@ -6,10 +6,7 @@ import {
   evolutionParams,
   normalizeEvolutionTab,
 } from "@/features/evolution/evolutionState";
-import { catalogQueryKeys } from "@/features/projects/queryKeys";
 import type { ModelVersion } from "@/features/projects/types";
-import { deploymentFlowKeys } from "@/features/deployments/queryKeys";
-import { driftQueryKeys } from "@/features/monitoring/queryKeys";
 import { VersionLineage } from "@/features/evolution/components/VersionLineage";
 import { InformationEvolutionPage } from "@/features/evolution/pages/InformationEvolutionPage";
 import { MonitoringEvolutionPage } from "@/features/evolution/pages/MonitoringEvolutionPage";
@@ -46,7 +43,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { useEffect, useState, useRef } from "react";
+import { useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Navigate,
@@ -106,27 +103,8 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const state = useEvolution(projectId, params.get("versionId"));
-  const tab = normalizeEvolutionTab(params.get("tab"));
-  const version = state.version;
-  const pendingDeletions = useRef(new Set<string>());
-  const versions = state.versions.data;
-  const versionsKey = evolutionQueryKeys.versions(projectId);
-
-  useEffect(() => {
-    if (!versions) return;
-    for (const item of versions) {
-      if (item.deletion_requested) pendingDeletions.current.add(item.id);
-    }
-    const completed = [...pendingDeletions.current].filter(
-      (id) => !versions.some((item) => item.id === id),
-    );
-    if (completed.length === 0) return;
-    for (const id of completed) {
-      pendingDeletions.current.delete(id);
-      queryClient.removeQueries({ queryKey: evolutionQueryKeys.snapshot(id) });
-    }
-    if (completed.includes(params.get("versionId") ?? "")) {
+  const state = useEvolution(projectId, params.get("versionId"), (removed) => {
+    if (removed.includes(params.get("versionId") ?? "")) {
       setParams(
         (previous) => {
           const next = new URLSearchParams(previous);
@@ -136,28 +114,15 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
         { replace: true },
       );
     }
-    void Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: catalogQueryKeys.project(projectId),
-      }),
-      queryClient.invalidateQueries({ queryKey: catalogQueryKeys.projects() }),
-      queryClient.invalidateQueries({
-        queryKey: deploymentFlowKeys.history(projectId),
-      }),
-      queryClient.invalidateQueries({
-        queryKey: deploymentFlowKeys.deployments(),
-      }),
-      queryClient.invalidateQueries({
-        queryKey: driftQueryKeys.monitors(projectId),
-      }),
-    ]);
-  }, [params, projectId, queryClient, setParams, versions]);
+  });
+  const tab = normalizeEvolutionTab(params.get("tab"));
+  const version = state.version;
+  const versionsKey = evolutionQueryKeys.versions(projectId);
 
   const deleteMutation = useMutation({
     mutationFn: (target: ModelVersion) => deleteModelVersion(target.id),
     onSuccess: async (_data, target) => {
       setConfirmDelete(false);
-      pendingDeletions.current.add(target.id);
       await queryClient.cancelQueries({ queryKey: versionsKey });
       queryClient.setQueryData<ModelVersion[]>(versionsKey, (items) =>
         items?.map((item) =>

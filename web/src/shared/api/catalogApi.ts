@@ -8,7 +8,6 @@ import type {
   ModelProject,
   ModelProjectFormValues,
   ModelProjectListResponse,
-  ModelVersion,
 } from "@/features/projects/types";
 
 export const projectPreviewReferenceDownloadPath = (projectId: string) =>
@@ -56,15 +55,6 @@ export const getModelProject = async (modelId: string): Promise<ModelProject> =>
     (await apiClient.get<ModelProject>(controlPlaneURL(`/projects/${modelId}/`)))
       .data,
   );
-
-export const getVersionSnapshot = async (
-  versionId: string,
-): Promise<ModelVersion> =>
-  (
-    await apiClient.get<ModelVersion>(
-      controlPlaneURL(`/model-versions/${versionId}/`),
-    )
-  ).data;
 
 export const getRunningSource = async (
   id: string,

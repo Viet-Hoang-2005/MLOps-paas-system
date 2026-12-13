@@ -5,5 +5,5 @@ export const evolutionQueryKeys = {
   snapshot: (versionId: string) =>
     [...evolutionQueryKeys.all, "snapshot", versionId] as const,
   referencePreview: (versionId: string) =>
-    [...evolutionQueryKeys.all, "referencePreview", versionId] as const,
+    [...evolutionQueryKeys.all, "reference-preview", versionId] as const,
 };

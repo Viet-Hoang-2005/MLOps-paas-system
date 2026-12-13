@@ -1,3 +1,4 @@
+import { invalidatePreview } from "@/features/projects/cache";
 import {
   createPreviewProject,
   updatePreview,
@@ -5,8 +6,7 @@ import {
 import { CodeDataFields } from "@/features/projects/components/CodeDataFields";
 import { ModelArtifactFields } from "@/features/projects/components/ModelArtifactFields";
 import { ModelMetadataFields } from "@/features/projects/components/ModelMetadataFields";
-import { previewKeys, usePreview } from "@/features/projects/hooks/usePreview";
-import { catalogQueryKeys } from "@/features/projects/queryKeys";
+import { usePreview } from "@/features/projects/hooks/usePreview";
 import { notificationQueryKeys } from "@/features/notifications/queryKeys";
 import type { ModelBuildFormValues } from "@/features/projects/types";
 import { getApiErrorMessage } from "@/shared/api/errors";
@@ -266,17 +266,10 @@ export default function NewModelProjectPage() {
     onSuccess: async (id) => {
       allowExit.current = true;
       setDirty(false);
-      await queryClient.invalidateQueries({
-        queryKey: catalogQueryKeys.projects(),
-      });
-      await queryClient.invalidateQueries({
-        queryKey: notificationQueryKeys.all,
-      });
-      if (modelId) {
-        await queryClient.invalidateQueries({
-          queryKey: previewKeys.detail(modelId),
-        });
-      }
+      await Promise.all([
+        invalidatePreview(queryClient, id),
+        queryClient.invalidateQueries({ queryKey: notificationQueryKeys.all }),
+      ]);
       toast.success(
         t(modelId ? "messages.updateSuccess" : "messages.createSuccess"),
       );

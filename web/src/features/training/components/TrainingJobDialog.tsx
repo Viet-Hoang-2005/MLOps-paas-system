@@ -1,3 +1,6 @@
+import { invalidateWorkspaceJobs } from "@/features/training/cache";
+import { deploymentQueryKeys } from "@/features/deployments/queryKeys";
+import { trainingQueryKeys } from "@/features/training/queryKeys";
 import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -46,7 +49,7 @@ export function TrainingJobDialog({
   const [deleting, setDeleting] = useState<TrainingJob | null>(null);
   const [busy, setBusy] = useState(false);
   const query = useQuery({
-    queryKey: ["training", "workspace-jobs", workspaceId],
+    queryKey: trainingQueryKeys.workspaceJobs(workspaceId),
     queryFn: () => listWorkspaceJobs(workspaceId),
     refetchInterval: 4000,
   });
@@ -206,8 +209,14 @@ export function TrainingJobDialog({
           setBusy(true);
           try {
             await deleteTrainingJob(deleting.id);
-            await client.invalidateQueries({ queryKey: ["training"] });
             if (deleting.id === currentJobId) open();
+            client.removeQueries({ queryKey: trainingQueryKeys.job(deleting.id) });
+            client.removeQueries({ queryKey: trainingQueryKeys.workspaceJob(workspaceId, deleting.id) });
+            await Promise.all([
+              invalidateWorkspaceJobs(client, workspaceId),
+              client.invalidateQueries({ queryKey: trainingQueryKeys.workspace(workspaceId), exact: true }),
+              client.invalidateQueries({ queryKey: deploymentQueryKeys.jobs() }),
+            ]);
             setDeleting(null);
           } catch (error) {
             toast.error(getApiErrorMessage(error, t("studio.failed")));

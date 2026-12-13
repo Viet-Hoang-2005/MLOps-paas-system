@@ -1,10 +1,9 @@
+import { versionDetailOptions } from "@/features/evolution/queryOptions";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { ModelVersion } from "@/features/projects/types";
 import { comparisonRows } from "@/features/evolution/evolutionState";
-import { getVersionDetail } from "@/features/evolution/api/evolutionApi";
-import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
 import { BaseDialog } from "@/shared/components/BaseDialog";
 import { Callout } from "@/shared/components/Callout";
 import { Loading } from "@/shared/components/Loading";
@@ -32,13 +31,11 @@ export function ComparisonVersionDialog({
     versions.find((version) => version.id !== selectedId)?.id ?? "",
   );
   const left = useQuery({
-    queryKey: evolutionQueryKeys.snapshot(leftId),
-    queryFn: ({ signal }) => getVersionDetail(leftId, signal),
+    ...versionDetailOptions(leftId),
     enabled: versions.some((version) => version.id === leftId),
   });
   const right = useQuery({
-    queryKey: evolutionQueryKeys.snapshot(rightId),
-    queryFn: ({ signal }) => getVersionDetail(rightId, signal),
+    ...versionDetailOptions(rightId),
     enabled: versions.some((version) => version.id === rightId),
   });
   const valid =

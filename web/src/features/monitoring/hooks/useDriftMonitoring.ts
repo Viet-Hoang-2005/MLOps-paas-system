@@ -139,12 +139,7 @@ export function useProductionData(modelId?: string, versionId?: string) {
 
 export function useProductionDataCount(projectId?: string, versionId?: string) {
   return useQuery({
-    queryKey: [
-      ...driftQueryKeys.all,
-      "production-count",
-      projectId ?? "",
-      versionId ?? "",
-    ],
+    queryKey: driftQueryKeys.productionCount(projectId ?? "", versionId),
     queryFn: () => getProductionDataCount(projectId!, versionId),
     enabled: Boolean(projectId),
     refetchInterval: 15000,

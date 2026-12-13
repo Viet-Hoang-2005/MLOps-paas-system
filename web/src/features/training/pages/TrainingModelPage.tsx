@@ -1,10 +1,11 @@
+import { projectListOptions } from "@/features/projects/queryOptions";
+import { trainingQueryKeys } from "@/features/training/queryKeys";
 import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Eye, Play, Plus, Trash2 } from "lucide-react";
-import { listModelProjects } from "@/shared/api/catalogApi";
 import { Button } from "@/shared/components/Button";
 import { Badge } from "@/shared/components/Badge";
 import { PageHeader } from "@/shared/components/PageHeader";
@@ -53,19 +54,16 @@ export default function TrainingModelPage() {
     mutationFn: () => createTrainingWorkspace(),
     retry: false,
     onSuccess: (workspace) => {
-      void client.invalidateQueries({ queryKey: ["training", "workspaces"] });
+      void client.invalidateQueries({ queryKey: trainingQueryKeys.workspaces() });
       navigate(`/dashboard/training/workspaces/${workspace.id}`);
     },
     onError: (error) => {
       toast.error(getApiErrorMessage(error, t("studio.failed")));
     },
   });
-  const projects = useQuery({
-    queryKey: ["training", "projects"],
-    queryFn: listModelProjects,
-  });
+  const projects = useQuery(projectListOptions());
   const query = useQuery({
-    queryKey: ["training", "workspaces", project],
+    queryKey: trainingQueryKeys.workspaceList(project),
     queryFn: () =>
       listTrainingWorkspaces(project === "all" ? undefined : project),
     refetchInterval: 4000,
@@ -250,7 +248,8 @@ export default function TrainingModelPage() {
           try {
             await deleteTrainingWorkspace(deleting.id);
             setDeleting(null);
-            await client.invalidateQueries({ queryKey: ["training"] });
+            client.removeQueries({ queryKey: trainingQueryKeys.workspace(deleting.id) });
+            await client.invalidateQueries({ queryKey: trainingQueryKeys.workspaces() });
           } catch (error) {
             toast.error(getApiErrorMessage(error, t("studio.failed")));
           } finally {

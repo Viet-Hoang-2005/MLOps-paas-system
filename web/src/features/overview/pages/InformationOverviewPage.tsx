@@ -1,3 +1,4 @@
+import { deploymentQueryKeys } from "@/features/deployments/queryKeys";
 import {
   listProjectBuilds,
   listDeployments,
@@ -21,22 +22,23 @@ export function InformationOverviewPage({
   const { t, i18n } = useTranslation("overview");
 
   const buildHistory = useQuery({
-    queryKey: ["deployments", "history", model.id],
+    queryKey: deploymentQueryKeys.history(model.id),
     queryFn: () => listProjectBuilds(model.id),
     enabled: Boolean(model.id),
     staleTime: 10000,
   });
 
   const deployments = useQuery({
-    queryKey: ["deployments", "all"],
+    queryKey: deploymentQueryKeys.deployments(),
     queryFn: listDeployments,
     staleTime: 10000,
   });
 
   const latestBuild = buildHistory.data?.[0];
+  const projectBuildIds = new Set(buildHistory.data?.map((build) => build.id));
   const latestDeployment =
-    deployments.data?.find((d) => d.build_id === latestBuild?.id) ||
-    deployments.data?.[0];
+    deployments.data?.find((d) => d.build_id === latestBuild?.id) ??
+    deployments.data?.find((d) => projectBuildIds.has(d.build_id));
 
   // 1. Version
   const versionNumber =

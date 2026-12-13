@@ -3,7 +3,7 @@ import {
   listAPIKeys,
   regenerateAPIKey,
 } from "@/features/api-keys/api/apiKeysApi";
-import { apiTokenQueryKeys } from "@/features/api-keys/queryKeys";
+import { apiKeyQueryKeys } from "@/features/api-keys/queryKeys";
 import type {
   APIKeyListResponse,
   APIKeyRecord,
@@ -32,7 +32,7 @@ export function useApiTokens(): UseApiKeysReturn {
     useState<CreatedAPIKeyResponse | null>(null);
 
   const apiKeysQuery = useQuery<APIKeyListResponse>({
-    queryKey: apiTokenQueryKeys.apiKeys(),
+    queryKey: apiKeyQueryKeys.apiKeys(),
     queryFn: listAPIKeys,
   });
 
@@ -46,7 +46,7 @@ export function useApiTokens(): UseApiKeysReturn {
 
   const refreshAPIKeys = async () => {
     await queryClient.invalidateQueries({
-      queryKey: apiTokenQueryKeys.apiKeys(),
+      queryKey: apiKeyQueryKeys.apiKeys(),
     });
   };
 

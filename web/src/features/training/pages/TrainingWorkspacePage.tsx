@@ -1,3 +1,5 @@
+import { invalidateWorkspaceJobs } from "@/features/training/cache";
+import { deploymentQueryKeys } from "@/features/deployments/queryKeys";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -116,7 +118,7 @@ function TrainingTrainingWorkspace() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { t, i18n } = useTranslation("training");
-  const workspaceKey = ["training", "workspace", workspaceId];
+  const workspaceKey = trainingQueryKeys.workspace(workspaceId);
   const workspaceQuery = useQuery({
     queryKey: workspaceKey,
     queryFn: () => getTrainingWorkspace(workspaceId),
@@ -124,7 +126,7 @@ function TrainingTrainingWorkspace() {
       query.state.data && query.state.data.status !== "ready" ? 3000 : false,
   });
   const capsQuery = useQuery({
-    queryKey: ["training", "workspace-capabilities"],
+    queryKey: trainingQueryKeys.capabilities(),
     queryFn: () => getTrainingRuntimeCapabilities(),
   });
   const usageQuery = useQuery({
@@ -152,7 +154,7 @@ function TrainingTrainingWorkspace() {
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const initialized = useRef("");
   const jobQuery = useQuery({
-    queryKey: ["training", "workspace-job", workspaceId, jobId],
+    queryKey: trainingQueryKeys.workspaceJob(workspaceId, jobId),
     queryFn: () => getWorkspaceJob(workspaceId, jobId),
     enabled: Boolean(jobId),
     refetchInterval: (query) =>
@@ -196,7 +198,7 @@ function TrainingTrainingWorkspace() {
     !jobId || isPreparing || matchesWorkspaceRevision,
   );
   const snapshotQuery = useQuery({
-    queryKey: ["training", "input", jobId],
+    queryKey: trainingQueryKeys.input(jobId),
     queryFn: () => getRunInput(jobId),
     enabled: Boolean(selectedJob?.submitted_at && !useWorkspaceInput),
   });
@@ -211,7 +213,7 @@ function TrainingTrainingWorkspace() {
   });
   const refresh = useCallback(async () => {
     const data = await getTrainingWorkspace(workspaceId);
-    queryClient.setQueryData(["training", "workspace", workspaceId], data);
+    queryClient.setQueryData(trainingQueryKeys.workspace(workspaceId), data);
     return data;
   }, [queryClient, workspaceId]);
   const metricsQuery = useQuery({
@@ -376,7 +378,7 @@ function TrainingTrainingWorkspace() {
         runKey.current,
       );
       queryClient.setQueryData(
-        ["training", "workspace-job", workspaceId, job.id],
+        trainingQueryKeys.workspaceJob(workspaceId, job.id),
         job,
       );
       setDirty(false);
@@ -386,12 +388,7 @@ function TrainingTrainingWorkspace() {
         "/dashboard/training/workspaces/" + workspaceId + "/job/" + job.id,
       );
       await refresh();
-      void queryClient.invalidateQueries({
-        queryKey: trainingQueryKeys.jobs(),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: trainingQueryKeys.usage(),
-      });
+      void invalidateWorkspaceJobs(queryClient, workspaceId);
     } catch (error) {
       if (isRunResponseError(error)) runKey.current = null;
       void refresh();
@@ -404,6 +401,8 @@ function TrainingTrainingWorkspace() {
     setBusy(true);
     try {
       await cancelTrainingJob(jobId);
+      void invalidateWorkspaceJobs(queryClient, workspaceId);
+      void queryClient.invalidateQueries({ queryKey: trainingQueryKeys.workspaceJob(workspaceId, jobId) });
       await refresh();
     } catch (error) {
       toast.error(getApiErrorMessage(error, t("studio.failed")));
@@ -846,6 +845,9 @@ function TrainingTrainingWorkspace() {
           onDeleteOutputs={async () => {
             if (selectedJob) {
               await deleteTrainingOutputs(selectedJob.id);
+              void queryClient.invalidateQueries({ queryKey: trainingQueryKeys.job(selectedJob.id) });
+              void queryClient.invalidateQueries({ queryKey: deploymentQueryKeys.jobs() });
+              void invalidateWorkspaceJobs(queryClient, workspaceId);
               await jobQuery.refetch();
               await refresh();
             }

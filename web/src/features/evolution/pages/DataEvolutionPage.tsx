@@ -1,3 +1,4 @@
+import { cacheVersionUpdate } from "@/features/evolution/cache";
 import {
   addSupplementalArtifacts,
   getVersionReferencePreview,
@@ -101,25 +102,7 @@ export function DataEvolutionPage({
     onSuccess: (updated) => {
       setStagedFile(null);
       toast.success(t("workspace.supplementalSuccess"));
-      queryClient.setQueryData(
-        evolutionQueryKeys.snapshot(version.id),
-        updated,
-      );
-      void queryClient.invalidateQueries({
-        queryKey: evolutionQueryKeys.versions(projectId),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: evolutionQueryKeys.snapshot(version.id),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: evolutionQueryKeys.referencePreview(version.id),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["overview"],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["catalog", "projects"],
-      });
+      if (updated?.project_id === projectId) void cacheVersionUpdate(queryClient, updated);
     },
     onError: (err) => {
       toast.error(getApiErrorMessage(err, t("workspace.supplementalFailed")));
