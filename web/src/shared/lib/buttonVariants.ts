@@ -9,6 +9,7 @@ export const buttonVariants = cva(
         md: "h-10 gap-2 rounded-surface px-4 text-style-control",
         lg: "h-12 gap-2 rounded-surface px-5 text-style-control",
         icon: "h-10 w-10 rounded-surface p-0",
+        inline: "h-auto gap-1.5 rounded-compact p-0 text-style-body",
       },
       variant: {
         primary:
@@ -18,7 +19,8 @@ export const buttonVariants = cva(
         outline:
           "border-border bg-transparent text-color-foreground hover:border-border-strong hover:bg-surface-hover active:bg-surface-active",
         ghost:
-          "border-transparent bg-transparent text-color-foreground-muted hover:bg-surface-hover hover:text-color-foreground active:bg-surface-active",
+          "border-transparent bg-transparent text-color-muted-foreground shadow-none hover:bg-surface-hover hover:text-color-foreground active:bg-surface-active disabled:border-transparent disabled:bg-transparent",
+        link: "border-transparent bg-transparent text-color-primary shadow-none hover:text-color-primary-hover hover:underline active:opacity-80 disabled:border-transparent disabled:bg-transparent",
         info: "border-info bg-info text-color-info-foreground shadow-control hover:border-info-hover hover:bg-info-hover active:border-info-active active:bg-info-active",
         success:
           "border-success bg-success text-color-success-foreground shadow-control hover:border-success-hover hover:bg-success-hover active:border-success-active active:bg-success-active",

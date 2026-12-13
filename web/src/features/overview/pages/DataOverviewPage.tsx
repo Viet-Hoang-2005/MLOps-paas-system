@@ -12,10 +12,12 @@ import { getApiErrorMessage } from "@/shared/api/errors";
 import { CSV_PREVIEW_BYTES } from "@/shared/api/csvPreview";
 import { Badge } from "@/shared/components/Badge";
 import { Button } from "@/shared/components/Button";
+import { Card } from "@/shared/components/Card";
 import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
 import { DataViewer } from "@/shared/components/DataViewer";
 import { Loading } from "@/shared/components/Loading";
 import { Placeholder } from "@/shared/components/Placeholder";
+import { useAvailableHeight } from "@/shared/hooks/useAvailableHeight";
 import { useOriginalDownload } from "@/shared/hooks/useOriginalDownload";
 import { toast } from "@/shared/lib/toastStore";
 import {
@@ -27,7 +29,7 @@ import {
   Table as TableIcon,
   Trash2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
@@ -66,7 +68,7 @@ export function DataOverviewPage({
   const navigate = useNavigate();
   const [viewerContainerEl, setViewerContainerEl] =
     useState<HTMLDivElement | null>(null);
-  const [viewerHeight, setViewerHeight] = useState<number>(450);
+  const viewerHeight = useAvailableHeight(viewerContainerEl);
 
   const initialData = isPreview
     ? previewReference.data || ""
@@ -156,42 +158,6 @@ export function DataOverviewPage({
     }
   };
 
-  useEffect(() => {
-    if (!viewerContainerEl) return;
-
-    const updateHeight = () => {
-      const rect = viewerContainerEl.getBoundingClientRect();
-      const mainEl = document.getElementById("main-content");
-      const mainPaddingBottom = mainEl
-        ? parseFloat(window.getComputedStyle(mainEl).paddingBottom) || 24
-        : 24;
-      const sectionEl = viewerContainerEl.closest("section");
-      const sectionPaddingBottom = sectionEl
-        ? parseFloat(window.getComputedStyle(sectionEl).paddingBottom) || 24
-        : 24;
-      const bottomSpacing = mainPaddingBottom + sectionPaddingBottom + 4;
-      const available = window.innerHeight - rect.top - bottomSpacing;
-      setViewerHeight(Math.max(250, Math.floor(available)));
-    };
-
-    updateHeight();
-    window.addEventListener("resize", updateHeight);
-
-    const mainEl = document.getElementById("main-content");
-    let observer: ResizeObserver | null = null;
-    if (mainEl && typeof ResizeObserver !== "undefined") {
-      observer = new ResizeObserver(() => {
-        updateHeight();
-      });
-      observer.observe(mainEl);
-    }
-
-    return () => {
-      window.removeEventListener("resize", updateHeight);
-      observer?.disconnect();
-    };
-  }, [viewerContainerEl]);
-
   if (isPreview ? previewReference.isLoading : reference.isLoading) {
     return (
       <Placeholder role="tabpanel" className="flex-1 min-h-105">
@@ -207,12 +173,13 @@ export function DataOverviewPage({
 
   if ((isPreview ? previewReference.isError : reference.isError) && !hasData) {
     return (
-      <Placeholder role="tabpanel" className="flex-1 min-h-105">
-        <p role="alert" className="text-style-body text-color-danger">
-          {t("workflow.failed")}
-        </p>
-        {originalDownload}
-      </Placeholder>
+      <Placeholder
+        variant="error"
+        role="tabpanel"
+        className="min-h-105 flex-1"
+        description={t("workflow.failed")}
+        action={originalDownload || undefined}
+      />
     );
   }
 
@@ -244,9 +211,11 @@ export function DataOverviewPage({
   }
 
   return (
-    <section
+    <Card
+      as="section"
+      padding="lg"
       role="tabpanel"
-      className="flex flex-1 flex-col space-y-5 rounded-surface border border-border bg-surface p-6"
+      className="flex flex-1 flex-col space-y-5"
     >
       {isPreview ? (
         hasData ? (
@@ -304,7 +273,7 @@ export function DataOverviewPage({
                     </Button>
                   )}
                   <Button
-                    size="icon"
+                    size="sm"
                     variant="secondary"
                     onClick={() => setDeleteOpen(true)}
                     disabled={saving || deleting}
@@ -357,7 +326,7 @@ export function DataOverviewPage({
         onConfirm={handleDelete}
         onCancel={() => setDeleteOpen(false)}
       />
-    </section>
+    </Card>
   );
 }
 

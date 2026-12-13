@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate } from "react-router-dom";
 import { isInvalidRefreshSession } from "@/shared/api/authErrors";
-import { Button } from "@/shared/components/Button";
 import { Placeholder } from "@/shared/components/Placeholder";
 import { RouteFallback } from "./RouteFallback";
 
@@ -52,14 +51,11 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background p-4 md:p-6">
         <Placeholder
-          role="alert"
+          variant="error"
+          headingAs="h1"
           title={t("session.unavailableTitle")}
           description={t("session.unavailableDescription")}
-          action={
-            <Button onClick={() => setStatus("checking")}>
-              {t("actions.retry")}
-            </Button>
-          }
+          onRetry={() => setStatus("checking")}
         />
       </main>
     );

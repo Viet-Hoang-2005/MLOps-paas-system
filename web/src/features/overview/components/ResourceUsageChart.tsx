@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useRuntimeMetrics } from "@/features/overview/hooks/useRuntimeMetrics";
+import { Card } from "@/shared/components/Card";
 import { Chart } from "@/shared/components/Chart";
 import { Select } from "@/shared/components/Select";
 import { Title } from "@/shared/components/Title";
@@ -30,32 +31,31 @@ export function ResourceUsageChart({
   };
 
   return (
-    <section className="space-y-6 rounded-surface border border-border bg-surface p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <Title
-          title={t("workflow.resourceUsage")}
-          subtitle={
-            metrics.data?.mode === "history"
-              ? t("workflow.historyHint")
-              : metrics.data?.mode === "realtime"
-                ? t("workflow.realtimeHint")
-                : undefined
-          }
-          className="mb-0"
-        />
-        {!realtime && (
-          <div className="w-48">
-            <Select
-              value={window}
-              onChange={setWindow}
-              options={["15m", "1h", "24h"].map((value) => ({
-                value,
-                label: t(`workflow.range_${value}`),
-              }))}
-            />
-          </div>
-        )}
-      </div>
+    <Card as="section" padding="lg" className="space-y-6">
+      <Title
+        title={t("workflow.resourceUsage")}
+        subtitle={
+          metrics.data?.mode === "history"
+            ? t("workflow.historyHint")
+            : metrics.data?.mode === "realtime"
+              ? t("workflow.realtimeHint")
+              : undefined
+        }
+        action={
+          !realtime ? (
+            <div className="w-48">
+              <Select
+                value={window}
+                onChange={setWindow}
+                options={["15m", "1h", "24h"].map((value) => ({
+                  value,
+                  label: t(`workflow.range_${value}`),
+                }))}
+              />
+            </div>
+          ) : undefined
+        }
+      />
 
       <div className="grid gap-4 md:grid-cols-3">
         {(["cpu", "memory", "requests"] as const).map((key) => {
@@ -119,6 +119,6 @@ export function ResourceUsageChart({
           );
         })}
       </div>
-    </section>
+    </Card>
   );
 }

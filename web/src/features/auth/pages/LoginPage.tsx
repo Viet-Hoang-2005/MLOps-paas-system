@@ -1,6 +1,6 @@
 import MLlifeLogo from "@/assets/icons/MLlife.png";
 import { AuthCard } from "@/features/auth/components/AuthCard";
-import { Divider } from "@/features/auth/components/Divider";
+import { Divider } from "@/shared/components/Divider";
 import { OAuthButton } from "@/features/auth/components/OAuthButton";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useForm } from "@/features/auth/hooks/useForm";

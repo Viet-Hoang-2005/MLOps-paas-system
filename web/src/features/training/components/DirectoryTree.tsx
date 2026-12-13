@@ -15,7 +15,7 @@ import type {
 } from "@/shared/types/sourceTreeModel";
 
 function InlineTreeInput({ onCommit }: { onCommit: (value: string) => void }) {
-  const { t } = useTranslation("common");
+  const { t } = useTranslation("training");
   const [value, setValue] = useState("");
   const [submitted, setSubmitted] = useState(false);
 

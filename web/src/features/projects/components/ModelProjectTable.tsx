@@ -8,7 +8,9 @@ import {
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Badge } from "@/shared/components/Badge";
 import { Button } from "@/shared/components/Button";
+import { Callout } from "@/shared/components/Callout";
 import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
+import { ModelStatusBadge } from "@/shared/components/ModelStatusBadge";
 import { Table } from "@/shared/components/Table";
 import { formatDateTime } from "@/shared/i18n/formatters";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -75,15 +77,15 @@ export function ModelProjectTable({
         accessorKey: "name",
         header: t("workflow.name"),
         cell: ({ row }) => (
-          <button
-            type="button"
-            className="text-color-primary hover:underline"
+          <Button
+            variant="link"
+            size="inline"
             onClick={() =>
               navigate(`/dashboard/projects/${row.original.id}/overview`)
             }
           >
             {row.original.name}
-          </button>
+          </Button>
         ),
       },
       {
@@ -121,25 +123,12 @@ export function ModelProjectTable({
       {
         accessorKey: "lifecycle_status",
         header: t("workflow.modelStatus"),
-        cell: ({ row }) => {
-          const deletionState = row.original.deletion_state;
-          const lifecycleStatus = row.original.lifecycle_status ?? "preview";
-          const statusKey =
-            deletionState && deletionState !== "active"
-              ? deletionState
-              : lifecycleStatus;
-
-          const variant =
-            deletionState === "delete_failed"
-              ? "danger"
-              : deletionState === "deleting"
-                ? "warning"
-                : lifecycleStatus === "running"
-                  ? "success"
-                  : "neutral";
-
-          return <Badge variant={variant}>{t(`workflow.${statusKey}`)}</Badge>;
-        },
+        cell: ({ row }) => (
+          <ModelStatusBadge
+            deletionState={row.original.deletion_state}
+            lifecycleStatus={row.original.lifecycle_status}
+          />
+        ),
       },
       {
         id: "version",
@@ -184,8 +173,7 @@ export function ModelProjectTable({
           <div className="flex items-center gap-1 whitespace-nowrap">
             <Button
               size="icon"
-              variant="secondary"
-              border={false}
+              variant="ghost"
               icon={<PenLine className="h-4 w-4" />}
               onClick={() => setEditingProject(row.original)}
               aria-label={t("workflow.editMetadata")}
@@ -193,8 +181,7 @@ export function ModelProjectTable({
             />
             <Button
               size="icon"
-              variant="secondary"
-              border={false}
+              variant="ghost"
               icon={<Settings2 className="h-4 w-4" />}
               onClick={() =>
                 navigate(`/dashboard/projects/${row.original.id}/edit`)
@@ -204,9 +191,9 @@ export function ModelProjectTable({
             />
             <Button
               size="icon"
-              variant="danger"
-              border={false}
+              variant="ghost"
               icon={<Trash2 className="h-4 w-4" />}
+              className="text-color-danger hover:text-color-danger-hover"
               onClick={() => setDeletingProject(row.original)}
               aria-label={t("workflow.delete")}
               title={t("workflow.delete")}
@@ -256,9 +243,10 @@ export function ModelProjectTable({
         onCancel={() => setDeletingProject(null)}
       />
       {remove.isError && (
-        <p role="alert">
-          {getApiErrorMessage(remove.error, t("workflow.failed"))}
-        </p>
+        <Callout
+          variant="danger"
+          description={getApiErrorMessage(remove.error, t("workflow.failed"))}
+        />
       )}
     </>
   );

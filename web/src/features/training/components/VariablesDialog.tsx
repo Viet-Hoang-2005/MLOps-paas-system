@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { KeyRound, Lock, Pencil, Plus, Trash2 } from "lucide-react";
-import BaseDialog from "@/shared/components/BaseDialog";
+import { BaseDialog } from "@/shared/components/BaseDialog";
 import { Button } from "@/shared/components/Button";
+import { Callout } from "@/shared/components/Callout";
 import { Input } from "@/shared/components/Input";
 import { Placeholder } from "@/shared/components/Placeholder";
 import { Search } from "@/shared/components/Search";
@@ -267,9 +268,11 @@ export function VariablesSecretDialog({
               </div>
 
               {!workspace.secrets_available && (
-                <p className="mb-4 rounded-compact border border-warning/30 bg-warning/10 p-2.5 text-style-caption text-color-warning">
-                  {t("studio.secretsUnavailable")}
-                </p>
+                <Callout
+                  variant="warning"
+                  description={t("studio.secretsUnavailable")}
+                  className="mb-4"
+                />
               )}
 
               {secretEntries.length === 0 ? (

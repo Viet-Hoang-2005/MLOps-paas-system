@@ -3,6 +3,7 @@ import { buttonVariants } from "@/shared/lib/buttonVariants";
 import { Slot, Slottable } from "@radix-ui/react-slot";
 import type { VariantProps } from "class-variance-authority";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+
 export interface ButtonProps
   extends
     ButtonHTMLAttributes<HTMLButtonElement>,
@@ -11,7 +12,6 @@ export interface ButtonProps
   fullWidth?: boolean;
   loading?: boolean;
   icon?: ReactNode;
-  border?: boolean;
 }
 
 export function Button({
@@ -20,7 +20,6 @@ export function Button({
   size,
   fullWidth = false,
   loading = false,
-  border = true,
   icon,
   children,
   className,
@@ -34,14 +33,7 @@ export function Button({
       aria-hidden="true"
     />
   ) : icon ? (
-    <span
-      className={cn(
-        "shrink-0",
-        !border &&
-          "transition-transform duration-150 group-hover:scale-110 group-active:scale-95",
-      )}
-      aria-hidden="true"
-    >
+    <span className="shrink-0" aria-hidden="true">
       {icon}
     </span>
   ) : null;
@@ -49,14 +41,6 @@ export function Button({
   const mergedClassName = cn(
     buttonVariants({ variant, size }),
     fullWidth && "w-full",
-    !border && [
-      "group border-transparent bg-transparent shadow-none transition-all duration-150 hover:border-transparent hover:bg-surface-hover active:border-transparent active:bg-surface-active disabled:border-transparent disabled:bg-transparent",
-      variant === "danger"
-        ? "text-color-danger hover:text-color-danger-hover active:text-color-danger-active"
-        : variant === "primary"
-          ? "text-color-primary hover:text-color-primary-hover active:text-color-primary-active"
-          : "text-color-muted-foreground hover:text-color-foreground active:text-color-foreground",
-    ],
     className,
   );
 

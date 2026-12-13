@@ -29,7 +29,7 @@ export function MarkdownPreview({ content }: { content: string }) {
       nodes.push(
         <pre
           key={i}
-          className="overflow-auto rounded-surface bg-muted p-3 font-mono text-style-body"
+          className="overflow-auto rounded-surface bg-muted p-3 font-mono text-style-code-sm"
         >
           <code>{code.join("\n")}</code>
         </pre>,

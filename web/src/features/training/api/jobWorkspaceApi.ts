@@ -3,11 +3,11 @@ import { isAxiosError } from "axios";
 import { readCsvPreview } from "@/shared/api/csvPreview";
 import { controlPlaneURL } from "@/shared/api/config";
 import { stageCsvUpload } from "@/shared/api/s3Upload";
-import type { TrainingJob } from "@/features/training/types";
 import type {
   InputFileKind,
   InputFileSelection,
-} from "@/features/training/components/InputFileDialog";
+  TrainingJob,
+} from "@/features/training/types";
 
 export interface WorkspaceEntry {
   id: string;

@@ -14,6 +14,19 @@ export type TrainingAcceleratorType = "none" | "gpu";
 export type TrainingAcceleratorModel = "" | "t4" | "a10g";
 export type TrainingModelStatus = "none" | "trained" | "built" | "deployed";
 
+export type InputFileKind =
+  | "script"
+  | "data"
+  | "config"
+  | "document"
+  | "requirements";
+
+export interface InputFileSelection {
+  path: string;
+  kind: InputFileKind;
+  file: File | null;
+}
+
 export interface TrainingBuild {
   id: ResourceId;
   project_id: ResourceId;

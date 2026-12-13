@@ -16,7 +16,7 @@ import type { ModelProject } from "@/features/projects/types";
 import { predictWithModelProject } from "@/shared/api/catalogApi";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Button } from "@/shared/components/Button";
-import { CardSummary } from "@/shared/components/Card";
+import { Card, CardSummary } from "@/shared/components/Card";
 import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
 import { DataViewer } from "@/shared/components/DataViewer";
 import { FileDropzone } from "@/shared/components/FileDropzone";
@@ -474,18 +474,15 @@ export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
           blocker.reset?.();
         }}
       />
-      <section className="space-y-6 rounded-surface border border-border bg-surface p-6">
-        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-          <Title
-            title={t("testingPage.title")}
-            subtitle={t("testingPage.description", {
-              model: model.name || t("testingPage.selectedModelFallback"),
-            })}
-            className="mb-0"
-          />
-          <div className="flex gap-3">
-            {rows.length > 0 && (
-              <>
+      <Card as="section" padding="lg" className="space-y-6">
+        <Title
+          title={t("testingPage.title")}
+          subtitle={t("testingPage.description", {
+            model: model.name || t("testingPage.selectedModelFallback"),
+          })}
+          action={
+            rows.length > 0 ? (
+              <div className="flex gap-3">
                 <Button
                   size="md"
                   variant="danger"
@@ -512,10 +509,10 @@ export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
                     event.target.value = "";
                   }}
                 />
-              </>
-            )}
-          </div>
-        </div>
+              </div>
+            ) : undefined
+          }
+        />
 
         {rows.length === 0 ? (
           <div className="flex-1 flex flex-col [&>label]:flex-1">
@@ -537,19 +534,15 @@ export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
               </div>
             </div>
 
-            <div className="border-t border-border pt-6 space-y-6">
+            <div className="space-y-6 border-t border-border pt-6">
               <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                <div>
-                  <h3 className="text-style-section-title font-bold text-color-foreground">
-                    {t("testingPage.runTitle")}
-                  </h3>
-                  <p className="mt-1 text-style-body text-color-muted-foreground">
-                    {t("testingPage.runDescription", {
-                      model:
-                        model.name || t("testingPage.selectedModelFallback"),
-                    })}
-                  </p>
-                </div>
+                <Title
+                  title={t("testingPage.runTitle")}
+                  subtitle={t("testingPage.runDescription", {
+                    model:
+                      model.name || t("testingPage.selectedModelFallback"),
+                  })}
+                />
                 <div className="flex gap-3">
                   <Button
                     size="md"
@@ -631,7 +624,7 @@ export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
             </div>
           </div>
         )}
-      </section>
+      </Card>
     </>
   );
 }

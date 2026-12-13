@@ -139,9 +139,6 @@ export const commonVi = {
     zoom: "Thu phóng",
     use: "Dùng ảnh đại diện",
   },
-  directoryTree: {
-    fileFolderName: "Tên tệp hoặc thư mục",
-  },
   session: {
     changed:
       "Phiên đăng nhập đã thay đổi. Hãy kiểm tra tài khoản đang sử dụng trước khi thử lại.",
@@ -170,6 +167,22 @@ export const commonVi = {
       "Tải lên tệp JSON Schema định nghĩa các trường dữ liệu đầu vào.",
     insightsTitle: "Thông tin chuyên sâu (Model Insights)",
     insightsHint: "Tải lên tệp JSON chứa thông tin giải thích mô hình.",
+    registeredSource: "Bản đăng ký",
+    supplementalSource: "Tệp bổ sung",
+    removeAttribute: "Gỡ bỏ",
+    removeFeatureImportance: "Gỡ bỏ đặc trưng quan trọng",
+    removeHyperparameters: "Gỡ bỏ siêu tham số",
+    removeLabelMapping: "Gỡ bỏ ánh xạ nhãn",
+    copySchema: "Sao chép JSON Schema",
+    schemaCopied: "Đã sao chép lược đồ vào khay nhớ tạm.",
+    schemaField: "Trường dữ liệu",
+    schemaType: "Kiểu dữ liệu",
+    schemaRequired: "Bắt buộc",
+    schemaDescription: "Mô tả",
+    viewRawJson: "Xem JSON gốc",
+    totalFeatures: "Tổng số đặc trưng",
+    showAllFeatures: "Hiển thị tất cả ({{count}})",
+    showTopFeatures: "Hiển thị top {{count}}",
   },
   pagination: {
     previous: "Trước",

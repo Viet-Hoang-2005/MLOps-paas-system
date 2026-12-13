@@ -12,7 +12,9 @@ import type { ModelBuildFormValues } from "@/features/projects/types";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Button } from "@/shared/components/Button";
 import { Callout } from "@/shared/components/Callout";
+import { Card } from "@/shared/components/Card";
 import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
+import { Divider } from "@/shared/components/Divider";
 import { Loading } from "@/shared/components/Loading";
 import { PageHeader } from "@/shared/components/PageHeader";
 import { toast } from "@/shared/lib/toastStore";
@@ -298,7 +300,7 @@ export default function NewModelProjectPage() {
           save.mutate();
         }}
       >
-        <div className="space-y-8 rounded-surface border border-border bg-surface p-6">
+        <Card padding="lg" className="space-y-8">
           {modelId ? (
             <Callout variant="info" title={t("workflow.editHint")} />
           ) : (
@@ -307,7 +309,7 @@ export default function NewModelProjectPage() {
                 form={form}
                 setField={(field, value) => setField(field, value)}
               />
-              <hr className="border-border" />
+              <Divider />
             </>
           )}
           <ModelArtifactFields
@@ -318,7 +320,7 @@ export default function NewModelProjectPage() {
             onRemoveArtifact={handleRemoveArtifact}
             onRemoveAsset={handleRemoveAsset}
           />
-          <hr className="border-border" />
+          <Divider />
           <CodeDataFields
             form={form}
             project={null}
@@ -329,17 +331,18 @@ export default function NewModelProjectPage() {
             setField={(field, value) => setField(field, value)}
           />
           {(save.isError || preview.isError) && (
-            <p role="alert" className="text-color-danger">
-              {getApiErrorMessage(
+            <Callout
+              variant="danger"
+              description={getApiErrorMessage(
                 save.error || preview.error,
                 t("workflow.failed"),
               )}
-            </p>
+            />
           )}
-        </div>
+        </Card>
 
         {save.isPending && (
-          <div className="rounded-surface border border-border bg-surface p-4 shadow-control">
+          <Card padding="sm" className="shadow-control">
             <Loading
               variant="progress"
               size="md"
@@ -352,7 +355,7 @@ export default function NewModelProjectPage() {
                 isIndeterminate ? undefined : t("workflow.uploadWaitHint")
               }
             />
-          </div>
+          </Card>
         )}
 
         <div className="grid grid-cols-2 gap-4">

@@ -4,6 +4,7 @@ import {
 } from "@/features/deployments/api/deployApi";
 import type { ModelProject } from "@/features/projects/types";
 import { Badge } from "@/shared/components/Badge";
+import { Card } from "@/shared/components/Card";
 import { InfoItem } from "@/shared/components/InfoItem";
 import { formatDateTime } from "@/shared/i18n/formatters";
 import { useQuery } from "@tanstack/react-query";
@@ -135,10 +136,7 @@ export function InformationOverviewPage({
         : "neutral";
 
   return (
-    <section
-      role="tabpanel"
-      className="rounded-surface border border-border bg-surface p-6"
-    >
+    <Card as="section" padding="lg" role="tabpanel">
       <div className="grid grid-cols-1 gap-x-12 gap-y-7 md:grid-cols-2">
         {/* Row 1: Model Name & Flavor */}
         <InfoItem label={t("workflow.name")} value={model.name} />
@@ -208,7 +206,7 @@ export function InformationOverviewPage({
           value={<>{formatDateTime(model.updated_at, i18n.language)}</>}
         />
       </div>
-    </section>
+    </Card>
   );
 }
 

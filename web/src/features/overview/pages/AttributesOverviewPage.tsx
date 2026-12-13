@@ -1,6 +1,5 @@
 import { ModelAttributesView } from "@/features/overview/components/ModelAttributesView";
 import type { ModelAttributesResponse } from "@/shared/api/catalogApi";
-import { Button } from "@/shared/components/Button";
 import { Loading } from "@/shared/components/Loading";
 import { Placeholder } from "@/shared/components/Placeholder";
 import { useTranslation } from "react-i18next";
@@ -28,7 +27,7 @@ export function AttributesOverviewPage({
 
   if (isLoading && !attributes) {
     return (
-      <Placeholder role="tabpanel" className="flex-1 min-h-105">
+      <Placeholder role="tabpanel" className="min-h-105 flex-1">
         <Loading size="lg" text={t("workflow.loadingAttributes")} />
       </Placeholder>
     );
@@ -36,21 +35,16 @@ export function AttributesOverviewPage({
 
   if (isError && !attributes) {
     return (
-      <Placeholder role="tabpanel" className="flex-1 min-h-105">
-        <div className="flex flex-col items-center gap-4 text-center">
-          <p className="text-style-body text-color-danger">
-            {t(
-              "workflow.loadAttributesFailed",
-              "Failed to load model attributes.",
-            )}
-          </p>
-          {onRetry && (
-            <Button variant="secondary" size="sm" onClick={onRetry}>
-              {t("actions.retry", { ns: "common" })}
-            </Button>
-          )}
-        </div>
-      </Placeholder>
+      <Placeholder
+        variant="error"
+        role="tabpanel"
+        className="min-h-105 flex-1"
+        description={t(
+          "workflow.loadAttributesFailed",
+          "Failed to load model attributes.",
+        )}
+        onRetry={onRetry}
+      />
     );
   }
 

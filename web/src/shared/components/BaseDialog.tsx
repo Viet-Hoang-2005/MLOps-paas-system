@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 export interface BaseDialogProps {
   title: string;
   children: ReactNode;
+  footer?: ReactNode;
   onClose: () => void;
   className?: string;
   description?: string;
@@ -15,9 +16,10 @@ export interface BaseDialogProps {
   modal?: boolean;
 }
 
-export default function BaseDialog({
+export function BaseDialog({
   title,
   children,
+  footer,
   onClose,
   className,
   description,
@@ -69,7 +71,7 @@ export default function BaseDialog({
               disabled={disabled}
               className={cn(
                 "flex h-9 w-9 shrink-0 items-center justify-center rounded-surface text-color-muted-foreground hover:bg-surface-hover hover:text-color-foreground active:bg-surface-active",
-                disabled && "cursor-not-allowed opacity-50 pointer-events-none",
+                disabled && "pointer-events-none cursor-not-allowed opacity-50",
               )}
               aria-label={t("accessibility.closeModal")}
             >
@@ -79,8 +81,15 @@ export default function BaseDialog({
           <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-5">
             {children}
           </div>
+          {footer && (
+            <div className="flex shrink-0 items-center justify-end gap-3 border-t border-border px-5 py-4">
+              {footer}
+            </div>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   );
 }
+
+export default BaseDialog;

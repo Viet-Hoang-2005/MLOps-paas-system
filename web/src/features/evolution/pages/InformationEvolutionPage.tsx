@@ -7,7 +7,7 @@ import { CardSummary } from "@/shared/components/Card";
 import { Table } from "@/shared/components/Table";
 import { TextArea } from "@/shared/components/TextArea";
 import { Title } from "@/shared/components/Title";
-import { formatDateTime } from "@/shared/i18n/formatters";
+import { formatBytes, formatDateTime } from "@/shared/i18n/formatters";
 import { Button } from "@/shared/components/Button";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -22,13 +22,6 @@ import {
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-
-function formatBytes(bytes?: number): string {
-  if (bytes === undefined || bytes === null) return "—";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
 
 export interface InformationEvolutionPageProps {
   version: ModelVersion;
@@ -164,7 +157,7 @@ export function InformationEvolutionPage({
         <CardSummary
           label={t("workspace.registeredAt")}
           value={
-            <span className="text-style-body-sm font-medium">
+            <span className="text-style-body font-medium">
               {formatDateTime(version.registered_at, i18n.language)}
             </span>
           }
@@ -194,7 +187,7 @@ export function InformationEvolutionPage({
             label={t("workspace.image")}
             value={
               <span
-                className="block truncate font-mono text-style-code font-semibold"
+                className="block truncate font-mono text-style-code-sm-strong"
                 title={imageUri}
               >
                 {imageUri}
@@ -206,7 +199,7 @@ export function InformationEvolutionPage({
             label={t("workspace.buildId")}
             value={
               <span
-                className="block truncate font-mono text-style-code font-semibold"
+                className="block truncate font-mono text-style-code-sm-strong"
                 title={buildId}
               >
                 {buildId}

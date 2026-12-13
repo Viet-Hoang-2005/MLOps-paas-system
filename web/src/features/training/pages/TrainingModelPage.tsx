@@ -8,6 +8,7 @@ import { listModelProjects } from "@/shared/api/catalogApi";
 import { Button } from "@/shared/components/Button";
 import { Badge } from "@/shared/components/Badge";
 import { PageHeader } from "@/shared/components/PageHeader";
+import { Placeholder } from "@/shared/components/Placeholder";
 import { Table } from "@/shared/components/Table";
 import { Select } from "@/shared/components/Select";
 import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
@@ -82,13 +83,13 @@ export default function TrainingModelPage() {
         accessorKey: "id",
         header: t("workspaceHistory.workspaceId"),
         cell: ({ row }) => (
-          <button
-            type="button"
-            className="text-color-primary hover:underline"
+          <Button
+            variant="link"
+            size="inline"
             onClick={() => open(row.original.id)}
           >
             {row.original.id}
-          </button>
+          </Button>
         ),
       },
       { accessorKey: "job_count", header: t("workspaceHistory.title") },
@@ -120,23 +121,19 @@ export default function TrainingModelPage() {
           <div className="flex gap-2">
             <Button
               size="icon"
-              variant="secondary"
-              border={false}
+              variant="ghost"
+              icon={<Eye className="h-4 w-4" />}
               aria-label={t("workspaceHistory.view")}
               onClick={() => open(row.original.id)}
-            >
-              <Eye className="h-4 w-4" />
-            </Button>
+            />
             <Button
               size="icon"
-              variant="secondary"
-              border={false}
+              variant="ghost"
+              icon={<Play className="h-4 w-4" />}
               disabled={row.original.status !== "ready"}
               aria-label={t("studio.run")}
               onClick={() => open(row.original.id, true)}
-            >
-              <Play className="h-4 w-4" />
-            </Button>
+            />
             <span
               title={t(
                 row.original.job_count > 0
@@ -146,8 +143,9 @@ export default function TrainingModelPage() {
             >
               <Button
                 size="icon"
-                variant="secondary"
-                border={false}
+                variant="ghost"
+                icon={<Trash2 className="h-4 w-4" />}
+                className="text-color-danger hover:text-color-danger-hover"
                 disabled={
                   row.original.status === "deleting" || row.original.job_count > 0
                 }
@@ -157,9 +155,7 @@ export default function TrainingModelPage() {
                     : "workspaceHistory.deleteWorkspace",
                 )}
                 onClick={() => setDeleting(row.original)}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+              />
             </span>
           </div>
         ),
@@ -220,12 +216,15 @@ export default function TrainingModelPage() {
         </Button>
       </div>
       {query.isError ? (
-        <div role="alert">
-          <p>{getApiErrorMessage(query.error, t("studio.failed"))}</p>
-          <Button onClick={() => void query.refetch()}>
-            {t("studio.reload")}
-          </Button>
-        </div>
+        <Placeholder
+          variant="error"
+          description={getApiErrorMessage(query.error, t("studio.failed"))}
+          action={
+            <Button variant="secondary" onClick={() => void query.refetch()}>
+              {t("studio.reload")}
+            </Button>
+          }
+        />
       ) : (
         <Table
           data={(query.data?.workspaces ?? []).filter(

@@ -84,13 +84,14 @@ export default function DeveloperSettingPage() {
       accessorKey: "name",
       header: tCommon("fields.name"),
       cell: ({ row }) => (
-        <button
-          type="button"
-          className="text-left text-color-primary hover:underline"
+        <Button
+          variant="link"
+          size="inline"
+          className="text-left"
           onClick={() => navigate(`/dashboard/api-keys/${row.original.id}`)}
         >
           {row.original.name}
-        </button>
+        </Button>
       ),
     },
     {
@@ -145,7 +146,7 @@ export default function DeveloperSettingPage() {
           <div className="flex items-center gap-1">
             <Button
               size="icon"
-              border={false}
+              variant="ghost"
               aria-label={t("edit")}
               title={t("edit")}
               icon={<Edit3 className="h-4 w-4" />}
@@ -153,7 +154,7 @@ export default function DeveloperSettingPage() {
             />
             <Button
               size="icon"
-              border={false}
+              variant="ghost"
               aria-label={t("regenerate")}
               title={t("regenerate")}
               icon={<RefreshCw className="h-4 w-4" />}
@@ -163,11 +164,11 @@ export default function DeveloperSettingPage() {
             />
             <Button
               size="icon"
-              border={false}
+              variant="ghost"
               aria-label={t("delete")}
               title={t("delete")}
-              variant="danger-outline"
               icon={<Trash2 className="h-4 w-4" />}
+              className="text-color-danger hover:text-color-danger-hover"
               onClick={() => setPendingAction({ kind: "delete", key: record })}
             />
           </div>

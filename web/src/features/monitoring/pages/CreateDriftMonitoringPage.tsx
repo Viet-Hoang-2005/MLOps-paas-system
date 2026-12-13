@@ -5,6 +5,8 @@ import { versionReferenceDownloadPath } from "@/shared/api/catalogApi";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Badge } from "@/shared/components/Badge";
 import { Button } from "@/shared/components/Button";
+import { Callout } from "@/shared/components/Callout";
+import { Card } from "@/shared/components/Card";
 import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
 import { DataViewer } from "@/shared/components/DataViewer";
 import { FileDropzone } from "@/shared/components/FileDropzone";
@@ -59,17 +61,13 @@ function CsvPreview({
   if (error) {
     return (
       <Placeholder
+        variant="error"
         className="h-125 justify-center"
-        icon={<Database className="h-8 w-8 text-color-danger" />}
         description={getApiErrorMessage(
           error,
           t("createPage.previewLoadFailed"),
         )}
-        action={
-          <Button type="button" variant="secondary" onClick={onRetry}>
-            {t("actions.retry", { ns: "common" })}
-          </Button>
-        }
+        onRetry={onRetry}
       />
     );
   }
@@ -173,9 +171,18 @@ function CreateDriftMonitorContent({
   );
   if (form.deleting || form.existing.data === null) {
     return (
-      <div className="space-y-6">
+      <div className="flex flex-1 flex-col space-y-6">
         {pageHeader}
-        <p role="status">{form.deleting ? t("statuses.deleting", { ns: "common" }) : t("jobNotFound")}</p>
+        {form.deleting ? (
+          <Placeholder>
+            <Loading
+              size="md"
+              text={t("statuses.deleting", { ns: "common" })}
+            />
+          </Placeholder>
+        ) : (
+          <Placeholder role="status" title={t("jobNotFound")} />
+        )}
       </div>
     );
   }
@@ -190,7 +197,7 @@ function CreateDriftMonitorContent({
           form.save.mutate();
         }}
       >
-        <div className="space-y-6 rounded-surface border border-border bg-surface p-6">
+        <Card padding="lg" className="space-y-6">
           <Select
             value={form.projectId}
             disabled={Boolean(monitorId) || form.save.isPending}
@@ -242,9 +249,7 @@ function CreateDriftMonitorContent({
               />
             ) : null}
             {form.fileError && (
-              <p role="alert" className="text-color-danger">
-                {form.fileError}
-              </p>
+              <Callout variant="danger" description={form.fileError} />
             )}
             <CsvPreview
               title={referenceName || "reference_data.csv"}
@@ -317,11 +322,12 @@ function CreateDriftMonitorContent({
             />
           </section>
           {Boolean(error) && (
-            <p role="alert" className="text-color-danger">
-              {getApiErrorMessage(error, t("createPage.saveFailed"))}
-            </p>
+            <Callout
+              variant="danger"
+              description={getApiErrorMessage(error, t("createPage.saveFailed"))}
+            />
           )}
-        </div>
+        </Card>
 
         <div className="grid grid-cols-2 gap-4">
           <Button

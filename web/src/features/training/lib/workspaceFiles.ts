@@ -1,6 +1,6 @@
 import type { DragEvent } from "react";
 import type { WorkspaceEntry } from "@/features/training/api/jobWorkspaceApi";
-import type { InputFileKind } from "@/features/training/components/InputFileDialog";
+import type { InputFileKind } from "@/features/training/types";
 import type { SourceTreeNode } from "@/shared/types/sourceTreeModel";
 
 export function workspaceTree(entries: WorkspaceEntry[]): SourceTreeNode[] {

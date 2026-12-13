@@ -1,6 +1,6 @@
 import { Clipboard } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import BaseDialog from "@/shared/components/BaseDialog";
+import { BaseDialog } from "@/shared/components/BaseDialog";
 import { Button } from "@/shared/components/Button";
 import { Callout } from "@/shared/components/Callout";
 
@@ -26,6 +26,7 @@ export function ApiKeyDialog({
       title={title}
       onClose={onClose}
       className="w-[min(92vw,36rem)]"
+      footer={<Button onClick={onClose}>{t("dialog.done")}</Button>}
     >
       <Callout variant="warning" description={description} />
       <div className="mt-4 rounded-surface border border-border bg-muted p-3">
@@ -45,9 +46,6 @@ export function ApiKeyDialog({
             aria-label={t("dialog.copy")}
           />
         </div>
-      </div>
-      <div className="mt-6 flex justify-end">
-        <Button onClick={onClose}>{t("dialog.done")}</Button>
       </div>
     </BaseDialog>
   );

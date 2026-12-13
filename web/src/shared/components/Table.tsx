@@ -8,16 +8,10 @@ import {
   type ColumnDef,
   type SortingState,
 } from "@tanstack/react-table";
-import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  ArrowLeft,
-  ArrowRight,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "./Button";
+import { Pagination } from "./Pagination";
 import { Skeleton } from "./Skeleton";
 
 export interface TableProps<T> {
@@ -175,53 +169,33 @@ export function Table<T>({
         </div>
       </div>
       {pageSize !== undefined && (
-        <div className="flex items-center justify-end gap-3 pt-3">
-          <Button
-            size="icon"
-            border={false}
-            icon={<ArrowLeft className="h-4 w-4" />}
-            disabled={
-              loading ||
-              (isControlledPagination ? page <= 1 : !table.getCanPreviousPage())
-            }
-            onClick={() => {
-              if (isControlledPagination) {
-                onPageChange(page - 1);
-              } else {
-                table.previousPage();
-              }
-            }}
-            aria-label={t("pagination.previous")}
-          />
-          <span className="text-style-body">
-            {isControlledPagination
+        <Pagination
+          page={
+            isControlledPagination
               ? page
               : table.getPageCount() === 0
                 ? 1
-                : table.getState().pagination.pageIndex + 1}
-          </span>
-          <Button
-            size="icon"
-            border={false}
-            icon={<ArrowRight className="h-4 w-4" />}
-            disabled={
-              loading ||
-              (isControlledPagination
-                ? totalCount !== undefined
-                  ? page * (pageSize ?? 10) >= totalCount
-                  : false
-                : !table.getCanNextPage())
+                : table.getState().pagination.pageIndex + 1
+          }
+          canPrevious={
+            isControlledPagination ? page > 1 : table.getCanPreviousPage()
+          }
+          canNext={
+            isControlledPagination
+              ? totalCount !== undefined
+                ? page * (pageSize ?? 10) < totalCount
+                : true
+              : table.getCanNextPage()
+          }
+          loading={loading}
+          onPageChange={(nextPage) => {
+            if (isControlledPagination) {
+              onPageChange(nextPage);
+            } else {
+              table.setPageIndex(nextPage - 1);
             }
-            onClick={() => {
-              if (isControlledPagination) {
-                onPageChange(page + 1);
-              } else {
-                table.nextPage();
-              }
-            }}
-            aria-label={t("pagination.next")}
-          />
-        </div>
+          }}
+        />
       )}
     </div>
   );

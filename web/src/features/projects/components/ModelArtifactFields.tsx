@@ -5,6 +5,9 @@ import type {
 } from "@/features/projects/types";
 import { useTranslation } from "react-i18next";
 import { Callout } from "@/shared/components/Callout";
+import { Card } from "@/shared/components/Card";
+import { CodeBlock } from "@/shared/components/CodeBlock";
+import { Divider } from "@/shared/components/Divider";
 import { FileDropzone } from "@/shared/components/FileDropzone";
 import { Picker } from "@/shared/components/Picker";
 import { Title } from "@/shared/components/Title";
@@ -285,7 +288,7 @@ export function ModelArtifactFields({
         />
       </section>
 
-      <hr className="border-border" />
+      <Divider />
 
       <section className="space-y-5">
         <Title
@@ -359,17 +362,17 @@ export function ModelArtifactFields({
           }}
         />
         {form.artifact_format === "mlflow_zip" ? (
-          <div className="rounded-surface border border-border bg-muted p-4">
+          <Card padding="sm" className="bg-muted">
             <p className="text-style-body-strong text-color-foreground">
               {t("uploadFlow.build.packageLayout", { flavor: form.flavor })}
             </p>
             <p className="mt-1 text-style-caption text-color-muted-foreground">
               {t("uploadFlow.build.packageLayoutHint")}
             </p>
-            <pre className="mt-4 overflow-x-auto rounded-compact border border-border bg-surface p-4 font-mono text-style-code-sm text-color-foreground">
+            <CodeBlock className="mt-4 bg-surface">
               {packageExamples[form.flavor].join("\n")}
-            </pre>
-          </div>
+            </CodeBlock>
+          </Card>
         ) : (
           <div className="space-y-4">
             <details
@@ -581,7 +584,7 @@ export function ModelArtifactFields({
         )}
       </section>
 
-      <hr className="border-border" />
+      <Divider />
 
       <section className="space-y-5">
         <Title

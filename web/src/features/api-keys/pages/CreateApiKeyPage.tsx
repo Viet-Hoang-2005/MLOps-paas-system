@@ -6,14 +6,18 @@ import { useModelProjects } from "@/features/projects/hooks/useModelProjects";
 import type { ModelProject } from "@/features/projects/types";
 import { Badge } from "@/shared/components/Badge";
 import { Button } from "@/shared/components/Button";
+import { Card } from "@/shared/components/Card";
+import { Checkbox } from "@/shared/components/Checkbox";
+import { CodeBlock } from "@/shared/components/CodeBlock";
+import { Divider } from "@/shared/components/Divider";
 import { Input } from "@/shared/components/Input";
+import { ModelStatusBadge } from "@/shared/components/ModelStatusBadge";
 import { PageHeader } from "@/shared/components/PageHeader";
 import { Table } from "@/shared/components/Table";
 import { TextArea } from "@/shared/components/TextArea";
 import { Title } from "@/shared/components/Title";
 import { toast } from "@/shared/lib/toastStore";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Copy } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
@@ -72,13 +76,11 @@ export default function ApiKeyPage() {
       header: t("use"),
       enableSorting: false,
       cell: ({ row }) => (
-        <input
-          type="checkbox"
+        <Checkbox
           aria-label={t("allowModel", { name: row.original.name })}
-          className="h-4 w-4 rounded-compact border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           checked={apiKeyModels.includes(row.original.id)}
-          onChange={(event) => {
-            const nextIds = event.target.checked
+          onCheckedChange={(checked) => {
+            const nextIds = checked
               ? [...apiKeyModels, row.original.id]
               : apiKeyModels.filter((id) => id !== row.original.id);
             setApiKeyModels(nextIds);
@@ -119,31 +121,13 @@ export default function ApiKeyPage() {
     {
       accessorKey: "lifecycle_status",
       header: t("modelStatus"),
-      cell: ({ row }) => {
-        const deletionState = row.original.deletion_state;
-        const lifecycleStatus = row.original.lifecycle_status ?? "registered";
-        const variant =
-          deletionState === "delete_failed"
-            ? "danger"
-            : deletionState === "deleting"
-              ? "warning"
-              : lifecycleStatus === "running"
-                ? "success"
-                : "neutral";
-
-        const label =
-          deletionState === "delete_failed"
-            ? tCommon("statuses.delete_failed")
-            : deletionState === "deleting"
-              ? tCommon("statuses.deleting")
-              : lifecycleStatus === "running"
-                ? tCommon("statuses.running")
-                : lifecycleStatus === "preview"
-                  ? tCommon("statuses.preview")
-                  : tCommon("statuses.registered");
-
-        return <Badge variant={variant}>{label}</Badge>;
-      },
+      cell: ({ row }) => (
+        <ModelStatusBadge
+          deletionState={row.original.deletion_state}
+          lifecycleStatus={row.original.lifecycle_status}
+          fallbackStatus="registered"
+        />
+      ),
     },
     {
       accessorKey: "description",
@@ -164,7 +148,7 @@ export default function ApiKeyPage() {
       />
 
       <div className="space-y-6">
-        <div className="space-y-8 rounded-surface border border-border bg-surface p-6">
+        <Card padding="lg" className="space-y-8">
           <section className="space-y-5">
             <Title
               title={t("metadataTitle")}
@@ -186,7 +170,7 @@ export default function ApiKeyPage() {
             />
           </section>
 
-          <hr className="border-border" />
+          <Divider />
 
           <section className="space-y-5">
             <Title
@@ -202,99 +186,76 @@ export default function ApiKeyPage() {
             />
           </section>
 
-          <hr className="border-border" />
+          <Divider />
 
           <section className="space-y-5">
             <Title
               title={t("python")}
               description={t("pythonDescription")}
             />
-            <div className="relative overflow-hidden rounded-surface border border-terminal-border bg-terminal">
-              <pre className="custom-scrollbar overflow-x-auto p-4 font-mono text-style-code text-color-terminal-foreground">
-                <span className="text-color-syntax-keyword">import</span>{" "}
-                <span className="text-color-syntax-type">requests</span>
-                {"\n\n"}
-                <span className="text-color-syntax-property">
-                  API_URL
-                </span> ={" "}
-                <span className="text-color-syntax-string">
-                  "your_api_endpoint_url"
-                </span>
-                {"\n"}
-                <span className="text-color-syntax-property">
-                  API_KEY
-                </span> ={" "}
-                <span className="text-color-syntax-string">
-                  "your_api_key_here"
-                </span>
-                {"\n\n"}
-                <span className="text-color-syntax-variable">
-                  headers
-                </span> = {"{\n"}
-                {"    "}
-                <span className="text-color-syntax-string">
-                  "X-API-Key"
-                </span>:{" "}
-                <span className="text-color-syntax-property">API_KEY</span>,
-                {"\n"}
-                {"    "}
-                <span className="text-color-syntax-string">"Content-Type"</span>
-                :{" "}
-                <span className="text-color-syntax-string">
-                  "application/json"
-                </span>
-                {"\n"}
-                {"}\n\n"}
-                <span className="text-color-syntax-variable">
-                  payload
-                </span> = {"{\n"}
-                {"    "}
-                <span className="text-color-syntax-string">
-                  "features"
-                </span>: {"{\n"}
-                {"        "}
-                <span className="text-color-syntax-string">
-                  "Src Port"
-                </span>: <span className="text-color-syntax-number">443</span>,
-                {"\n"}
-                {"        "}
-                <span className="text-color-syntax-comment">
-                  # Add other features...
-                </span>
-                {"\n"}
-                {"    }\n"}
-                {"}\n\n"}
-                <span className="text-color-syntax-variable">
-                  response
-                </span> ={" "}
-                <span className="text-color-syntax-variable">requests</span>.
-                <span className="text-color-syntax-function">post</span>(
-                <span className="text-color-syntax-property">API_URL</span>,{" "}
-                <span className="text-color-syntax-variable">json</span>=
-                <span className="text-color-syntax-variable">payload</span>,{" "}
-                <span className="text-color-syntax-variable">headers</span>=
-                <span className="text-color-syntax-variable">headers</span>)
-                {"\n"}
-                <span className="text-color-syntax-function">print</span>(
-                <span className="text-color-syntax-variable">response</span>.
-                <span className="text-color-syntax-function">json</span>())
-              </pre>
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(
-                    `import requests\n\nAPI_URL = "http://localhost:5000/predict"\nAPI_KEY = "your_api_key_here"\n\nheaders = {\n    "X-API-Key": API_KEY,\n    "Content-Type": "application/json"\n}\n\npayload = {\n    "features": {\n        "Src Port": 443,\n        # Add other features...\n    }\n}\n\nresponse = requests.post(API_URL, json=payload, headers=headers)\nprint(response.json())`,
-                  );
-                  toast.success(t("codeCopied"));
-                }}
-                className="absolute right-3 top-3 rounded-compact bg-terminal-header p-2 text-color-terminal-muted shadow-control ring-1 ring-terminal-border transition-colors hover:bg-terminal-border hover:text-color-terminal-foreground active:bg-terminal-muted"
-                title={t("copyCode")}
-              >
-                <Copy className="h-4 w-4" />
-              </button>
-            </div>
+            <CodeBlock
+              tone="terminal"
+              copyValue={`import requests\n\nAPI_URL = "your_api_endpoint_url"\nAPI_KEY = "your_api_key_here"\n\nheaders = {\n    "X-API-Key": API_KEY,\n    "Content-Type": "application/json"\n}\n\npayload = {\n    "features": {\n        "Src Port": 443,\n        # Add other features...\n    }\n}\n\nresponse = requests.post(API_URL, json=payload, headers=headers)\nprint(response.json())`}
+              copyToastMessage={t("codeCopied")}
+              copyLabel={t("copyCode")}
+              preClassName="max-h-none"
+            >
+              <span className="text-color-syntax-keyword">import</span>{" "}
+              <span className="text-color-syntax-type">requests</span>
+              {"\n\n"}
+              <span className="text-color-syntax-property">API_URL</span> ={" "}
+              <span className="text-color-syntax-string">
+                "your_api_endpoint_url"
+              </span>
+              {"\n"}
+              <span className="text-color-syntax-property">API_KEY</span> ={" "}
+              <span className="text-color-syntax-string">
+                "your_api_key_here"
+              </span>
+              {"\n\n"}
+              <span className="text-color-syntax-variable">headers</span> ={" "}
+              {"{\n"}
+              {"    "}
+              <span className="text-color-syntax-string">"X-API-Key"</span>:{" "}
+              <span className="text-color-syntax-property">API_KEY</span>,
+              {"\n"}
+              {"    "}
+              <span className="text-color-syntax-string">"Content-Type"</span>:{" "}
+              <span className="text-color-syntax-string">
+                "application/json"
+              </span>
+              {"\n"}
+              {"}\n\n"}
+              <span className="text-color-syntax-variable">payload</span> ={" "}
+              {"{\n"}
+              {"    "}
+              <span className="text-color-syntax-string">"features"</span>:{" "}
+              {"{\n"}
+              {"        "}
+              <span className="text-color-syntax-string">"Src Port"</span>:{" "}
+              <span className="text-color-syntax-number">443</span>,{"\n"}
+              {"        "}
+              <span className="text-color-syntax-comment">
+                # Add other features...
+              </span>
+              {"\n"}
+              {"    }\n"}
+              {"}\n\n"}
+              <span className="text-color-syntax-variable">response</span> ={" "}
+              <span className="text-color-syntax-variable">requests</span>.
+              <span className="text-color-syntax-function">post</span>(
+              <span className="text-color-syntax-property">API_URL</span>,{" "}
+              <span className="text-color-syntax-variable">json</span>=
+              <span className="text-color-syntax-variable">payload</span>,{" "}
+              <span className="text-color-syntax-variable">headers</span>=
+              <span className="text-color-syntax-variable">headers</span>)
+              {"\n"}
+              <span className="text-color-syntax-function">print</span>(
+              <span className="text-color-syntax-variable">response</span>.
+              <span className="text-color-syntax-function">json</span>())
+            </CodeBlock>
           </section>
-        </div>
+        </Card>
 
         <div className="grid grid-cols-2 gap-4">
           <Button

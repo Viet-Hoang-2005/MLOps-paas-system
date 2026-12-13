@@ -27,6 +27,8 @@ import { getApiErrorMessage } from "@/shared/api/errors";
 import { Badge } from "@/shared/components/Badge";
 import { Button } from "@/shared/components/Button";
 import { Callout } from "@/shared/components/Callout";
+import { Card } from "@/shared/components/Card";
+import { Divider } from "@/shared/components/Divider";
 import { PageHeader } from "@/shared/components/PageHeader";
 import { Select, type SelectOption } from "@/shared/components/Select";
 import { TerminalViewer } from "@/shared/components/TerminalViewer";
@@ -409,7 +411,7 @@ function BuildDeploymentContent() {
     <div className="flex min-h-full w-full flex-1 flex-col space-y-6">
       <PageHeader title={t("workflow.buildDeployment")} back />
 
-      <section className="flex flex-1 flex-col space-y-6 rounded-surface border border-border bg-surface p-6">
+      <Card as="section" padding="lg" className="flex flex-1 flex-col space-y-6">
         <Select
           value={activeModelKey}
           onChange={handleModelChange}
@@ -421,7 +423,7 @@ function BuildDeploymentContent() {
         />
 
         {Boolean(activeModelKey && activeProjectId) && (
-          <div className="space-y-8 rounded-surface border border-border bg-surface p-6">
+          <Card padding="lg" className="space-y-8">
             <ModelArtifactFields
               form={modelForm}
               setField={() => {}}
@@ -429,7 +431,7 @@ function BuildDeploymentContent() {
               existingArtifactName={existingAssets.source_artifact}
               existingAssets={existingAssets}
             />
-            <hr className="border-border" />
+            <Divider />
             <CodeDataFields
               form={codeDataForm}
               project={null}
@@ -438,7 +440,7 @@ function BuildDeploymentContent() {
               existingReferenceDataName={existingAssets.reference_data}
               setField={() => {}}
             />
-          </div>
+          </Card>
         )}
 
         <TerminalViewer
@@ -515,7 +517,7 @@ function BuildDeploymentContent() {
             description={logs.error}
           />
         )}
-      </section>
+      </Card>
 
       <div className="grid grid-cols-2 gap-4">
         <Button

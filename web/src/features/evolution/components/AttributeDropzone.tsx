@@ -6,21 +6,13 @@ import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
 import { overviewQueryKeys } from "@/features/overview/queryKeys";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { FileDropzone } from "@/shared/components/FileDropzone";
+import { Card } from "@/shared/components/Card";
+import { StagedFileDropzone } from "@/shared/components/StagedFileDropzone";
 import { Title } from "@/shared/components/Title";
 import { toast } from "@/shared/lib/toastStore";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Upload } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-
-function formatBytes(bytes?: number): string {
-  if (bytes === undefined || bytes === null) return "—";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
 
 export type SupplementalAttributeKind =
   | "label_mapping"
@@ -107,8 +99,10 @@ export function AttributeDropzoneCard({
   });
 
   return (
-    <section
-      className={`rounded-surface border border-border bg-surface p-6 flex flex-col justify-between ${className}`}
+    <Card
+      as="section"
+      padding="lg"
+      className={`flex flex-col justify-between ${className}`}
     >
       <div>
         <Title
@@ -123,54 +117,26 @@ export function AttributeDropzoneCard({
           className="mb-6"
         />
 
-        <div className="space-y-4">
-          <FileDropzone
-            accept=".json"
-            title={t(
-              "workspace.dragSupplementalJson",
-              "Drag & drop JSON file or browse",
-            )}
-            subtitle={t("workspace.maxJsonSize", "Supported: .json, max 4MB")}
-            hint={t(
-              "workspace.supplementalHint",
-              "File will become immutable once registered.",
-            )}
-            onChange={handleFileChange}
-            hasFile={Boolean(stagedFile)}
-          />
-
-          {stagedFile && (
-            <div className="flex items-center justify-between rounded-surface border border-border bg-muted/30 p-3">
-              <div className="min-w-0 pr-3">
-                <p className="truncate font-mono text-style-caption font-medium text-color-foreground">
-                  {stagedFile.name}
-                </p>
-                <p className="text-style-caption text-color-muted-foreground">
-                  {formatBytes(stagedFile.size)}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setStagedFile(null)}
-                >
-                  {t("actions.clear", { ns: "common" })}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  icon={<Upload className="h-4 w-4" />}
-                  loading={uploadMutation.isPending}
-                  onClick={() => uploadMutation.mutate()}
-                >
-                  {t("workspace.upload")}
-                </Button>
-              </div>
-            </div>
+        <StagedFileDropzone
+          accept=".json"
+          title={t(
+            "workspace.dragSupplementalJson",
+            "Drag & drop JSON file or browse",
           )}
-        </div>
+          subtitle={t("workspace.maxJsonSize", "Supported: .json, max 4MB")}
+          hint={t(
+            "workspace.supplementalHint",
+            "File will become immutable once registered.",
+          )}
+          stagedFile={stagedFile}
+          onSelectFile={handleFileChange}
+          onClearFile={() => setStagedFile(null)}
+          onUpload={() => uploadMutation.mutate()}
+          uploading={uploadMutation.isPending}
+          clearLabel={t("actions.clear", { ns: "common" })}
+          uploadLabel={t("workspace.upload")}
+        />
       </div>
-    </section>
+    </Card>
   );
 }

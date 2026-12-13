@@ -13,6 +13,7 @@ import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Badge } from "@/shared/components/Badge";
 import { Button } from "@/shared/components/Button";
+import { Callout } from "@/shared/components/Callout";
 import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
 import { PageHeader } from "@/shared/components/PageHeader";
 import { Select, type SelectOption } from "@/shared/components/Select";
@@ -128,9 +129,9 @@ export default function DriftMonitoringPage() {
       accessorKey: "id",
       header: t("driftJobId"),
       cell: ({ row }) => (
-        <button
-          type="button"
-          className="text-color-primary hover:underline"
+        <Button
+          variant="link"
+          size="inline"
           onClick={() =>
             navigate(
               `/dashboard/projects/${modelId}/monitoring/${row.original.id}`,
@@ -138,7 +139,7 @@ export default function DriftMonitoringPage() {
           }
         >
           {row.original.id}
-        </button>
+        </Button>
       ),
     },
     {
@@ -197,8 +198,7 @@ export default function DriftMonitoringPage() {
           <div className="flex flex-wrap items-center gap-1">
             <Button
               size="icon"
-              variant="secondary"
-              border={false}
+              variant="ghost"
               loading={isRunningThis}
               disabled={isRunningThis || actionsDisabled}
               icon={<Play className="h-4 w-4" />}
@@ -208,8 +208,7 @@ export default function DriftMonitoringPage() {
             />
             <Button
               size="icon"
-              variant="secondary"
-              border={false}
+              variant="ghost"
               disabled={actionsDisabled}
               icon={<Edit className="h-4 w-4" />}
               title={t("actionTooltips.edit")}
@@ -218,10 +217,10 @@ export default function DriftMonitoringPage() {
             />
             <Button
               size="icon"
-              variant="danger"
-              border={false}
+              variant="ghost"
               disabled={actionsDisabled}
               icon={<Trash2 className="h-4 w-4" />}
+              className="text-color-danger hover:text-color-danger-hover"
               title={t("actionTooltips.delete")}
               aria-label={t("actionTooltips.delete")}
               onClick={() => {
@@ -293,9 +292,10 @@ export default function DriftMonitoringPage() {
       </div>
 
       {Boolean(jobsError) && (
-        <p role="alert" className="text-color-danger">
-          {getApiErrorMessage(jobsError, t("failed"))}
-        </p>
+        <Callout
+          variant="danger"
+          description={getApiErrorMessage(jobsError, t("failed"))}
+        />
       )}
 
       <Table
@@ -312,9 +312,10 @@ export default function DriftMonitoringPage() {
           <div className="space-y-3">
             <p>{t("deleteDescription")}</p>
             {Boolean(deleteError) && (
-              <p role="alert" className="text-color-danger">
-                {getApiErrorMessage(deleteError, t("failed"))}
-              </p>
+              <Callout
+                variant="danger"
+                description={getApiErrorMessage(deleteError, t("failed"))}
+              />
             )}
           </div>
         }

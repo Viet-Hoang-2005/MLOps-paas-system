@@ -3,20 +3,11 @@ import { ArrowLeft, ArrowRight, Table as TableIcon } from "lucide-react";
 import Papa from "papaparse";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ButtonProps } from "@/shared/components/Button";
 import { Button } from "@/shared/components/Button";
+import { ViewerHeader, type ViewerActionItem } from "./ViewerHeader";
 import { cn } from "@/shared/lib/cn";
 
-export interface DataViewerActionItem {
-  label: ReactNode;
-  icon?: ReactNode;
-  variant?: ButtonProps["variant"];
-  disabled?: boolean;
-  loading?: boolean;
-  title?: string;
-  className?: string;
-  onClick?: () => void;
-}
+export type DataViewerActionItem = ViewerActionItem;
 
 export interface DataViewerProps {
   title?: ReactNode;
@@ -95,46 +86,18 @@ export function DataViewer({
       )}
     >
       {title && (
-        <div
-          className={cn(
-            "flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted px-4 py-2.5 shrink-0",
-            headerClassName,
-          )}
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            {icon ?? (
-              <TableIcon className="h-4 w-4 text-color-primary shrink-0" />
-            )}
-            {typeof title === "string" ? (
-              <span className="truncate font-mono text-style-body font-semibold text-color-foreground">
-                {title}
-              </span>
-            ) : (
-              title
-            )}
-            {badge}
-          </div>
-          {(actions || (actionButtons && actionButtons.length > 0)) && (
-            <div className="flex items-center gap-2 shrink-0">
-              {actions}
-              {actionButtons?.map((btn, index) => (
-                <Button
-                  key={index}
-                  variant={btn.variant ?? "secondary"}
-                  size="sm"
-                  icon={btn.icon}
-                  loading={btn.loading}
-                  disabled={btn.disabled}
-                  title={btn.title}
-                  className={btn.className}
-                  onClick={btn.onClick}
-                >
-                  {btn.label}
-                </Button>
-              ))}
-            </div>
-          )}
-        </div>
+        <ViewerHeader
+          title={title}
+          icon={
+            icon ?? (
+              <TableIcon className="h-4 w-4 shrink-0 text-color-primary" />
+            )
+          }
+          badge={badge}
+          actions={actions}
+          actionButtons={actionButtons}
+          className={headerClassName}
+        />
       )}
 
       {!hasData ? (
@@ -205,7 +168,6 @@ export function DataViewer({
               <Button
                 size="icon"
                 variant="ghost"
-                border={false}
                 icon={<ArrowLeft className="h-5 w-5" />}
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
                 disabled={page === 0}
@@ -214,7 +176,6 @@ export function DataViewer({
               <Button
                 size="icon"
                 variant="ghost"
-                border={false}
                 icon={<ArrowRight className="h-5 w-5" />}
                 onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
                 disabled={page >= totalPages - 1}

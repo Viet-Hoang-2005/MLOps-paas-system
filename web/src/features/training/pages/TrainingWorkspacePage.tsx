@@ -18,10 +18,13 @@ import {
 } from "lucide-react";
 import { Button } from "@/shared/components/Button";
 import { Badge } from "@/shared/components/Badge";
-import { PageHeader } from "@/shared/components/PageHeader";
+import { Callout } from "@/shared/components/Callout";
+import { Card, CardSummary } from "@/shared/components/Card";
 import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { CardSummary } from "@/shared/components/Card";
+import { PageHeader } from "@/shared/components/PageHeader";
+import { Placeholder } from "@/shared/components/Placeholder";
 import { Select, type SelectOption } from "@/shared/components/Select";
+import { getJobStatusVariant } from "@/features/training/lib/status";
 import {
   TerminalViewer,
   type TerminalActionItem,
@@ -675,21 +678,7 @@ function TrainingTrainingWorkspace() {
   const isJobActive = Boolean(selectedJob?.submitted_at && active(selectedJob));
   const currentStatus = selectedJob?.status ?? workspace?.status;
   const statusBadge = currentStatus ? (
-    <Badge
-      variant={
-        currentStatus === "completed"
-          ? "success"
-          : currentStatus === "failed"
-            ? "danger"
-            : currentStatus === "running" || currentStatus === "uploading"
-              ? "primary"
-              : ["cancelling", "cancelled"].includes(currentStatus)
-                ? "warning"
-                : ["pending", "queued"].includes(currentStatus)
-                  ? "info"
-                  : "neutral"
-      }
-    >
+    <Badge variant={getJobStatusVariant(currentStatus)}>
       {isPreparing
         ? t("studio.preparingInput")
         : t(`detail.statuses.${currentStatus}`, currentStatus)}
@@ -725,22 +714,27 @@ function TrainingTrainingWorkspace() {
 
   if (workspaceQuery.isError || jobQuery.isError)
     return (
-      <div className="space-y-3">
-        <p>
-          {getApiErrorMessage(
+      <section className="flex flex-1 flex-col space-y-5">
+        <PageHeader title={t("studio.title")} back onBack={handleBack} />
+        <Placeholder
+          variant="error"
+          description={getApiErrorMessage(
             workspaceQuery.error || jobQuery.error,
             t("studio.failed"),
           )}
-        </p>
-        <Button
-          onClick={() => {
-            void workspaceQuery.refetch();
-            if (jobId) void jobQuery.refetch();
-          }}
-        >
-          {t("studio.reload")}
-        </Button>
-      </div>
+          action={
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void workspaceQuery.refetch();
+                if (jobId) void jobQuery.refetch();
+              }}
+            >
+              {t("studio.reload")}
+            </Button>
+          }
+        />
+      </section>
     );
   if (!workspace || (jobId && !selectedJob))
     return (
@@ -767,7 +761,7 @@ function TrainingTrainingWorkspace() {
           </Button>
         }
       />
-      <div className="space-y-4 rounded-surface border border-border bg-surface p-4">
+      <Card padding="sm" className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-1 lg:grid-cols-2">
           <Select
             label={t("studio.cpu")}
@@ -803,15 +797,27 @@ function TrainingTrainingWorkspace() {
           />
         </div>
         {capsQuery.isError && (
-          <p role="alert" className="text-style-caption text-color-danger">
-            {t("studio.resourcesUnavailable")}
-          </p>
+          <Callout
+            variant="danger"
+            description={t("studio.resourcesUnavailable")}
+          />
         )}
-      </div>
+      </Card>
       {!useWorkspaceInput && selectedJob?.submitted_at && snapshotQuery.isError ? (
-        <Button onClick={() => void snapshotQuery.refetch()}>
-          {t("studio.reload")}
-        </Button>
+        <Placeholder
+          variant="error"
+          compact
+          description={t("studio.failed")}
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void snapshotQuery.refetch()}
+            >
+              {t("studio.reload")}
+            </Button>
+          }
+        />
       ) : (
         <WorkspaceEditor
           key={`${useWorkspaceInput ? "workspace" : selectedRun}:${reset}`}
@@ -890,9 +896,7 @@ function TrainingTrainingWorkspace() {
         actionButtons={[runActionButton]}
       />
       {selectedJob?.error_message && (
-        <p role="alert" className="text-style-body text-color-danger">
-          {selectedJob.error_message}
-        </p>
+        <Callout variant="danger" description={selectedJob.error_message} />
       )}
       {selectedJob?.status === "failed" && !selectedJob.submitted_at && (
         <Button

@@ -7,14 +7,8 @@ import { Button } from "@/shared/components/Button";
 import { FileDropzone } from "@/shared/components/FileDropzone";
 import { Input } from "@/shared/components/Input";
 import { Select, type SelectOption } from "@/shared/components/Select";
+import type { InputFileKind, InputFileSelection } from "@/features/training/types";
 
-export type InputFileKind =
-  "script" | "data" | "config" | "document" | "requirements";
-export interface InputFileSelection {
-  path: string;
-  kind: InputFileKind;
-  file: File | null;
-}
 export interface InputFileDialogProps {
   existing?: { path: string; kind: InputFileKind };
   parentPath?: string;

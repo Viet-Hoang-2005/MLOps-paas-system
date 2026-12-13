@@ -1,5 +1,8 @@
-import { Button } from "@/shared/components/Button";
+import { Badge } from "@/shared/components/Badge";
+import { Loading } from "@/shared/components/Loading";
 import { PageHeader } from "@/shared/components/PageHeader";
+import { Pagination } from "@/shared/components/Pagination";
+import { Placeholder } from "@/shared/components/Placeholder";
 import { Search } from "@/shared/components/Search";
 import { Select, type SelectOption } from "@/shared/components/Select";
 import {
@@ -9,13 +12,10 @@ import {
   Bot,
   Box,
   CheckCheck,
-  ChevronLeft,
-  ChevronRight,
   Cpu,
-  Inbox,
-  Loader2,
-  Rocket,
   Funnel,
+  Inbox,
+  Rocket,
 } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -89,9 +89,7 @@ export default function NotificationsPage() {
         ),
         badge:
           unreadCount > 0 ? (
-            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-style-caption-strong text-color-danger-foreground">
-              {unreadCount}
-            </span>
+            <Badge variant="danger">{unreadCount}</Badge>
           ) : undefined,
       },
       {
@@ -226,24 +224,17 @@ export default function NotificationsPage() {
       {/* Notifications List */}
       <div className="flex flex-col gap-3">
         {isLoading ? (
-          <div className="flex flex-col items-center justify-center py-20 text-color-foreground-muted gap-3">
-            <Loader2 className="h-8 w-8 animate-spin text-color-primary" />
-            <p className="text-style-body">{t("status.loading")}</p>
-          </div>
+          <Loading size="lg" text={t("status.loading")} className="py-20" />
         ) : notifications.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center rounded-surface border border-dashed border-border bg-muted/30 p-8">
-            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-muted text-color-foreground-muted">
-              <Bell className="h-6 w-6" />
-            </div>
-            <h3 className="text-style-body-strong font-semibold text-color-foreground">
-              {searchQuery || readStatus !== "all" || selectedType !== "all"
+          <Placeholder
+            icon={<Bell className="h-6 w-6" />}
+            title={
+              searchQuery || readStatus !== "all" || selectedType !== "all"
                 ? t("status.emptyFiltered")
-                : t("status.emptyTitle")}
-            </h3>
-            <p className="text-style-body text-color-foreground-muted max-w-sm mt-1">
-              {t("status.emptyDescription")}
-            </p>
-          </div>
+                : t("status.emptyTitle")
+            }
+            description={t("status.emptyDescription")}
+          />
         ) : (
           <div className="flex flex-col gap-2.5">
             {notifications.map((item) => (
@@ -257,39 +248,14 @@ export default function NotificationsPage() {
           </div>
         )}
 
-        {/* Pagination */}
         {totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-border pt-4 mt-2">
-            <p className="text-style-caption text-color-foreground-muted">
-              {t("pagination.showing", { count: totalCount })}
-            </p>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                className="gap-1"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                <ChevronLeft className="h-4 w-4" />
-                <span>{t("pagination.prev")}</span>
-              </Button>
-              <span className="text-style-caption px-2 font-medium">
-                {page} / {totalPages}
-              </span>
-
-              <Button
-                variant="secondary"
-                size="sm"
-                className="gap-1"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              >
-                <span>{t("pagination.next")}</span>
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            summary={t("pagination.showing", { count: totalCount })}
+            onPageChange={setPage}
+            className="mt-2 border-t border-border pt-4"
+          />
         )}
       </div>
     </section>
