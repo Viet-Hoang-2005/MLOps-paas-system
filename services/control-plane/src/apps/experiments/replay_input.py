@@ -216,11 +216,10 @@ def deliver_feedback(session):
     pending = budget.requests.filter(
         status="pending", seed=budget.seed, expires_at__gt=timezone.now(), expires_at__lte=budget.deadline_at,
         window__budget=budget, window__project=session.project, window__policy=session.policy,
+        window__in=session.windows.all(),
         window__champion_id=session.policy.config["champion_pk"], window__status="sealed", window__evidence_issue="",
         window__ordinal__lte=session.cursor + int(session.current_window is not None),
     ).select_related("window")
-    if hasattr(session, "windows"):
-        pending = pending.filter(window__in=session.windows.all())
     for request in pending:
         window = request.window
         require(1 <= window.ordinal <= session.total_windows and window.sealed_at and window.replay_keys)

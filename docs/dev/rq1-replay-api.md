@@ -4,7 +4,7 @@
 
 1. Áp dụng migration `experiments.0002_replaysession` bằng `docker compose exec control-plane python manage.py migrate`. Chạy API, Celery worker và Beat cùng phiên bản, bật `CT_ENABLED=true` và các watcher Drift, Training, Deployment.
 2. Dùng Project demo riêng. Theo [CT Core](control-plane-ct-core.md), provision B4 với `--mode replay`, đúng Champion, Pilot lock, baseline, episode, seed, quota, deadline có múi giờ và cặp snapshot/recipe đã xác minh. Chế độ chỉ quan sát thiếu bước quyết định B4 nên không đủ điều kiện.
-3. Cấu hình `RQ1_REPLAY_CATALOG` trỏ tới danh mục do vận hành quản lý trên API và worker. Chỉ cho phép UUID của Project demo và bundle công khai đã niêm phong. Thiếu danh mục thì không có bundle để tạo phiên. Dùng adapter `apps.experiments.replay_input` và Evaluator riêng. Không đưa đường dẫn, token hay dữ liệu riêng vào Web.
+3. Theo [hướng dẫn chuẩn bị bundle và Evaluator](rq1-replay-input.md), cấu hình `RQ1_REPLAY_CATALOG` trên API và worker. Chỉ cho phép UUID của Project demo và bundle công khai đã niêm phong. Thiếu danh mục thì không có bundle để tạo phiên. Không đưa đường dẫn, token hay dữ liệu riêng vào Web.
 4. Sau migration, quản trị viên cấp `experiments.control_replay` riêng cho chủ Project demo đã được duyệt. Form tài khoản trong Django Admin hiện không có trường chọn nhóm. Trong `docker compose exec control-plane python manage.py shell`, thay UUID mẫu bằng UUID Project demo và kiểm tra đúng chủ sở hữu trước khi cấp quyền.
 
 ```python
@@ -59,5 +59,7 @@ Lỗi `400` cho dữ liệu hoặc key không hợp lệ, `401` khi thiếu xác
 Lệnh được ghi cùng receipt trong transaction khóa Project. Sau commit, worker đăng ký cửa sổ cùng ánh xạ tới phiên. Beat quét tối đa 50 phiên chưa kết thúc mỗi 10 giây, ưu tiên phiên lâu nhất chưa kiểm tra. Khi khởi động lại, worker đọc lại trạng thái đã lưu. Nếu worker mất khi đang gửi feedback, lần nhận việc kế tiếp có thể phải chờ tối đa 120 giây cho quyền gửi hết hạn.
 
 `cursor` đếm cửa sổ đã xử lý xong. B4 có thể giữ trạng thái `sealed` sau khi đặt `verification.terminal`. Worker còn chờ các request của phiên kể cả ở cửa sổ trước, run và công việc dọn dẹp CT. Xem `wait_reason`, `deadline_at` và lịch sử CT để phân biệt thiếu telemetry, chờ feedback, Evaluator tạm ngừng và pipeline đang chạy. Khi lỗi tạm thời, giữ nguyên phiên để Beat thử lại. Nếu CT không tiến triển, kiểm tra Beat, worker và watcher trước khi ra lệnh mới.
+
+Khi phiên đã đăng ký cửa sổ đầu tiên, hãy mở lại chính phiên đó để xem tiến độ. Để chạy lại sau khi phiên kết thúc, dùng khóa episode mới và ngân sách riêng trong [CT Configuration](rq1-ct-configuration.md), rồi cập nhật catalog Replay tương ứng. Gửi lại cùng lệnh tạo phiên với cùng khóa idempotency vẫn trả về biên nhận ban đầu.
 
 Phiên hoàn thành chỉ xác nhận đã xử lý hết các cửa sổ. Đo phục hồi chất lượng cần prediction mới của Champion sau cập nhật.

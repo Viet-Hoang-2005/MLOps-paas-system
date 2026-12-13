@@ -121,7 +121,8 @@ def demo(settings, tmp_path, monkeypatch, django_user_model):
     assert str(tmp_path) not in json.dumps(result)
     session = SimpleNamespace(
         project=project, policy=policy, episode_key="demo", bundle_id=result["id"], checksum=entry["checksum"],
-        cursor=0, total_windows=2, current_window=None, public_id=uuid4(), state="running", mode="step",
+        cursor=0, total_windows=2, current_window=None, windows=budget.windows,
+        public_id=uuid4(), state="running", mode="step",
     )
     return SimpleNamespace(session=session, bundle=bundle, delivery=delivery, budget=budget, catalog=catalog)
 
