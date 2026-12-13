@@ -1,6 +1,6 @@
 import type { ModelVersion } from "@/features/evolution/types";
 import { chronologicalVersions } from "@/features/evolution/evolutionState";
-import { Badge } from "@/shared/components/Badge";
+import { Badge } from "@/shared/components/ui/Badge";
 import { formatDateTime } from "@/shared/i18n/formatters";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { useTranslation } from "react-i18next";

@@ -2,9 +2,9 @@ import { useUploadPreviewAsset } from "@/features/projects/hooks/usePreviewActio
 
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { MAX_REFERENCE_DATA_BYTES } from "@/shared/api/s3Upload";
-import { Badge } from "@/shared/components/Badge";
-import { Callout } from "@/shared/components/Callout";
-import { StagedFileDropzone } from "@/shared/components/StagedFileDropzone";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { StagedFileDropzone } from "@/shared/components/files/StagedFileDropzone";
 import { formatBytes } from "@/shared/i18n/formatters";
 import { cn } from "@/shared/lib/cn";
 import { toast } from "@/shared/lib/toastStore";

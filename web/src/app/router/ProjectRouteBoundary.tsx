@@ -1,7 +1,7 @@
 import { Outlet, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useModelProjects } from "@/features/projects/hooks/useModelProjects";
-import { Placeholder } from "@/shared/components/Placeholder";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { RouteFallback } from "./RouteFallback";
 import NotFoundPage from "./NotFoundPage";
 

@@ -1,6 +1,6 @@
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { getGitHubOAuthConfig } from "@/features/auth/lib/oauth";
-import { Loading } from "@/shared/components/Loading";
+import { Loading } from "@/shared/components/feedback/Loading";
 import { toast } from "@/shared/lib/toastStore";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";

@@ -1,4 +1,4 @@
-import { Button } from "@/shared/components/Button";
+import { Button } from "@/shared/components/ui/Button";
 import { cn } from "@/shared/lib/cn";
 import { UploadCloud, X } from "lucide-react";
 import {

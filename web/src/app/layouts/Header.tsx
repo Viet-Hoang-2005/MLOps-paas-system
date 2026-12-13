@@ -22,8 +22,8 @@ import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
 import { NotificationDropdown } from "@/features/notifications/components/NotificationDropdown";
 import { getProfile } from "@/features/settings/api/profileApi";
 import { settingsQueryKeys } from "@/features/settings/queryKeys";
-import { Avatar } from "@/shared/components/Avatar";
-import { Button } from "@/shared/components/Button";
+import { Avatar } from "@/shared/components/ui/Avatar";
+import { Button } from "@/shared/components/ui/Button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,9 +34,9 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/shared/components/DropdownMenu";
-import { ModelStatusBadge } from "@/shared/components/ModelStatusBadge";
-import { Search } from "@/shared/components/Search";
+} from "@/shared/components/ui/DropdownMenu";
+import { ModelStatusBadge } from "@/shared/components/ui/ModelStatusBadge";
+import { Search } from "@/shared/components/ui/Search";
 
 const themeOptions: Array<{ value: ThemeMode; icon: typeof Sun }> = [
   { value: "light", icon: Sun },

@@ -1,5 +1,5 @@
-import BaseDialog from "@/shared/components/BaseDialog";
-import { Button } from "@/shared/components/Button";
+import BaseDialog from "@/shared/components/dialogs/BaseDialog";
+import { Button } from "@/shared/components/ui/Button";
 import { ImageUp, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 

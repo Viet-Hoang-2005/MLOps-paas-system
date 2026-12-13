@@ -1,6 +1,6 @@
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { Card } from "@/shared/components/Card";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Card } from "@/shared/components/ui/Card";
 import { cn } from "@/shared/lib/cn";
 import {
   Activity,

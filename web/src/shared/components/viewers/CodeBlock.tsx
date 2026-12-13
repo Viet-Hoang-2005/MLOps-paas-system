@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CopyButton } from "@/shared/components/CopyButton";
+import { CopyButton } from "@/shared/components/ui/CopyButton";
 import { cn } from "@/shared/lib/cn";
 
 export interface CodeBlockProps {

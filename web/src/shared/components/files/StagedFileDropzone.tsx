@@ -1,6 +1,6 @@
 import { Upload } from "lucide-react";
-import { Button } from "@/shared/components/Button";
-import { FileDropzone } from "@/shared/components/FileDropzone";
+import { Button } from "@/shared/components/ui/Button";
+import { FileDropzone } from "@/shared/components/files/FileDropzone";
 import { formatBytes } from "@/shared/i18n/formatters";
 import { cn } from "@/shared/lib/cn";
 

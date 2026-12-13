@@ -2,10 +2,10 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Code2, Table as TableIcon } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/shared/components/Button";
-import { CodeBlock } from "@/shared/components/CodeBlock";
-import { CopyButton } from "@/shared/components/CopyButton";
-import { Table } from "@/shared/components/Table";
+import { Button } from "@/shared/components/ui/Button";
+import { CodeBlock } from "@/shared/components/viewers/CodeBlock";
+import { CopyButton } from "@/shared/components/ui/CopyButton";
+import { Table } from "@/shared/components/data-display/Table";
 import { AttributeCardShell } from "./AttributeCardShell";
 
 export interface ParsedSchemaField {

@@ -1,6 +1,6 @@
-import { Title } from "@/shared/components/Title";
+import { Title } from "@/shared/components/layout/Title";
 import { MAX_REFERENCE_DATA_BYTES } from "@/shared/api/s3Upload";
-import { FileDropzone } from "@/shared/components/FileDropzone";
+import { FileDropzone } from "@/shared/components/files/FileDropzone";
 import { toast } from "@/shared/lib/toastStore";
 import { useTranslation } from "react-i18next";
 import type { CodeDataForm } from "@/features/projects/previewTypes";

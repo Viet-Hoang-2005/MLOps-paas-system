@@ -1,7 +1,7 @@
 import type { ModelProject } from "@/features/projects/types";
-import { Card } from "@/shared/components/Card";
-import { CopyButton } from "@/shared/components/CopyButton";
-import { Title } from "@/shared/components/Title";
+import { Card } from "@/shared/components/ui/Card";
+import { CopyButton } from "@/shared/components/ui/CopyButton";
+import { Title } from "@/shared/components/layout/Title";
 import { useTranslation } from "react-i18next";
 
 export function ModelEndpoint({ model }: { model: ModelProject }) {

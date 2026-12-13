@@ -3,13 +3,13 @@ import { OverviewArtifactDropzone } from "@/features/overview/components/Overvie
 
 import { type PreviewAsset } from "@/features/projects/previewTypes";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { Card } from "@/shared/components/Card";
-import { CodeViewer } from "@/shared/components/CodeViewer";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { Loading } from "@/shared/components/Loading";
-import { Placeholder } from "@/shared/components/Placeholder";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Card } from "@/shared/components/ui/Card";
+import { CodeViewer } from "@/shared/components/viewers/CodeViewer";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { useAvailableHeight } from "@/shared/hooks/useAvailableHeight";
 import { toast } from "@/shared/lib/toastStore";
 import {

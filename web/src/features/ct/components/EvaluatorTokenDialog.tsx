@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 import { ctApi } from "@/features/ct/api/ctApi";
 import type { EvaluatorToken } from "@/features/ct/types";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { BaseDialog } from "@/shared/components/BaseDialog";
-import { Button } from "@/shared/components/Button";
-import { Callout } from "@/shared/components/Callout";
+import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
 import { formatDateTime } from "@/shared/i18n/formatters";
 import { toast } from "@/shared/lib/toastStore";
 

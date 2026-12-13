@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import type { EditorProps } from "@monaco-editor/react";
 import { Code } from "lucide-react";
-import { Skeleton } from "./Skeleton";
+import { Skeleton } from "@/shared/components/feedback/Skeleton";
 import { ViewerHeader, type ViewerActionItem } from "./ViewerHeader";
 import { cn } from "@/shared/lib/cn";
 

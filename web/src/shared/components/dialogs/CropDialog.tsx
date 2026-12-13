@@ -1,5 +1,5 @@
-import BaseDialog from "@/shared/components/BaseDialog";
-import { Button } from "@/shared/components/Button";
+import BaseDialog from "@/shared/components/dialogs/BaseDialog";
+import { Button } from "@/shared/components/ui/Button";
 import { useState } from "react";
 import Cropper, { type Area, type Point } from "react-easy-crop";
 import { useTranslation } from "react-i18next";

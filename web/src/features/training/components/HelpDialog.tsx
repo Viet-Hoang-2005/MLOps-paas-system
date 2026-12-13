@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
-import { BaseDialog } from "@/shared/components/BaseDialog";
-import { Button } from "@/shared/components/Button";
-import { CodeBlock } from "@/shared/components/CodeBlock";
+import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
+import { Button } from "@/shared/components/ui/Button";
+import { CodeBlock } from "@/shared/components/viewers/CodeBlock";
 
 export interface HelpDialogProps {
   onClose: () => void;

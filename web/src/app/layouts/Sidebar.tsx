@@ -1,7 +1,7 @@
 import { routes } from "@/app/router/paths";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
-import { Button } from "@/shared/components/Button";
+import { Button } from "@/shared/components/ui/Button";
 import { cn } from "@/shared/lib/cn";
 import {
   Bell,

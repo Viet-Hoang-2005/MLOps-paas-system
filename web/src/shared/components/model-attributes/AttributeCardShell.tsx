@@ -1,9 +1,9 @@
 import { FileCode, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Badge } from "@/shared/components/Badge";
-import { Button } from "@/shared/components/Button";
-import { Card } from "@/shared/components/Card";
-import { Title } from "@/shared/components/Title";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Card } from "@/shared/components/ui/Card";
+import { Title } from "@/shared/components/layout/Title";
 import { cn } from "@/shared/lib/cn";
 
 export interface AttributeCardShellProps {

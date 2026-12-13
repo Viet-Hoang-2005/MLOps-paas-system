@@ -12,7 +12,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pagination } from "./Pagination";
-import { Skeleton } from "./Skeleton";
+import { Skeleton } from "@/shared/components/feedback/Skeleton";
 
 export interface TableProps<T> {
   data: T[];

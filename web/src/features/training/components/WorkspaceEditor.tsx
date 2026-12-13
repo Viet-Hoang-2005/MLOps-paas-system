@@ -17,13 +17,13 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "@/shared/components/Button";
-import { Card } from "@/shared/components/Card";
+import { Button } from "@/shared/components/ui/Button";
+import { Card } from "@/shared/components/ui/Card";
 
-import { Loading } from "@/shared/components/Loading";
-import BaseDialog from "@/shared/components/BaseDialog";
-import { Input } from "@/shared/components/Input";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
+import { Loading } from "@/shared/components/feedback/Loading";
+import BaseDialog from "@/shared/components/dialogs/BaseDialog";
+import { Input } from "@/shared/components/ui/Input";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 
 import { toast } from "@/shared/lib/toastStore";
 import { InputFileDialog } from "./InputFileDialog";

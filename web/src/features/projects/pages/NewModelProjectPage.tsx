@@ -7,13 +7,13 @@ import { usePreview } from "@/features/projects/hooks/usePreview";
 
 import type { ModelBuildFormValues } from "@/features/projects/previewTypes";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Button } from "@/shared/components/Button";
-import { Callout } from "@/shared/components/Callout";
-import { Card } from "@/shared/components/Card";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { Divider } from "@/shared/components/Divider";
-import { Loading } from "@/shared/components/Loading";
-import { PageHeader } from "@/shared/components/PageHeader";
+import { Button } from "@/shared/components/ui/Button";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Card } from "@/shared/components/ui/Card";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { Divider } from "@/shared/components/ui/Divider";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { toast } from "@/shared/lib/toastStore";
 
 import { useEffect, useMemo, useRef, useState } from "react";

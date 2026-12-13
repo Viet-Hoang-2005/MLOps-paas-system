@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import type { ButtonProps } from "@/shared/components/Button";
-import { Button } from "@/shared/components/Button";
+import type { ButtonProps } from "@/shared/components/ui/Button";
+import { Button } from "@/shared/components/ui/Button";
 import { cn } from "@/shared/lib/cn";
 
 export interface ViewerActionItem {

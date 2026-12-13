@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { Activity, Clock, Cpu, HardDrive } from "lucide-react";
-import { CardSummary } from "@/shared/components/Card";
+import { CardSummary } from "@/shared/components/ui/Card";
 import {
   TerminalViewer,
   type TerminalViewerProps,
-} from "@/shared/components/TerminalViewer";
+} from "@/shared/components/viewers/TerminalViewer";
 import type { ComponentProps } from "react";
 
 type Readout = Pick<

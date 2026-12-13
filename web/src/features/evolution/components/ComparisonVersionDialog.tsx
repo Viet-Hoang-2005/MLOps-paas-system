@@ -5,11 +5,11 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ModelVersion } from "@/features/evolution/types";
 import { comparisonRows } from "@/features/evolution/evolutionState";
-import { BaseDialog } from "@/shared/components/BaseDialog";
-import { Callout } from "@/shared/components/Callout";
-import { Loading } from "@/shared/components/Loading";
-import { Placeholder } from "@/shared/components/Placeholder";
-import { Select, type SelectOption } from "@/shared/components/Select";
+import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Select, type SelectOption } from "@/shared/components/ui/Select";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { VersionRecords } from "./VersionRecords";
 

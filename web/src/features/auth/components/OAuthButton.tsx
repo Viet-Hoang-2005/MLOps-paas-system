@@ -4,7 +4,7 @@ import GitHubIcon from "@/assets/icons/GitHub.png";
 import GitHubDarkIcon from "@/assets/icons/GitHub-Dark.png";
 import GoogleIcon from "@/assets/icons/Google.png";
 import { cn } from "@/shared/lib/cn";
-import { Button } from "@/shared/components/Button";
+import { Button } from "@/shared/components/ui/Button";
 
 export type OAuthProvider = "google" | "github";
 

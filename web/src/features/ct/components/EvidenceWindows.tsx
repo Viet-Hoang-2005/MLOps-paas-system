@@ -10,10 +10,10 @@ import type {
   WindowDecision,
 } from "@/features/ct/types";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
-import { Badge } from "@/shared/components/Badge";
-import { Callout } from "@/shared/components/Callout";
-import { Card, CardContent, CardHeader } from "@/shared/components/Card";
-import { Table } from "@/shared/components/Table";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Card, CardContent, CardHeader } from "@/shared/components/ui/Card";
+import { Table } from "@/shared/components/data-display/Table";
 import { formatNumber } from "@/shared/i18n/formatters";
 import {
   CtContent,

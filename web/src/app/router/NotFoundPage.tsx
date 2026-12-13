@@ -1,6 +1,6 @@
 import { routes } from "@/app/router/paths";
-import { Button } from "@/shared/components/Button";
-import { Placeholder } from "@/shared/components/Placeholder";
+import { Button } from "@/shared/components/ui/Button";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { FileQuestion } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";

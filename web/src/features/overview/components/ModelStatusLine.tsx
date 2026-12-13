@@ -1,17 +1,17 @@
 import type { ModelProject } from "@/features/projects/types";
 import { currentApiHealth } from "@/features/overview/runtimeHealth";
 import { formatDateTime } from "@/shared/i18n/formatters";
-import { Badge } from "@/shared/components/Badge";
-import { Card } from "@/shared/components/Card";
-import { TerminalViewer } from "@/shared/components/TerminalViewer";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Card } from "@/shared/components/ui/Card";
+import { TerminalViewer } from "@/shared/components/viewers/TerminalViewer";
 import { useRuntimeLogStream } from "@/shared/hooks/useRuntimeLogStream";
-import { Callout } from "@/shared/components/Callout";
-import { Loading } from "@/shared/components/Loading";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Loading } from "@/shared/components/feedback/Loading";
 import {
   ProgressLine,
   type ProgressLineStep,
-} from "@/shared/components/ProgressLine";
-import { Title } from "@/shared/components/Title";
+} from "@/shared/components/feedback/ProgressLine";
+import { Title } from "@/shared/components/layout/Title";
 import { Activity, Bot, Package, GitBranch } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";

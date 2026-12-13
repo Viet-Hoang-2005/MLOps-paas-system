@@ -1,10 +1,10 @@
 import { useSupplementalArtifacts } from "@/features/evolution/hooks/useVersionActions";
 
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Badge } from "@/shared/components/Badge";
-import { Card } from "@/shared/components/Card";
-import { StagedFileDropzone } from "@/shared/components/StagedFileDropzone";
-import { Title } from "@/shared/components/Title";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Card } from "@/shared/components/ui/Card";
+import { StagedFileDropzone } from "@/shared/components/files/StagedFileDropzone";
+import { Title } from "@/shared/components/layout/Title";
 import { toast } from "@/shared/lib/toastStore";
 
 import { useState, type ReactNode } from "react";

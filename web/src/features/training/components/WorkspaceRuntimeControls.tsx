@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
-import { Card } from "@/shared/components/Card";
-import { Callout } from "@/shared/components/Callout";
-import { Select, type SelectOption } from "@/shared/components/Select";
+import { Card } from "@/shared/components/ui/Card";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Select, type SelectOption } from "@/shared/components/ui/Select";
 
 interface RuntimeField {
   key: "cpu" | "gpu" | "runtime" | "framework";

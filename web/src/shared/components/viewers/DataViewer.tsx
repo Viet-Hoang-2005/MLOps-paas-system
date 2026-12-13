@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Table as TableIcon } from "lucide-react";
 import Papa from "papaparse";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/shared/components/Button";
+import { Button } from "@/shared/components/ui/Button";
 import { ViewerHeader, type ViewerActionItem } from "./ViewerHeader";
 import { cn } from "@/shared/lib/cn";
 

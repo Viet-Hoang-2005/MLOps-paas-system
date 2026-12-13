@@ -1,15 +1,15 @@
 import type { BuildInputForm } from "@/features/projects/previewTypes";
 import type { ModelArtifactFormat, ModelFlavor } from "@/shared/types/model";
 import { useTranslation } from "react-i18next";
-import { Callout } from "@/shared/components/Callout";
-import { Card } from "@/shared/components/Card";
-import { CodeBlock } from "@/shared/components/CodeBlock";
-import { Divider } from "@/shared/components/Divider";
-import { FileDropzone } from "@/shared/components/FileDropzone";
-import { Picker } from "@/shared/components/Picker";
-import { Title } from "@/shared/components/Title";
-import { Switch } from "@/shared/components/Switch";
-import { TextArea } from "@/shared/components/TextArea";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Card } from "@/shared/components/ui/Card";
+import { CodeBlock } from "@/shared/components/viewers/CodeBlock";
+import { Divider } from "@/shared/components/ui/Divider";
+import { FileDropzone } from "@/shared/components/files/FileDropzone";
+import { Picker } from "@/shared/components/ui/Picker";
+import { Title } from "@/shared/components/layout/Title";
+import { Switch } from "@/shared/components/ui/Switch";
+import { TextArea } from "@/shared/components/ui/TextArea";
 import { toast } from "@/shared/lib/toastStore";
 
 interface ModelArtifactFieldsProps {
