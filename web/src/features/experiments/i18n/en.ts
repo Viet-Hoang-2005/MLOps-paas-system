@@ -19,7 +19,7 @@ export const experimentsEn = {
     failed: "Could not load replay data",
     conflict: "The replay changed. Review the latest state before continuing.",
     unknown:
-      "No confirmation received. Check progress or retry the same action.",
+      "No confirmation received. Check the latest replay state before trying again.",
     rejected: "The server rejected this action.",
     overview: "Review Champion and budget",
     window: "Open evidence window",
