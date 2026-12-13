@@ -238,7 +238,7 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
 
         <div className="flex justify-end pt-2">
           <Button variant="secondary" onClick={onClose}>
-            {t("studio.close")}
+            {t("actions.close", { ns: "common" })}
           </Button>
         </div>
       </div>

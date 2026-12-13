@@ -6,22 +6,22 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 export default function NotFoundPage() {
-  const { t } = useTranslation("projects");
+  const { t } = useTranslation("common");
   const navigate = useNavigate();
 
   return (
     <Placeholder
       role="alert"
       icon={<FileQuestion className="h-6 w-6" />}
-      title={t("workflow.notFoundTitle")}
-      description={t("workflow.notFound")}
+      title={t("errors.notFoundTitle")}
+      description={t("errors.notFoundDescription")}
       action={
         <Button
           size="md"
           variant="primary"
           onClick={() => navigate(routes.projects)}
         >
-          {t("workflow.projects")}
+          {t("errors.notFoundAction")}
         </Button>
       }
     />

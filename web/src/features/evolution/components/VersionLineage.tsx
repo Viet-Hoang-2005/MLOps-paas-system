@@ -54,7 +54,7 @@ export function VersionLineage({
             const isRunning = version.id === runningId;
             const isSelected = version.id === selectedId;
             const status = version.deletion_requested
-              ? t("workspace.deleting")
+              ? t("statuses.deleting", { ns: "common" })
               : isRunning
                 ? t("workspace.running")
                 : t("workspace.registered");

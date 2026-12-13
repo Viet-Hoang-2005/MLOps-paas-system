@@ -44,7 +44,7 @@ export default function BuildDeploymentPage() {
 }
 
 function BuildDeploymentContent() {
-  const { t } = useTranslation("projects");
+  const { t } = useTranslation("deployments");
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const client = useQueryClient();
@@ -524,7 +524,7 @@ function BuildDeploymentContent() {
           fullWidth
           onClick={() => navigate(-1)}
         >
-          {t("workflow.cancel")}
+          {t("actions.cancel", { ns: "common" })}
         </Button>
 
         {isRegisteredBuild(build.data) ? (

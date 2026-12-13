@@ -143,13 +143,13 @@ export function InformationOverviewPage({
         {/* Row 1: Model Name & Flavor */}
         <InfoItem label={t("workflow.name")} value={model.name} />
         <InfoItem
-          label={t("workflow.flavor")}
+          label={t("fields.flavor", { ns: "common" })}
           value={model.flavor || latestBuild?.flavor}
         />
 
         {/* Row 2: Access Mode & Version */}
         <InfoItem
-          label={t("workflow.accessMode")}
+          label={t("fields.accessMode", { ns: "common" })}
           value={t(`workflow.${model.access_mode}`)}
         />
         <InfoItem label={t("workflow.version")} value={versionNumber} />
@@ -200,7 +200,7 @@ export function InformationOverviewPage({
 
         {/* Row 6: Created at & Updated at */}
         <InfoItem
-          label={t("workflow.createdAt")}
+          label={t("fields.createdAt", { ns: "common" })}
           value={<>{formatDateTime(model.created_at, i18n.language)}</>}
         />
         <InfoItem

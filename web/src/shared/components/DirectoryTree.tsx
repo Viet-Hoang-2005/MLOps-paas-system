@@ -15,7 +15,7 @@ import type {
 } from "@/shared/types/sourceTreeModel";
 
 function InlineTreeInput({ onCommit }: { onCommit: (value: string) => void }) {
-  const { t } = useTranslation("projects");
+  const { t } = useTranslation("common");
   const [value, setValue] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
@@ -28,7 +28,7 @@ function InlineTreeInput({ onCommit }: { onCommit: (value: string) => void }) {
   return (
     <input
       autoFocus
-      aria-label={t("sourceEditor.fileFolderName")}
+      aria-label={t("directoryTree.fileFolderName")}
       className="min-w-0 flex-1 rounded-compact border border-(--color-primary) bg-(--color-surface) px-1 py-0.5 text-style-body text-(--color-foreground) outline-none focus-visible:ring-2 focus-visible:ring-(--color-ring)"
       value={value}
       onChange={(event) => setValue(event.target.value)}

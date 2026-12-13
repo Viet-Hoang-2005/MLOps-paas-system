@@ -3,7 +3,7 @@ import i18n from "i18next";
 
 export class SessionChangedError extends Error {
   constructor() {
-    super(i18n.t("auth:session.changed"));
+    super(i18n.t("common:session.changed"));
     this.name = "SessionChangedError";
   }
 }

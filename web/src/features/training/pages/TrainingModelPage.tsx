@@ -103,7 +103,7 @@ export default function TrainingModelPage() {
       },
       {
         accessorKey: "created_at",
-        header: t("workspaceHistory.createdAt"),
+        header: t("fields.createdAt", { ns: "common" }),
         cell: ({ row }) =>
           formatDateTime(row.original.created_at, i18n.language),
       },
@@ -115,7 +115,7 @@ export default function TrainingModelPage() {
       },
       {
         id: "actions",
-        header: t("workspaceHistory.actions"),
+        header: t("fields.actions", { ns: "common" }),
         cell: ({ row }) => (
           <div className="flex gap-2">
             <Button

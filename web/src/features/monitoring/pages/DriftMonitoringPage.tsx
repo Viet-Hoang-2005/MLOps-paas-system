@@ -28,7 +28,6 @@ import { Navigate, useNavigate, useParams } from "react-router-dom";
 export default function DriftMonitoringPage() {
   const { t, i18n } = useTranslation("monitoring");
   const { t: tCommon } = useTranslation("common");
-  const { t: tProjects } = useTranslation("projects");
   const { modelId } = useParams<{ modelId: string }>();
   const { selectedModel, loading: isModelLoading } = useModelSelection();
   const navigate = useNavigate();
@@ -167,7 +166,7 @@ export default function DriftMonitoringPage() {
     },
     {
       accessorKey: "created_at",
-      header: t("createdAt"),
+      header: t("fields.createdAt", { ns: "common" }),
       cell: ({ row }) => (
         <span className="whitespace-nowrap text-color-muted-foreground">
           {formatDateTime(row.original.created_at, i18n.language)}
@@ -176,19 +175,19 @@ export default function DriftMonitoringPage() {
     },
     {
       accessorKey: "is_active",
-      header: t("status"),
+      header: t("fields.status", { ns: "common" }),
       cell: ({ row }) =>
         row.original.deletion_requested ? (
-          <Badge variant="warning">{t("deleting")}</Badge>
+          <Badge variant="warning">{t("statuses.deleting", { ns: "common" })}</Badge>
         ) : (
           <Badge variant={row.original.is_active ? "success" : "neutral"}>
-            {row.original.is_active ? t("active") : t("archived")}
+            {row.original.is_active ? t("statuses.active", { ns: "common" }) : t("statuses.archived", { ns: "common" })}
           </Badge>
         ),
     },
     {
       id: "actions",
-      header: t("actionsHeader"),
+      header: t("fields.actions", { ns: "common" }),
       enableSorting: false,
       cell: ({ row }) => {
         const job = row.original;
@@ -251,7 +250,7 @@ export default function DriftMonitoringPage() {
         <PageHeader title={t("title")} actions={<ProjectPageSelect />} />
         <Placeholder
           title={tCommon("navigation.driftMonitoring")}
-          description={tProjects("workflow.noProjectMonitoring")}
+          description={t("noProjectMonitoring")}
           icon={<LineChart className="h-6 w-6" />}
           additional={tCommon("modelSelector.empty")}
           action={
@@ -260,7 +259,7 @@ export default function DriftMonitoringPage() {
               icon={<Plus className="h-4 w-4" />}
               onClick={() => navigate(routes.newProject)}
             >
-              {tProjects("workflow.newProject")}
+              {tCommon("actions.newProject")}
             </Button>
           }
         />
@@ -319,7 +318,7 @@ export default function DriftMonitoringPage() {
             )}
           </div>
         }
-        confirmText={t("deleteConfirm")}
+        confirmText={t("actions.delete", { ns: "common" })}
         tone="danger"
         loading={isDeleting}
         onConfirm={confirmDelete}

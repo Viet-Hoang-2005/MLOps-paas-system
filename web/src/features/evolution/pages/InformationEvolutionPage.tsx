@@ -81,7 +81,7 @@ export function InformationEvolutionPage({
     () => [
       {
         accessorKey: "name",
-        header: t("workspace.name"),
+        header: t("fields.name", { ns: "common" }),
         cell: ({ row }) => (
           <span className="font-mono font-medium text-color-foreground">
             {row.original.name}
@@ -120,7 +120,7 @@ export function InformationEvolutionPage({
       },
       {
         id: "status",
-        header: () => <div className="text-right">{t("workspace.status")}</div>,
+        header: () => <div className="text-right">{t("fields.status", { ns: "common" })}</div>,
         cell: () => (
           <div className="flex justify-end">
             <Badge variant="neutral" className="inline-flex items-center gap-1">

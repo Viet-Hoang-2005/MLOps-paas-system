@@ -131,7 +131,7 @@ export default function DriftReportPage() {
       },
       {
         accessorKey: "drift_detected",
-        header: t("reportPage.columns.status"),
+        header: t("fields.status", { ns: "common" }),
         cell: ({ row }) => (
           <Badge variant={row.original.drift_detected ? "danger" : "success"}>
             {row.original.drift_detected
@@ -142,7 +142,7 @@ export default function DriftReportPage() {
       },
       {
         id: "actions",
-        header: t("reportPage.columns.actions"),
+        header: t("fields.actions", { ns: "common" }),
         enableSorting: false,
         cell: ({ row }) => (
           <Button

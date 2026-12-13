@@ -61,7 +61,8 @@ export function DataOverviewPage({
   onUploadSuccess,
 }: DataOverviewPageProps) {
   const { t } = useTranslation("overview");
-  const original = useOriginalDownload(t("workflow.downloadFailed"));
+  const { t: tCommon } = useTranslation("common");
+  const original = useOriginalDownload(tCommon("referenceData.downloadFailed"));
   const navigate = useNavigate();
   const [viewerContainerEl, setViewerContainerEl] =
     useState<HTMLDivElement | null>(null);
@@ -117,7 +118,7 @@ export function DataOverviewPage({
       icon={<Download className="h-4 w-4" />}
       onClick={() => void original.download(originalPath)}
     >
-      {t("workflow.downloadOriginal")}
+      {tCommon("referenceData.downloadOriginal")}
     </Button>
   );
 
@@ -194,7 +195,7 @@ export function DataOverviewPage({
   if (isPreview ? previewReference.isLoading : reference.isLoading) {
     return (
       <Placeholder role="tabpanel" className="flex-1 min-h-105">
-        <Loading size="lg" text={t("workflow.loadingData")} />
+        <Loading size="lg" text={tCommon("referenceData.loadingData")} />
         {originalDownload}
       </Placeholder>
     );
@@ -277,7 +278,7 @@ export function DataOverviewPage({
                     loading={saving}
                     icon={<Save className="h-4 w-4" />}
                   >
-                    {saving ? t("workflow.savingFile") : t("workflow.saveFile")}
+                    {saving ? t("workflow.savingFile") : t("actions.save", { ns: "common" })}
                   </Button>}
                   {isDirty && (
                     <Button
@@ -309,7 +310,7 @@ export function DataOverviewPage({
                     disabled={saving || deleting}
                     icon={<Trash2 className="h-4 w-4" />}
                   >
-                    {t("workflow.deleteFile")}
+                    {t("actions.delete", { ns: "common" })}
                   </Button>
                 </>
               }

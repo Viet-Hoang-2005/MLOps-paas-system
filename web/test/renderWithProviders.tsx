@@ -1,4 +1,4 @@
-import { resources } from "@/app/i18n";
+import { resources } from "@/app/i18n/i18n";
 import { ThemeProvider } from "@/app/theme/ThemeProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, type RenderOptions } from "@testing-library/react";

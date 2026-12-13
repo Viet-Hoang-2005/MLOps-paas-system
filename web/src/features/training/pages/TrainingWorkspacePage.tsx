@@ -553,7 +553,7 @@ function TrainingTrainingWorkspace() {
           value: String(selectedJob.max_runtime_seconds),
           label:
             selectedJob.max_runtime_seconds == null
-              ? t("studio.loading")
+              ? t("statuses.loading", { ns: "common" })
               : formatRuntime(selectedJob.max_runtime_seconds),
         },
       ];
@@ -573,7 +573,7 @@ function TrainingTrainingWorkspace() {
     ];
     return flavors.map((value) => ({
       value,
-      label: t(`table.flavors.${value}`),
+      label: t(`flavors.${value}`, { ns: "common" }),
     }));
   }, [t]);
 
@@ -910,7 +910,7 @@ function TrainingTrainingWorkspace() {
           fullWidth
           onClick={() => navigate("/dashboard/training")}
         >
-          {t("studio.close")}
+          {t("actions.close", { ns: "common" })}
         </Button>
         <Button
           type="button"
@@ -947,9 +947,9 @@ function TrainingTrainingWorkspace() {
       )}
       <ConfirmDialog
         open={blocker.state === "blocked"}
-        title={t("studio.unsaved")}
+        title={t("fields.unsavedChanges", { ns: "common" })}
         description={t("studio.discard")}
-        confirmText={t("studio.cancel")}
+        confirmText={t("actions.cancel", { ns: "common" })}
         tone="danger"
         onCancel={() => {
           if (blocker.state === "blocked") blocker.reset();

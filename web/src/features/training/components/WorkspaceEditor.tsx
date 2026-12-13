@@ -597,7 +597,7 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
                   {dirty[selected] !== undefined && (
                     <span
                       className="text-color-danger font-bold text-style-body"
-                      title={t("studio.unsaved")}
+                      title={t("fields.unsavedChanges", { ns: "common" })}
                     >
                       *
                     </span>
@@ -771,7 +771,7 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
           >
             {loading && (
               <div className="absolute inset-0 z-10 flex items-center justify-center bg-surface">
-                <Loading size="lg" text={t("studio.loading")} />
+                <Loading size="lg" text={t("statuses.loading", { ns: "common" })} />
               </div>
             )}
             {activeTab === "input" ? (
@@ -875,7 +875,7 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
                         )
                       }
                     >
-                      {t("studio.download")}
+                      {t("actions.download", { ns: "common" })}
                     </Button>
                   }
                 />
@@ -904,7 +904,7 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
           >
             {loading && (
               <div className="absolute inset-0 z-10 flex items-center justify-center bg-surface">
-                <Loading size="lg" text={t("studio.loading")} />
+                <Loading size="lg" text={t("statuses.loading", { ns: "common" })} />
               </div>
             )}
             {/* Explorer Header */}
@@ -961,8 +961,8 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
                     <button
                       type="button"
                       onClick={() => void task(download, false)}
-                      title={t("studio.download")}
-                      aria-label={t("studio.download")}
+                      title={t("actions.download", { ns: "common" })}
+                      aria-label={t("actions.download", { ns: "common" })}
                       disabled={busy || !canDownloadInput}
                       className="rounded-surface p-1.5 text-color-foreground hover:bg-surface-hover disabled:opacity-30 disabled:pointer-events-none"
                     >
@@ -971,7 +971,7 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
                     <button
                       type="button"
                       onClick={() => setDeleting(true)}
-                      title={t("studio.delete")}
+                      title={t("actions.delete", { ns: "common" })}
                       disabled={readOnly || busy || !selected}
                       className="rounded-surface p-1.5 text-color-danger hover:bg-surface-hover disabled:opacity-30 disabled:pointer-events-none"
                     >
@@ -985,8 +985,8 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
                       onClick={() =>
                         void task(() => handleDownloadOutput(), false)
                       }
-                      title={t("studio.download")}
-                      aria-label={t("studio.download")}
+                      title={t("actions.download", { ns: "common" })}
+                      aria-label={t("actions.download", { ns: "common" })}
                       disabled={busy || !canDownloadOutput}
                       className="rounded-surface p-1.5 text-color-foreground hover:bg-surface-hover disabled:opacity-30 disabled:pointer-events-none"
                     >
@@ -995,7 +995,7 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
                     <button
                       type="button"
                       onClick={() => setDeletingOutputs(true)}
-                      title={t("studio.delete")}
+                      title={t("actions.delete", { ns: "common" })}
                       disabled={busy || !outputs.length}
                       className="rounded-surface p-1.5 text-color-danger hover:bg-surface-hover disabled:opacity-30 disabled:pointer-events-none"
                     >
@@ -1209,11 +1209,11 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
                   disabled={busy}
                   onClick={() => setDialog(null)}
                 >
-                  {t("workspace.fileDialog.cancel")}
+                  {t("actions.cancel", { ns: "common" })}
                 </Button>
                 <Button type="submit" loading={busy}>
                   {dialog === "edit-folder"
-                    ? t("workspace.fileDialog.save")
+                    ? t("actions.save", { ns: "common" })
                     : t("workspace.fileDialog.createAction")}
                 </Button>
               </div>
@@ -1224,9 +1224,9 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
         {/* Confirm: Delete single file */}
         <ConfirmDialog
           open={deleting}
-          title={t("studio.delete")}
+          title={t("actions.delete", { ns: "common" })}
           description={t("studio.deleteConfirm")}
-          confirmText={t("studio.delete")}
+          confirmText={t("actions.delete", { ns: "common" })}
           tone="danger"
           onCancel={() => setDeleting(false)}
           onConfirm={() =>
@@ -1271,9 +1271,9 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
         {/* Confirm: Delete outputs */}
         <ConfirmDialog
           open={deletingOutputs}
-          title={t("studio.delete")}
+          title={t("actions.delete", { ns: "common" })}
           description={t("studio.deleteOutputConfirm")}
-          confirmText={t("studio.delete")}
+          confirmText={t("actions.delete", { ns: "common" })}
           tone="danger"
           onCancel={() => setDeletingOutputs(false)}
           onConfirm={() =>
@@ -1306,10 +1306,10 @@ export function WorkspaceEditorLoading() {
       <div className="h-14 border-b border-border" />
       <div className="grid min-h-125 md:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-h-64 items-center justify-center">
-          <Loading size="lg" text={t("studio.loading")} />
+          <Loading size="lg" text={t("statuses.loading", { ns: "common" })} />
         </div>
         <div className="flex min-h-64 items-center justify-center border-l border-border">
-          <Loading size="lg" text={t("studio.loading")} />
+          <Loading size="lg" text={t("statuses.loading", { ns: "common" })} />
         </div>
       </div>
     </div>

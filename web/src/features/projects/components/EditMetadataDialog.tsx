@@ -76,25 +76,25 @@ function EditMetadataDialogContent({
         />
         <TextArea
           id="project-description"
-          label={t("workflow.description")}
+          label={t("fields.description", { ns: "common" })}
           value={description}
           onChange={setDescription}
           disabled={loading}
         />
         <Picker
-          title={t("workflow.accessMode")}
+          title={t("fields.accessMode", { ns: "common" })}
           value={accessMode}
           onChange={(val) => setAccessMode(val)}
           options={[
             {
               value: "private",
-              title: t("workflow.privateTitle"),
-              description: t("workflow.privateDescription"),
+              title: tCommon("access.privateTitle"),
+              description: tCommon("access.privateDescription"),
             },
             {
               value: "public",
-              title: t("workflow.publicTitle"),
-              description: t("workflow.publicDescription"),
+              title: tCommon("access.publicTitle"),
+              description: tCommon("access.publicDescription"),
             },
           ]}
         />

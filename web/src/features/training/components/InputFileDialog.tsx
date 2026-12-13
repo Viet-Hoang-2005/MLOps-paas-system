@@ -214,11 +214,11 @@ export function InputFileDialog({
             onClick={onClose}
             disabled={saving}
           >
-            {t("workspace.fileDialog.cancel")}
+            {t("actions.cancel", { ns: "common" })}
           </Button>
           <Button type="submit" loading={saving}>
             {existing
-              ? t("workspace.fileDialog.save")
+              ? t("actions.save", { ns: "common" })
               : t("workspace.fileDialog.createAction")}
           </Button>
         </div>

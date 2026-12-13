@@ -31,7 +31,8 @@ export function CodeDataFields({
   readOnly = false,
   setField,
 }: CodeDataFieldsProps) {
-  const { t } = useTranslation("deployments");
+  const { t } = useTranslation("projects");
+  const { t: tCommon } = useTranslation("common");
 
   const hasSourceCode = Boolean(
     form.source_code_file ||
@@ -107,7 +108,7 @@ export function CodeDataFields({
               return;
             }
             if (file.size > MAX_REFERENCE_DATA_BYTES) {
-              toast.error(t("uploadFlow.metadata.referenceDataTooLarge"));
+              toast.error(tCommon("referenceData.sizeErrorRef"));
               return;
             }
           }

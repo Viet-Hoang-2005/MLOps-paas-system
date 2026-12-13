@@ -27,7 +27,7 @@ export function AttributesEvolutionPage({
   version,
 }: AttributesEvolutionPageProps) {
   const { t } = useTranslation("evolution");
-  const { t: tOverview } = useTranslation("overview");
+  const { t: tCommon } = useTranslation("common");
 
   const { data: attributes, isLoading } = useRunningAttributes(
     projectId,
@@ -113,8 +113,8 @@ export function AttributesEvolutionPage({
         ) : (
           <AttributeDropzoneCard
             kind="feature_importance"
-            title={tOverview("workflow.featureImportanceTitle")}
-            hint={tOverview("workflow.featureImportanceHint")}
+            title={tCommon("modelAttributes.featureImportanceTitle")}
+            hint={tCommon("modelAttributes.featureImportanceHint")}
             icon={<BarChart2 className="h-5 w-5 text-color-primary" />}
             versionId={version.id}
             projectId={projectId}
@@ -132,8 +132,8 @@ export function AttributesEvolutionPage({
         ) : (
           <AttributeDropzoneCard
             kind="label_mapping"
-            title={tOverview("workflow.labelMappingTitle")}
-            hint={tOverview("workflow.labelMappingHint")}
+            title={tCommon("modelAttributes.labelMappingTitle")}
+            hint={tCommon("modelAttributes.labelMappingHint")}
             icon={<Tags className="h-5 w-5 text-color-primary" />}
             versionId={version.id}
             projectId={projectId}
@@ -154,8 +154,8 @@ export function AttributesEvolutionPage({
         ) : (
           <AttributeDropzoneCard
             kind="input_schema"
-            title={tOverview("workflow.inputSchemaTitle")}
-            hint={tOverview("workflow.inputSchemaHint")}
+            title={tCommon("modelAttributes.inputSchemaTitle")}
+            hint={tCommon("modelAttributes.inputSchemaHint")}
             icon={<Database className="h-5 w-5 text-color-primary" />}
             versionId={version.id}
             projectId={projectId}
@@ -173,8 +173,8 @@ export function AttributesEvolutionPage({
         ) : (
           <AttributeDropzoneCard
             kind="model_insights"
-            title={tOverview("workflow.insightsTitle")}
-            hint={tOverview("workflow.insightsHint")}
+            title={tCommon("modelAttributes.insightsTitle")}
+            hint={tCommon("modelAttributes.insightsHint")}
             icon={<Lightbulb className="h-5 w-5 text-color-primary" />}
             versionId={version.id}
             projectId={projectId}
@@ -196,8 +196,8 @@ export function AttributesEvolutionPage({
         ) : (
           <AttributeDropzoneCard
             kind="metrics"
-            title={tOverview("workflow.metricsTitle")}
-            hint={tOverview("workflow.metricsHint")}
+            title={tCommon("modelAttributes.metricsTitle")}
+            hint={tCommon("modelAttributes.metricsHint")}
             icon={<Gauge className="h-5 w-5 text-color-primary" />}
             versionId={version.id}
             projectId={projectId}
@@ -216,8 +216,8 @@ export function AttributesEvolutionPage({
         ) : (
           <AttributeDropzoneCard
             kind="params"
-            title={tOverview("workflow.paramsTitle")}
-            hint={tOverview("workflow.paramsHint")}
+            title={tCommon("modelAttributes.paramsTitle")}
+            hint={tCommon("modelAttributes.paramsHint")}
             icon={<SlidersHorizontal className="h-5 w-5 text-color-primary" />}
             versionId={version.id}
             projectId={projectId}

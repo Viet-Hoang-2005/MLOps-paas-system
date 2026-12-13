@@ -35,7 +35,7 @@ function RunDeploymentContent({
   projectId: string;
   buildId: string;
 }) {
-  const { t } = useTranslation("projects");
+  const { t } = useTranslation("deployments");
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const run = useRunDeployment(projectId, buildId, params.get("deploymentId"));

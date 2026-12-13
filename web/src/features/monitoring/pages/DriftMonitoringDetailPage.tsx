@@ -220,7 +220,7 @@ export default function DriftMonitoringDetailPage() {
     return (
       <div className="flex w-full flex-1 flex-col space-y-6">
         <PageHeader title={t("detailTitle")} back onBack={handleBack} />
-        <p role="status">{t("deleting")}</p>
+        <p role="status">{t("statuses.deleting", { ns: "common" })}</p>
       </div>
     );
   }
@@ -282,14 +282,14 @@ export default function DriftMonitoringDetailPage() {
       cell: ({ row }) => (
         <span className="font-mono font-semibold">
           {row.original.drift_score == null
-            ? t("none")
+            ? t("statuses.none", { ns: "common" })
             : `${formatNumber(row.original.drift_score * 100, i18n.language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`}
         </span>
       ),
     },
     {
       id: "status",
-      header: t("status"),
+      header: t("fields.status", { ns: "common" }),
       cell: ({ row }) => {
         if (row.original.status !== "completed")
           return <Badge variant="neutral">{row.original.status}</Badge>;
@@ -302,7 +302,7 @@ export default function DriftMonitoringDetailPage() {
     },
     {
       id: "actions",
-      header: t("actionsHeader"),
+      header: t("fields.actions", { ns: "common" }),
       enableSorting: false,
       cell: ({ row }) => (
         <Button
@@ -429,7 +429,7 @@ export default function DriftMonitoringDetailPage() {
         open={isDeleteModalOpen}
         title={t("deleteTitle")}
         description={t("deleteDescription")}
-        confirmText={t("deleteConfirm")}
+        confirmText={t("actions.delete", { ns: "common" })}
         tone="danger"
         loading={isDeletingJob}
         onConfirm={() => {
@@ -453,7 +453,7 @@ export default function DriftMonitoringDetailPage() {
         open={Boolean(runToDelete)}
         title={t("deleteRunTitle")}
         description={t("deleteRunDescription")}
-        confirmText={t("deleteConfirm")}
+        confirmText={t("actions.delete", { ns: "common" })}
         tone="danger"
         loading={isDeletingRun}
         onConfirm={() => {

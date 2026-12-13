@@ -132,7 +132,7 @@ export function AttributeDropzoneCard({
                   disabled={uploadMutation.isPending}
                   onClick={() => setStagedFile(null)}
                 >
-                  {t("workflow.clear")}
+                  {t("actions.clear", { ns: "common" })}
                 </Button>
                 <Button
                   size="sm"

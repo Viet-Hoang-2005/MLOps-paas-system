@@ -20,12 +20,12 @@ export function AvatarDialog({
   onRemove,
   onChange,
 }: AvatarDialogProps) {
-  const { t } = useTranslation("settings");
+  const { t } = useTranslation("common");
   if (!open) return null;
 
   return (
     <BaseDialog
-      title={t("avatar")}
+      title={t("avatarDialog.avatar")}
       onClose={onClose}
       disabled={busy}
       modal={false}
@@ -50,7 +50,7 @@ export function AvatarDialog({
                 onClick={onRemove}
                 disabled={busy || !onRemove}
               >
-                {t("removeAvatar")}
+                {t("avatarDialog.removeAvatar")}
               </Button>
               <Button
                 type="button"
@@ -60,7 +60,7 @@ export function AvatarDialog({
                 onClick={onChange}
                 disabled={busy}
               >
-                {t("changeAvatar")}
+                {t("avatarDialog.changeAvatar")}
               </Button>
             </div>
           </div>

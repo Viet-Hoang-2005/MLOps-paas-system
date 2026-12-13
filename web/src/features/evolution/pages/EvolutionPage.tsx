@@ -57,7 +57,6 @@ export default function EvolutionPage() {
   const { modelId } = useParams();
   const { t } = useTranslation("evolution");
   const { t: tCommon } = useTranslation("common");
-  const { t: tProjects } = useTranslation("projects");
   const { selectedModel, loading } = useModelSelection();
   const navigate = useNavigate();
 
@@ -87,7 +86,7 @@ export default function EvolutionPage() {
             icon={<Plus className="h-4 w-4" />}
             onClick={() => navigate(routes.newProject)}
           >
-            {tProjects("workflow.newProject")}
+            {tCommon("actions.newProject")}
           </Button>
         }
       />
@@ -212,7 +211,7 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
         <div role="alert" className="space-y-3">
           <p>{getApiErrorMessage(state.error, t("workspace.loadFailed"))}</p>
           <Button variant="secondary" onClick={() => void state.refresh()}>
-            {t("workspace.retry")}
+            {t("actions.retry", { ns: "common" })}
           </Button>
         </div>
       </div>
@@ -268,7 +267,7 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
                     variant="secondary"
                     onClick={() => void state.refresh()}
                   >
-                    {t("workspace.retry")}
+                    {t("actions.retry", { ns: "common" })}
                   </Button>
                 }
               />
@@ -295,7 +294,7 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
                 variant="secondary"
                 onClick={() => void state.detail.refetch()}
               >
-                {t("workspace.retry")}
+                {t("actions.retry", { ns: "common" })}
               </Button>
             </div>
           ) : !version ? (
@@ -311,7 +310,7 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
                     </h1>
                     <p className="text-color-muted-foreground">
                       {state.project.data?.description ||
-                        t("workspace.noDescription")}
+                        t("fields.noDescription", { ns: "common" })}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-3">
@@ -382,7 +381,7 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
                   <PageTabs
                     tabs={[
                       {
-                        label: t("workspace.information"),
+                        label: t("fields.information", { ns: "common" }),
                         icon: Info,
                         isActive: tab === "information",
                         onClick: () => changeTab("information"),

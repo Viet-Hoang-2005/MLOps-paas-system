@@ -61,8 +61,8 @@ export function LabelMappingCard({
         <AttributeDropzoneCard
           kind="label_mapping"
           accept=".json"
-          title={t("workflow.labelMappingTitle")}
-          hint={t("workflow.labelMappingHint")}
+          title={t("modelAttributes.labelMappingTitle", { ns: "common" })}
+          hint={t("modelAttributes.labelMappingHint", { ns: "common" })}
           icon={<ListTree className="h-5 w-5 text-color-primary" />}
           projectId={projectId}
           onSuccess={onRefresh ?? (() => {})}
@@ -72,7 +72,7 @@ export function LabelMappingCard({
     }
     return (
       <AttributeMissingVersionCard
-        title={t("workflow.labelMappingTitle")}
+        title={t("modelAttributes.labelMappingTitle", { ns: "common" })}
         hint={t("workflow.missingAttributeInVersionHint")}
         icon={<ListTree className="h-5 w-5 text-color-primary" />}
         projectId={projectId}
@@ -89,7 +89,7 @@ export function LabelMappingCard({
       <div>
         <Title
           icon={<ListTree className="h-5 w-5 text-color-primary" />}
-          title={t("workflow.labelMappingTitle")}
+          title={t("modelAttributes.labelMappingTitle", { ns: "common" })}
           className="mb-6"
           action={
             effectiveFilename || (isPreview && onRequestRemove) ? (

@@ -64,8 +64,8 @@ export function FeatureImportanceCard({
         <AttributeDropzoneCard
           kind="feature_importance"
           accept=".json"
-          title={t("workflow.featureImportanceTitle")}
-          hint={t("workflow.featureImportanceHint")}
+          title={t("modelAttributes.featureImportanceTitle", { ns: "common" })}
+          hint={t("modelAttributes.featureImportanceHint", { ns: "common" })}
           icon={<BarChart3 className="h-5 w-5 text-color-primary" />}
           projectId={projectId}
           onSuccess={onRefresh ?? (() => {})}
@@ -75,7 +75,7 @@ export function FeatureImportanceCard({
     }
     return (
       <AttributeMissingVersionCard
-        title={t("workflow.featureImportanceTitle")}
+        title={t("modelAttributes.featureImportanceTitle", { ns: "common" })}
         hint={t("workflow.missingAttributeInVersionHint")}
         icon={<BarChart3 className="h-5 w-5 text-color-primary" />}
         projectId={projectId}
@@ -94,7 +94,7 @@ export function FeatureImportanceCard({
           icon={<BarChart3 className="h-5 w-5 text-color-primary" />}
           title={
             <span className="flex items-center gap-2">
-              <span>{t("workflow.featureImportanceTitle")}</span>
+              <span>{t("modelAttributes.featureImportanceTitle", { ns: "common" })}</span>
               {summarySource && (
                 <span className="text-style-caption text-color-muted-foreground">
                   {t(`workflow.${summarySource}Source`)}

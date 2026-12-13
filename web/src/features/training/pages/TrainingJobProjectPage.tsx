@@ -76,7 +76,7 @@ export default function TrainingJobProjectPage() {
           </Button>
         </div>
       ) : !job ? (
-        <p role="status">{t("studio.loading")}</p>
+        <p role="status">{t("statuses.loading", { ns: "common" })}</p>
       ) : job.status !== "completed" ||
         !job.output_available ||
         job.deletion_pending ? (
@@ -220,13 +220,13 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
   const accessOptions = [
     {
       value: "private" as const,
-      title: t("createFlow.metadata.privateTitle"),
-      description: t("createFlow.metadata.privateDescription"),
+      title: t("access.privateTitle", { ns: "common" }),
+      description: t("access.privateDescription", { ns: "common" }),
     },
     {
       value: "public" as const,
-      title: t("createFlow.metadata.publicTitle"),
-      description: t("createFlow.metadata.publicDescription"),
+      title: t("access.publicTitle", { ns: "common" }),
+      description: t("access.publicDescription", { ns: "common" }),
     },
   ];
 
@@ -389,7 +389,7 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
           )}
           <ConfirmDialog
             open={Boolean(pendingJob)}
-            title={t("studio.unsaved")}
+            title={t("fields.unsavedChanges", { ns: "common" })}
             description={t("studio.discard")}
             onCancel={() => setPendingJob(null)}
             onConfirm={() => {
@@ -422,7 +422,7 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
             <div className="space-y-4">
               <Input
                 id="target-project-name"
-                label={t("studio.name")}
+                label={t("fields.name", { ns: "common" })}
                 value={name}
                 disabled={busy}
                 placeholder={t("createFlow.metadata.namePlaceholder")}
@@ -430,14 +430,14 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
               />
               <TextArea
                 id="target-project-description"
-                label={t("studio.description")}
+                label={t("fields.description", { ns: "common" })}
                 value={description}
                 disabled={busy}
                 placeholder={t("createFlow.metadata.descriptionPlaceholder")}
                 onChange={(value) => setDescription(value)}
               />
               <Picker
-                title={t("studio.access")}
+                title={t("fields.accessMode", { ns: "common" })}
                 value={access}
                 disabled={busy}
                 onChange={(value) => setAccess(value)}
@@ -448,20 +448,20 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
             <div className="space-y-4">
               <Input
                 id="target-project-name"
-                label={t("studio.name")}
+                label={t("fields.name", { ns: "common" })}
                 value={project?.name ?? ""}
                 readOnly
                 disabled
               />
               <TextArea
                 id="target-project-description"
-                label={t("studio.description")}
+                label={t("fields.description", { ns: "common" })}
                 value={project?.description ?? ""}
                 readOnly
                 disabled
               />
               <Picker
-                title={t("studio.access")}
+                title={t("fields.accessMode", { ns: "common" })}
                 value={
                   (project?.access_mode as "private" | "public") ?? "private"
                 }
@@ -790,7 +790,7 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
           disabled={busy}
           onClick={onBack}
         >
-          {t("studio.back")}
+          {t("actions.back", { ns: "common" })}
         </Button>
         <Button
           type="button"
@@ -829,7 +829,7 @@ function TrainingJobProjectForm({ job }: { job: TrainingJob }) {
           }
           onClick={() => void save()}
         >
-          {t("studio.save")}
+          {t("actions.save", { ns: "common" })}
         </Button>
       </div>
     </div>

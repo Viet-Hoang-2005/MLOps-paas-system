@@ -154,7 +154,7 @@ export function CodeEvolutionPage({
           }
           actionButtons={[
             {
-              label: t("workspace.download", "Download"),
+              label: t("actions.download", { ns: "common" }),
               icon: <Download className="h-4 w-4" />,
               variant: "secondary",
               onClick: handleDownload,
@@ -219,7 +219,7 @@ export function CodeEvolutionPage({
                 size="sm"
                 onClick={() => setStagedFile(null)}
               >
-                {t("workspace.clear")}
+                {t("actions.clear", { ns: "common" })}
               </Button>
               <Button
                 variant="primary"

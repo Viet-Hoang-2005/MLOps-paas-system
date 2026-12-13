@@ -1,5 +1,7 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import { apiKeysEn } from "@/features/api-keys/i18n/en";
+import { apiKeysVi } from "@/features/api-keys/i18n/vi";
 import { authEn } from "@/features/auth/i18n/en";
 import { deployEn } from "@/features/deployments/i18n/en";
 import { catalogEn } from "@/features/projects/i18n/en";
@@ -51,6 +53,7 @@ i18n.on("languageChanged", (value) => {
 
 export const resources = {
   vi: {
+    apiKeys: apiKeysVi,
     auth: authVi,
     deployments: deploymentsVi,
     training: trainingVi,
@@ -64,6 +67,7 @@ export const resources = {
   },
   en: {
     common: commonEn,
+    apiKeys: apiKeysEn,
     auth: authEn,
     projects: catalogEn,
     deployments: deployEn,

@@ -40,8 +40,8 @@ export function HyperparametersCard({
         <AttributeDropzoneCard
           kind="params"
           accept=".json"
-          title={t("workflow.paramsTitle")}
-          hint={t("workflow.paramsHint")}
+          title={t("modelAttributes.paramsTitle", { ns: "common" })}
+          hint={t("modelAttributes.paramsHint", { ns: "common" })}
           icon={<SlidersHorizontal className="h-5 w-5 text-color-primary" />}
           projectId={projectId}
           onSuccess={onRefresh ?? (() => {})}
@@ -51,7 +51,7 @@ export function HyperparametersCard({
     }
     return (
       <AttributeMissingVersionCard
-        title={t("workflow.paramsTitle")}
+        title={t("modelAttributes.paramsTitle", { ns: "common" })}
         hint={t("workflow.missingAttributeInVersionHint")}
         icon={<SlidersHorizontal className="h-5 w-5 text-color-primary" />}
         projectId={projectId}
@@ -68,7 +68,7 @@ export function HyperparametersCard({
       <div>
         <Title
           icon={<SlidersHorizontal className="h-5 w-5 text-color-primary" />}
-          title={t("workflow.paramsTitle")}
+          title={t("modelAttributes.paramsTitle", { ns: "common" })}
           className="mb-6"
           action={
             filename || (isPreview && onRequestRemove) ? (

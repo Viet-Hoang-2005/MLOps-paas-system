@@ -42,7 +42,7 @@ import { Navigate, useNavigate, useParams } from "react-router-dom";
 
 export default function DeploymentPage() {
   const { modelId } = useParams();
-  const { t, i18n } = useTranslation("projects");
+  const { t, i18n } = useTranslation("deployments");
   const { t: tCommon } = useTranslation("common");
   const { selectedModel, loading: isModelLoading } = useModelSelection();
   const navigate = useNavigate();
@@ -145,7 +145,7 @@ export default function DeploymentPage() {
           );
         }
         if (!deployments.data) {
-          return <Badge>{t("workflow.loading")}</Badge>;
+          return <Badge>{t("statuses.loading", { ns: "common" })}</Badge>;
         }
         const status =
           deploymentStatuses[
@@ -156,7 +156,7 @@ export default function DeploymentPage() {
     },
     {
       id: "actions",
-      header: t("workflow.actions"),
+      header: t("fields.actions", { ns: "common" }),
       enableSorting: false,
       cell: ({ row }) => {
         const build = row.original;
@@ -266,7 +266,7 @@ export default function DeploymentPage() {
               icon={<Plus className="h-4 w-4" />}
               onClick={() => navigate(routes.newProject)}
             >
-              {t("workflow.newProject")}
+              {tCommon("actions.newProject")}
             </Button>
           }
         />
