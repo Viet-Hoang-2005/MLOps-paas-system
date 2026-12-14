@@ -70,7 +70,7 @@ spec:
           valueFrom:
             secretKeyRef: {name: rq1-replay-hmac, key: RQ1_REPLAY_EVALUATOR_KEY}
         - name: CONTROL_PLANE_INTERNAL_URL
-          value: http://mlops-paas-control-plane.mlops-paas-core.svc.cluster.local:8000
+          value: http://mlops-paas-control-plane:8000
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
