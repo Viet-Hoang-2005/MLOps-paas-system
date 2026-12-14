@@ -48,7 +48,7 @@ Trong kiến trúc tổng thể của MLOps PaaS, Ansible đóng vai trò là **
    - Dùng Helm cài đặt Argo CD chính thức (`argo/argo-cd`).
    - Tạo Application gốc (`mlops-paas-system`) trỏ về repository Git để Argo CD tự động đồng bộ toàn bộ hạ tầng K8s còn lại.
 
-5. **Hạ tầng Huấn luyện Đàn hồi (`roles/platform_training` - Tùy chọn):**
+5. **Hạ tầng Huấn luyện Đàn hồi (`roles/platform_training`):**
    - Xuất K3s agent token an toàn lên AWS Secrets Manager để trình quản lý mở rộng node tự động (**Karpenter**) sử dụng khi cấp phát các worker node tạm thời (Spot/On-Demand CPU/GPU).
    - Chờ các CRD và Controller (Kubeflow Trainer v2, GPU Operator, Karpenter) sẵn sàng.
    - Khởi chạy bài kiểm tra khói (**Smoke test**) với `TrainJob` dùng ảnh CUDA trên namespace cô lập `ansible-training-smoke` và dọn dẹp sạch sẽ sau kiểm tra.

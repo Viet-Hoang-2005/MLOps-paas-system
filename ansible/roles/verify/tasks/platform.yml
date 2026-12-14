@@ -396,7 +396,7 @@
   delay: 5
   loop:
     - {kind: EventSource, name: webhook-eventsource}
-    - {kind: Sensor, name: webhook-sensor}
+    - {kind: Sensor, name: model-sensor}
   tags: [verify, verify-platform, verify-execution]
 
 - name: Validate a build Workflow against the live API server

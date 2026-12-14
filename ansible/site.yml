@@ -68,16 +68,15 @@
       verify_phase: platform
       when: deploy_core_platform | bool and verify_scope in ['platform', 'all']
 
-- name: Wait for optional training operators and GitOps-managed capacity
+- name: Prepare elastic training and wait for GitOps-managed capacity
   hosts: master
   become: true
   gather_facts: true
   tags: [platform-training]
   roles:
     - role: platform_training
-      when: deploy_training_platform | bool
 
-- name: Verify the optional training platform and smoke workloads
+- name: Verify the training platform and smoke workloads
   hosts: master
   become: true
   gather_facts: false
@@ -85,7 +84,7 @@
   roles:
     - role: verify
       verify_phase: training
-      when: deploy_training_platform | bool and verify_scope in ['training', 'all']
+      when: verify_scope in ['training', 'all']
 
 - name: Verify application workloads after CD publishes and promotes images
   hosts: master

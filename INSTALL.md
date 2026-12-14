@@ -276,15 +276,13 @@ Thực thi cài đặt theo từng phase có kiểm soát:
 
 ```bash
 # 1. Chuẩn hóa OS và cài đặt cụm K3s (Master + Workers)
-ansible-playbook -i inventory/terraform.py site.yml --tags bootstrap
+ansible-playbook site.yml --tags bootstrap
 
 # 2. Cài đặt Helm, Argo CD và khởi động Root Application (mlops-paas-system)
-ansible-playbook -i inventory/terraform.py site.yml --tags platform-core
+ansible-playbook site.yml --tags platform-core
 
-# 3. Kích hoạt môi trường huấn luyện đàn hồi Kubeflow & Karpenter (Tùy chọn)
-ansible-playbook -i inventory/terraform.py site.yml --tags platform-training \
-  -e deploy_training_platform=true \
-  -e enable_karpenter=true
+# 3. Chuẩn bị và xác minh hạ tầng huấn luyện đàn hồi Kubeflow & Karpenter
+ansible-playbook site.yml --tags platform-training
 ```
 
 GPU NodePool ở `ap-southeast-1` dùng AWS Deep Learning Base AMI (Ubuntu 24.04, x86_64) đã pin trong `EC2NodeClass` `training-gpu`. AMI cung cấp NVIDIA driver và Container Toolkit. K3s chọn NVIDIA runtime trên GPU node và GPU Operator triển khai Device Plugin. Khi đổi AMI, kiểm tra kiến trúc, root device và khả năng hỗ trợ các loại EC2 của GPU NodePool.
@@ -293,8 +291,6 @@ GPU NodePool ở `ap-southeast-1` dùng AWS Deep Learning Base AMI (Ubuntu 24.04
 
 ```bash
 ansible-playbook -i inventory/terraform.py site.yml --tags platform-training \
-  -e deploy_training_platform=true \
-  -e enable_karpenter=true \
   -e training_gpu_smoke_enabled=true
 ```
 

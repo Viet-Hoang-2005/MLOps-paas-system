@@ -35,13 +35,12 @@
       - terraform_ec2_key_pair_name | length > 0
     fail_msg: Terraform inventory must contain one master and the configured number of workers.
 
-- name: Validate pinned software versions and rollout flags
+- name: Validate pinned software versions
   ansible.builtin.assert:
     that:
       - k3s_version is match('^v[0-9]+\\.[0-9]+\\.[0-9]+\\+k3s[0-9]+$')
       - helm_version is match('^v[0-9]+\\.[0-9]+\\.[0-9]+$')
-      - not enable_karpenter | bool or deploy_training_platform | bool
-    fail_msg: Version pins or phased rollout flags are inconsistent.
+    fail_msg: K3s or Helm version pins are invalid.
 
 - name: Validate Terraform Karpenter bootstrap outputs
   ansible.builtin.assert:
@@ -58,7 +57,6 @@
       - hostvars[groups['master'][0]].terraform_karpenter_k3s_api_endpoint == ('https://k3s-api.internal.' ~ domain_name ~ ':6443')
       - hostvars[groups['master'][0]].terraform_karpenter_k3s_token_secret_arn is search(':secret:mlops/k3s-agent-token-')
     fail_msg: Enable and apply the complete Terraform Karpenter stack before Ansible bootstrap.
-  when: enable_karpenter | bool
 
 - name: Validate the WSL AWS session
   delegate_to: localhost

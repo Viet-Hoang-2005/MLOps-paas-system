@@ -13,12 +13,9 @@ traefik_forwarded_headers_trusted_ips:
   - "10.0.0.0/16"
   - "10.42.0.0/16"
 
-# Rollout phases are deliberately independent. This production rollout enables
-# the training infrastructure, but the tenant-facing feature stays disabled.
+# Bootstrap and core reconciliation can be run independently.
 bootstrap_k3s_cluster: true
 deploy_core_platform: true
-deploy_training_platform: true
-enable_karpenter: true
 
 # Add-ons install upstream cluster capabilities; cluster Applications configure
 # their instances. Ansible only waits for the GitOps contract.
