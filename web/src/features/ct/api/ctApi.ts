@@ -4,18 +4,27 @@ import { controlPlaneURL } from "@/shared/api/config";
 import type { Paginated } from "@/shared/types";
 import type {
   BinaryLabel,
+  ConfigurationInput,
+  CtConfiguration,
+  CtOverview,
   EvidenceDetail,
   EvidenceWindow,
   EvaluatorToken,
   FeedbackResult,
+  LabelBudget,
   LabelRequestDetail,
   LabelRequestRow,
   LabelRequestStatus,
   MaintenanceRun,
   MaintenanceRunDetail,
+  QualityPoint,
 } from "@/features/ct/types";
 
-type Collection = "evidence-windows" | "label-requests" | "maintenance-runs";
+type Collection =
+  | "evidence-windows"
+  | "label-requests"
+  | "maintenance-runs"
+  | "quality-history";
 
 export const isCtNotFound = (error: unknown) =>
   isAxiosError(error) && error.response?.status === 404;
@@ -24,7 +33,7 @@ export class CtDisabledError extends Error {}
 
 const ctURL = (
   projectId: string,
-  collection: Collection,
+  collection: Collection | "overview" | "label-budgets" | "configuration",
   id?: string,
   action?: string,
 ) =>
@@ -32,26 +41,48 @@ const ctURL = (
     `/projects/${encodeURIComponent(projectId)}/ct/${collection}/${id ? `${encodeURIComponent(id)}/` : ""}${action ? `${action}/` : ""}`,
   );
 
+async function summary<T>(
+  projectId: string,
+  collection: "overview" | "label-budgets" | "configuration",
+  episode: string | undefined,
+  signal: AbortSignal,
+): Promise<T> {
+  try {
+    return (
+      await apiClient.get<T>(ctURL(projectId, collection), {
+        params: { episode_key: episode },
+        signal,
+      })
+    ).data;
+  } catch (error) {
+    if (isCtNotFound(error)) {
+      if (!episode) throw new CtDisabledError();
+      await summary(projectId, "overview", undefined, signal);
+    }
+    throw error;
+  }
+}
+
 async function list<T>(
   projectId: string,
   collection: Collection,
   page: number,
   signal: AbortSignal,
   status?: LabelRequestStatus,
+  episodeKey?: string,
 ) {
   try {
-    const response = await apiClient.get<Paginated<T>>(
-      ctURL(projectId, collection),
-      {
-        params: { page, status },
-        signal,
-      },
-    );
+    const response = await apiClient.get<
+      Paginated<T> & { episode_active?: boolean }
+    >(ctURL(projectId, collection), {
+      params: { page, status, episode_key: episodeKey },
+      signal,
+    });
     return response.data;
   } catch (error) {
     if (isCtNotFound(error)) {
       if (page === 1) throw new CtDisabledError();
-      await list(projectId, collection, 1, signal, status);
+      await list(projectId, collection, 1, signal, status, episodeKey);
     }
     throw error;
   }
@@ -75,8 +106,60 @@ async function detail<T>(
 }
 
 export const ctApi = {
-  windows: (projectId: string, page: number, signal: AbortSignal) =>
-    list<EvidenceWindow>(projectId, "evidence-windows", page, signal),
+  configuration: (projectId: string, signal: AbortSignal) =>
+    summary<CtConfiguration>(projectId, "configuration", undefined, signal),
+  configure: async (
+    projectId: string,
+    input: ConfigurationInput,
+    key: string,
+  ) =>
+    (
+      await apiClient.put<{ version: number; episode: string }>(
+        ctURL(projectId, "configuration"),
+        input,
+        { headers: { "Idempotency-Key": key } },
+      )
+    ).data,
+  overview: (
+    projectId: string,
+    episode: string | undefined,
+    signal: AbortSignal,
+  ) => summary<CtOverview>(projectId, "overview", episode, signal),
+  budgets: (projectId: string, episode: string, signal: AbortSignal) =>
+    summary<{ configured: boolean; results: LabelBudget[] }>(
+      projectId,
+      "label-budgets",
+      episode,
+      signal,
+    ),
+  qualityHistory: (
+    projectId: string,
+    page: number,
+    signal: AbortSignal,
+    episodeKey?: string,
+  ) =>
+    list<QualityPoint>(
+      projectId,
+      "quality-history",
+      page,
+      signal,
+      undefined,
+      episodeKey,
+    ),
+  windows: (
+    projectId: string,
+    page: number,
+    signal: AbortSignal,
+    episodeKey?: string,
+  ) =>
+    list<EvidenceWindow>(
+      projectId,
+      "evidence-windows",
+      page,
+      signal,
+      undefined,
+      episodeKey,
+    ),
   window: (projectId: string, id: string, signal: AbortSignal) =>
     detail<EvidenceDetail>(projectId, "evidence-windows", id, signal),
   requests: (
@@ -84,6 +167,7 @@ export const ctApi = {
     page: number,
     status: LabelRequestStatus | "all",
     signal: AbortSignal,
+    episodeKey?: string,
   ) =>
     list<LabelRequestRow>(
       projectId,
@@ -91,11 +175,24 @@ export const ctApi = {
       page,
       signal,
       status === "all" ? undefined : status,
+      episodeKey,
     ),
   request: (projectId: string, id: string, signal: AbortSignal) =>
     detail<LabelRequestDetail>(projectId, "label-requests", id, signal),
-  runs: (projectId: string, page: number, signal: AbortSignal) =>
-    list<MaintenanceRun>(projectId, "maintenance-runs", page, signal),
+  runs: (
+    projectId: string,
+    page: number,
+    signal: AbortSignal,
+    episodeKey?: string,
+  ) =>
+    list<MaintenanceRun>(
+      projectId,
+      "maintenance-runs",
+      page,
+      signal,
+      undefined,
+      episodeKey,
+    ),
   run: (projectId: string, id: string, signal: AbortSignal) =>
     detail<MaintenanceRunDetail>(projectId, "maintenance-runs", id, signal),
   feedback: async (

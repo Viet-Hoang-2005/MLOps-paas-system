@@ -28,6 +28,7 @@ import {
   CtContent,
   CtDetailLink,
   CtHeading,
+  WindowLink,
   CtId,
   CtList,
   CtMetadata,
@@ -49,7 +50,7 @@ export function LabelRequests({
   setStatus: (status: Filter) => void;
 }) {
   const { t, date, number } = useCtFormatters();
-  const query = useLabelRequests(projectId, route.page, status);
+  const query = useLabelRequests(projectId, route.page, status, route.episode);
   const columns: ColumnDef<LabelRequestRow>[] = [
     {
       id: "id",
@@ -248,10 +249,7 @@ function RequestItems({
               [t("fields.id"), <CtId value={request.id} />],
               [
                 t("labels.window"),
-                <CtId
-                  value={request.window_id}
-                  to={`?id=${encodeURIComponent(request.window_id)}`}
-                />,
+                <WindowLink id={request.window_id} />,
               ],
               [t("labels.requested"), number(request.items.length)],
             ]}

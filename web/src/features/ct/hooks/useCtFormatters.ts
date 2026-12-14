@@ -9,5 +9,12 @@ export function useCtFormatters() {
     value == null
       ? "—"
       : formatNumber(value, i18n.language, { maximumFractionDigits: 6 });
-  return { t, date, number };
+  const percent = (value?: number | null) =>
+    value == null
+      ? "—"
+      : formatNumber(value, i18n.language, {
+          style: "percent",
+          maximumFractionDigits: 2,
+        });
+  return { t, date, number, percent };
 }

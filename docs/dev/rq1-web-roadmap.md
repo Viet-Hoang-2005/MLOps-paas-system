@@ -1,6 +1,12 @@
 # Roadmap triển khai RQ1 trên Web
 
-**Trạng thái** — Kế hoạch triển khai, ngày 13/12/2026. Phạm vi ưu tiên là Docker local, phục vụ thực nghiệm Giai đoạn 4A và demo bảo vệ Giai đoạn 4C.
+**Trạng thái ngày 14/12/2026** — [PR #134](https://github.com/Viet-Hoang-2005/MLOps-paas-system/pull/134) đã bổ sung CT Overview, bằng chứng B4 và Benchmark Results. Đợt 3 đã có Configuration và Replay Console. Phạm vi ưu tiên là Docker local, phục vụ thực nghiệm Giai đoạn 4A và demo bảo vệ Giai đoạn 4C.
+
+Đã đối soát ba pool nhãn trên ba episode Docker và kiểm tra cập nhật Gate bằng phiên thử nghiệm. Các quyết định cũ thiếu snapshot vẫn hiển thị “Chưa ghi nhận”. Cần chạy lại trọn vòng B4 trên Docker với phiên bản mới để nghiệm thu mục 2.4.
+
+Báo cáo demo dùng fixture seed `1701` của cả hai model, gồm 210 ô và 1.940 dòng so sánh ghép cặp theo chỉ số. Đã đối chiếu hai ô B4 ở S3 và một cặp B4 với B0 trên giao diện. Xem [hướng dẫn nhập báo cáo](rq1-web-experiments-api.md). Các seed benchmark `2101–2103` và kết quả phục hồi thực tế vẫn còn thiếu.
+
+Đã nhập riêng `data/rq1-2a-final/pilot-summary/` với nguồn `pilot`, seed `1701`. API khớp 52 ô hoàn thành, 18 ô bị chặn và 426 dòng so sánh. Diabetes có 49 ô hoàn thành cho B0–B5 và B2-ATC. BAF chỉ có B4 ở S0, S3 và S4. Chưa thể so sánh B4 với đối chứng hay ablation trên BAF bằng báo cáo này.
 
 **Câu hỏi cần trả lời** — Với cùng hạn mức nhãn và quy trình tái huấn luyện, B4 phát hiện suy giảm và phục hồi chất lượng tốt hơn các đối chứng B0–B3 đến đâu, với chi phí bao nhiêu nhãn và khoảng cách bao xa so với B5 Oracle?
 
@@ -17,7 +23,7 @@ Tài liệu này cụ thể hóa [câu hỏi nghiên cứu](../target/mlops-paas
 | 3 · P0 cho demo tương tác | Configuration và Replay Console | CT Core hoạt động, dữ liệu replay hợp lệ, Evaluator riêng | Điều khiển một episode B4 từ Web, tiếp tục sau refresh và retry an toàn |
 | 4 · P1 cho UI, cần cho báo cáo | Ablation, subgroup, xuất kết quả và diễn tập | Báo cáo chính thức và kết quả Candidate thật | Hoàn thành bảng kiểm cuối tài liệu |
 
-**Mốc demo với dữ liệu chuẩn bị trước** đạt sau đợt 1 và 2. **Mốc demo tương tác** cần thêm đợt 3. Việc chốt kết luận RQ1 phụ thuộc thực nghiệm thật ở Giai đoạn 4A, kể cả khi giao diện đã hoàn thành.
+**Mốc demo với dữ liệu chuẩn bị trước** đạt sau đợt 1 và 2. **Mốc demo tương tác** còn chờ chạy trọn vòng trên Docker với Champion khớp Pilot lock. Việc chốt kết luận RQ1 phụ thuộc thực nghiệm thật ở Giai đoạn 4A.
 
 ### 1.1. Điểm xuất phát
 
@@ -45,9 +51,9 @@ Tài liệu này cụ thể hóa [câu hỏi nghiên cứu](../target/mlops-paas
 
 ### 2.1. Chuẩn bị dữ liệu và hợp đồng đọc
 
-- [ ] Theo [hướng dẫn CT Core](control-plane-ct-core.md), bật `CT_ENABLED=true` nhất quán cho API, worker và Beat, kiểm tra watcher, migration, Champion đang phục vụ và calibration khớp Pilot lock.
-- [ ] Tạo episode mẫu qua `configure_ct provision`. Chuẩn bị các cửa sổ có `KEEP`, hai lượt kiểm chứng, `HOLD`, `RETRAIN` và ít nhất một Maintenance Run có kết quả Gate. Có thể dùng nhiều episode để bao phủ đủ nhánh.
-- [ ] Viết truy vấn tổng hợp theo Project và episode. Trả về Champion, phiên bản policy, checksum, thời điểm cập nhật và ID liên quan để mở chi tiết. Giới hạn số cửa sổ trả về mỗi trang, sắp theo ordinal ổn định.
+- [x] Theo [hướng dẫn CT Core](control-plane-ct-core.md), bật `CT_ENABLED=true` nhất quán cho API, worker và Beat, kiểm tra watcher, migration, Champion đang phục vụ và calibration khớp Pilot lock.
+- [x] Tạo episode mẫu qua `configure_ct provision`. Chuẩn bị các cửa sổ có `KEEP`, hai lượt kiểm chứng, `HOLD`, `RETRAIN` và ít nhất một Maintenance Run có kết quả Gate. Có thể dùng nhiều episode để bao phủ đủ nhánh.
+- [x] Viết truy vấn tổng hợp theo Project và episode. Trả về Champion, phiên bản policy, checksum, thời điểm cập nhật và ID liên quan để mở chi tiết. Giới hạn số cửa sổ trả về mỗi trang, sắp theo ordinal ổn định.
 
 Các route dưới đây dùng tiền tố `/api/projects/{project_id}/ct/`.
 
@@ -62,24 +68,24 @@ Hỗ trợ lọc theo `episode_key` cho các truy vấn liên quan. Truy vấn e
 
 ### 2.2. CT Overview và Label Budget
 
-- [ ] Đầu trang hiển thị Project, Champion, mode, episode, policy version, deadline và lần cập nhật cuối. Liên kết trực tiếp đến cửa sổ, yêu cầu nhãn và run liên quan.
-- [ ] Hiển thị tổng số nhãn đã mở, giữ chỗ, còn khả dụng và thanh phân bổ cho `verify`, `train`, `gate`. Với mỗi pool, `available = quota − held − used`. Hiển thị riêng phần hạn mức chưa phân bổ nếu có.
-- [ ] Tính mức sử dụng từ `used / quota`. Pool có quota bằng 0 hiển thị “Chưa cấp ngân sách”. Chi phí nhãn lấy từ `used` đối soát với ledger. Các lần quyết định có thể cùng ghi nhận số nhãn tích lũy nên cộng các dòng quyết định sẽ đếm trùng.
-- [ ] Hiển thị cảnh báo khi tổng giữ chỗ và đã dùng vượt quota của pool hoặc toàn kỳ. Kiểm thử đặt chỗ, nhận feedback, hủy, hết hạn và gửi lại cùng idempotency key.
+- [x] Đầu trang hiển thị Project, Champion, mode, episode, policy version, deadline và lần cập nhật cuối. Liên kết trực tiếp đến cửa sổ, yêu cầu nhãn và run liên quan.
+- [x] Hiển thị tổng số nhãn đã mở, giữ chỗ, còn khả dụng và thanh phân bổ cho `verify`, `train`, `gate`. Với mỗi pool, `available = quota − held − used`. Hiển thị riêng phần hạn mức chưa phân bổ nếu có.
+- [x] Tính mức sử dụng từ `used / quota`. Pool có quota bằng 0 hiển thị “Chưa cấp ngân sách”. Chi phí nhãn lấy từ `used` đối soát với ledger. Các lần quyết định có thể cùng ghi nhận số nhãn tích lũy nên cộng các dòng quyết định sẽ đếm trùng.
+- [x] Hiển thị cảnh báo khi tổng giữ chỗ và đã dùng vượt quota của pool hoặc toàn kỳ. Kiểm thử đặt chỗ, nhận feedback, hủy, hết hạn và gửi lại cùng idempotency key.
 
 ### 2.3. Quality Timeline và Decision Evidence
 
-- [ ] Trục ngang là cửa sổ, trục dọc là tỷ lệ lỗi. Vẽ reference error, CBPE, ATC và observed verification error kèm số nhãn đã quan sát. Để trống điểm thiếu dữ liệu. Phân đoạn theo Champion và policy khi thay đổi.
-- [ ] Đánh dấu Drift, yêu cầu nhãn, trigger, Gate, cutover và rollback. Chọn điểm để mở chi tiết tương ứng. Cung cấp bảng dữ liệu tương đương cho người dùng bàn phím.
-- [ ] Mở rộng snapshot quyết định ở backend khi thiếu trường. Lưu lý do kích hoạt audit, Drift hoặc CBPE, số lượt, số mẫu, nhãn dương, lỗi quan sát, khoảng Newcombe–Wilson, `delta_harm`, `min_positive_labels`, mức bất đồng và `tau_disagree` khi áp dụng.
-- [ ] Chỉ trả các trường bằng chứng được phép hiển thị. Lấy ngưỡng từ policy đã gắn với quyết định. Bản ghi cũ thiếu bằng chứng hiển thị “Chưa ghi nhận”. FE dùng kết luận do policy lưu.
-- [ ] Giải thích được chuỗi `HOLD / confirmed_harm` → thu thập nhãn train và gate → `RETRAIN` khi đủ điều kiện. Phân biệt HOLD chờ nhãn, thiếu bằng chứng và cạn ngân sách.
+- [x] Trục ngang là cửa sổ, trục dọc là tỷ lệ lỗi. Vẽ reference error, CBPE, ATC và observed verification error kèm số nhãn đã quan sát. Để trống điểm thiếu dữ liệu. Phân đoạn theo Champion và policy khi thay đổi.
+- [x] Đánh dấu Drift, yêu cầu nhãn, trigger, Gate, cutover và rollback. Chọn điểm để mở chi tiết tương ứng. Cung cấp bảng dữ liệu tương đương cho người dùng bàn phím.
+- [x] Mở rộng snapshot quyết định ở backend khi thiếu trường. Lưu lý do kích hoạt audit, Drift hoặc CBPE, số lượt, số mẫu, nhãn dương, lỗi quan sát, khoảng Newcombe–Wilson, `delta_harm`, `min_positive_labels`, mức bất đồng và `tau_disagree` khi áp dụng.
+- [x] Chỉ trả các trường bằng chứng được phép hiển thị. Lấy ngưỡng từ policy đã gắn với quyết định. Bản ghi cũ thiếu bằng chứng hiển thị “Chưa ghi nhận”. FE dùng kết luận do policy lưu.
+- [x] Giải thích được chuỗi `HOLD / confirmed_harm` → thu thập nhãn train và gate → `RETRAIN` khi đủ điều kiện. Phân biệt HOLD chờ nhãn, thiếu bằng chứng và cạn ngân sách.
 
 ### 2.4. Cập nhật dữ liệu và nghiệm thu
 
-- [ ] Sửa [useCtQueries](../../web/src/features/ct/hooks/useCtQueries.ts) để trang đầu danh sách cửa sổ và run tiếp tục polling 5 giây khi episode đang hoạt động, kể cả khi toàn bộ dòng cũ đã kết thúc. Dừng khi CT tắt, episode kết thúc hoặc tab trình duyệt ẩn. Refetch khi quay lại.
-- [ ] Sau feedback hoặc cancel, invalidate đúng request, window, budget, overview và lịch sử bị ảnh hưởng. Khóa cache chứa Project, episode và bộ lọc tương ứng. Khi đổi Project, ngăn dữ liệu cũ xuất hiện ở Project mới.
-- [ ] Kiểm thử quyền truy cập chéo Project, CT tắt, chưa có episode, dữ liệu trống, lỗi mạng, số liệu thiếu, lịch sử sau đổi Champion và trường hợp run mới xuất hiện sau danh sách toàn trạng thái cuối.
+- [x] Sửa [useCtQueries](../../web/src/features/ct/hooks/useCtQueries.ts) để trang đầu danh sách cửa sổ và run tiếp tục polling 5 giây khi episode đang hoạt động, kể cả khi toàn bộ dòng cũ đã kết thúc. Dừng khi CT tắt, episode kết thúc hoặc tab trình duyệt ẩn. Refetch khi quay lại.
+- [x] Sau feedback hoặc cancel, invalidate đúng request, window, budget, overview và lịch sử bị ảnh hưởng. Khóa cache chứa Project, episode và bộ lọc tương ứng. Khi đổi Project, ngăn dữ liệu cũ xuất hiện ở Project mới.
+- [x] Kiểm thử quyền truy cập chéo Project, CT tắt, chưa có episode, dữ liệu trống, lỗi mạng, số liệu thiếu, lịch sử sau đổi Champion và trường hợp run mới xuất hiện sau danh sách toàn trạng thái cuối.
 - [ ] **Nghiệm thu** — Từ Overview, mở một cửa sổ, giải thích được quyết định bằng số liệu tại thời điểm đó, đối soát đủ ba pool với DB và theo dõi đến Gate mà không phải tải lại trang.
 
 ## 3. Đợt 2 — Benchmark Results và so sánh B0–B5
@@ -87,9 +93,9 @@ Hỗ trợ lọc theo `episode_key` cho các truy vấn liên quan. Truy vấn e
 ### 3.1. Công bố báo cáo
 
 - [ ] Chạy `python -m replay.rq1 summarize` theo [quy trình Replay](../../replay/README.md). Dùng fixture cho kiểm thử, Pilot để diễn tập và benchmark cho kết luận. Gắn nhãn nguồn dữ liệu ngay trên màn hình và bản xuất.
-- [ ] Xây dựng lệnh nhập báo cáo từ nguồn tin cậy. Kiểm tra phiên bản schema, checksum, scope, thiết kế, manifest, seed và tính duy nhất của ô. Nhập lại cùng checksum phải trả cùng bản báo cáo. Dữ liệu thay đổi tạo phiên bản mới.
-- [ ] Dùng `summary.json` làm nguồn cho `cells` và `paired`. Đối soát với CSV. Chỉ công bố sau khi kiểm tra toàn bộ bundle. Lưu lý do `BLOCKED`, các ô còn thiếu và danh sách seed thực tế.
-- [ ] Bổ sung API đọc `GET /api/experiments/benchmarks/`, `GET /api/experiments/benchmarks/{id}/results/` và `GET /api/experiments/benchmarks/{id}/cells/{cell_id}/`. Cấp ID ổn định cho ô khi nhập. Lọc theo model, scenario, variant, seed, policy và ablation.
+- [x] Xây dựng lệnh nhập báo cáo từ nguồn tin cậy. Kiểm tra phiên bản schema, checksum, scope, thiết kế, manifest, seed và tính duy nhất của ô. Nhập lại cùng checksum phải trả cùng bản báo cáo. Dữ liệu thay đổi tạo phiên bản mới.
+- [x] Dùng `summary.json` làm nguồn cho `cells` và `paired`. Đối soát với CSV. Chỉ công bố sau khi kiểm tra toàn bộ bundle. Lưu lý do `BLOCKED`, các ô còn thiếu và danh sách seed thực tế.
+- [x] Bổ sung API đọc `GET /api/experiments/benchmarks/`, `GET /api/experiments/benchmarks/{id}/results/` và `GET /api/experiments/benchmarks/{id}/cells/{cell_id}/`. Cấp ID ổn định cho ô khi nhập. Lọc theo model, scenario, variant, seed, policy và ablation.
 
 ### 3.2. Màn hình kết quả
 
@@ -101,27 +107,40 @@ Hỗ trợ lọc theo `episode_key` cho các truy vấn liên quan. Truy vấn e
 | Paired comparison | B4 hơn hoặc kém từng đối chứng bao nhiêu? | Hiệu B4 trừ đối chứng, trung bình, độ lệch chuẩn, số cặp và chiều tốt hơn của metric |
 | Chi tiết ô | Có thể tái lập kết quả nào? | Manifest, thiết kế, episode, seed, policy, timeline đã chấm và liên kết run nếu có |
 
-- [ ] Tách BAF-MLP và Diabetes-LogReg. Giữ variant và ablation khi nhóm dữ liệu. Hiển thị ATC riêng và chú thích B5 dùng Oracle để trigger, train/gate vẫn chịu quota.
-- [ ] Dùng số liệu ghép cặp của [report.py](../../replay/rq1/report.py). Chỉ ghép cùng scope, episode và manifest. Khi lọc seed, backend tổng hợp lại từ các ô tương ứng hoặc khóa bộ lọc cho bảng tổng hợp cố định. Một cặp có SD chưa xác định.
+- [x] Tách BAF-MLP và Diabetes-LogReg. Giữ variant và ablation khi nhóm dữ liệu. Hiển thị ATC riêng và chú thích B5 dùng Oracle để trigger, train/gate vẫn chịu quota.
+- [x] Dùng số liệu ghép cặp của [report.py](../../replay/rq1/report.py). Chỉ ghép cùng scope, episode và manifest. Khi lọc seed, backend tổng hợp lại từ các ô tương ứng hoặc khóa bộ lọc cho bảng tổng hợp cố định. Một cặp có SD chưa xác định.
 - [ ] Giữ riêng `BLOCKED`, ô chưa chạy và metric không xác định. Loại các giá trị thiếu khỏi phép tính tương ứng và công bố mẫu số. Hiển thị cảnh báo nếu thiếu một trong ba seed `2101–2103`. Rà lại các ca Pilot bị chặn trước khi công bố kết quả chính thức.
 
 ### 3.3. Kết nối kết quả Candidate thật
 
+**Tiêu chí Recovery Windows** — Bắt đầu tính khi `error > reference_error + delta_harm`. Xác nhận phục hồi khi `error <= reference_error + delta_keep` trong hai cửa sổ đầy đủ liên tiếp. Dùng ngưỡng từ [Pilot 1.3 Design v2](../../replay/pilot-config.lock.json) và giữ nguyên Gate.
+
+| Model | Số mẫu mỗi cửa sổ đầy đủ | `delta_harm` | `delta_keep` |
+| --- | ---: | ---: | ---: |
+| BAF-MLP | 8.192 | 0,02 | 0,005 |
+| Diabetes-LogReg | 512 | 0,06 | 0,02 |
+
+Phân biệt phục hồi sau cập nhật, phục hồi tự nhiên, chưa phục hồi và chưa đủ thời gian quan sát. Khi chưa đo Candidate hoặc Recovery, giữ giá trị số `null` và trạng thái `not_measured`. [Evaluator](../../replay/rq1/evaluator.py) đã tính `harm` theo Reference. Cả 31 đoạn suy giảm trong kết quả Pilot hiện tại đều ghi `not_measured`.
+
 - [ ] Mở rộng báo cáo theo phiên bản để gắn trigger với Training Job, Candidate, Gate, cutover và điểm chất lượng sau cập nhật. Ghi rõ nguồn `simulated`, `READY_FOR_RETRAIN` hoặc thực thi thật cho từng bước.
 - [ ] Giai đoạn 4A chạy Candidate thật cho các trigger B1–B5 trên S2, S3, S5. Hiển thị Average Precision của BAF, Balanced Accuracy của Diabetes, chênh lệch Candidate − Champion, tỷ lệ Gate loại và lý do.
-- [ ] Chốt tiêu chí phục hồi theo thiết kế thực nghiệm trước khi xem kết quả. Ghi mốc bắt đầu suy giảm, trigger, train, promote và cửa sổ đầu tiên đạt lại biên chấp nhận. Báo cáo số cửa sổ và thời gian theo đồng hồ đã định nghĩa. Tách thời gian chạy Evaluator khỏi thời gian phục hồi chất lượng.
+- [ ] Ghi mốc bắt đầu suy giảm, trigger, train, promote, cửa sổ đầu tiên đạt lại biên chấp nhận và cửa sổ xác nhận. Báo cáo Recovery Windows là chỉ số chính. Tách thời gian chạy Evaluator khỏi thời gian phục hồi chất lượng.
 - [ ] Với episode chưa phục hồi, ghi nhận trạng thái và thời gian theo dõi đến cuối kỳ. Hiển thị số episode phục hồi trên tổng số episode suy giảm bên cạnh thống kê thời gian.
 - [ ] **Nghiệm thu** — So sánh thủ công một ô mỗi model và một cặp B4 với báo cáo gốc. Kiểm thử thiếu seed, mẫu số 0, một cặp, trùng manifest, checksum sai, ô bị chặn và report mô phỏng. Chỉ hiển thị kết luận phục hồi khi có đủ bằng chứng thật.
 
 ## 4. Đợt 3 — Cấu hình CT và điều khiển Replay
 
+Vận hành cần chuẩn bị [tài nguyên CT](rq1-ct-configuration.md), [bundle và Evaluator](rq1-replay-input.md), rồi [cấp quyền Replay cho chủ Project demo](rq1-replay-api.md). Không dùng chung Project với luồng live.
+
+Đã kiểm tra trên Chrome với API Django và PostgreSQL tạm. Phiên thử dùng dữ liệu tổng hợp, Pilot lock riêng cho test, đăng nhập mô phỏng và worker chạy đồng bộ. Sau khi nhấn đúp Next, mất phản hồi HTTP rồi tải lại, phiên hoàn thành đúng hai cửa sổ với 1.024 prediction. Khi mô phỏng hết hạn mà chưa nhận feedback, B4 trả HOLD và giải phóng toàn bộ hạn mức đã giữ. [Bài kiểm thử tích hợp](../../services/control-plane/src/apps/experiments/tests/test_replay_flow.py) kiểm tra lại cursor, đăng ký cửa sổ và ledger. Luồng này bỏ qua Drift bên ngoài và chưa chạy Training, Build hay Gate.
+
 ### 4.1. Configuration
 
-- [ ] Tách logic provision dùng chung giữa [management command](../../services/control-plane/src/apps/ct/management/commands/configure_ct.py) và API. Web chọn ID của bundle, lock, snapshot và recipe đã xác minh. Backend phân giải ID trong phạm vi được phép.
-- [ ] Thêm `GET /api/projects/{project_id}/ct/configuration/` để đọc cấu hình và điều kiện còn thiếu. Dùng `PUT` cùng route để tạo hoặc kích hoạt cấu hình theo episode với khóa idempotency và phiên bản kỳ vọng.
-- [ ] Form hiển thị Champion, calibration, mode live/replay, episode, deadline có múi giờ, seed, thời lượng cửa sổ, grace period, quota ba pool, snapshot, recipe và CPU profile. Hiển thị tham số Pilot đã khóa ở chế độ chỉ đọc.
-- [ ] Kiểm tra Champion đang hoạt động, checksum, hạn mức, deadline, watcher và cặp snapshot/recipe. Nêu rõ khi Project chỉ sẵn sàng quan sát. Cờ bật CT toàn môi trường do vận hành quản lý.
-- [ ] Khi cấu hình thay đổi, tạo phiên bản mới và bảo toàn lịch sử. Trả `409` nếu cùng episode có cấu hình xung đột hoặc Champion đã đổi khi người dùng đang chỉnh sửa.
+- [x] Tách logic provision dùng chung giữa [management command](../../services/control-plane/src/apps/ct/management/commands/configure_ct.py) và API. Web chọn ID của bundle, lock, snapshot và recipe đã xác minh. Backend phân giải ID trong phạm vi được phép.
+- [x] Thêm `GET /api/projects/{project_id}/ct/configuration/` để đọc cấu hình và điều kiện còn thiếu. Dùng `PUT` cùng route để tạo hoặc kích hoạt cấu hình theo episode với khóa idempotency và phiên bản kỳ vọng.
+- [x] Form hiển thị Champion, calibration, mode live/replay, episode, deadline có múi giờ, seed, thời lượng cửa sổ, grace period, quota ba pool, snapshot, recipe và CPU profile. Hiển thị tham số Pilot đã khóa ở chế độ chỉ đọc.
+- [x] Kiểm tra Champion đang hoạt động, checksum, hạn mức, deadline, watcher và cặp snapshot/recipe. Nêu rõ khi Project chỉ sẵn sàng quan sát. Cờ bật CT toàn môi trường do vận hành quản lý.
+- [x] Khi cấu hình thay đổi, tạo phiên bản mới và bảo toàn lịch sử. Trả `409` nếu cùng episode có cấu hình xung đột hoặc Champion đã đổi khi người dùng đang chỉnh sửa.
 
 ### 4.2. Replay Console
 
@@ -135,11 +154,11 @@ Hỗ trợ lọc theo `episode_key` cho các truy vấn liên quan. Truy vấn e
 | `POST {id}/advance/` | Xử lý đúng một cửa sổ khi ở chế độ từng bước hoặc đang tạm dừng |
 | `POST {id}/stop/` | Kết thúc cấp dữ liệu, xử lý công việc đang chạy theo quy tắc hủy của CT và lưu lịch sử |
 
-- [ ] Lưu trạng thái `ready`, `running`, `pausing`, `paused`, `stopping`, `stopped`, `completed`, `failed` và cursor trong DB. Mỗi lệnh thay đổi trạng thái kiểm tra quyền, phiên bản và idempotency key. Chỉ cho phép một phiên điều khiển cùng Project tại một thời điểm.
-- [ ] Worker đưa prediction vào telemetry hoặc nhập fixture đã xác minh. Chờ đủ `PredictionRecord` thuộc đúng Project, Champion và khoảng UTC trước khi gọi logic `register_replay`. Dùng khóa mẫu ổn định và lưu ánh xạ tới Evidence Window để retry không tạo cửa sổ trùng.
-- [ ] Evaluator nhận quyền theo Label Request, chỉ trả feedback cho mẫu đã được yêu cầu. Tôn trọng pool, độ trễ, ca thiếu feedback và thời hạn. Giữ token ngoài URL, log và cache trình duyệt. Phân biệt Evaluator offline với API feedback nội bộ của CT khi xây dựng adapter.
-- [ ] Chỉ tiến cursor sau khi cửa sổ đạt trạng thái đã định. Khi chờ nhãn hoặc pipeline, hiển thị lý do và deadline. Pause dừng cấp cửa sổ mới, đồng hồ deadline CT vẫn chạy. Khi đổi Champion, kiểm tra baseline và policy phù hợp trước khi tiếp tục.
-- [ ] Stop phải nêu rõ những tác vụ đã khởi chạy còn đang xử lý. Bảo toàn nhãn đã mở, giải phóng reservation qua nghiệp vụ hủy hoặc hết hạn. Chờ đối soát công việc đang chạy trước khi báo kết thúc.
+- [x] Lưu trạng thái `ready`, `running`, `pausing`, `paused`, `stopping`, `stopped`, `completed`, `failed` và cursor trong DB. Mỗi lệnh thay đổi trạng thái kiểm tra quyền, phiên bản và idempotency key. Chỉ cho phép một phiên điều khiển cùng Project tại một thời điểm.
+- [x] Worker đưa prediction vào telemetry hoặc nhập fixture đã xác minh. Chờ đủ `PredictionRecord` thuộc đúng Project, Champion và khoảng UTC trước khi gọi logic `register_replay`. Dùng khóa mẫu ổn định và lưu ánh xạ tới Evidence Window để retry không tạo cửa sổ trùng.
+- [x] Evaluator nhận quyền theo Label Request, chỉ trả feedback cho mẫu đã được yêu cầu. Tôn trọng pool, độ trễ, ca thiếu feedback và thời hạn. Giữ token ngoài URL, log và cache trình duyệt. Phân biệt Evaluator offline với API feedback nội bộ của CT khi xây dựng adapter.
+- [x] Chỉ tiến cursor sau khi cửa sổ đạt trạng thái đã định. Khi chờ nhãn hoặc pipeline, hiển thị lý do và deadline. Pause dừng cấp cửa sổ mới, đồng hồ deadline CT vẫn chạy. Khi đổi Champion, kiểm tra baseline và policy phù hợp trước khi tiếp tục.
+- [x] Stop phải nêu rõ những tác vụ đã khởi chạy còn đang xử lý. Bảo toàn nhãn đã mở, giải phóng reservation qua nghiệp vụ hủy hoặc hết hạn. Chờ đối soát công việc đang chạy trước khi báo kết thúc.
 - [ ] **Nghiệm thu** — Chạy được từ Web với bundle đã chuẩn bị. Nhấn Next hai lần, mở hai tab, refresh, mất phản hồi HTTP hoặc khởi động lại worker đều giữ đúng cursor, một cửa sổ logic, một lần tính phí mỗi nhãn và tối đa một pipeline cho cùng quyết định.
 
 ## 5. Đợt 4 — Phân tích bổ sung và diễn tập

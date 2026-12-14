@@ -78,20 +78,43 @@ def verified_bundle(bundle_path, locked_model):
     return bundle, contents, calibration, reference_count
 
 
-@transaction.atomic
-def provision(options, *, storage=None):
+class EpisodeConflict(ValueError):
+    pass
+
+
+def automation_available():
+    return (
+        settings.TRAINING_EXECUTION_WATCH_ENABLED
+        and (settings.CT_GATE_BACKEND != "docker" or settings.LOCAL_DEPLOYMENT_WATCH_ENABLED)
+        and (settings.CT_GATE_BACKEND != "argo" or bool(settings.ARGO_CT_GATE_WEBHOOK_URL))
+    )
+
+
+def active_champion(project):
+    active = project.active_deployment
+    champion = active.version if active and active.status == "succeeded" else None
+    if champion and champion.project_id == project.pk and not champion.deletion_requested:
+        return champion
+
+
+def verified_pilot(options):
     lock = read_json(options["lock"])
     checksum = lock.pop("lock_sha256")
     if checksum != sha256(canonical_json(lock)):
         raise ValueError("Pilot lock checksum does not match.")
     model = lock["models"][options["model"]]
+    return lock, checksum, model
+
+
+@transaction.atomic
+def provision(options, *, storage=None):
+    lock, checksum, model = verified_pilot(options)
     bundle, contents, calibration, reference_count = verified_bundle(options["baseline"], model)
     project = ModelProject.objects.select_for_update(of=("self",)).select_related("owner").get(
         public_id=options["project"], deletion_state="active", is_active=True,
     )
-    active = project.active_deployment
-    champion = active.version if active and active.status == "succeeded" else None
-    if not champion or champion.deletion_requested:
+    champion = active_champion(project)
+    if not champion:
         raise ValueError("The project must have an active Champion deployment.")
     champion_info = model["champion"]
     if not champion.artifacts.filter(kind="calibration", checksum=champion_info["calibration_sha256"]).exists():
@@ -115,24 +138,28 @@ def provision(options, *, storage=None):
         "baseline_sha256": sha256(canonical_json(bundle)), "seed": options["seed"],
         "deadline": deadline.isoformat(), "quota": quotas,
     }
+    if "lock_id" in options and (
+        checksum != options["lock_id"] or config["baseline_sha256"] != options["bundle_id"]
+        or str(champion.public_id) != options["champion_id"]
+    ):
+        raise ValueError("Selected resources changed.")
     if options.get("automation_snapshot") or options.get("automation_recipe"):
         if not options.get("automation_snapshot") or not options.get("automation_recipe"):
             raise ValueError("Set both automation snapshot and recipe to enable B4.")
-        if (
-            not settings.TRAINING_EXECUTION_WATCH_ENABLED
-            or (settings.CT_GATE_BACKEND == "docker" and not settings.LOCAL_DEPLOYMENT_WATCH_ENABLED)
-            or (settings.CT_GATE_BACKEND == "argo" and not settings.ARGO_CT_GATE_WEBHOOK_URL)
-        ):
+        if not automation_available():
             raise ValueError("B4 automation requires execution observation and an Argo Events URL when using Argo.")
         storage = storage or S3Storage()
         recipe_prefix = f"{project_prefix(project.owner.tenant_id, project.public_id)}/ct/recipes/{checksum}"
         config["automation_recipe"], config["reference_errors"] = provision_recipe(
             storage, recipe_prefix, options["automation_snapshot"], options["automation_recipe"],
-            model, config, contents["reference"],
+            model, config, contents["reference"], recipe_id=options.get("recipe_id"),
         )
         config["gate_limits"] = lock["gate"]
         profile = options.get("training_cpu_profile") or ("large" if options["model"] == "baf-mlp" else "medium")
-        if settings.CT_GATE_BACKEND == "argo":
+        if "training_resources" in options:
+            config["training_resources"] = options["training_resources"]
+            config["training_cpu_profile"] = profile
+        elif settings.CT_GATE_BACKEND == "argo":
             from apps.training.resources.options import CPU_PROFILES, validate_resources
 
             cpu, memory = dict(zip(("small", "medium", "large"), CPU_PROFILES, strict=True))[profile]
@@ -147,13 +174,15 @@ def provision(options, *, storage=None):
         return current
     budget = project.label_budgets.filter(episode_key=options["episode"]).first()
     if budget:
-        automation_keys = {"automation_recipe", "reference_errors", "gate_limits", "operations", "training_resources"}
+        automation_keys = {
+            "automation_recipe", "reference_errors", "gate_limits", "operations", "training_resources", "training_cpu_profile",
+        }
         original = {key: value for key, value in config.items() if key not in automation_keys}
         if (
             not current or current.config.get("automation_recipe") or not config.get("automation_recipe")
             or current.checksum != sha256(canonical_json(original))
         ):
-            raise ValueError("Episode already exists with a different configuration.")
+            raise EpisodeConflict("Episode already exists with a different configuration.")
     storage = storage or S3Storage()
     prefix = f"{project_prefix(project.owner.tenant_id, project.public_id)}/ct/baselines/{config['baseline_sha256']}"
     for role, count in (("reference", reference_count), ("calibration", len(calibration))):

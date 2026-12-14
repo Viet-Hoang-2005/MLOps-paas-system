@@ -12,6 +12,7 @@ from apps.catalog.models import ModelProject
 from apps.ct.evidence import late_predictions
 from apps.ct.labeling import issue_evaluator_token, release, request_result, reserve, submit_feedback
 from apps.ct.models import EvidenceWindow, LabelRequest
+from apps.ct.quality import decision_evidence, episode_active, quality_point, quality_windows
 from ct_statistics import POOLS
 
 
@@ -51,13 +52,22 @@ class OwnerEndpoint(APIView):
         return get_object_or_404(LabelRequest.objects.select_related("window"), window__project=project, public_id=request_id)
 
 
-def paginate(view, request, rows, render):
+def paginate(view, request, project, rows, render):
     from rest_framework.pagination import PageNumberPagination
 
     paginator = PageNumberPagination()
     paginator.page_size = 30
     page = paginator.paginate_queryset(rows, request, view=view)
-    return paginator.get_paginated_response([render(row) for row in page])
+    response = paginator.get_paginated_response([render(row) for row in page])
+    response.data["episode_active"] = episode_active(project, request.query_params.get("episode_key"))
+    return response
+
+
+class QualityHistoryEndpoint(OwnerEndpoint):
+    def get(self, request, project_id):
+        project = self.project(request, project_id)
+        windows = quality_windows(project, request.query_params.get("episode_key"))
+        return paginate(self, request, project, windows, quality_point)
 
 
 def evidence_result(window):
@@ -70,22 +80,29 @@ def evidence_result(window):
     }
 
 
+def ordered_windows(project):
+    # Ordinals restart on each policy change, including cutover within an episode.
+    return project.evidence_windows.select_related("policy", "champion").order_by("-policy__version", "-ordinal", "-pk")
+
+
 class EvidenceListEndpoint(OwnerEndpoint):
     def get(self, request, project_id):
         project = self.project(request, project_id)
-        windows = project.evidence_windows.select_related("policy", "champion").order_by("-starts_at", "-pk")
-        return paginate(self, request, windows, evidence_result)
+        windows = ordered_windows(project)
+        if episode := request.query_params.get("episode_key"):
+            windows = windows.filter(budget__project=project, budget__episode_key=episode)
+        return paginate(self, request, project, windows, evidence_result)
 
 
 class EvidenceDetailEndpoint(OwnerEndpoint):
     def get(self, request, project_id, window_id):
         project = self.project(request, project_id)
         window = get_object_or_404(EvidenceWindow.objects.select_related("policy", "champion"), project=project, public_id=window_id)
-        decisions = window.decisions.order_by("evaluation_attempt")
+        decisions = window.decisions.select_related("policy").order_by("evaluation_attempt")
         return Response({
             **evidence_result(window), "late_count": late_predictions(window).count(),
             "decisions": [{
-                "id": row.public_id, "action": row.action, "reason": row.reason_code, "evidence": row.evidence,
+                "id": row.public_id, "action": row.action, "reason": row.reason_code, "evidence": decision_evidence(row),
                 "labels": {pool: getattr(row, f"{pool}_label_count") for pool in POOLS}, "decided_at": row.decided_at,
             } for row in decisions],
         })
@@ -93,11 +110,14 @@ class EvidenceDetailEndpoint(OwnerEndpoint):
 
 class LabelRequestListEndpoint(OwnerEndpoint):
     def get(self, request, project_id):
-        rows = LabelRequest.objects.filter(window__project=self.project(request, project_id)).select_related("window")
+        project = self.project(request, project_id)
+        rows = LabelRequest.objects.filter(window__project=project).select_related("window")
+        if episode := request.query_params.get("episode_key"):
+            rows = rows.filter(budget__project=project, budget__episode_key=episode)
         status = request.query_params.get("status")
         if status:
             rows = rows.filter(status=status)
-        return paginate(self, request, rows.order_by("-requested_at", "-pk"), lambda row: {
+        return paginate(self, request, project, rows.order_by("-requested_at", "-pk"), lambda row: {
             "id": row.public_id, "window_id": row.window.public_id, "status": row.status,
             "purpose": row.purpose, "requested_count": row.requested_count, "expires_at": row.expires_at,
         })
@@ -124,8 +144,11 @@ def maintenance_runs(project):
 
 class MaintenanceRunListEndpoint(OwnerEndpoint):
     def get(self, request, project_id):
-        rows = maintenance_runs(self.project(request, project_id)).order_by("-created_at", "-pk")
-        return paginate(self, request, rows, run_result)
+        project = self.project(request, project_id)
+        rows = maintenance_runs(project).order_by("-created_at", "-pk")
+        if episode := request.query_params.get("episode_key"):
+            rows = rows.filter(decision__window__budget__project=project, decision__window__budget__episode_key=episode)
+        return paginate(self, request, project, rows, run_result)
 
 
 class MaintenanceRunDetailEndpoint(OwnerEndpoint):

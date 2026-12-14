@@ -1,6 +1,10 @@
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { routes } from "@/app/router/paths";
+import { CtContent } from "@/features/ct/components/CtContent";
+import { Configuration } from "@/features/ct/components/Configuration";
+import { Overview } from "@/features/ct/components/Overview";
+import { useCtOverview } from "@/features/ct/hooks/useCtQueries";
 import {
   EvidenceWindowDetail,
   EvidenceWindows,
@@ -21,8 +25,15 @@ import { Loading } from "@/shared/components/feedback/Loading";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Button } from "@/shared/components/ui/Button";
 
-const tabs = ["windows", "labels", "runs"] as const;
+const tabs = [
+  "overview",
+  "windows",
+  "labels",
+  "runs",
+  "configuration",
+] as const;
 const filters: readonly string[] = [...labelRequestStatuses, "all"];
 
 export default function ContinuousTrainingPage() {
@@ -65,8 +76,17 @@ function CtProject({ projectId }: { projectId: string }) {
   const { t } = useTranslation("ct");
   const [params, setParams] = useSearchParams();
   const tabValue = params.get("tab");
-  const tab = tabs.find((item) => item === tabValue) ?? "windows";
   const id = params.get("id");
+  const tab =
+    tabs.find((item) => item === tabValue) ??
+    (id || params.has("page") ? "windows" : "overview");
+  const episode = params.get("episode_key") || undefined;
+  const overview = useCtOverview(projectId, episode, tab === "overview");
+  const selected =
+    episode ??
+    (tab === "overview" && overview.data?.configured
+      ? overview.data.episode_key
+      : undefined);
   const pageValue = Number(params.get("page"));
   const page = Number.isSafeInteger(pageValue) && pageValue > 0 ? pageValue : 1;
   const filterValue = params.get("status");
@@ -75,15 +95,21 @@ function CtProject({ projectId }: { projectId: string }) {
       ? (filterValue as LabelRequestStatus | "all")
       : "pending";
 
+  function tabParams(item: typeof tab, key = selected) {
+    const next = new URLSearchParams({ tab: item });
+    if (key && item !== "configuration") next.set("episode_key", key);
+    return next;
+  }
+
   function listParams() {
-    const next = new URLSearchParams();
-    if (tab !== "windows") next.set("tab", tab);
+    const next = tabParams(tab);
     if (tab === "labels" && status !== "pending") next.set("status", status);
     if (page > 1) next.set("page", String(page));
     return next;
   }
 
   const listRoute = {
+    episode,
     page,
     setPage: (number: number) => {
       const next = listParams();
@@ -93,6 +119,7 @@ function CtProject({ projectId }: { projectId: string }) {
     },
     detailLink: (id: string) => {
       const next = listParams();
+      if (tab === "windows") next.delete("tab");
       next.set("id", id);
       return `?${next}`;
     },
@@ -104,7 +131,13 @@ function CtProject({ projectId }: { projectId: string }) {
         title={t("title")}
         actions={<ProjectPageSelect />}
         showBack={Boolean(id)}
-        onBack={() => setParams(listParams())}
+        onBack={() =>
+          setParams(
+            params.get("from") === "overview"
+              ? tabParams("overview")
+              : listParams(),
+          )
+        }
       />
       <PageTabs
         bordered
@@ -113,11 +146,35 @@ function CtProject({ projectId }: { projectId: string }) {
           label: t(`tabs.${item}`),
           isActive: tab === item,
           onClick: () => {
-            if (item !== tab || id)
-              setParams(item === "windows" ? {} : { tab: item });
+            if (item !== tab) setParams(tabParams(item));
+            else if (id) setParams(listParams());
           },
         }))}
       />
+      {tab === "configuration" && <Configuration projectId={projectId} />}
+      {tab === "overview" && (
+        <CtContent query={overview}>
+          {(data) =>
+            data.configured ? (
+              <Overview
+                projectId={projectId}
+                data={data}
+                selectEpisode={(key) => setParams(tabParams("overview", key))}
+              />
+            ) : (
+              <Placeholder
+                title={t("overview.notConfigured")}
+                description={t("overview.configure")}
+                action={
+                  <Button onClick={() => setParams(tabParams("configuration"))}>
+                    {t("configuration.open")}
+                  </Button>
+                }
+              />
+            )
+          }
+        </CtContent>
+      )}
       {tab === "windows" &&
         (id ? (
           <EvidenceWindowDetail key={id} projectId={projectId} id={id} />
@@ -132,9 +189,11 @@ function CtProject({ projectId }: { projectId: string }) {
             projectId={projectId}
             {...listRoute}
             status={status}
-            setStatus={(next) =>
-              setParams(next === "pending" ? { tab } : { tab, status: next })
-            }
+            setStatus={(status) => {
+              const next = tabParams(tab);
+              if (status !== "pending") next.set("status", status);
+              setParams(next);
+            }}
           />
         ))}
       {tab === "runs" &&

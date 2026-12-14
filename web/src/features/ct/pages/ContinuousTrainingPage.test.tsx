@@ -1,12 +1,17 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { Route, Routes } from "react-router-dom";
+import { Link, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderWithProviders } from "test/renderWithProviders";
+import {
+  createTestQueryClient,
+  renderWithProviders,
+} from "test/renderWithProviders";
 import { ctApi, CtDisabledError } from "@/features/ct/api/ctApi";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { formatDateTime } from "@/shared/i18n/formatters";
 import { toast } from "@/shared/lib/toastStore";
 import type {
+  CtOverview,
+  LabelBudget,
   EvidenceWindow,
   LabelRequestDetail,
   MaintenanceRunDetail,
@@ -14,7 +19,9 @@ import type {
 import ContinuousTrainingPage from "./ContinuousTrainingPage";
 
 vi.mock("@/features/projects/components/ProjectPageSelect", () => ({
-  ProjectPageSelect: () => null,
+  ProjectPageSelect: () => (
+    <Link to="/dashboard/projects/other/ct">Other project</Link>
+  ),
 }));
 
 vi.mock("@/features/ct/api/ctApi", async (importOriginal) => {
@@ -23,6 +30,9 @@ vi.mock("@/features/ct/api/ctApi", async (importOriginal) => {
   return {
     ...actual,
     ctApi: {
+      overview: vi.fn(),
+      budgets: vi.fn(),
+      qualityHistory: vi.fn(),
       windows: vi.fn(),
       window: vi.fn(),
       requests: vi.fn(),
@@ -38,6 +48,33 @@ vi.mock("@/features/ct/api/ctApi", async (importOriginal) => {
 
 const root = "/dashboard/projects/project/ct";
 const when = "2025-01-01T00:30:00Z";
+const overview: CtOverview = {
+  configured: true,
+  project_name: "Pilot project",
+  episode_key: "run A",
+  episode_keys: ["run A", "older"],
+  episode_active: true,
+  champion_id: "champion",
+  champion_version: "7",
+  mode: "replay",
+  policy_version: 2,
+  policy_checksum: "abc",
+  deadline_at: when,
+  updated_at: when,
+  latest_window: { id: "evidence-id", ordinal: 12, status: "sealed" },
+  latest_request: { id: "request-id", purpose: "verify", status: "pending" },
+  latest_run: { id: "run-id", state: "applied" },
+};
+const budget: LabelBudget = {
+  episode_key: "run A",
+  unallocated: 4,
+  total: { quota: 19, held: 1, used: 6, available: 12, ledger_used: 6 },
+  pools: {
+    verify: { quota: 10, held: 1, used: 4, available: 5, ledger_used: 4 },
+    train: { quota: 5, held: 0, used: 2, available: 3, ledger_used: 2 },
+    gate: { quota: 0, held: 0, used: 0, available: 0, ledger_used: 0 },
+  },
+};
 const window: EvidenceWindow = {
   id: "evidence-id",
   ordinal: 12,
@@ -71,6 +108,8 @@ const request: LabelRequestDetail = {
 };
 
 function renderCt(search = "", language: "en" | "vi" = "en") {
+  const queryClient = createTestQueryClient();
+  queryClient.setQueryDefaults(ctQueryKeys.all, { retryDelay: 0 });
   return renderWithProviders(
     <Routes>
       <Route
@@ -78,15 +117,216 @@ function renderCt(search = "", language: "en" | "vi" = "en") {
         element={<ContinuousTrainingPage />}
       />
     </Routes>,
-    { initialEntries: [root + search], language },
+    { initialEntries: [root + search], language, queryClient },
   );
 }
 
 beforeEach(() => {
   for (const method of Object.values(ctApi)) vi.mocked(method).mockReset();
+  vi.mocked(ctApi.qualityHistory).mockResolvedValue({ results: [] });
 });
 
 describe("Continuous Training page", () => {
+  it("loads the current overview, shows usage and opens the selected window", async () => {
+    vi.mocked(ctApi.overview).mockResolvedValue(overview);
+    vi.mocked(ctApi.budgets).mockResolvedValue({
+      configured: true,
+      results: [budget],
+    });
+    vi.mocked(ctApi.window).mockResolvedValue({
+      ...window,
+      late_count: 0,
+      decisions: [],
+    });
+    const { user } = renderCt();
+    expect(screen.getByRole("status")).toBeVisible();
+    expect(await screen.findByText("Not allocated")).toBeVisible();
+    expect(
+      screen.getByRole("progressbar", { name: "Verification" }),
+    ).toHaveAttribute("aria-valuenow", "4");
+    expect(screen.getAllByText("40%")).toHaveLength(2);
+    expect(
+      screen.getByRole("img", { name: /Quota allocation/ }),
+    ).toHaveAccessibleName(/Verification 10.*Training 5.*Evaluation gate 0/);
+    expect(screen.getByText("Pilot project")).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "Quality timeline" }),
+    ).toBeVisible();
+    expect(ctApi.qualityHistory).toHaveBeenCalledWith(
+      "project",
+      1,
+      expect.any(AbortSignal),
+      "run A",
+    );
+    expect(screen.getByRole("link", { name: /Label request/ })).toHaveAttribute(
+      "href",
+      expect.stringContaining("id=request-id"),
+    );
+    expect(
+      screen.getByRole("link", { name: /Maintenance run/ }),
+    ).toHaveAttribute("href", expect.stringContaining("id=run-id"));
+    const link = screen.getByRole("link", { name: /Window 12/ });
+    expect(link).toHaveAttribute(
+      "href",
+      expect.stringContaining("episode_key=run+A"),
+    );
+    await user.click(link);
+    expect(await screen.findByText("window-checksum")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(await screen.findByText("Pilot project")).toBeVisible();
+    expect(ctApi.overview).toHaveBeenLastCalledWith(
+      "project",
+      "run A",
+      expect.any(AbortSignal),
+    );
+  });
+
+  it("refreshes the run link and budget while the overview episode is active", async () => {
+    vi.useFakeTimers();
+    vi.mocked(ctApi.overview)
+      .mockResolvedValueOnce({ ...overview, latest_run: null })
+      .mockResolvedValue({ ...overview, episode_active: false });
+    vi.mocked(ctApi.budgets).mockResolvedValue({
+      configured: true,
+      results: [budget],
+    });
+    try {
+      renderCt();
+      await act(async () => vi.advanceTimersByTimeAsync(20));
+      expect(
+        screen.queryByRole("link", { name: "Maintenance run" }),
+      ).toBeNull();
+      await act(async () => vi.advanceTimersByTimeAsync(5_000));
+      expect(
+        screen.getByRole("link", { name: "Maintenance run" }),
+      ).toBeVisible();
+      await act(async () => vi.advanceTimersByTimeAsync(10_000));
+      expect(ctApi.overview).toHaveBeenCalledTimes(2);
+      expect(ctApi.budgets).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("never shows the previous project's budget during a project switch", async () => {
+    vi.mocked(ctApi.overview)
+      .mockResolvedValueOnce(overview)
+      .mockReturnValue(new Promise(() => {}));
+    vi.mocked(ctApi.budgets).mockResolvedValue({
+      configured: true,
+      results: [budget],
+    });
+    const { user } = renderCt();
+    await screen.findByText("Not allocated");
+    await user.click(screen.getByRole("link", { name: "Other project" }));
+    expect(ctApi.overview).toHaveBeenLastCalledWith(
+      "other",
+      undefined,
+      expect.any(AbortSignal),
+    );
+    expect(screen.queryByText("Pilot project")).toBeNull();
+    expect(screen.queryByText("Not allocated")).toBeNull();
+    expect(screen.getByRole("status")).toBeVisible();
+  });
+
+  it("switches episodes and clears old links and budget when data is empty", async () => {
+    vi.mocked(ctApi.overview)
+      .mockResolvedValueOnce(overview)
+      .mockResolvedValue({
+        ...overview,
+        episode_key: "older",
+        latest_window: null,
+        latest_run: null,
+        latest_request: null,
+      });
+    vi.mocked(ctApi.budgets)
+      .mockResolvedValueOnce({ configured: true, results: [budget] })
+      .mockResolvedValue({ configured: true, results: [] });
+    const { user } = renderCt("?tab=overview");
+    await screen.findByText("Not allocated");
+    await user.click(screen.getByRole("combobox", { name: "Episode" }));
+    await user.click(await screen.findByRole("option", { name: "older" }));
+    expect(await screen.findByText("No label budget recorded")).toBeVisible();
+    expect(screen.getByText("No evidence windows")).toBeVisible();
+    expect(screen.queryByText("Not allocated")).toBeNull();
+    expect(ctApi.budgets).toHaveBeenLastCalledWith(
+      "project",
+      "older",
+      expect.any(AbortSignal),
+    );
+  });
+
+  it("explains when CT is enabled but has no configuration", async () => {
+    vi.mocked(ctApi.overview).mockResolvedValue({ configured: false });
+    renderCt();
+    expect(
+      await screen.findByText("Continuous Training is not configured"),
+    ).toBeVisible();
+    expect(ctApi.budgets).not.toHaveBeenCalled();
+  });
+
+  it("offers retry after a network error", async () => {
+    vi.mocked(ctApi.overview).mockRejectedValue(new Error("Offline"));
+    const { user } = renderCt();
+    expect(
+      await screen.findByText("Could not load Continuous Training data"),
+    ).toBeVisible();
+    vi.mocked(ctApi.overview).mockResolvedValue({ configured: false });
+    await user.click(screen.getByRole("button", { name: /Retry/ }));
+    expect(
+      await screen.findByText("Continuous Training is not configured"),
+    ).toBeVisible();
+  });
+
+  it.each(["total", "verify"] as const)(
+    "warns about %s overuse and unreconciled ledger units",
+    async (pool) => {
+      const over = {
+        quota: 1,
+        held: 1,
+        used: 1,
+        available: -1,
+        ledger_used: 0,
+      };
+      const row =
+        pool === "total"
+          ? { ...budget, total: over }
+          : { ...budget, pools: { ...budget.pools, verify: over } };
+      vi.mocked(ctApi.overview).mockResolvedValue(overview);
+      vi.mocked(ctApi.budgets).mockResolvedValue({
+        configured: true,
+        results: [row],
+      });
+      renderCt();
+      expect(await screen.findByText("Label budget exceeded")).toBeVisible();
+      expect(
+        screen.getByText("Label counts differ from the ledger"),
+      ).toBeVisible();
+    },
+  );
+
+  it("keeps episode, request status and page on detail back", async () => {
+    vi.mocked(ctApi.requests).mockResolvedValue({
+      count: 32,
+      results: [{ ...request, requested_count: 1 }],
+    });
+    vi.mocked(ctApi.request).mockResolvedValue(request);
+    const { user } = renderCt(
+      "?tab=labels&episode_key=older&status=all&page=2",
+    );
+    await user.click(await screen.findByRole("link", { name: /Verification/ }));
+    await screen.findByText("prediction-id");
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await screen.findByRole("link", { name: /Verification/ });
+    expect(ctApi.requests).toHaveBeenLastCalledWith(
+      "project",
+      2,
+      "all",
+      expect.any(AbortSignal),
+      "older",
+    );
+  });
+
   it("opens decision history and refreshes the cached list on return", async () => {
     vi.mocked(ctApi.windows).mockResolvedValue({
       results: [window, { ...window, policy_version: 1, id: "older-window" }],
@@ -119,7 +359,7 @@ describe("Continuous Training page", () => {
         },
       ],
     });
-    const { user, queryClient } = renderCt();
+    const { user, queryClient } = renderCt("?tab=windows");
     const entry = await screen.findByRole("link", {
       name: "Window 12 · Policy 2",
     });
@@ -154,24 +394,25 @@ describe("Continuous Training page", () => {
   });
 
   it("shows the localized disabled state for a disabled CT endpoint", async () => {
-    vi.mocked(ctApi.windows).mockRejectedValue(new CtDisabledError());
+    vi.mocked(ctApi.overview).mockRejectedValue(new CtDisabledError());
     renderCt("", "vi");
     expect(
       await screen.findByRole("heading", {
         name: "Huấn luyện liên tục chưa khả dụng",
       }),
     ).toBeVisible();
-    expect(ctApi.windows).toHaveBeenCalledTimes(1);
+    expect(ctApi.overview).toHaveBeenCalledTimes(1);
   });
 
   it("keeps pagination available when the list total is unknown", async () => {
     vi.mocked(ctApi.windows).mockResolvedValue({ results: [window] });
-    const { user } = renderCt();
+    const { user } = renderCt("?tab=windows");
     await user.click(await screen.findByRole("button", { name: "Next" }));
     expect(ctApi.windows).toHaveBeenLastCalledWith(
       "project",
       2,
       expect.any(AbortSignal),
+      undefined,
     );
   });
 
@@ -212,6 +453,7 @@ describe("Continuous Training page", () => {
       1,
       "all",
       expect.any(AbortSignal),
+      undefined,
     );
   });
 
@@ -271,7 +513,8 @@ describe("Continuous Training page", () => {
       .mockResolvedValue(expired);
     vi.mocked(ctApi.cancel).mockResolvedValue(expired);
     const warning = vi.spyOn(toast, "warning");
-    const { user } = renderCt("?tab=labels&id=request-id");
+    const { user, queryClient } = renderCt("?tab=labels&id=request-id");
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     await user.click(
       await screen.findByRole("button", { name: "Cancel request" }),
     );
@@ -281,6 +524,9 @@ describe("Continuous Training page", () => {
       }),
     );
     await waitFor(() => expect(warning).toHaveBeenCalledWith("Expired"));
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ctQueryKeys.project("project"),
+    });
     warning.mockRestore();
   });
 
@@ -299,7 +545,8 @@ describe("Continuous Training page", () => {
         item_id: "item-id",
         status: "revealed",
       });
-    const { user } = renderCt("?tab=labels&id=request-id");
+    const { user, queryClient } = renderCt("?tab=labels&id=request-id");
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     await user.click(
       await screen.findByRole("button", { name: "Label sample sample-1" }),
     );
@@ -311,6 +558,9 @@ describe("Continuous Training page", () => {
     await user.click(submit);
     expect(await screen.findByText("Label submitted")).toBeVisible();
     expect(ctApi.feedback).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ctQueryKeys.project("project"),
+    });
     const [first, second] = vi.mocked(ctApi.feedback).mock.calls;
     expect(first.slice(0, 4)).toEqual([
       "project",
@@ -400,6 +650,73 @@ describe("Continuous Training page", () => {
       checksum: "gate-checksum",
     },
   } satisfies MaintenanceRunDetail;
+
+  it("finds a new run after terminal rows, pauses while hidden and stops after the episode", async () => {
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, "visibilityState", "get");
+    const advance = (ms: number) =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+    const active = { episode_active: true, results: [run] };
+    const next = {
+      ...active,
+      results: [{ ...run, id: "new", state: "running" as const }, run],
+    };
+    vi.mocked(ctApi.runs)
+      .mockResolvedValueOnce(active)
+      .mockResolvedValueOnce(next)
+      .mockResolvedValue({ ...next, episode_active: false });
+    try {
+      renderCt("?tab=runs&episode_key=demo");
+      await advance(20);
+      expect(screen.getByText("Failed")).toBeVisible();
+      await advance(5_000);
+      expect(screen.getByText("Running")).toBeVisible();
+      expect(ctApi.runs).toHaveBeenCalledWith(
+        "project",
+        1,
+        expect.any(AbortSignal),
+        "demo",
+      );
+      visibility.mockReturnValue("hidden");
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+      await advance(10_000);
+      expect(ctApi.runs).toHaveBeenCalledTimes(2);
+      visibility.mockReturnValue("visible");
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+      await advance(20);
+      expect(ctApi.runs).toHaveBeenCalledTimes(3);
+      await advance(10_000);
+      expect(ctApi.runs).toHaveBeenCalledTimes(3);
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("polls terminal windows until CT is disabled even with cached rows", async () => {
+    vi.useFakeTimers();
+    const active = {
+      episode_active: true,
+      results: [{ ...window, status: "decided" as const }],
+    };
+    vi.mocked(ctApi.windows)
+      .mockResolvedValueOnce(active)
+      .mockRejectedValue(new CtDisabledError());
+    try {
+      renderCt("?tab=windows");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_100);
+      });
+      expect(ctApi.windows).toHaveBeenCalledTimes(2);
+      expect(
+        screen.getByText("Continuous Training is unavailable"),
+      ).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("shows the gate verdict independently from the evaluator step status", async () => {
     vi.mocked(ctApi.run).mockResolvedValue(run);
