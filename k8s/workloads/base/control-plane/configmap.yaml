@@ -44,6 +44,7 @@ data:
   TRAINING_GPU_T4_WEEKLY_SECONDS: "86400"
   TRAINING_GPU_A10G_WEEKLY_SECONDS: "43200"
   AWS_DEFAULT_REGION: "ap-southeast-1"
+  AWS_S3_ENDPOINT_URL: "https://s3.ap-southeast-1.amazonaws.com"
   AWS_BUCKET_NAME: "mlops-paas-artifacts-prod-8d4f21"
   REDPANDA_BROKERS: "redpanda.mlops-paas-data.svc.cluster.local:9092"
   REDIS_CONNECTION_MODE: "direct"
