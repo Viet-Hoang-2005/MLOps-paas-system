@@ -103,6 +103,45 @@ def test_nested_requirement_files_are_rejected(line):
         validate_safe_requirements(f"numpy\n{line}")
 
 
+@pytest.mark.parametrize("line", ["torch==2.2.2+cpu", "lib>=1!2.0rc1,!=1!2.0.post1", "lib[extra]~=2.0.dev1"])
+def test_pep440_versions_are_accepted(line):
+    validate_safe_requirements(line)
+
+
+@pytest.mark.parametrize("line", ["torch>=2.2.2+cpu", "torch==2.2.2+cpu\"", "torch==2.2.2+cpu --pre"])
+def test_invalid_requirements_are_rejected(line):
+    with pytest.raises(PackageSecurityError):
+        validate_safe_requirements(line)
+
+
+def test_cpu_wheel_source_is_shared_by_validation_and_serving(tmp_path, monkeypatch):
+    requirements = "Torch == 2.2.2+CPU # serving\nlib==1.0+local\n"
+    pip_install = Mock(return_value=0)
+    monkeypatch.setattr(tasks.pip_stream, "install", pip_install)
+
+    tasks.install_validation_requirements(requirements, tmp_path)
+    write_build_context(tmp_path, "base:latest", requirements, Mock())
+
+    cpu_file = tmp_path / "pytorch-cpu-requirements.txt"
+    assert cpu_file.read_text() == "torch==2.2.2+cpu\n"
+    cpu_install, normal_install = [call.args[0] for call in pip_install.call_args_list]
+    assert cpu_install[-6:] == [
+        "--index-url", "https://download.pytorch.org/whl/cpu", "--only-binary=:all:", "--no-deps", "-r", str(cpu_file),
+    ]
+    assert "--index-url" not in normal_install
+    assert (tmp_path / "requirements.txt").read_text() == requirements
+    install = next(line for line in (tmp_path / "Dockerfile").read_text().splitlines() if "pip install" in line)
+    assert "--index-url https://download.pytorch.org/whl/cpu --only-binary=:all: --no-deps" in install
+    assert "-r /tmp/pytorch-cpu-requirements.txt && pip install" in install
+    assert install.endswith("-c /tmp/constraints.txt -r /tmp/requirements.txt")
+
+
+def test_ordinary_pytorch_pin_uses_default_source(tmp_path):
+    write_build_context(tmp_path, "base:latest", "torch==2.2.2\n", Mock())
+    assert "download.pytorch.org" not in (tmp_path / "Dockerfile").read_text()
+    assert not (tmp_path / "pytorch-cpu-requirements.txt").exists()
+
+
 def test_dockerfile_never_swallows_an_install_failure():
     dockerfile = render_dockerfile("base:latest", has_requirements=True)
     install = next(line for line in dockerfile.splitlines() if "pip install" in line)

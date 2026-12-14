@@ -3,6 +3,9 @@
 import re
 from pathlib import Path
 
+from packaging.requirements import Requirement
+from packaging.version import Version
+
 # Packages the serving image pins itself; a model's requirements must not replace them.
 PROTECTED_PACKAGES = frozenset(
     {
@@ -24,6 +27,9 @@ PROTECTED_PACKAGES = frozenset(
 MLFLOW_FAMILY = frozenset({"mlflow", "mlflow-skinny", "mlflow-tracing"})
 MLFLOW_VERSION = "3.18.0"
 _REQUIREMENT_NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?")
+PYTORCH_CPU_PIP_OPTIONS = (
+    "--index-url", "https://download.pytorch.org/whl/cpu", "--only-binary=:all:", "--no-deps",
+)
 
 
 def _logical_lines(requirements_text):
@@ -76,7 +82,28 @@ def filter_mlflow_requirements(requirements_text):
     return "\n".join(kept)
 
 
-def render_dockerfile(base_image, *, has_requirements, has_transformer=False, has_calibration=False):
+def write_pytorch_cpu_requirements(workspace, requirements_text):
+    """Stage exact CPU pins for installation from the platform's PyTorch index."""
+    pins = []
+    for line in requirements_text.splitlines():
+        if requirement_name(line) != "torch":
+            continue
+        requirement = Requirement(line.split("#", 1)[0].strip())
+        for specifier in requirement.specifier:
+            if specifier.operator == "==" and "+" in specifier.version:
+                version = Version(specifier.version)
+                if version.local == "cpu":
+                    pins.append(f"torch=={version}")
+    if not pins:
+        return None
+    path = workspace / "pytorch-cpu-requirements.txt"
+    path.write_text("\n".join(pins) + "\n", encoding="utf-8")
+    return path
+
+
+def render_dockerfile(
+    base_image, *, has_requirements, pytorch_cpu_requirements=None, has_transformer=False, has_calibration=False
+):
     """The serving-image Dockerfile. A failed ``pip install`` fails the build."""
     lines = [f"FROM {base_image}", "USER root"]
     if has_transformer:
@@ -88,8 +115,14 @@ def render_dockerfile(base_image, *, has_requirements, has_transformer=False, ha
         lines += [
             "COPY requirements.txt /tmp/requirements.txt",
             f"RUN pip freeze | grep -i -E '^({pinned})==' > /tmp/constraints.txt || true",
-            "RUN pip install --no-cache-dir -c /tmp/constraints.txt -r /tmp/requirements.txt",
         ]
+        install = "pip install --no-cache-dir -c /tmp/constraints.txt -r /tmp/requirements.txt"
+        if pytorch_cpu_requirements:
+            requirements_path = f"/tmp/{pytorch_cpu_requirements.name}"
+            lines.append(f"COPY {pytorch_cpu_requirements.name} {requirements_path}")
+            options = " ".join(PYTORCH_CPU_PIP_OPTIONS)
+            install = f"pip install --no-cache-dir {options} -r {requirements_path} && {install}"
+        lines.append(f"RUN {install}")
     if has_calibration:
         lines.extend([
             'RUN test "$MLOPS_CALIBRATION_RUNTIME" = "1"',
@@ -123,6 +156,7 @@ def write_build_context(workspace, base_image, requirements_text, detail):
     dockerfile = render_dockerfile(
         base_image,
         has_requirements=bool(kept),
+        pytorch_cpu_requirements=write_pytorch_cpu_requirements(workspace, kept),
         has_transformer=(workspace / "serving-transformer").is_dir(),
         has_calibration=has_calibration,
     )
