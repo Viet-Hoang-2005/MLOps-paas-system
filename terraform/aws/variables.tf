@@ -49,7 +49,7 @@ variable "key_name" {
 variable "master_instance_type" {
   description = "EC2 instance type for K3s Master node"
   type        = string
-  default     = "t3.medium"
+  default     = "t3.large"
 }
 
 variable "worker_instance_type" {
@@ -168,12 +168,12 @@ variable "enable_billing_alerts" {
 variable "billing_credit_limit" {
   description = "Total AWS Credit limit or budget amount in USD to track"
   type        = number
-  default     = 30
+  default     = 200
 }
 
 variable "billing_alert_emails" {
   description = "Email addresses to receive budget and cost anomaly notifications"
   type        = list(string)
-  default     = ["tnvhoang2005@gmail.com"]
+  default     = ["tnvhoang2005@gmail.com", "thaihehe456@gmail.com"]
 }
 

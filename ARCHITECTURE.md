@@ -88,8 +88,8 @@ flowchart TB
         end
 
         subgraph MANAGED_SERVICES["AWS Managed Services"]
-            S3_ARTIFACTS[("S3: mlops-paas-artifacts")]
-            S3_LOGS[("S3: mlops-paas-logs")]
+            S3_ARTIFACTS[("S3: mlops-paas-artifacts-prod-8d4f21")]
+            S3_LOGS[("S3: mlops-paas-logs-prod-8d4f21")]
             SECRETS["AWS Secrets Manager"]
             IAM["IAM Roles & Instance Profiles / OIDC GitHub"]
             DNS["Amazon Route 53 + ACM SSL Certificates"]
@@ -266,7 +266,7 @@ flowchart TB
         PG[("PostgreSQL: schema control_plane")]
         REDIS[("Redis: Cache, Broker, Log Streams")]
         REDPANDA[("Redpanda Kafka: topic mlops_paas_production_data")]
-        S3[("AWS S3: mlops-paas-artifacts")]
+        S3[("AWS S3: mlops-paas-artifacts-prod-8d4f21")]
         HARBOR[("Harbor Registry")]
         MLFLOW[("MLflow Tracking")]
     end

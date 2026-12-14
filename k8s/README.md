@@ -385,7 +385,7 @@ Cấu hình resource requests đã được khảo sát toàn diện từ số l
      externalClusters:
        - name: source-backup
          barmanObjectStore:
-           destinationPath: s3://mlops-paas-artifacts/postgres-backups
+           destinationPath: s3://mlops-paas-artifacts-prod-8d4f21/postgres-backups
            serverName: postgresql
            s3Credentials:
              inheritFromIAMRole: true

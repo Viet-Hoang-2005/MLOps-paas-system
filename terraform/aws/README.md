@@ -62,8 +62,8 @@ Hệ thống được thiết kế theo dạng **module hóa (Modular Architectu
    - **GitHub Actions OIDC Provider & Role**: Cho phép pipeline CI/CD (GitHub Actions) xác thực ngắn hạn không cần Access Key tĩnh để cập nhật Secrets hoặc đẩy image.
 
 5. **Storage (`modules/storage/`):**
-   - **S3 Bucket `mlops-paas-artifacts`**: Lưu trữ models, dữ liệu huấn luyện, build artifacts và báo cáo drift của Evidently (bật Versioning, cấu hình CORS cho Presigned Upload).
-   - **S3 Bucket `mlops-paas-logs`**: Lưu trữ log hệ thống và log container tập trung của Loki trong 7 ngày (kèm quy tắc vòng đời tự hủy sau 10 ngày).
+   - **S3 Bucket `mlops-paas-artifacts-prod-8d4f21`**: Lưu trữ models, dữ liệu huấn luyện, build artifacts và báo cáo drift của Evidently (bật Versioning, cấu hình CORS cho Presigned Upload).
+   - **S3 Bucket `mlops-paas-logs-prod-8d4f21`**: Lưu trữ log hệ thống và log container tập trung của Loki trong 7 ngày (kèm quy tắc vòng đời tự hủy sau 10 ngày).
    - Cả 2 bucket đều được cấu hình `force_destroy = true` để hỗ trợ teardown hạ tầng sạch sẽ.
 
 6. **Load Balancer (`modules/alb/`):**
@@ -194,7 +194,7 @@ cd terraform/aws/
 # 1. Khởi tạo nếu chưa chạy
 terraform init
 
-# 2. Xem trước kế hoạch (chỉ tạo duy nhất S3 bucket mlops-paas-artifacts)
+# 2. Xem trước kế hoạch (chỉ tạo duy nhất S3 bucket mlops-paas-artifacts-prod-8d4f21)
 terraform plan -var-file="s3-only.tfvars"
 
 # 3. Triển khai

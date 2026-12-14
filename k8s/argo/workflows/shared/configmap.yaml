@@ -8,7 +8,7 @@ data:
   LOG_STORAGE_BACKEND: "loki"
   LOG_SUMMARY_INTERVAL_SECONDS: "60"
   AWS_DEFAULT_REGION: "ap-southeast-1"
-  AWS_BUCKET_NAME: "mlops-paas-artifacts"
+  AWS_BUCKET_NAME: "mlops-paas-artifacts-prod-8d4f21"
   DB_HOST_RO: "postgresql-ro.mlops-paas-data.svc.cluster.local"
   DB_PORT: "5432"
   DB_NAME: "mlops_paas_db"

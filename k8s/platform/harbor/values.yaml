@@ -29,7 +29,7 @@ persistence:
       disable: true
     s3:
       region: ap-southeast-1
-      bucket: mlops-paas-images
+      bucket: mlops-paas-images-prod-8d4f21
       v4auth: true
       secure: true
       rootdirectory: /
