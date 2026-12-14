@@ -57,6 +57,7 @@ export const experimentsEn = {
   checksum: "SHA-256",
   seeds: "Seeds · {{seeds}}",
   missing: "Missing benchmark seeds · {{seeds}}",
+  missingPilot: "Missing Pilot seeds · {{seeds}}",
   source: {
     fixture: "Fixture · simulated",
     pilot: "Pilot · rehearsal",

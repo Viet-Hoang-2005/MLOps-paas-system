@@ -31,6 +31,16 @@ def valid_build_result(build, payload, expected_image):
     )
     if not valid:
         return False
+    source_digest = payload["package_manifest"].get("source_sha256")
+    if source_digest is not None:
+        source = build.input_assets.filter(kind="source_artifact").first()
+        if (
+            source is None
+            or not isinstance(source_digest, str)
+            or not re.fullmatch(r"[a-f0-9]{64}", source_digest)
+            or (re.fullmatch(r"[a-f0-9]{64}", source.checksum) and source.checksum != source_digest)
+        ):
+            return False
     calibration = build.input_assets.filter(kind="calibration").first()
     calibration_manifest = payload["package_manifest"].get("calibration")
     if calibration is None:
@@ -63,6 +73,10 @@ def complete_reported_build(build, payload, expected_image):
         for field in ("metrics_summary", "params_summary", "insights_summary")
     }
     requirements = payload.get("requirements_snapshot")
+    manifest = payload["package_manifest"]
+    checksums = {"source_artifact": manifest.get("source_sha256")}
+    if manifest.get("transformer"):
+        checksums["transformer"] = manifest["transformer"]["sha256"]
     return complete_build(
         build,
         image_uri=expected_image,
@@ -71,11 +85,21 @@ def complete_reported_build(build, payload, expected_image):
         params=summaries["params_summary"],
         insights=summaries["insights_summary"],
         requirements=requirements if isinstance(requirements, str) else None,
+        checksums=checksums,
     )
 
 
 def complete_build(
-    build, *, image_uri, image_digest="", package_uri="", metrics=None, params=None, insights=None, requirements=None
+    build,
+    *,
+    image_uri,
+    image_digest="",
+    package_uri="",
+    metrics=None,
+    params=None,
+    insights=None,
+    requirements=None,
+    checksums=None,
 ):
     """Record a build result without publishing a registry version."""
     with transaction.atomic():
@@ -96,6 +120,10 @@ def complete_build(
             build.requirements_snapshot = requirements
         build.completed_at = timezone.now()
         build.execution_completed_at = build.completed_at
+        if build.status == "ready":
+            for kind, digest in (checksums or {}).items():
+                if digest:
+                    build.input_assets.filter(kind=kind).update(checksum=digest)
         build.save()
     return build
 

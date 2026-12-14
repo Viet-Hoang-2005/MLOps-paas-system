@@ -21,11 +21,11 @@ from infrastructure.storage.s3 import StoredObject
 class FakeCopyStorage:
     bucket = "test-bucket"
 
-    def copy(self, source_uri, destination_key):
+    def copy(self, source_uri, destination_key, *, checksum=None):
         return StoredObject(
             destination_key,
             f"s3://test-bucket/{destination_key}",
-            "checksum",
+            checksum or "checksum",
             12,
             "application/octet-stream",
         )
@@ -390,7 +390,7 @@ def test_registered_build_cleanup_preserves_live_version_uri(monkeypatch):
 
 @pytest.mark.django_db
 def test_valid_build_result_and_registration_preserve_calibration():
-    from apps.deployment.builds.registration import expected_build_image, valid_build_result
+    from apps.deployment.builds.registration import complete_reported_build, expected_build_image, valid_build_result
 
     user = get_user_model().objects.create_user("reg-cal@example.com", "password123")
     project = ModelProject.objects.create(owner=user, name="Calibrated Model")
@@ -434,14 +434,15 @@ def test_valid_build_result_and_registration_preserve_calibration():
     )
     valid_payload = {
         **base_payload,
-        "package_manifest": {"flavor": "pytorch", "calibration": {"sha256": cal_checksum, "calibration_version": cal_version}},
+        "package_manifest": {
+            "flavor": "pytorch",
+            "source_sha256": "a" * 64,
+            "calibration": {"sha256": cal_checksum, "calibration_version": cal_version},
+        },
     }
     assert valid_build_result(build, valid_payload, expected_image)
 
-    build.status = "ready"
-    build.image_uri = expected_image
-    build.image_digest = valid_payload["image_digest"]
-    build.save(update_fields=["status", "image_uri", "image_digest"])
+    build = complete_reported_build(build, valid_payload, expected_image)
     registered = register_successful_build(
         build=build,
         image_uri=expected_image,
@@ -451,3 +452,4 @@ def test_valid_build_result_and_registration_preserve_calibration():
     )
     artifact = registered.version.artifacts.get(kind="calibration")
     assert artifact.name == "calibration.json"
+    assert registered.version.artifacts.get(kind="source").checksum == "a" * 64

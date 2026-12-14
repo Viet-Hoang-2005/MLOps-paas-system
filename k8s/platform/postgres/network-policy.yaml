@@ -38,6 +38,7 @@ spec:
                 values:
                   - mlops-paas-control-plane
                   - mlops-paas-control-plane-migration
+                  - mlops-paas-rq1-import
                   - mlops-paas-celery-worker
                   - mlops-paas-celery-beat
                   - mlops-paas-celery-health-worker

@@ -1,0 +1,10 @@
+**
+!replay/
+!replay/**/*.py
+!replay/requirements-runtime.txt
+!replay/pilot-config.lock.json
+!replay/rq1-design-v1.json
+!models/
+!models/dataset_snapshot.py
+replay/**/tests/
+replay/**/test_*.py

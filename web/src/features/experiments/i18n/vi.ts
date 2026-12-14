@@ -59,6 +59,7 @@ export const experimentsVi = {
   checksum: "SHA-256",
   seeds: "Seed · {{seeds}}",
   missing: "Thiếu seed benchmark · {{seeds}}",
+  missingPilot: "Thiếu seed Pilot · {{seeds}}",
   source: {
     fixture: "Fixture · mô phỏng",
     pilot: "Pilot · chạy thử",

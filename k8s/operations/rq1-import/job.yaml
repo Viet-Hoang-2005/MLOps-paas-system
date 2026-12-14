@@ -1,0 +1,75 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: rq1-pilot-import-
+  namespace: mlops-paas-core
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mlops-paas-rq1-import
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector:
+        workload-type: worker
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: fetch
+          image: RQ1_RUNTIME_IMAGE
+          command: ["python", "-m", "replay.pilot_import_bundle", "fetch", "/pilot"]
+          envFrom:
+            - secretRef:
+                name: rq1-pilot-transfer
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 250m, memory: 192Mi}
+          volumeMounts:
+            - {name: pilot, mountPath: /pilot}
+      containers:
+        - name: import
+          image: RQ1_RUNTIME_IMAGE
+          command:
+            - python
+            - manage.py
+            - import_benchmark
+            - /pilot/summary
+            - --source-kind=pilot
+            - --name=RQ1 Pilot - Seed 1701
+            - --owner=$(PILOT_OWNER)
+            - --checksum=$(PILOT_SUMMARY_SHA256)
+            - --run-index=/pilot/run-0/run-index.json
+            - --run-index=/pilot/run-1/run-index.json
+          envFrom:
+            - configMapRef:
+                name: mlops-paas-control-plane-config
+            - configMapRef:
+                name: rq1-pilot-import
+            - secretRef:
+                name: mlops-paas-control-plane-secret
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          volumeMounts:
+            - {name: pilot, mountPath: /pilot, readOnly: true}
+      volumes:
+        - name: pilot
+          emptyDir:
+            sizeLimit: 80Mi

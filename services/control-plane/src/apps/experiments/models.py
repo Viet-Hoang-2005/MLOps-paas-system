@@ -19,6 +19,7 @@ class BenchmarkReport(models.Model):
     design_sha256 = models.CharField(max_length=64)
     dimensions = models.JSONField()
     seeds_present = models.JSONField()
+    expected_seeds = models.JSONField(default=list)
     missing_cells = models.JSONField()
     created_at = models.DateTimeField(auto_now_add=True)
     imported_at = models.DateTimeField(auto_now_add=True)
@@ -33,8 +34,12 @@ class BenchmarkReport(models.Model):
         return f"{self.name} v{self.version}"
 
     @property
+    def report_seeds(self):
+        return self.expected_seeds or self.EXPECTED_SEEDS
+
+    @property
     def missing_seeds(self):
-        return sorted(set(self.EXPECTED_SEEDS) - set(self.seeds_present))
+        return sorted(set(self.report_seeds) - set(self.seeds_present))
 
 
 class BenchmarkCell(models.Model):

@@ -1,3 +1,4 @@
+import re
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -21,8 +22,8 @@ def _registration_storage(storage):
     copied = []
 
     class TrackedStorage:
-        def copy(self, uri, key):
-            result = storage.copy(uri, key)
+        def copy(self, uri, key, **options):
+            result = storage.copy(uri, key, **options)
             copied.append(result.uri)
             return result
 
@@ -187,7 +188,10 @@ def _copy_registration_artifacts(build, plan, storage):
     prefix = version_prefix(plan.tenant_id, plan.project_public_id, plan.version_public_id)
     copies = []
     for asset in plan.assets:
-        stored = storage.copy(asset.s3_uri, f"{prefix}/artifacts/{asset.kind}/{asset.name}")
+        options = {}
+        if asset.kind in {"source_artifact", "transformer"} and re.fullmatch(r"[a-f0-9]{64}", asset.checksum):
+            options["checksum"] = asset.checksum
+        stored = storage.copy(asset.s3_uri, f"{prefix}/artifacts/{asset.kind}/{asset.name}", **options)
         copies.append((asset, stored))
     package = (
         storage.copy(plan.package_uri, f"{prefix}/artifacts/package/model-package.zip") if plan.package_uri else None

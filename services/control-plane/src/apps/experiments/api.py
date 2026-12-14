@@ -42,7 +42,7 @@ def metadata(report):
         "imported_at": report.imported_at,
         **report.dimensions,
         "seeds_present": report.seeds_present,
-        "expected_seeds": report.EXPECTED_SEEDS,
+        "expected_seeds": report.report_seeds,
         "missing_seeds": report.missing_seeds,
     }
 
