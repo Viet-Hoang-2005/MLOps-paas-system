@@ -173,6 +173,8 @@ spec:
           - {name: transformer_download_url, default: ""}
           - {name: transformer_filename, default: ""}
           - {name: transformer_checksum, default: ""}
+          - {name: calibration_download_url, default: ""}
+          - {name: calibration_checksum, default: ""}
       container:
         image: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-model-packager:cc38b404f7e36925f7e8e4be201bf07b9e9c3d1c
         resources:
