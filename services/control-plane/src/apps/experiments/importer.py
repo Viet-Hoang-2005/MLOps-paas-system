@@ -198,6 +198,7 @@ def publish(directory, paths, owner_id, source, name, checksum):
         if existing:
             return existing
         version = reports.filter(name=name).aggregate(last=Max("version", default=0))["last"] + 1
+        _, lock = design_and_lock()
         report = BenchmarkReport.objects.create(
             owner=owner,
             name=name,
@@ -208,6 +209,7 @@ def publish(directory, paths, owner_id, source, name, checksum):
             scope=scope,
             design_sha256=digest,
             seeds_present=present,
+            expected_seeds=lock["pilot_seeds" if source == "pilot" else "benchmark_seeds"],
             missing_cells=missing,
             dimensions={
                 "models": sorted({row["model"] for row in rows}),

@@ -49,6 +49,8 @@ Xem [hướng dẫn kiểm kê và nghiệm thu](rq1-rq2-preflight.md) và [giao
 
 ## 3. Đợt 1 — Có dữ liệu để trình bày trên Web
 
+Xem [quy trình nhập Pilot và xác minh Champion trên K3s](rq1-pilot-production.md).
+
 ### 3.1. Tài khoản và báo cáo Pilot
 
 1. Tạo tài khoản demo, cấp riêng `experiments.view_benchmarkreport` và `experiments.control_replay`. Đăng nhập lại. Kiểm tra tài khoản thứ hai bị từ chối khi mở báo cáo hoặc phiên của chủ khác.

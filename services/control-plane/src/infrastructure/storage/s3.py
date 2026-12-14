@@ -115,11 +115,9 @@ class S3Storage:
             raise ValueError("Object exceeds the allowed read size.")
         return value
 
-    def compute_sha256(self, uri: str) -> str:
-        bucket, key = self.parse_uri(uri)
-        response = self.client.get_object(Bucket=bucket, Key=key)
+    def compute_sha256(self, uri: str, *, expected_etag=None) -> str:
+        body, _, _ = self.open_stream(uri, expected_etag=expected_etag)
         hasher = hashlib.sha256()
-        body = response["Body"]
         try:
             while chunk := body.read(1024 * 1024):
                 hasher.update(chunk)

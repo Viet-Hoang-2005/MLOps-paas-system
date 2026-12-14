@@ -217,6 +217,10 @@ def run_build_task(build_id: str, webhook_url: str) -> None:
         artifact_name = Path(source_artifact_name).name
         artifact_path = workspace / artifact_name
         download_presigned_file(source_download_url, artifact_path)
+        with artifact_path.open("rb") as stream:
+            source_sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
+        with artifact_path.open("rb") as stream:
+            source_sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
         validate_model_package_security(artifact_path)
         has_transformer = bool(os.environ.get("TRANSFORMER_DOWNLOAD_URL"))
         if has_transformer:
@@ -271,6 +275,8 @@ def run_build_task(build_id: str, webhook_url: str) -> None:
             "flavor": flavor,
             "source_type": source_type,
             "source_artifact": artifact_name,
+            "source_sha256": source_sha256,
+            "source_sha256": source_sha256,
             "package_root": package_name,
             "requirements_count": len(requirements or []),
         }
@@ -364,6 +370,10 @@ def run_test_zip_task(build_id: str, webhook_url: str) -> None:
         zip_path = workspace / artifact_name
 
         download_presigned_file(source_download_url, zip_path)
+        with zip_path.open("rb") as stream:
+            source_sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
+        with zip_path.open("rb") as stream:
+            source_sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
         runtime_log.detail("Scanning model package security...")
         if os.environ.get("TRANSFORMER_DOWNLOAD_URL"):
             raise ValueError("An external transformer requires a raw model.")
@@ -419,6 +429,8 @@ def run_test_zip_task(build_id: str, webhook_url: str) -> None:
             "flavor": flavor,
             "source_type": "manual_upload",
             "source_artifact": artifact_name,
+            "source_sha256": source_sha256,
+            "source_sha256": source_sha256,
             "package_root": package_dir.name,
         }
 

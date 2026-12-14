@@ -57,6 +57,8 @@ jobs:
               - 'web/**'
             control_plane:
               - 'services/control-plane/**'
+              - 'replay/**'
+              - 'models/dataset_snapshot.py'
             consumer:
               - 'services/consumer/**'
             packager:
@@ -181,6 +183,21 @@ jobs:
         with:
           cosign-release: 'v2.2.4'
 
+      - name: Build and push RQ1 runtime
+        if: matrix.target.id == 'control_plane'
+        id: replay-image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: replay/Dockerfile
+          push: true
+          provenance: false
+          tags: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-rq1-replay:${{ github.sha }}
+          build-args: |
+            CONTROL_PLANE_IMAGE=registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-control-plane@${{ steps.build-and-push.outputs.digest }}
+          cache-from: type=gha,scope=rq1-replay
+          cache-to: type=gha,mode=max,scope=rq1-replay
+
       - name: Keylessly sign and verify the published Docker image
         env:
           REGISTRY_HOST: "registry.mlops-nids-nt114.id.vn"
@@ -201,6 +218,17 @@ jobs:
             fi
           done
           exit 1
+
+      - name: Sign and verify RQ1 runtime
+        if: matrix.target.id == 'control_plane'
+        env:
+          DIGEST: ${{ steps.replay-image.outputs.digest }}
+        run: |
+          IMAGE="registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-rq1-replay@$DIGEST"
+          cosign sign --yes "$IMAGE"
+          cosign verify "$IMAGE" \
+            --certificate-identity="https://github.com/Viet-Hoang-2005/MLOps-paas-system/.github/workflows/cd.yml@refs/heads/main" \
+            --certificate-oidc-issuer="https://token.actions.githubusercontent.com"
 
   gitops-promotion:
     name: "GitOps: Update Kustomize & Create PR"

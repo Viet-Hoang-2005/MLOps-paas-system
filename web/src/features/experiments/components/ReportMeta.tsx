@@ -53,7 +53,9 @@ export function ReportMeta({ report }: { report: Benchmark }) {
               aria-hidden="true"
               className="size-4 shrink-0 text-color-warning"
             />
-            {t("missing", { seeds: missing.join(", ") })}
+            {t(report.source_kind === "pilot" ? "missingPilot" : "missing", {
+              seeds: missing.join(", "),
+            })}
           </span>
         )}
       </div>

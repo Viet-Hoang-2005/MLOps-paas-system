@@ -68,7 +68,7 @@ export interface Benchmark {
   policies: string[];
   variants: string[];
   seeds_present: number[];
-  expected_seeds: [2101, 2102, 2103];
+  expected_seeds: number[];
   missing_seeds: number[];
 }
 
