@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test/renderWithProviders";
 import ExperimentsPage from "./ExperimentsPage";
-import { benchmark } from "@/features/experiments/fixtures";
+import { benchmark } from "test/fixtures/experiments";
 
 const get = vi.hoisted(() => vi.fn());
 vi.mock("@/shared/api/client", () => ({

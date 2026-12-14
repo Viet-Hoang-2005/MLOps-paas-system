@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test/renderWithProviders";
-import { results } from "@/features/experiments/fixtures";
+import { results } from "test/fixtures/experiments";
 import BenchmarkPage from "./BenchmarkPage";
 
 const get = vi.hoisted(() => vi.fn());
