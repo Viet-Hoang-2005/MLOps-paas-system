@@ -51,7 +51,7 @@ spec:
             valueFrom: {path: /result/sha256}
       container:
         # CD writes the commit SHA on the first Gate image build.
-        image: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-evaluation-gate:bootstrap
+        image: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-evaluation-gate:cc38b404f7e36925f7e8e4be201bf07b9e9c3d1c
         command: [python, /app/runner.py]
         imagePullPolicy: IfNotPresent
         securityContext:
