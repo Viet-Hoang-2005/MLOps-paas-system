@@ -51,6 +51,14 @@ Xem [hướng dẫn kiểm kê và nghiệm thu](rq1-rq2-preflight.md) và [giao
 
 Xem [quy trình nhập Pilot và xác minh Champion trên K3s](rq1-pilot-production.md).
 
+### Tiến độ Production ngày 14/12/2026
+
+- [x] Cấp hai quyền Experiments cho chủ demo. Nhập báo cáo Pilot seed `1701` hai lần và nhận cùng UUID. API Production trả 52 ô hoàn tất, 18 ô BLOCKED và 426 dòng paired. Timeline của cả hai model đọc được.
+- [x] Xác minh bốn checksum Diabetes theo Pilot lock. Champion endpoint và Version endpoint đều khớp nhãn, threshold, calibration và Version trên 20 mẫu S0 mỗi route. Sai số xác suất tối đa là `1.11e-16`.
+- [x] Tạo đủ ba Project private. Preview BAF có năm artifact bắt buộc đã đối chiếu byte S3. Project RQ2 có Preview Diabetes.
+- [ ] Hoàn tất build, đăng ký, deploy CPU và predict BAF sau khi ghi nhận xác nhận vận hành. Kiểm tra chéo tài khoản có quyền trên Production khi có tài khoản kiểm thử thứ hai. Test backend đã kiểm tra quyền theo chủ báo cáo.
+- [x] Chuẩn bị baseline, snapshot automation, recipe và bộ mẫu S0 cho hai model. Biên bản UUID, SHA-256 và smoke test nằm tại `data/rq1-demo/phase1/evidence.json`.
+
 ### 3.1. Tài khoản và báo cáo Pilot
 
 1. Tạo tài khoản demo, cấp riêng `experiments.view_benchmarkreport` và `experiments.control_replay`. Đăng nhập lại. Kiểm tra tài khoản thứ hai bị từ chối khi mở báo cáo hoặc phiên của chủ khác.
