@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlops-paas-celery-worker
+spec:
+  template:
+    spec:
+      initContainers:
+      - name: rq1-bundles
+        image: mlops-paas-rq1-replay
+        command: [sh, -ec]
+        args: ["mkdir -p /rq1/tmp; python -m replay.production_bundle fetch public /rq1/public"]
+        env:
+        - name: PYTHONPATH
+          value: /app/src:/opt/rq1
+        - name: TMPDIR
+          value: /rq1/tmp
+        envFrom:
+        - configMapRef: {name: rq1-bundle-source}
+        - secretRef: {name: rq1-control-plane-reader}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: [ALL]}
+        resources:
+          requests: {cpu: 50m, memory: 96Mi, ephemeral-storage: 32Mi}
+          limits: {cpu: 250m, memory: 192Mi, ephemeral-storage: 320Mi}
+        volumeMounts:
+        - {name: rq1, mountPath: /rq1}
+      containers:
+      - name: worker
+        env:
+        - name: RQ1_REPLAY_EVALUATOR_KEY
+          valueFrom:
+            secretKeyRef: {name: rq1-replay-hmac, key: RQ1_REPLAY_EVALUATOR_KEY}
+        volumeMounts:
+        - {name: rq1, mountPath: /rq1, readOnly: true}
+      volumes:
+      - name: rq1
+        emptyDir: {sizeLimit: 256Mi}

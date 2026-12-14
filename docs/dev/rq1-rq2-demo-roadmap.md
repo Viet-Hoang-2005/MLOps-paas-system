@@ -76,6 +76,8 @@ Xem [quy trình nhập Pilot và xác minh Champion trên K3s](rq1-pilot-product
 
 ## 4. Đợt 2 — Kết nối Replay Console với K3s
 
+Ngày 14/12/2026, BAF-MLP đã đạt 20/20 mẫu trên từng route Champion và Version tại Production. Năm artifact khớp Pilot lock, sai số xác suất lớn nhất là `4.4011849137381986e-08` và hai lỗi đầu vào trả HTTP 400 trên cả hai route. Xem bằng chứng và quy trình kích hoạt Replay. [Replay RQ1 trên K3s](rq1-replay-production.md)
+
 Đối chiếu [Compose Replay](../../docker-compose.rq1-replay.yml), [CT Configuration](rq1-ct-configuration.md), [Replay API](rq1-replay-api.md) và [kiểm tra đầu vào của backend](../../services/control-plane/src/apps/experiments/replay_input.py). Các hướng dẫn Docker là mẫu dữ liệu. K3s cần phân phối file tới mọi replica.
 
 | Đầu vào | Nơi sử dụng | Công việc triển khai |

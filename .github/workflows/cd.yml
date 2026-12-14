@@ -121,6 +121,8 @@ jobs:
           PY
 
   build-and-push:
+    outputs:
+      rq1_replay_digest: ${{ steps.replay-image.outputs.digest }}
     name: "Build & Push (${{ matrix.target.name }})"
     needs: detect-changes
     if: needs.detect-changes.outputs.matrix_targets != '[]'
@@ -258,6 +260,10 @@ jobs:
           
           if [ "${{ needs.detect-changes.outputs.control_plane }}" == "true" ]; then
             (cd k8s/workloads/overlays/production/control-plane && kustomize edit set image mlops-paas-control-plane=$REG/mlops-paas-control-plane:$SHA)
+            RQ1_REPLAY_DIGEST='${{ needs.build-and-push.outputs.rq1_replay_digest }}'
+            [[ "$RQ1_REPLAY_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+            export RQ1_REPLAY_DIGEST
+            yq e -i '(.images[] | select(.name == "mlops-paas-rq1-replay")).digest = strenv(RQ1_REPLAY_DIGEST)' k8s/workloads/overlays/production/control-plane/replay/kustomization.yaml
           fi
           
           if [ "${{ needs.detect-changes.outputs.consumer }}" == "true" ]; then
