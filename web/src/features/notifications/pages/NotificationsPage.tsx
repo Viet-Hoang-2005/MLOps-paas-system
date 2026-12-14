@@ -1,4 +1,3 @@
-import { Badge } from "@/shared/components/ui/Badge";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { Pagination } from "@/shared/components/data-display/Pagination";
@@ -11,7 +10,8 @@ import {
   Bell,
   Bot,
   Box,
-  CheckCheck,
+  Check,
+  X,
   Cpu,
   Funnel,
   Inbox,
@@ -24,7 +24,6 @@ import {
   useDeleteNotification,
   useMarkNotificationRead,
   useNotifications,
-  useUnreadNotificationCount,
 } from "@/features/notifications/hooks/useNotifications";
 import type { NotificationType } from "@/features/notifications/types";
 
@@ -56,8 +55,6 @@ export default function NotificationsPage() {
 
   const { data: listData, isLoading } = useNotifications(filterParams);
 
-  const { data: countData } = useUnreadNotificationCount();
-  const unreadCount = countData?.unread_count ?? 0;
   const { mutate: markRead } = useMarkNotificationRead();
   const { mutate: deleteItem } = useDeleteNotification();
   const notifications = listData?.results ?? [];
@@ -83,26 +80,22 @@ export default function NotificationsPage() {
         value: "unread",
         label: (
           <span className="flex items-center gap-2">
-            <Bell className="h-4 w-4 text-color-foreground-muted" />
+            <X className="h-4 w-4 text-color-foreground-muted" />
             <span>{t("readStatus.unread")}</span>
           </span>
         ),
-        badge:
-          unreadCount > 0 ? (
-            <Badge variant="danger">{unreadCount}</Badge>
-          ) : undefined,
       },
       {
         value: "read",
         label: (
           <span className="flex items-center gap-2">
-            <CheckCheck className="h-4 w-4 text-color-foreground-muted" />
+            <Check className="h-4 w-4 text-color-foreground-muted" />
             <span>{t("readStatus.read")}</span>
           </span>
         ),
       },
     ],
-    [t, unreadCount],
+    [t],
   );
 
   const typeOptions = useMemo<SelectOption[]>(

@@ -23,6 +23,14 @@ export const trainingEn = {
     "empty": "No training jobs yet",
     "workspaceId": "Workspace ID",
     "workspaceStatus": "Workspace Status",
+    "states": {
+      "all": "All Statuses",
+      "ready": "Ready",
+      "preparing": "Preparing",
+      "running": "Running",
+      "deleting": "Deleting",
+      "delete_failed": "Delete failed"
+    },
     "updatedAt": "Updated at",
     "newWorkspace": "New Workspace",
     "noWorkspaces": "No workspaces found",

@@ -23,6 +23,14 @@ export const trainingVi = {
     "empty": "Chưa có Training Job",
     "workspaceId": "ID không gian làm việc",
     "workspaceStatus": "Trạng thái Workspace",
+    "states": {
+      "all": "Tất cả trạng thái",
+      "ready": "Sẵn sàng",
+      "preparing": "Đang chuẩn bị",
+      "running": "Đang chạy",
+      "deleting": "Đang xóa",
+      "delete_failed": "Xóa thất bại"
+    },
     "updatedAt": "Thời gian cập nhật",
     "newWorkspace": "Tạo Workspace",
     "noWorkspaces": "Không có workspace phù hợp",

@@ -47,7 +47,7 @@ spec:
                         sizeLimit: 2304Mi
                     - name: training-work
                       emptyDir:
-                        sizeLimit: 4Gi
+                        sizeLimit: 16Gi
                     - name: training-output
                       emptyDir:
                         sizeLimit: 4Gi
