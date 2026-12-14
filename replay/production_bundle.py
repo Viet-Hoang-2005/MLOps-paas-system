@@ -7,6 +7,7 @@ import os
 import re
 import tarfile
 import tempfile
+from contextlib import closing
 from pathlib import Path
 
 from replay.pilot_import_bundle import regular_file
@@ -85,7 +86,8 @@ def fetch(kind, destination):
         raise ValueError("Invalid Replay archive digest.")
     client = boto3.client("s3", config=Config(connect_timeout=5, read_timeout=20))
     response = client.get_object(Bucket=os.environ["RQ1_BUCKET"], Key=f"research/rq1/phase2/{kind}/{expected}.tar.gz")
-    with response["Body"] as body, tempfile.TemporaryFile() as payload:
+    # StreamingBody.__enter__ returns the underlying HTTPResponse, which lacks iter_chunks.
+    with closing(response["Body"]) as body, tempfile.TemporaryFile() as payload:
         size = 0
         for chunk in body.iter_chunks(1024 * 1024):
             size += len(chunk)

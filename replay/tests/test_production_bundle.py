@@ -1,10 +1,10 @@
 import hashlib
 import io
 import tarfile
-from contextlib import closing
 from types import SimpleNamespace
 
 import pytest
+from botocore.response import StreamingBody
 
 from replay.production_bundle import PUBLIC, fetch
 
@@ -20,12 +20,7 @@ def transfer(monkeypatch, members):
     checksum = hashlib.sha256(payload).hexdigest()
     monkeypatch.setenv("RQ1_BUCKET", "test-rq1")
     monkeypatch.setenv("RQ1_PUBLIC_SHA256", checksum)
-    stream = SimpleNamespace(
-        iter_chunks=lambda _: iter((payload,)), close=lambda: None,
-    )
-    # boto3 StreamingBody exposes a context manager.
-    body = closing(stream)
-    body.iter_chunks = stream.iter_chunks
+    body = StreamingBody(io.BytesIO(payload), len(payload))
 
     def get_object(*, Bucket, Key):
         assert Bucket == "test-rq1"
@@ -53,11 +48,9 @@ def test_fetch_rejects_extra_or_duplicate_members(monkeypatch, tmp_path, extra):
 def test_fetch_rejects_digest_mismatch_before_extraction(monkeypatch, tmp_path):
     transfer(monkeypatch, (*PUBLIC, "catalog.json"))
     monkeypatch.setenv("RQ1_PUBLIC_SHA256", "0" * 64)
-    body = SimpleNamespace()
     payload = b"invalid"
-    body.iter_chunks = lambda _: iter((payload,))
-    body.close = lambda: None
-    response = SimpleNamespace(get_object=lambda **kwargs: {"Body": closing(body)})
+    body = StreamingBody(io.BytesIO(payload), len(payload))
+    response = SimpleNamespace(get_object=lambda **kwargs: {"Body": body})
     monkeypatch.setattr("boto3.client", lambda *args, **kwargs: response)
     with pytest.raises(ValueError, match="checksum mismatch"):
         fetch("public", tmp_path)
