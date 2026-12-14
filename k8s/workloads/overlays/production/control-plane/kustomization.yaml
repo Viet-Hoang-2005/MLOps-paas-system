@@ -40,6 +40,11 @@ patches:
       name: mlops-paas-control-plane
       annotations:
         argocd.argoproj.io/sync-wave: "1"
+    spec:
+      template:
+        metadata:
+          annotations:
+            mlops-paas.io/s3-endpoint: "s3.ap-southeast-1.amazonaws.com"
   target:
     kind: Deployment
     name: mlops-paas-control-plane
@@ -50,6 +55,11 @@ patches:
       name: mlops-paas-celery-worker
       annotations:
         argocd.argoproj.io/sync-wave: "1"
+    spec:
+      template:
+        metadata:
+          annotations:
+            mlops-paas.io/s3-endpoint: "s3.ap-southeast-1.amazonaws.com"
   target:
     kind: Deployment
     name: mlops-paas-celery-worker
