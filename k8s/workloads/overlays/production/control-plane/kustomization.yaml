@@ -10,7 +10,7 @@ resources:
 images:
 - name: mlops-paas-control-plane
   newName: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-control-plane
-  newTag: ba382522ceeb4871d12de0ccb2263ede79f46d53
+  newTag: cc38b404f7e36925f7e8e4be201bf07b9e9c3d1c
 
 patches:
 - patch: |-
