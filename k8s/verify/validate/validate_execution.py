@@ -181,19 +181,25 @@ def validate_workflow_build_task(context: ValidationContext) -> None:
         "notify-success",
     ], f"Build workflow step order mismatch: {step_names}"
 
-    # BuildKit rootless & Skopeo containers
+    # Kaniko writes a Docker archive. Skopeo owns the registry push.
     build_tmpl = step_templates.get("build-image") or {}
     build_container = build_tmpl.get("container") or {}
-    buildkit_img = build_container.get("image", "")
-    assert (
-        "moby/buildkit:" in buildkit_img
-        and buildkit_img.endswith("-rootless")
-        and not buildkit_img.endswith(":latest")
-    ), f"build-image must use a pinned rootless BuildKit image, got {buildkit_img}"
-    assert (build_container.get("securityContext") or {}).get("runAsNonRoot") is True
-    assert build_container.get("command") == ["buildctl-daemonless.sh"]
+    kaniko_img = build_container.get("image", "")
+    assert re.fullmatch(r"ghcr\.io/osscontainertools/kaniko:v[0-9.]+@sha256:[0-9a-f]{64}", kaniko_img)
+    build_args = build_container.get("args") or []
+    assert "--no-push" in build_args
+    assert "--tar-path=/workspace/image.tar" in build_args
+    assert "--context=dir:///workspace" in build_args
+    security = build_container.get("securityContext") or {}
+    for profile in ("appArmorProfile", "seccompProfile"):
+        assert security.get(profile, {}).get("type") == "RuntimeDefault"
+    prepare_env = step_templates["prepare-package"]["container"]["env"]
+    assert {"name": "BUILD_ENGINE", "value": "kaniko"} in prepare_env
+    assert "harbor-config" not in {m["name"] for m in build_container.get("volumeMounts", [])}
     assert (spec.get("securityContext") or {}).get("fsGroup") == 1000
-    skopeo_img = ((step_templates.get("push-image") or {}).get("container") or {}).get("image", "")
+    push_container = step_templates["push-image"]["container"]
+    assert "docker-archive:/workspace/image.tar" in push_container["args"]
+    skopeo_img = push_container.get("image", "")
     assert "quay.io/skopeo/stable" in skopeo_img
 
     # OnExit callback

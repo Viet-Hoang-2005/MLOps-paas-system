@@ -36,7 +36,7 @@ flowchart TD
     E --> Q["Evidently Drift + CBPE (chính) / ATC (đối chứng)"]
     Q --> B["Policy B4: Audit + Verification 2 lượt"]
     B <-->|"Reserve / Commit / Release nhãn"| L["Budget Ledger (verify, train, gate)"]
-    B -->|"RETRAIN"| T["DatasetSnapshot → TrainingJob → BuildKit + Skopeo → Candidate"]
+    B -->|"RETRAIN"| T["DatasetSnapshot → TrainingJob → Kaniko + Skopeo → Candidate"]
     L -->|"Nhãn pool gate"| G["Evaluation Gate Runner (HTTP Staging vs Champion)"]
     T --> G
     G -->|"Đạt gate & khớp Expected Champion"| C["Cutover: verifying_cutover (giữ previous_deployment)"]
@@ -55,7 +55,7 @@ flowchart TD
    - **B4** kết hợp audit định kỳ mỗi `k` cửa sổ và kiểm chứng tối đa 2 lượt bằng nhãn thật, dùng khoảng tin cậy **Newcombe–Wilson** cho hiệu tỷ lệ lỗi $(e_t - e_{\text{ref}})$ tại `decision_threshold` hiện hành. Kết quả trả về một trong 4 quyết định: `KEEP`, `REQUEST_LABELS`, `HOLD`, hoặc `RETRAIN`.
 3. **Điều phối & Bảo vệ Champion:**
    - Control Plane (`apps/ct`) quản lý toàn bộ state machine, quota/ledger, `CTOutboxEvent` (Transactional Outbox) và lineage.
-   - Local phát triển bằng **Docker Compose/MinIO**; Production nghiệm thu trên **AWS/K3s** với **Argo Workflows** (**BuildKit Rootless + Skopeo** cho build/push image, **Kubeflow Trainer** cho training).
+   - Local dùng **Docker Compose/MinIO**. Production nghiệm thu trên **AWS/K3s** với **Argo Workflows**, **Kaniko và Skopeo** cho build và push image, **Kubeflow Trainer** cho training.
    - **EvaluationGate** chạy qua runner độc lập (Docker container trên local / Argo Pod trên K3s), gọi HTTP song song tới Staging Candidate và Expected Champion trên `gate_snapshot` + `historical holdout`.
    - Cutover chuyển qua trạng thái `verifying_cutover`, giữ `previous_deployment` trong một cửa sổ kiểm chứng và tự động `rolled_back` nếu Candidate gặp sự cố.
 4. **Thực nghiệm & Quan sát (Observability):**
@@ -89,4 +89,4 @@ Bảng dưới đây tổng hợp 6 điểm chốt bắt buộc tuân thủ khi 
 | **3. Contract Event & Schema `apps/ct`** | Bổ sung truyền và lưu đủ `positive_class_probability`, `decision_threshold`, `calibration_version`, `class_mapping` (fallback `null`/`{}` cho model ngoài CT như NIDS). Tạo migration `apps/ct` thêm `CTOutboxEvent`, trường `previous_deployment`, và hai trạng thái `verifying_cutover`, `rolled_back` trên `MaintenanceRun`. |
 | **4. Interface `train.py` & `EvaluationGate`** | Cập nhật `train.py` của cả hai model nhận thêm `--retrain_csv` và `--calibration_csv` (`raw features + Label`) để dùng chung 1 script cho train đầu và CT retrain. `EvaluationGate` chạy qua runner độc lập (container/Argo Pod) chấm HTTP song song Staging Candidate và Champion. |
 | **5. Quy ước dữ liệu Kịch bản `S0–S5`** | **BAF:** `S0` (`month 6`), `S1` (`Variant I/II`), `S2` (`Variant III/IV/V` + xen kẽ lặp lại), `S3` (concept/calibration shift cục bộ), `S4` (feedback lệch theo `customer_age`/`payment_type`), `S5` (`S2` + trễ nhãn + quota chặt + biến thể không feedback). **Diabetes:** 4-way split theo `patient_nbr` + shift theo `age`/`admission_source_id`/`medical_specialty` và `P(Y\|X)`. |
-| **6. Observability & Build** | Theo dõi 3 metric chính trên Prometheus/Grafana (`budget_remaining`, `maintenance_run_state`, `mttr_seconds`). Argo Build Workflow dùng **BuildKit Rootless + Skopeo** (đã thay Kaniko). |
+| **6. Observability & Build** | Theo dõi 3 metric chính trên Prometheus/Grafana (`budget_remaining`, `maintenance_run_state`, `mttr_seconds`). Argo Build Workflow dùng **Kaniko + Skopeo**. |
