@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { replayApi, replayStatus } from "@/features/experiments/api/replayApi";
-import { experimentsQueryKeys as keys } from "@/features/experiments/queryKeys";
+import { experimentsQueryKeys } from "@/features/experiments/queryKeys";
 import type {
   ReplayCatalog,
   ReplaySession,
@@ -13,7 +13,7 @@ const canPoll = (error: unknown) =>
 
 export function useReplays(watch = false) {
   return useQuery({
-    queryKey: keys.replays,
+    queryKey: experimentsQueryKeys.replays,
     queryFn: ({ signal }) => replayApi.list(signal),
     ...(watch && { staleTime: 0 }),
     refetchIntervalInBackground: false,
@@ -26,14 +26,14 @@ export function useReplays(watch = false) {
 
 export function useReplay(id: string) {
   const client = useQueryClient();
-  const queryKey = keys.replay(id);
+  const queryKey = experimentsQueryKeys.replay(id);
   return useQuery({
     queryKey,
     queryFn: async ({ signal }) => {
       const known =
         client.getQueryData<ReplaySession>(queryKey) ??
         client
-          .getQueryData<ReplayCatalog>(keys.replays)
+          .getQueryData<ReplayCatalog>(experimentsQueryKeys.replays)
           ?.sessions.find((row) => row.id === id);
       const result = await replayApi.get(id, signal, known?.project_id);
       return known && known.version > result.version ? known : result;
@@ -50,13 +50,13 @@ export function useReplayCommand() {
   return useMutation({
     mutationFn: replayApi.command,
     onSuccess: async (session) => {
-      const queryKey = keys.replay(session.id);
+      const queryKey = experimentsQueryKeys.replay(session.id);
       await client.cancelQueries({ queryKey });
       client.setQueryData<ReplaySession>(queryKey, (current) =>
         current && current.version > session.version ? current : session,
       );
     },
     // A retry returns the original receipt, and a dropped response may still have committed.
-    onSettled: () => client.invalidateQueries({ queryKey: keys.replays }),
+    onSettled: () => client.invalidateQueries({ queryKey: experimentsQueryKeys.replays }),
   });
 }
