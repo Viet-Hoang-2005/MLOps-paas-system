@@ -29,5 +29,5 @@ class Command(BaseCommand):
         except (OSError, ValueError, TypeError, KeyError, AttributeError, csv.Error, ObjectDoesNotExist) as exc:
             raise CommandError(f"Invalid benchmark: {exc}") from exc
         if report.missing_seeds:
-            self.stderr.write(f"Missing benchmark seeds: {report.missing_seeds}")
+            self.stderr.write(f"Missing seeds: {report.missing_seeds}")
         self.stdout.write(str(report.public_id))

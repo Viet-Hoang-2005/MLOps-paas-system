@@ -46,6 +46,8 @@ spec:
             - python
             - manage.py
             - import_benchmark
+            - --pythonpath=/opt/rq1
+            - --pythonpath=/opt/rq1
             - /pilot/summary
             - --source-kind=pilot
             - --name=RQ1 Pilot - Seed 1701
