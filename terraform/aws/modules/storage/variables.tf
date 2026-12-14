@@ -7,7 +7,7 @@ variable "enable_runtime_logs" {
 variable "runtime_logs_bucket_name" {
   description = "Dedicated private Loki object-storage bucket."
   type        = string
-  default     = "mlops-paas-logs"
+  default     = "mlops-paas-logs-prod-8d4f21"
 }
 
 variable "enable_harbor_images" {
@@ -19,13 +19,13 @@ variable "enable_harbor_images" {
 variable "harbor_images_bucket_name" {
   description = "Dedicated private Harbor container image object-storage bucket."
   type        = string
-  default     = "mlops-paas-images"
+  default     = "mlops-paas-images-prod-8d4f21"
 }
 
 variable "bucket_name" {
   description = "Name of the S3 bucket"
   type        = string
-  default     = "mlops-paas-artifacts"
+  default     = "mlops-paas-artifacts-prod-8d4f21"
 }
 
 variable "cors_allowed_origins" {

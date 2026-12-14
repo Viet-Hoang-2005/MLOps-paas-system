@@ -50,7 +50,7 @@ spec:
   backup:
     retentionPolicy: "14d"
     barmanObjectStore:
-      destinationPath: "s3://mlops-paas-artifacts/postgres-backups"
+      destinationPath: "s3://mlops-paas-artifacts-prod-8d4f21/postgres-backups"
       s3Credentials:
         inheritFromIAMRole: true
       wal:

@@ -1,7 +1,7 @@
 x-control-plane-execution: &control-plane-execution
   EXECUTION_BACKEND: ${EXECUTION_BACKEND:-docker}
   ARGO_EVENTS_BASE_URL: ${ARGO_EVENTS_BASE_URL:-}
-  CT_ENABLED: ${CT_ENABLED:-false}
+  CT_ENABLED: ${CT_ENABLED:-true}
 
 x-log-format: &log-format
   LOG_FORMAT: ${LOG_FORMAT:-console}

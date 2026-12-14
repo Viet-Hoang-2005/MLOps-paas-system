@@ -181,7 +181,7 @@ Lệnh này sẽ tự động khởi tạo:
 - 1 EC2 Master Node (`t3.medium`) có Public IP làm Bastion SSH.
 - 2 EC2 Worker Nodes (`t3.large`) nằm trong mạng Private Subnet.
 - AWS Application Load Balancer (ALB) gắn chứng chỉ ACM SSL.
-- S3 Buckets (`mlops-paas-artifacts` và `mlops-paas-logs`).
+- S3 Buckets (`mlops-paas-artifacts-prod-8d4f21`, `mlops-paas-logs-prod-8d4f21` và `mlops-paas-images-prod-8d4f21`).
 - 4 AWS Secrets Manager containers rỗng.
 - IAM Instance Profiles và Karpenter SQS interruption queue.
 
