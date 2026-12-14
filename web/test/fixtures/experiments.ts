@@ -1,5 +1,5 @@
 // Replay RQ1 prepare + run (both models, fixture S3, seed 1701), then summarize. Only API IDs added to the selected rows.
-import type { BenchmarkResults, ReplayBundle, ReplaySession } from "./types";
+import type { BenchmarkResults, ReplayBundle, ReplaySession } from "@/features/experiments/types";
 export const results: BenchmarkResults = {
   benchmark: {
     id: "report",

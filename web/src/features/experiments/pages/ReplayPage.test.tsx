@@ -2,7 +2,7 @@ import { act, screen } from "@testing-library/react";
 import { Link, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test/renderWithProviders";
-import { bundle, replay } from "@/features/experiments/fixtures";
+import { bundle, replay } from "test/fixtures/experiments";
 import { replayApi } from "@/features/experiments/api/replayApi";
 import ReplayPage from "./ReplayPage";
 
