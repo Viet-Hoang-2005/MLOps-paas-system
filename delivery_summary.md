@@ -2,9 +2,9 @@
 | Component | Image Tag | Delivery |
 | :--- | :--- | :--- |
 | **Frontend Web** (`mlops-paas-web`) | `no change` | GitOps promotion |
-| **Control Plane** (`mlops-paas-control-plane`) | `registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-control-plane:9ddb2bc35d0d50c685952d55c38139b2007aa5c7` | GitOps promotion |
+| **Control Plane** (`mlops-paas-control-plane`) | `no change` | GitOps promotion |
 | **Redpanda Consumer** (`mlops-paas-consumer`) | `no change` | GitOps promotion |
-| **Model Packager** (`mlops-paas-model-packager`) | `no change` | GitOps promotion |
+| **Model Packager** (`mlops-paas-model-packager`) | `registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-model-packager:f2a6f26795dbeaaec8ea83ac57896c4d9e68d60e` | GitOps promotion |
 | **Evidently Drift** (`mlops-paas-evidently`) | `no change` | GitOps promotion |
 | **Model Server** (`mlops-paas-model-server`) | `no change` | GitOps promotion |
 | **Machine Learning Serving Base** (`machine-learning-serving`) | `no change` | Registry base image |
