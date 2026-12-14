@@ -10,7 +10,6 @@
     src: /var/lib/rancher/k3s/server/node-token
   register: elastic_node_token_b64
   no_log: true
-  when: enable_karpenter | bool
 
 - name: Publish the K3s agent token version for elastic nodes
   delegate_to: localhost
@@ -27,7 +26,6 @@
   register: elastic_node_token_secret
   ignore_errors: true
   no_log: true
-  when: enable_karpenter | bool
 
 - name: Require the elastic-node token without exposing its value
   ansible.builtin.assert:
@@ -36,7 +34,6 @@
     fail_msg: >-
       Publishing the agent token to {{ karpenter_k3s_token_secret_name }} failed:
       {{ elastic_node_token_secret.msg | default('the module returned no message') }}
-  when: enable_karpenter | bool
 
 - name: Require Argo CD to reconcile every training addon and capacity application
   kubernetes.core.k8s_info:

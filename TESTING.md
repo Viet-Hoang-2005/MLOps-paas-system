@@ -289,8 +289,7 @@ Thực hiện kiểm thử huấn luyện tự động trong môi trường sand
 
 ```bash
 cd ansible/
-ansible-playbook -i inventory/terraform.py site.yml --tags platform-training \
-  -e deploy_training_platform=true
+ansible-playbook -i inventory/terraform.py site.yml --tags platform-training
 ```
 
 Quy trình xác minh:
