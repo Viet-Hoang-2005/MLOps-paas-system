@@ -5,7 +5,7 @@ Tài liệu này theo dõi **toàn bộ tiến độ đã hoàn thành** và **k
 - **Cập nhật tiến độ:** 13/12/2026
 - **Mốc hoàn thành trong đề cương:** **25/12/2026**
 - **Môi trường phát triển:** Docker Compose + MinIO + Redpanda + PostgreSQL
-- **Môi trường nghiệm thu RQ2:** AWS/K3s + Argo Workflows (BuildKit Rootless & Skopeo) + Kubeflow Trainer + Prometheus/Grafana
+- **Môi trường nghiệm thu RQ2** gồm AWS/K3s, Argo Workflows với Kaniko và Skopeo, Kubeflow Trainer và Prometheus/Grafana.
 - **Tài liệu đối chiếu:**
   - [Tổng quan mục tiêu & các điểm chốt kiến trúc](mlops-paas-overview-and-progress.md)
   - [Đề cương KLTN (PDF)](../../graduate/topic/references/DeCuongKLTN_HoangTNV_ThaiBN.pdf)
@@ -34,7 +34,7 @@ flowchart LR
 | **GĐ1** — Contract, Calibration, Data Split & Pilot | 07/09 – 04/10 | **Hoàn thành** | `calibration.json` (Temperature & Platt Scaling), `PredictionEvent` v1 + Consumer idempotency, 4-way split + SHA-256 `DatasetSnapshot`, chuẩn hóa `train.py`, Pilot config lock v2 (`replay/pilot-config.lock.json`). | Xuất & lưu trữ ảnh/bảng calibration reliability và log telemetry E2E vào thư mục bằng chứng báo cáo. |
 | **GĐ2 (2A & 2B)** — Replay Engine & Control Plane CT Core | 05/10 – 01/11 | **Hoàn thành** | **2A:** `replay/rq1/` (`S0–S5 × B0–B5` + ATC + ablation), Evaluator tách private/public, nghiệm thu 630 ô fixture & Pilot seed `1701`.<br>**2B:** `apps/ct/` (Evidence Window + SHA-256 snapshot, `ct_statistics.py` dùng chung, Evidently runner, LabelRequest/Feedback/Evaluator token, Budget Ledger nguyên tử + test 20 concurrent Postgres reservations). | Xử lý các ô `BLOCKED` của `S1/S2/S5` trên Pilot trước khi mở khóa Benchmark chính thức (chuyển sang đầu GĐ4A). |
 | **GĐ3** — Policy B4, Điều phối Pipeline, Gate, K3s Wiring & CT UI | 02/11 – 29/11 | **Hoàn thành** | Policy B4 (Newcombe–Wilson, `min_positive_labels`, `τ_disagree`), Outbox + Reconciler + `MaintenanceRun` (`verifying_cutover`/`rolled_back`/`applied`/`superseded`), `services/evaluation-gate/runner.py`, Local E2E (`applied` & `rolled_back`), K3s Production wiring + Argo `evaluation-gate` WorkflowTemplate (`50a7c0dd`), CT Dashboard UI (`web/src/features/ct/`, PR #126) & refactor kiến trúc FE. | Merge nhánh `refactor/feature-driven-architecture` sau khi smoke test Docker luồng Training Workspace → Run → Assign & CT Dashboard. |
-| **GĐ4 (4A, 4B & 4C)** — Benchmark RQ1, AWS/K3s & Fault Injection RQ2, Báo cáo | 30/11 – 25/12 | **Đang triển khai (Trọng tâm hiện tại)** | Đã có sẵn hạ tầng K8s/Argo/GitOps (`validate` pass), BuildKit Rootless + Skopeo, Runner Gate K3s, Replay CLI `prepare/run/summarize`. | **(1)** Chạy Benchmark RQ1 thật (`2101–2103`) + Candidate retrain/gate + Fairlearn subgroup;<br>**(2)** Thêm Prometheus CT metrics & Grafana CT panel;<br>**(3)** Dựng cụm AWS/K3s, chạy E2E & 5 ca Fault Injection đo MTTR;<br>**(4)** Hoàn thiện báo cáo KLTN & demo. |
+| **GĐ4 (4A, 4B & 4C)** — Benchmark RQ1, AWS/K3s & Fault Injection RQ2, Báo cáo | 30/11 – 25/12 | **Đang triển khai (Trọng tâm hiện tại)** | Đã có hạ tầng K8s/Argo/GitOps, Kaniko + Skopeo, Runner Gate K3s và Replay CLI `prepare/run/summarize`. | **(1)** Chạy Benchmark RQ1 thật (`2101–2103`), Candidate retrain/gate và Fairlearn subgroup.<br>**(2)** Thêm Prometheus CT metrics và Grafana CT panel.<br>**(3)** Chạy E2E và năm ca Fault Injection đo MTTR trên AWS/K3s.<br>**(4)** Hoàn thiện báo cáo KLTN và demo. |
 
 ---
 
@@ -175,7 +175,7 @@ Hai nhánh **2A** và **2B** dùng chung **một nguồn thuật toán duy nhấ
 
 ### 3.3. Tích hợp vòng CT cho K3s Production *(Đã triển khai — commits `031b0dc2`, `50a7c0dd`)*
 
-- **BuildKit Rootless + Skopeo:** Đã thay Kaniko hoàn toàn trong Argo Build Workflow (`k8s/argo/workflows/build/`).
+- **Kaniko và Skopeo** chia hai bước trong Argo Build Workflow. Kaniko xuất Docker archive, sau đó Skopeo push lên Harbor. Ghi digest executor trong bằng chứng thực nghiệm để các lượt đo dùng cùng phiên bản.
 - **Argo Evaluation Gate WorkflowTemplate:** Đã bổ sung `k8s/argo/workflows/evaluation-gate/` (`workflow.yaml`, `network-policy.yaml`, `kustomization.yaml`), EventSource/Sensor (`k8s/argo/events/`), `services/control-plane/src/apps/ct/argo_gate.py`, migration `0005_gate_workflow_observation`, cấu hình CI/CD build & promote image `evaluation-gate` (`.github/workflows/ci.yml`, `.github/workflows/cd.yml`).
 - **Static K8s Validation:** Đã cập nhật `k8s/verify/validate/validate_execution.py` kiểm tra manifest render, RBAC, NetworkPolicy và trạng thái Workflow.
 
@@ -249,7 +249,7 @@ Hiện `services/control-plane/src/common/telemetry/metrics.py` mới có HTTP/C
 2. Promote đầy đủ image `control-plane`, `model-server`, `evidently`, `evaluation-gate` (thay tag `bootstrap` bằng commit SHA qua CD) và xác nhận `pytest k8s/verify/validate -q` xanh.
 3. Kiểm tra Job migration đã chạy xong `ct.0005_gate_workflow_observation`; bật `CT_ENABLED=true` trong ConfigMap Production cho API, Celery worker và Beat.
 4. Cấu hình Project demo bằng `configure_ct provision` (chọn `--training-cpu-profile large` cho BAF hoặc `medium` cho Diabetes).
-5. Chạy **ít nhất 1 vòng CT hoàn chỉnh trên cụm thật** từ `Prediction` → `EvidenceWindow` → `B4` → **Argo + Kubeflow Trainer** → **BuildKit Rootless + Skopeo** → **Argo `evaluation-gate` Pod** → `verifying_cutover` → `applied`.
+5. Chạy **ít nhất 1 vòng CT hoàn chỉnh trên cụm thật** từ `Prediction` → `EvidenceWindow` → `B4` → **Argo + Kubeflow Trainer** → **Kaniko + Skopeo** → **Argo `evaluation-gate` Pod** → `verifying_cutover` → `applied`.
    - Lưu bằng chứng: Staging Candidate không nhận traffic production; cùng endpoint `/projects/{project_id}/champion/predict` đổi sang `model_version_id` mới sau cutover; lineage hiển thị đầy đủ trên CT Dashboard.
 
 #### 3. Thực thi 5 kịch bản Fault Injection & Đo MTTR (RQ2)
