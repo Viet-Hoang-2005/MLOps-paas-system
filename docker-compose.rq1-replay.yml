@@ -1,12 +1,14 @@
 # Optional local demo only. No published Evaluator port and no restricted mount on the application.
 x-replay: &replay
-  RQ1_REPLAY_CATALOG: /rq1/public/catalog.json
-  RQ1_REPLAY_EVALUATOR_URL: http://rq1-evaluator:8090/deliver
+  RQ1_REPLAY_CATALOG: ${RQ1_REPLAY_CATALOG:-/rq1/public/catalog.json}
+  RQ1_REPLAY_EVALUATOR_URL: ${RQ1_REPLAY_EVALUATOR_URL:-http://rq1-evaluator:8090/deliver}
   RQ1_REPLAY_EVALUATOR_KEY: ${RQ1_REPLAY_EVALUATOR_KEY:?Set a fresh shared demo key}
 
 services:
   control-plane:
-    environment: *replay
+    environment:
+      <<: *replay
+      CT_CONFIGURATION_CATALOG: ${CT_CONFIGURATION_CATALOG:-/rq1/provision/catalog.json}
     volumes:
       - ./data/rq1-demo/public:/rq1/public:ro
       - ./data/rq1-demo/provision:/rq1/provision:ro
