@@ -17,6 +17,8 @@ import tarfile
 import zipfile
 from pathlib import Path
 
+from packaging.requirements import InvalidRequirement, Requirement
+
 # Pickle allowlist. A model pickle may only reference the globals below; every
 # other global (os, subprocess, runpy, builtins.eval, ...) is rejected, so new
 # dangerous modules never need to be listed by hand.
@@ -227,10 +229,9 @@ DANGEROUS_FILE_EXTENSIONS = frozenset(
     }
 )
 
-# Standard package naming pattern according to PEP 508
-SAFE_REQUIREMENT_LINE_REGEX = re.compile(
-    r"^[a-zA-Z0-9_\-\.]+(\[[a-zA-Z0-9_\-\.,\s]+\])?(\s*([~=><!^]{1,2}\s*[a-zA-Z0-9_\-\.\*]+(\s*,\s*[~=><!^]{1,2}\s*[a-zA-Z0-9_\-\.\*]+)*))?$"
-)
+# Accept package names, extras and version specifiers. Keep pip directives,
+# URL sources and environment markers outside the uploaded requirements contract.
+_REQUIREMENT_CHARACTERS = re.compile(r"[a-zA-Z0-9_.+*,!~=<>\[\]() \t-]+")
 
 
 class PackageSecurityError(ValueError):
@@ -297,8 +298,12 @@ def validate_safe_requirements(requirements_text: str) -> None:
         # Check against standard package specification pattern
         # Strip comments at end of line if present
         clean_spec = line.split("#", 1)[0].strip()
-        if not SAFE_REQUIREMENT_LINE_REGEX.match(clean_spec):
+        if not _REQUIREMENT_CHARACTERS.fullmatch(clean_spec):
             raise PackageSecurityError(f"Suspicious requirement specification: '{line}'")
+        try:
+            Requirement(clean_spec)
+        except InvalidRequirement as exc:
+            raise PackageSecurityError(f"Invalid package requirement: '{line}'") from exc
 
 
 _STRING_OPS = frozenset(

@@ -9,6 +9,7 @@ jsonschema==4.23.0
 cloudpickle==3.1.1
 pandas==2.2.1
 numpy==1.26.4
+packaging>=24.2
 pyarrow==25.0.1
 redis==8.1.0
 requests==2.34.2

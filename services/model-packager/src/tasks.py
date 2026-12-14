@@ -169,16 +169,21 @@ def install_validation_requirements(requirements_text: str, workspace: Path) -> 
     temp_req.write_text(validation_requirements + "\n", encoding="utf-8")
     clean_env = dict(os.environ)
     clean_env["TERM"] = "xterm"
-    code = pip_stream.install(
-        [sys.executable, "-u", "-m", "pip", "install", "--progress-bar", "on", "-r", str(temp_req)],
-        subprocess_module=subprocess,
-        cwd=str(workspace),
-        env=clean_env,
-        detail=runtime_log.detail,
-        progress=runtime_log.progress,
-    )
-    if code != 0:
-        raise RuntimeError(f"pip install failed with exit code {code}")
+    pytorch_cpu_requirements = image_build.write_pytorch_cpu_requirements(workspace, validation_requirements)
+    installs = [["-r", str(temp_req)]]
+    if pytorch_cpu_requirements:
+        installs.insert(0, [*image_build.PYTORCH_CPU_PIP_OPTIONS, "-r", str(pytorch_cpu_requirements)])
+    for options in installs:
+        code = pip_stream.install(
+            [sys.executable, "-u", "-m", "pip", "install", "--progress-bar", "on", *options],
+            subprocess_module=subprocess,
+            cwd=str(workspace),
+            env=clean_env,
+            detail=runtime_log.detail,
+            progress=runtime_log.progress,
+        )
+        if code != 0:
+            raise RuntimeError(f"pip install failed with exit code {code}")
 
 
 REMOTE_BUILD_ENGINES = frozenset({"buildkit", "kaniko"})
