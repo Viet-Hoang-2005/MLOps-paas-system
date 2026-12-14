@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "pilot_lock_sha256": "6f46e48efcc0f63b69c7ff5708af22d5034fb14ce8add32cc137da8e91de95cc",
+  "design_sha256": "b21405135d79aff83fcfe8f8150d0bd50ba9cbb89c47caffb34c14ae729fd2e9",
+  "pilot_seed": 1701,
+  "benchmark_seeds": [
+    2101,
+    2102,
+    2103
+  ],
+  "rq1": {
+    "onset": "error_minus_reference_gt_delta_harm",
+    "recovery": "error_minus_reference_lte_delta_keep",
+    "full_windows": 2,
+    "same_version": true,
+    "horizon": "episode_end",
+    "invalid_window": "reset",
+    "next_onset": "close_previous",
+    "policies": [
+      "B0",
+      "B1",
+      "B2",
+      "B3",
+      "B4",
+      "B5"
+    ]
+  },
+  "rq2": {
+    "duration": "recovered_at-restored_at",
+    "p95": "nearest_rank",
+    "warmup": 1,
+    "probe_seconds": 1,
+    "probe_timeout_seconds": 3,
+    "baseline_seconds": 30,
+    "followup_seconds": 30,
+    "groups": [
+      {
+        "group": 1,
+        "repeats": 20,
+        "observe_seconds": 600,
+        "total_seconds": 900,
+        "mttr": [
+          "quota-burst"
+        ],
+        "invariants": [
+          "duplicate-reserve",
+          "duplicate-feedback",
+          "payload-conflict",
+          "expired"
+        ]
+      },
+      {
+        "group": 2,
+        "repeats": 20,
+        "observe_seconds": 600,
+        "total_seconds": 900,
+        "mttr": [
+          "worker-after-outbox",
+          "worker-before-callback"
+        ],
+        "invariants": []
+      },
+      {
+        "group": 3,
+        "repeats": 20,
+        "observe_seconds": 600,
+        "total_seconds": 900,
+        "mttr": [
+          "missing-callback",
+          "late-callback"
+        ],
+        "invariants": [
+          "duplicate-callback",
+          "reordered-callback"
+        ]
+      },
+      {
+        "group": 4,
+        "repeats": 5,
+        "observe_seconds": 1800,
+        "total_seconds": 3600,
+        "mttr": [
+          "training-timeout",
+          "build-timeout",
+          "gate-timeout",
+          "object-unavailable"
+        ],
+        "invariants": [
+          "checksum-mismatch"
+        ]
+      },
+      {
+        "group": 5,
+        "repeats": 5,
+        "observe_seconds": 1800,
+        "total_seconds": 3600,
+        "mttr": [
+          "cutover-unhealthy"
+        ],
+        "invariants": [
+          "gate-rejected",
+          "champion-superseded"
+        ]
+      }
+    ],
+    "stop_on": [
+      "scope_violation",
+      "budget_violation",
+      "duplicate_job",
+      "duplicate_deployment",
+      "wrong_champion",
+      "unexpected_outage",
+      "cleanup_unverified",
+      "missing_trace"
+    ]
+  },
+  "operations": {
+    "private_projects": [
+      "rq1-diabetes-logreg",
+      "rq1-baf-mlp",
+      "rq2-resilience"
+    ],
+    "owner_id": null,
+    "project_ids": null,
+    "aws_budget_usd": null,
+    "max_heavy_jobs": 1,
+    "first": "diabetes-logreg-cpu",
+    "baf_cpu_fallback": [
+      "c6i.2xlarge",
+      "c6i.4xlarge"
+    ],
+    "cleanup": "after_each_run",
+    "audit": "daily"
+  }
+}

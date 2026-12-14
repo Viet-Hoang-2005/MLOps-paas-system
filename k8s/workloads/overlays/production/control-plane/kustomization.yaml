@@ -20,6 +20,10 @@ patches:
       name: mlops-paas-control-plane-config
       annotations:
         argocd.argoproj.io/sync-wave: "-1"
+    data:
+      CT_CONFIGURATION_CATALOG: /rq1/provision/catalog.json
+      RQ1_REPLAY_CATALOG: /rq1/public/catalog.json
+      RQ1_REPLAY_EVALUATOR_URL: http://mlops-paas-rq1-evaluator.mlops-paas-core.svc.cluster.local:8090/deliver
   target:
     kind: ConfigMap
     name: mlops-paas-control-plane-config

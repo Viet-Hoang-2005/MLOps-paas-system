@@ -152,6 +152,11 @@ SECRET_GROUPS: dict[int, dict[str, Any]] = {
         "target": "mlops/production-secrets",
         "keys": ["TRAINING_SECRET_ENCRYPTION_KEY"],
     },
+    12: {
+        "name": "RQ1 Replay Evaluator",
+        "target": "mlops/production-secrets",
+        "keys": ["RQ1_REPLAY_EVALUATOR_KEY"],
+    },
 }
 
 
@@ -325,6 +330,7 @@ def generate_strong_password(length: int = 32) -> str:
 
 AUTO_GENERATORS: dict[str, Callable[[], str]] = {
     "TRAINING_SECRET_ENCRYPTION_KEY": lambda: Fernet.generate_key().decode("ascii"),
+    "RQ1_REPLAY_EVALUATOR_KEY": lambda: secrets.token_hex(32),
     "DJANGO_SECRET_KEY": lambda: secrets.token_urlsafe(64),
     "CONTROL_PLANE_WEBHOOK_SECRET": lambda: secrets.token_urlsafe(48),
     "ARGO_EVENTS_WEBHOOK_TOKEN": lambda: secrets.token_urlsafe(48),
