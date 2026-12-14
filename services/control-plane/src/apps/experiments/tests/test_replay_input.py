@@ -233,19 +233,21 @@ def test_request_scoped_http_feedback_from_earlier_window(demo, live_server, mon
     request = window.label_requests.get()
     session.cursor = 1
     session.current_window = None
-    original = delivery.client.post
+    original = requests.Session.post
     lose_response = True
 
-    def callback(url, **kwargs):
+    def callback(client, url, **kwargs):
         nonlocal lose_response
+        if url == settings.RQ1_REPLAY_EVALUATOR_URL:
+            return original(client, url, **kwargs)
         assert url == f"http://control-plane:8000/internal/ct/label-requests/{request.public_id}/feedback/"
-        result = original(url.replace("http://control-plane:8000", live_server.url.replace("localhost", "127.0.0.1")), **kwargs)
+        result = original(client, url.replace("http://control-plane:8000", live_server.url.replace("localhost", "127.0.0.1")), **kwargs)
         if lose_response:
             lose_response = False
             raise requests.ConnectionError
         return result
 
-    monkeypatch.setattr(delivery.client, "post", callback)
+    monkeypatch.setattr(requests.Session, "post", callback)
     with Server(("127.0.0.1", 0), Handler) as server:
         server.key = settings.RQ1_REPLAY_EVALUATOR_KEY.encode()
         server.bundles = {session.checksum: delivery}
@@ -280,4 +282,3 @@ def test_request_scoped_http_feedback_from_earlier_window(demo, live_server, mon
         finally:
             server.shutdown()
             thread.join()
-            delivery.client.close()
