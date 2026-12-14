@@ -60,6 +60,15 @@ const EvolutionPage = lazy(
 const ContinuousTrainingPage = lazy(
   () => import("@/features/ct/pages/ContinuousTrainingPage"),
 );
+const ExperimentsPage = lazy(
+  () => import("@/features/experiments/pages/ExperimentsPage"),
+);
+const ReplayPage = lazy(
+  () => import("@/features/experiments/pages/ReplayPage"),
+);
+const BenchmarkPage = lazy(
+  () => import("@/features/experiments/pages/BenchmarkPage"),
+);
 const DriftMonitoringPage = lazy(
   () => import("@/features/monitoring/pages/DriftMonitoringPage"),
 );
@@ -140,6 +149,12 @@ const router = createBrowserRouter(
         <Route path="training" element={<TrainingModelPage />} />
         <Route path="evolution" element={<EvolutionPage />} />
         <Route path="ct" element={<ContinuousTrainingPage />} />
+        <Route path="experiments" element={<ExperimentsPage />} />
+        <Route path="experiments/replays/:replayId" element={<ReplayPage />} />
+        <Route
+          path="experiments/benchmarks/:benchmarkId"
+          element={<BenchmarkPage />}
+        />
         <Route path="deployment/build/new" element={<BuildDeploymentPage />} />
         <Route
           path="deployment/run/:projectId/:buildId"

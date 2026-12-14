@@ -10,6 +10,11 @@ export const routes = {
   evolution: "/dashboard/evolution",
   ct: "/dashboard/ct",
   projectCt: (id: string) => `/dashboard/projects/${encodeURIComponent(id)}/ct`,
+  experiments: "/dashboard/experiments",
+  replay: (id: string) =>
+    `/dashboard/experiments/replays/${encodeURIComponent(id)}`,
+  benchmark: (id: string) =>
+    `/dashboard/experiments/benchmarks/${encodeURIComponent(id)}`,
   notifications: "/dashboard/notifications",
   profile: "/dashboard/settings/profile",
   apiKeys: "/dashboard/api-keys",

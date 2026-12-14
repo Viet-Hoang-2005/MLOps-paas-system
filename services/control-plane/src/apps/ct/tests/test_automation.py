@@ -175,6 +175,60 @@ def test_policy_reserves_feedback_and_holds_when_train_gate_support_is_missing(c
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("remaining, rounds", [(19, 1), (20, 1), (21, 2)])
+def test_replay_second_round_needs_time_after_first_review(case, remaining, rounds):
+    setup(case)
+    case.budget.total_quota = case.budget.verify_quota = 8
+    case.budget.save()
+    test_core.seal(case)
+    case.window.verification = {"replay_remaining": remaining}
+    case.window.save()
+    event = claimed(case, "evaluate-window", case.window.public_id)
+    assert not policy.evaluate(event, case.window)
+    request = case.window.label_requests.get()
+    for item in request.items.all():
+        submit_feedback(request, item.public_id, "0", f"label-{item.pk}")
+    policy.evaluate(event, case.window)
+    assert case.window.label_requests.count() == rounds
+    if rounds == 1:
+        assert case.window.decisions.last().reason_code == "second_round_unavailable"
+
+
+@pytest.mark.django_db
+def test_replay_collects_by_seeded_rank_across_sealed_windows(case):
+    setup(case)
+    first = case.window
+    second = test_core.create_window(
+        first.policy, case.budget, case.champion.pk, first.ends_at, first.ends_at + timedelta(minutes=1),
+    )
+    # Seed 1701 ranks train keys 24, 57, 43, and gate keys 54, 33, 59.
+    for window, train_keys, gate_keys in ((first, ["57", "43"], ["33", "59"]), (second, ["24"], ["54"])):
+        window.status = "sealed"
+        window.sealed_at = case.now
+        window.verification = {"confirmed_at": case.now.isoformat()}
+        window.save()
+        for pool, keys in (("train", train_keys), ("gate", gate_keys)):
+            for rank, key in enumerate(keys, 1):
+                window.samples.create(
+                    prediction=test_core.prediction(case, observed=window.starts_at),
+                    pool=pool, sample_key=key, randomized_rank=rank,
+                )
+    for _ in range(2):
+        assert not policy.collect(case.project, second, case.now)
+    for pool, expected in (("train", {"24", "57"}), ("gate", {"54", "33"})):
+        requests = case.budget.requests.filter(purpose=pool)
+        assert set(requests.values_list("items__window_sample__sample_key", flat=True)) == expected
+        assert requests.count() == 2
+        for request in requests:
+            for item in request.items.all():
+                submit_feedback(request, item.public_id, "0", f"label-{item.pk}")
+    second.refresh_from_db()
+    assert policy.collect(case.project, second, case.now)
+    assert second.decisions.last().reason_code == "insufficient_train_or_gate_labels"
+    assert not case.project.maintenance_runs.exists()
+
+
+@pytest.mark.django_db
 def test_run_reuses_job_identity_when_delivery_repeats(case):
     old = setup(case)
     decision = policy.record(case.window, "retrain", "fixture")
