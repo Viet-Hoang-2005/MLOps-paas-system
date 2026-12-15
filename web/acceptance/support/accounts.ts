@@ -25,7 +25,18 @@ export async function registerThroughWeb(
 ): Promise<string> {
   await page.goto("/signup");
   await page.locator("#input-signup-email").fill(account.email);
-  await page.locator("#btn-signup").click();
+  const [requested] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        new URL(response.url()).pathname === "/api/auth/register/request-otp/",
+    ),
+    page.locator("#btn-signup").click(),
+  ]);
+  expect(
+    requested.ok(),
+    `Registration OTP request returned HTTP ${requested.status()}`,
+  ).toBe(true);
   await expect(
     page.getByRole("heading", { name: /verify your email/i }),
   ).toBeVisible();
