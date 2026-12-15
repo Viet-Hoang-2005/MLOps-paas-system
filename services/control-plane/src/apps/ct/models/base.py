@@ -27,7 +27,7 @@ class VersionReferenceModel(PublicModel):
         with transaction.atomic(using=database):
             versions = list(
                 ModelVersion.objects.using(database)
-                .select_for_update()
+                .select_for_update(no_key=True)
                 .filter(pk__in=version_ids)
                 .order_by("pk")
                 .values_list("deletion_requested", flat=True)
