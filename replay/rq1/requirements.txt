@@ -1,0 +1,2 @@
+# Offline Diabetes Evaluator only. Compatible with the trainer NumPy 1.26 and pandas 2.2 pins.
+fairlearn==0.12.0
