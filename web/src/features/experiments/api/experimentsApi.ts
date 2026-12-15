@@ -6,13 +6,34 @@ import type {
   BenchmarkResults,
   CellDetail,
   Filters,
+  ResilienceDetail,
+  ResilienceResults,
 } from "@/features/experiments/types";
 
 const base = controlPlaneURL("/experiments/benchmarks/");
+const resilience = controlPlaneURL("/experiments/resilience/");
 export const accessDenied = (error: unknown) =>
   isAxiosError(error) && [401, 403].includes(error.response?.status ?? 0);
 
 export const experimentsApi = {
+  async resilience(params: Record<string, string>, signal: AbortSignal) {
+    const { data } = await apiClient.get<ResilienceResults>(resilience, {
+      params,
+      signal,
+    });
+    if (!Array.isArray(data?.runs) || !Array.isArray(data.aggregates))
+      throw new Error();
+    return data;
+  },
+  async resilienceRun(id: string, signal: AbortSignal) {
+    const { data } = await apiClient.get<ResilienceDetail>(
+      resilience + encodeURIComponent(id) + "/",
+      { signal },
+    );
+    if (!data?.id || !Array.isArray(data.probes) || !data.grafana_range)
+      throw new Error();
+    return data;
+  },
   async list(signal: AbortSignal) {
     const { data } = await apiClient.get<Benchmark[]>(base, { signal });
     if (!Array.isArray(data)) throw new Error();
