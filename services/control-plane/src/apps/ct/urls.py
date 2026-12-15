@@ -1,9 +1,10 @@
-from django.urls import path
+from django.urls import include, path
 
 from apps.ct import api, configuration, overview
 
 urlpatterns = [
     path("configuration/", configuration.ConfigurationEndpoint.as_view()),
+    path("configurations/", include("apps.ctconfig.urls")),
     path("overview/", overview.OverviewEndpoint.as_view()),
     path("label-budgets/", overview.LabelBudgetsEndpoint.as_view()),
     path("quality-history/", api.QualityHistoryEndpoint.as_view()),
