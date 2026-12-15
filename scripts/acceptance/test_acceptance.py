@@ -23,11 +23,19 @@ class AcceptanceHelpersTest(unittest.TestCase):
                 "status": "unexpected",
                 "results": [{"status": "failed", "steps": [
                     {"title": "Build", "error": {"message": "internal details"}},
+                    {"title": "2. Upload"},
                 ]}],
+                "annotations": [{"type": "pending", "description": "2 — Enrollment"}],
             }]},
             {"title": "Replay", "tests": [{"status": "skipped", "results": []}]},
         ]}]))
-        self.assertEqual(report, ["- **failed** — Run", "  - **failed** — Build", "- **pending** — Replay"])
+        self.assertEqual(report, [
+            "- **failed** — Run",
+            "  - **failed** — Build",
+            "  - **pending** — 2. Upload",
+            "  - **pending** — 2 — Enrollment",
+            "- **pending** — Replay",
+        ])
 
 
 if __name__ == "__main__":

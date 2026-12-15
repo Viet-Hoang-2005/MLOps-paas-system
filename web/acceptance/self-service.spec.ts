@@ -295,6 +295,7 @@ test("two self-registered accounts can run independent private Projects", async 
           run_id: null,
         });
         owner.windowId = (finished.json as { window_id: string }).window_id;
+        expect(owner.windowId).toBeTruthy();
       }
     });
 

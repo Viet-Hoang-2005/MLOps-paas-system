@@ -65,12 +65,15 @@ def rows(suites):
                 result = test["results"][-1] if test["results"] else {}
                 status = "pending" if test["status"] == "skipped" else result.get("status", "not run")
                 yield f"- **{status}** — {spec['title']}"
+                pending = [item["description"] for item in test.get("annotations", []) if item["type"] == "pending"]
+                pending_steps = {item.split(" ", 1)[0] for item in pending}
                 for step in result.get("steps", []):
-                    outcome = "failed" if step.get("error") else "completed"
+                    number = step["title"].split(".", 1)[0]
+                    outcome = ("failed" if step.get("error") else
+                               "pending" if number in pending_steps else "completed")
                     yield f"  - **{outcome}** — {step['title']}"
-                for annotation in test.get("annotations", []):
-                    if annotation["type"] == "pending":
-                        yield f"  - **pending** — {annotation['description']}"
+                for description in pending:
+                    yield f"  - **pending** — {description}"
         yield from rows(suite.get("suites", []))
 
 
