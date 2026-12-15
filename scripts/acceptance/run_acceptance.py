@@ -7,6 +7,9 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+from time import monotonic, sleep
+from urllib.error import URLError
+from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
 INTEGRATION_REF = "refs/remotes/origin/integration/self-service"
@@ -71,6 +74,19 @@ def rows(suites):
         yield from rows(suite.get("suites", []))
 
 
+def wait_for_control_plane():
+    deadline = monotonic() + 45
+    while monotonic() < deadline:
+        try:
+            with urlopen("http://127.0.0.1:8000/health/ready", timeout=3) as response:
+                if response.status == 200:
+                    return
+        except (URLError, TimeoutError):
+            pass
+        sleep(1)
+    raise RuntimeError("The local Control Plane readiness endpoint did not return HTTP 200")
+
+
 def main():
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     output_dir = ROOT / "data" / "acceptance" / stamp
@@ -91,6 +107,7 @@ def main():
                           cwd=ROOT).returncode:
             raise RuntimeError("Web source or M0 fixtures differ from integration head. Rebase the harness and retry.")
         verify_source(target)
+        wait_for_control_plane()
         pnpm = shutil.which("pnpm.cmd" if os.name == "nt" else "pnpm")
         if not pnpm:
             raise RuntimeError("pnpm is required to run Playwright")
