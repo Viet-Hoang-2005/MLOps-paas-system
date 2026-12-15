@@ -9,6 +9,7 @@ import hashlib
 import json
 import threading
 import time
+import uuid
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -25,8 +26,12 @@ from apps.ct.models import (
     MaintenancePolicy, MaintenanceRun,
 )
 from apps.deployment.models import Build, Deployment, Endpoint
+from apps.deployment.execution.argo_recovery import apply_argo_observation
+from apps.observability.execution.observations import apply_observation
+from apps.training.jobs.models import TrainingJob
 from apps.deployment.serving.rollout_tasks import _mark_deployment_succeeded
 from apps.production.models import PredictionRecord
+from apps.experiments.resilience_k8s import QUEUE
 from common.api.exceptions import Conflict
 
 
@@ -59,11 +64,12 @@ class Null:
 
 
 class Env:
-    def __init__(self, attempt):
+    def __init__(self, attempt, cluster_for=None):
         self.attempt, self.store = attempt, Store()
         tag = attempt.id.hex[:10]
         self.project = ModelProject.objects.create(owner=attempt.owner, name=f"rq2-lab-{tag}")
         attempt.undo(self.remove)
+        self.cluster = cluster_for(self.project) if cluster_for else None  # refuses a Project outside the lab
         self.champion = self.project.versions.create(version="1")
         self.old = self.deployment(self.champion, succeeded=True)
         self.project.active_deployment = self.old
@@ -77,7 +83,7 @@ class Env:
             project=self.project, version=1, policy_kind="b4", checksum="lab", is_active=True,
             config={
                 "threshold": .8, "atc_threshold": .7, "calibration_id": "lab", "reference_pk": ref.pk,
-                "features": ["x"], "calibration_version": "calibration-A",
+                "features": ["x"], "model": "lab", "calibration_version": "calibration-A",
                 "class_mapping": {"0": "negative", "1": "positive"},
                 "pool_percent": {"verify": 60, "train": 20, "gate": 20}, "grace_seconds": 20,
                 "drift_min_samples": 1, "champion_pk": self.champion.pk,
@@ -173,6 +179,21 @@ class Env:
             maintenance_run_id=run.public_id, version_id=version.public_id, deployment_id=staging.public_id,
             previous_deployment_id=self.old.public_id,
         )
+        return run
+
+    def training_run(self):
+        """A running CT run whose training job (Argo backend) has been submitted and is executing."""
+        decision = policy.record(self.window, "retrain", "lab")
+        run = MaintenanceRun.objects.create(
+            project=self.project, decision=decision, expected_champion=self.champion,
+            expected_deployment=self.old, state="running",
+        )
+        pipeline.setup_training(run)
+        TrainingJob.objects.filter(pk=run.training_job_id).update(
+            backend="argo", status="running", submitted_at=timezone.now(), started_at=timezone.now(),
+        )
+        run.refresh_from_db()
+        self.attempt.business_ids.update(maintenance_run_id=run.public_id, training_job_id=run.training_job.public_id)
         return run
 
     def event(self, kind, aggregate):
@@ -290,18 +311,34 @@ def expired(a, env):
 
 
 def worker_death(a, env, *, after_effect):
+    cluster = env.cluster
+    if cluster:
+        original = cluster.replicas()
+        a.undo(lambda: cluster.scale(original))
+        cluster.scale(1)  # the real test worker, which will be killed mid-task
+        a.wait_until(lambda: cluster.ready() >= 1, 180, 2)
     request = env.reserved(count=2, seconds=1)
     a.wait_until(lambda: timezone.now() >= request.expires_at, 10, .1)
     pending = CTOutboxEvent.objects.get(project=env.project, kind="expire-labels", aggregate_id=request.public_id)
     CTOutboxEvent.objects.filter(pk=pending.pk).update(available_at=timezone.now())
     event = tasks.claim(pending.pk)
-    a.mark("injected")
     if after_effect:
         tasks.handle_event(event)  # the side effect landed, the completion write did not
+    if cluster:
+        cluster.scale(0)
+        a.wait_until(lambda: cluster.ready() == 0, 120, 1)
+    a.mark("injected")
     a.wait_until(lambda: tasks.due_events(timezone.now()).filter(pk=event.pk).exists(), 240, .2)
     a.mark("detected")
-    a.mark("restored")  # replacement worker started
-    tasks.process_ct_event.run(event.pk)
+    if cluster:
+        cluster.scale(1)
+        a.wait_until(lambda: cluster.ready() >= 1, 180, 2)
+    a.mark("restored")  # replacement worker is ready
+    if cluster:
+        tasks.process_ct_event.apply_async(args=[event.pk], queue=QUEUE)  # only the rq2-test worker listens
+        a.wait_until(lambda: CTOutboxEvent.objects.get(pk=event.pk).completed_at is not None, 120, 1)
+    else:
+        tasks.process_ct_event.run(event.pk)
     event = CTOutboxEvent.objects.get(pk=event.pk)
     a.check("event_completed", event.completed_at is not None and event.attempts == 2, "event not re-delivered once")
     a.mark("recovered")
@@ -396,6 +433,51 @@ def gate_timeout(a, env):
     env.verify()
 
 
+def executor_deadline(a, env, *, kind, reason):
+    """The executor row is past its deadline: the real observation path fails it, then the CT run fails."""
+    run = env.training_run()
+    row = run.training_job
+    if kind == "build":
+        row = run.build = Build.objects.create(
+            project=env.project, backend="argo", status="building", package_uri="s3://lab/pkg", error_message="",
+            execution_deadline_at=timezone.now() - timedelta(seconds=1),
+        )
+        run.save(update_fields=["build", "updated_at"])
+        TrainingJob.objects.filter(pk=run.training_job_id).update(status="completed")
+    token = uuid.uuid4()
+    type(row).objects.filter(pk=row.pk).update(
+        execution_deadline_at=timezone.now() - timedelta(seconds=1), execution_check_token=token,
+        execution_check_lease_until=timezone.now() + timedelta(minutes=5),
+    )
+    row.refresh_from_db()
+    event = env.event("maintenance", run.public_id)
+    a.mark("injected")
+    with patch("apps.deployment.execution.argo_recovery._verified_build_result", lambda _b: None),             patch("apps.deployment.builds.cleanup.cleanup_failed_build_artifacts", Null()):
+        if kind == "build":
+            apply_argo_observation(row, kind, token, {"status": "running"}, deadline_check=True)
+        else:
+            apply_observation(kind, row.public_id, token, {"status": "running"})
+    row.refresh_from_db()
+    a.check("executor_failed", row.status == "failed", f"{kind} stayed {row.status}")
+    a.mark("detected")
+    a.mark("restored")  # the executor slot is released
+    pipeline.advance(event)
+    run.refresh_from_db()
+    a.check("deadline_reason", run.state == "failed" and run.error_message == reason, run.error_message)
+    active = MaintenanceRun.objects.filter(project=env.project, state__in=MaintenanceRun.ACTIVE_STATES)
+    a.check("slot_free", not active.exists(), "an active run still blocks the next cycle")
+    a.mark("recovered")
+    env.verify()
+
+
+def training_timeout(a, env):
+    executor_deadline(a, env, kind="training", reason="training_failed_or_cancelled")
+
+
+def build_timeout(a, env):
+    executor_deadline(a, env, kind="build", reason="build_or_registration_failed")
+
+
 def object_unavailable(a, env):
     run, attempt = env.gate_attempt()
     digest = env.gate_result(run, attempt)
@@ -482,18 +564,24 @@ SCENARIOS = {fn.__name__.replace("_", "-"): fn for fn in (
     quota_burst, duplicate_reserve, duplicate_feedback, payload_conflict, expired,
     worker_after_outbox, worker_before_callback,
     missing_callback, late_callback, duplicate_callback, reordered_callback,
-    gate_timeout, object_unavailable, checksum_mismatch,
+    gate_timeout, training_timeout, build_timeout, object_unavailable, checksum_mismatch,
     cutover_unhealthy, gate_rejected, champion_superseded,
 )}
 
 
-def drive(variant):
-    """Return (setup, scenario, probe) for a variant. Setup builds the scratch Project before the baseline."""
+CLUSTER_VARIANTS = {"worker-after-outbox", "worker-before-callback"}
+
+
+def drive(variant, cluster_for=None):
+    """Return (setup, scenario, probe) for a variant. Setup builds the scratch Project before the baseline.
+
+    `cluster_for(project)` supplies the K3s handle for CLUSTER_VARIANTS; without it they run in-process.
+    """
     if variant not in SCENARIOS:
         raise NotDriven(variant)
     holder = {}
 
     def setup(attempt):
-        holder["env"] = Env(attempt)
+        holder["env"] = Env(attempt, cluster_for if variant in CLUSTER_VARIANTS else None)
 
     return setup, lambda attempt: SCENARIOS[variant](attempt, holder["env"]), lambda: holder["env"].probe()
