@@ -145,7 +145,7 @@ def candidate_snapshot(run):
     return snapshot
 
 
-def snapshot_csv(snapshot, purpose, columns):
+def snapshot_csv(snapshot, purpose, columns, class_names):
     from apps.ctconfig.snapshots import iter_rows
 
     stream = io.StringIO(newline="")
@@ -153,7 +153,7 @@ def snapshot_csv(snapshot, purpose, columns):
     writer.writerow(columns)
     features = columns[:-1]
     for _, row, label in iter_rows(snapshot, purpose):
-        writer.writerow([*(row[name] for name in features), str(label)])
+        writer.writerow([*(row[name] for name in features), class_names[str(label)]])
     return stream.getvalue().encode()
 
 
@@ -197,7 +197,9 @@ def prepare_candidate_gate(run, storage):
     prefix = f"{project_prefix(run.project.owner.tenant_id, run.project.public_id)}/ct/runs/{run.public_id}"
     rows = frozen_feedback(run, "gate")
     gate = store(storage, prefix, "gate.csv", make_csv(features, rows), "text/csv")
-    historical = snapshot_csv(snapshot, "historical_holdout", [*features, "Label"])
+    historical = snapshot_csv(
+        snapshot, "historical_holdout", [*features, "Label"], run.decision.policy.config["class_mapping"],
+    )
     return {**gate, "rows": len(rows)}, store(storage, prefix, "historical_holdout.csv", historical, "text/csv")
 
 
