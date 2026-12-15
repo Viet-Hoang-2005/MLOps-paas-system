@@ -105,14 +105,6 @@ export interface DatasetMappingRequest {
   document: DatasetDocument;
 }
 
-/** Fixture projection of the Version input schema. */
-export interface VersionFeatureSchema {
-  version_id: string;
-  version_label: string;
-  features: { name: string; kind: "numeric" | "categorical" }[];
-  class_mapping: { "0": string; "1": string };
-}
-
 /* ---------------- Configuration ---------------- */
 
 export type RevisionState = "draft" | "validated" | "published" | "superseded";

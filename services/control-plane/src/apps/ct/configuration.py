@@ -12,10 +12,12 @@ from rest_framework import serializers
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
+from apps.catalog.datasets import service as datasets
 from apps.ct import bootstrap
 from apps.ct.api import OwnerEndpoint, idempotency_key
 from apps.ct.datasets import provision_recipe
 from apps.ct.labeling import digest, project_lock, receipt
+from apps.ctconfig import baseline, revisions
 from apps.training.resources.local_capacity import capacity
 from apps.training.resources.options import CPU_PROFILES
 from common.api.exceptions import Conflict, ServiceUnavailable
@@ -201,6 +203,26 @@ def activate(project, data):
             raise ValidationError("CT resource verification failed.") from None
         return {"version": policy.version, "episode": policy.config["episode"]}
     raise ValidationError("Select compatible resources for the active Champion.")
+
+
+class ConfigurationAccessEndpoint(OwnerEndpoint):
+    def get(self, request, project_id):
+        project = self.project(request, project_id)
+        if project.deletion_state != "active":
+            raise NotFound()
+        research = False
+        if settings.CT_CONFIGURATION_CATALOG:
+            try:
+                research = isinstance(bootstrap.read_json(settings.CT_CONFIGURATION_CATALOG)[str(project.public_id)], list)
+            except INVALID_RESOURCE:
+                pass
+        scoring = baseline.scoring_allowed(project)
+        has_datasets = datasets.enabled(project.owner)
+        return Response({
+            "datasets": has_datasets, "revisions": revisions.enabled(project),
+            "baseline": scoring, "research": research,
+            "replay": has_datasets and scoring and project.access_mode == "private",
+        })
 
 
 class ConfigurationEndpoint(OwnerEndpoint):

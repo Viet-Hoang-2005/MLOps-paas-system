@@ -1,4 +1,5 @@
 import { useSelfService } from "@/features/ct/selfService/useSelfService";
+import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { routes } from "@/app/router/paths";
@@ -18,7 +19,11 @@ import { ReplayError } from "@/features/experiments/components/ReplayDetails";
 
 export default function ExperimentsPage() {
   const { t } = useTranslation("experiments");
-  const { enabled } = useSelfService();
+  const { selectedModel } = useModelSelection();
+  const access = useSelfService(selectedModel?.id ?? "");
+  const tabs = (["datasets", "revisions", "replay"] as const).filter(
+    (tab) => !access.isError && access.data?.[tab],
+  );
   const reports = useBenchmarks();
   const replays = useReplays(true);
   const noReports = accessDenied(reports.error);
@@ -35,16 +40,18 @@ export default function ExperimentsPage() {
           )
         }
       />
-      {enabled && (
+      {selectedModel && tabs.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {["datasets", "revisions"].map((tab) => (
+          {tabs.map((tab) => (
             <Button key={tab} variant="secondary" asChild>
-              <Link to={routes.ct + "?tab=" + tab}>{t("ct:tabs." + tab)}</Link>
+              <Link to={routes.projectCt(selectedModel.id) + "?tab=" + tab}>
+                {t("ct:tabs." + tab)}
+              </Link>
             </Button>
           ))}
         </div>
       )}
-      {noReports && noReplays && !enabled && (
+      {noReports && noReplays && !tabs.length && !access.isFetching && (
         <Placeholder variant="error" title={t("denied")} />
       )}
       {replays.isPending ? (

@@ -1,7 +1,9 @@
-import { useState } from "react";
-import Papa from "papaparse";
-import { Upload, FileSpreadsheet } from "lucide-react";
+import { useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useProjectVersions } from "@/features/evolution/hooks/useProjectVersions";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
+import { ctQueryKeys } from "@/features/ct/queryKeys";
+import { getApiErrorMessage } from "@/shared/api/errors";
 import { Button } from "@/shared/components/ui/Button";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Card } from "@/shared/components/ui/Card";
@@ -9,539 +11,638 @@ import { Input } from "@/shared/components/ui/Input";
 import { Select } from "@/shared/components/ui/Select";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { FileDropzone } from "@/shared/components/files/FileDropzone";
 import { Table } from "@/shared/components/data-display/Table";
+import { requestIssues, selfServiceApi } from "./api";
 import {
-  schema,
-  startUpload,
-  putUpload,
-  type Snapshot,
-  type Workspace,
-} from "./fixtures";
-import {
-  digest,
-  documentFor,
-  initialPicks,
-  mapped,
-  prepare,
-  readCsv,
-  splitRules,
-  type Csv,
-  type Picks,
+  datasetSplits,
+  featureColumns,
+  maxDatasetBytes,
+  previewCsv,
 } from "./csv";
 import {
   splitPurposes,
+  type DatasetView,
+  type DatasetDocument,
+  type Issue,
   type SplitPurpose,
-  type DatasetMappingRequest,
 } from "./types";
 
-type Upload = { name: string; data: Csv; labels?: Csv; picks: Picks };
+type Selection = Awaited<ReturnType<typeof previewCsv>> & { file: File };
+const grid = "grid gap-4 sm:grid-cols-2 xl:grid-cols-3";
+
 export function Datasets({
   projectId,
   snapshots,
-  update,
 }: {
   projectId: string;
-  snapshots: Snapshot[];
-  update: (change: (data: Workspace) => Workspace) => void;
+  snapshots: DatasetView[];
 }) {
-  const { t, number, percent, date } = useCtFormatters();
-  const [step, setStep] = useState<"file" | "map" | "preview" | null>(null);
-  const [file, setFile] = useState<Upload>();
-  const [preview, setPreview] = useState<ReturnType<typeof prepare>>();
-  const [purpose, setPurpose] = useState<SplitPurpose | "hash">("hash");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [retry, setRetry] = useState<string>();
-  const [deleting, setDeleting] = useState<string>();
-  function begin(id?: string) {
-    setError(false);
-    setFile(undefined);
-    setPreview(undefined);
-    setRetry(id);
-    setPurpose("hash");
-    setStep("file");
-  }
-  async function read(input: File, label: boolean) {
-    setBusy(true);
-    setError(false);
-    try {
-      if (
-        !label &&
-        !/^(?!.*\.\.)[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,63}$/.test(input.name)
-      )
-        throw new Error("filename");
-      const csv = await readCsv(input);
-      const data = label && file ? file.data : csv;
-      const labels = label ? csv : undefined;
-      setFile({
-        name: label && file ? file.name : input.name,
-        data,
-        labels,
-        picks: initialPicks(data, labels),
-      });
-      setStep("map");
-    } catch {
-      setError(true);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function submit() {
-    if (!file || !preview || busy) return;
-    setBusy(true);
-    setProgress(0);
-    setError(false);
-    let snapshot: Snapshot | undefined;
-    function save(item: Snapshot) {
-      update((old) => ({
-        ...old,
-        snapshots: [
-          item,
-          ...old.snapshots.filter((s) => s.id !== item.id && s.id !== retry),
-        ],
-      }));
-    }
-    try {
-      const text = Papa.unparse([preview.columns, ...preview.rows]);
-      const size_bytes = new Blob([text]).size;
-      if (size_bytes > 8388608) throw new Error("size");
-      const sha256 = await digest(text);
-      snapshot = startUpload(projectId, {
-        file_name: file.name,
-        size_bytes,
-        sha256,
-      });
-      save(snapshot);
-      setStep(null);
-      await putUpload(snapshot.upload!, setProgress);
-      const validating: Snapshot = {
-        ...snapshot,
-        version: 2,
-        upload: null,
-        expires_at: null,
-        state: "validating",
-      };
-      save(validating);
-      const request: DatasetMappingRequest = {
-        expected_version: validating.version,
-        document: documentFor(snapshot.id, snapshot.title, file.picks, purpose),
-      };
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      const errors = preview.errors;
-      save({
-        ...validating,
-        state: errors.length ? "failed" : "ready",
-        version: 3,
-        rows: preview.rows.length,
-        positive_rows: preview.positive,
-        errors,
-        snapshot_digest: errors.length
-          ? null
-          : await digest(sha256 + JSON.stringify(request.document)),
-      });
-      setFile(undefined);
-      setPreview(undefined);
-    } catch {
-      if (snapshot) save({ ...snapshot, upload: null, state: "failed" });
-      setError(true);
-    } finally {
-      setBusy(false);
-    }
-  }
-  function pick(patch: Partial<Picks>) {
-    if (file) setFile({ ...file, picks: { ...file.picks, ...patch } });
-  }
-  function select(
-    label: string,
-    value: string,
-    headers: string[],
-    onChange: (value: string) => void,
-    empty?: string,
-  ) {
-    return (
-      <Select
-        label={label}
-        value={value}
-        onChange={onChange}
-        placeholder={t("self.choose")}
-        options={[
-          ...(empty ? [{ value: "", label: empty }] : []),
-          ...headers.map((value) => ({ value, label: value })),
-        ]}
-      />
-    );
-  }
-  const p = file?.picks;
-  const labels = file?.labels;
-  const source = (labels ?? file?.data)?.headers ?? [];
-  const grid = "grid gap-4 sm:grid-cols-2 xl:grid-cols-3";
+  const { t } = useCtFormatters();
+  const [open, setOpen] = useState(false);
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-style-section-title">{t("self.snapshots")}</h2>
-        {step ? (
-          <Button
-            size="md"
-            variant="secondary"
-            disabled={busy}
-            onClick={() => {
-              setStep(null);
-              setError(false);
-              setFile(undefined);
-              setPreview(undefined);
-            }}
-          >
-            {t("self.cancel")}
-          </Button>
-        ) : (
-          <Button
-            size="md"
-            disabled={busy}
-            icon={<Upload size={16} />}
-            onClick={() => begin()}
-          >
-            {t("self.upload")}
-          </Button>
+        {!open && (
+          <Button onClick={() => setOpen(true)}>{t("self.upload")}</Button>
         )}
       </div>
-      {error && (
-        <Callout role="alert" variant="danger" title={t("self.csvError")} />
-      )}
-      {step && (
-        <Card as="section" padding="md" className="min-w-0 space-y-5">
-          <ol className="flex flex-wrap gap-4 text-style-body-strong">
-            {(["file", "map", "preview"] as const).map((key, index) => (
-              <li
-                key={key}
-                aria-current={key === step ? "step" : undefined}
-                className={
-                  key === step
-                    ? "text-color-primary"
-                    : "text-color-muted-foreground"
-                }
-              >
-                {index + 1}. <span>{t("self." + key)}</span>
-              </li>
-            ))}
-          </ol>
-          {step === "file" && (
-            <Input
-              label={t("self.data")}
-              type="file"
-              disabled={busy}
-              accept=".csv,text/csv"
-              helperText={t("self.fileHint")}
-              className="py-4"
-              onChange={(e) => {
-                const input = e.target.files?.[0];
-                if (input) void read(input, false);
-                e.target.value = "";
-              }}
-            />
-          )}
-          {step === "map" && file && p && (
-            <>
-              <p className="text-style-body text-color-muted-foreground">
-                {schema.version_label} ·{" "}
-                {t("self.rows", { value: number(file.data.rows.length) })}
-              </p>
-              <Input
-                type="file"
-                className="py-4"
-                accept=".csv,text/csv"
-                disabled={busy}
-                label={t("self.labels")}
-                helperText={t("self.join")}
-                onChange={(e) => {
-                  const input = e.target.files?.[0];
-                  if (input) void read(input, true);
-                }}
-              />
-              {(labels || error) && (
-                <Button
-                  variant="link"
-                  size="inline"
-                  onClick={() => {
-                    setError(false);
-                    setFile({
-                      ...file,
-                      labels: undefined,
-                      picks: initialPicks(file.data),
-                    });
-                  }}
-                >
-                  {t("self.removeLabels")}
-                </Button>
-              )}
-              <div className={grid}>
-                {select(
-                  t("self.id"),
-                  p.id,
-                  file.data.headers,
-                  (id) => pick({ id }),
-                  labels ? undefined : t("self.rowNumber"),
-                )}
-                {labels &&
-                  select(
-                    t("self.labelId"),
-                    p.labelId,
-                    labels.headers,
-                    (labelId) => pick({ labelId }),
-                  )}
-                {select(t("self.label"), p.label, source, (label) =>
-                  pick({ label }),
-                )}
-                {select(
-                  t("self.time"),
-                  p.time,
-                  file.data.headers,
-                  (time) => pick({ time }),
-                  t("self.rowOrder"),
-                )}
-                {select(
-                  t("self.arrival"),
-                  p.arrival,
-                  source,
-                  (arrival) => pick({ arrival }),
-                  t("self.none"),
-                )}
-                {(["clock", "labelClock"] as const).map(
-                  (key) =>
-                    (key === "clock" ? p.time : p.arrival) && (
-                      <Select
-                        key={key}
-                        label={t("self." + key)}
-                        value={p[key]}
-                        options={["ordinal_column", "timestamp_column"].map(
-                          (value) => ({ value, label: t("self." + value) }),
-                        )}
-                        onChange={(value) => pick({ [key]: value })}
-                      />
-                    ),
-                )}
-              </div>
-              <h3 className="text-style-heading">{t("self.features")}</h3>
-              <div className={grid}>
-                {schema.features.map(({ name, kind }, i) => (
-                  <div key={name}>
-                    {select(
-                      name + " · " + t("self." + kind),
-                      p.features[i],
-                      file.data.headers,
-                      (value) =>
-                        pick({
-                          features: p.features.map((old, j) =>
-                            i === j ? value : old,
-                          ),
-                        }),
-                    )}
-                  </div>
-                ))}
-              </div>
-              {!mapped(p, !!labels) && (
-                <p className="text-style-body text-color-muted-foreground">
-                  {t("self.mapHint")}
-                </p>
-              )}
-              <Button
-                disabled={busy || error || !mapped(p, !!labels)}
-                onClick={() => {
-                  setPreview(prepare(file.data, labels, p));
-                  setStep("preview");
-                }}
-              >
-                {t("self.preview")}
-              </Button>
-            </>
-          )}
-          {step === "preview" && preview && (
-            <>
-              <div className="text-style-body-strong">
-                {t("self.distribution", {
-                  positive: number(preview.positive),
-                  negative: number(preview.negative),
-                  rate: percent(preview.positive / preview.rows.length),
-                })}
-              </div>
-              <div className="min-w-0 overflow-auto">
-                <Table<string[]>
-                  data={preview.rows.slice(0, 5)}
-                  columns={preview.columns.map((header, index) => ({
-                    header,
-                    id: header,
-                    accessorFn: (row) => row[index],
-                  }))}
-                />
-              </div>
-              <Select
-                label={t("self.split")}
-                options={["hash", ...splitPurposes].map((value) => ({
-                  value,
-                  label: t("self." + value),
-                }))}
-                value={purpose}
-                onChange={(value) => setPurpose(value as typeof purpose)}
-              />
-              {purpose === "hash" && (
-                <dl className={grid}>
-                  {splitRules(purpose).map(({ purpose, rule }) => (
-                    <div
-                      key={purpose}
-                      className="flex justify-between gap-3 border-b border-border pb-2 text-style-body"
-                    >
-                      <dt>{t("self." + purpose)}</dt>
-                      <dd>
-                        {percent(
-                          (rule.hash_split!.percent_to -
-                            rule.hash_split!.percent_from) /
-                            100,
-                        )}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => setStep("map")}
-                >
-                  {t("self.back")}
-                </Button>
-                <Button disabled={busy} onClick={submit}>
-                  {t("self.create")}
-                </Button>
-              </div>
-            </>
-          )}
-        </Card>
+      {open && (
+        <DatasetUpload projectId={projectId} onClose={() => setOpen(false)} />
       )}
       {!snapshots.length ? (
         <Placeholder title={t("self.empty")} />
       ) : (
         <ul className="divide-y divide-border rounded-surface border border-border bg-surface">
-          {snapshots.map((s) => (
-            <li key={s.id} className="space-y-3 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex min-w-0 items-start gap-3">
-                  <FileSpreadsheet
-                    className="mt-1 shrink-0 text-color-muted-foreground"
-                    size={20}
-                    aria-hidden
-                  />
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="break-all text-style-heading">
-                        {s.title}
-                      </h3>
-                      <Badge
-                        variant={
-                          s.state === "ready"
-                            ? "success"
-                            : s.state === "failed"
-                              ? "danger"
-                              : "info"
-                        }
-                      >
-                        {t("self." + s.state)}
-                      </Badge>
-                    </div>
-                    <p className="break-all text-style-caption text-color-muted-foreground">
-                      {s.file_name} · {date(s.created_at)}
-                    </p>
-                    {s.rows != null && (
-                      <p className="text-style-body">
-                        {t("self.rows", { value: number(s.rows) })} ·{" "}
-                        {t("self.positive", { value: number(s.positive_rows) })}
-                      </p>
-                    )}
-                    {s.referenced_by > 0 && (
-                      <p className="text-style-caption text-color-muted-foreground">
-                        {t("self.referenced", {
-                          value: number(s.referenced_by),
-                        })}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                {s.state === "uploading" ? (
-                  <progress
-                    aria-label={t("self.uploading")}
-                    max={100}
-                    value={progress}
-                  />
-                ) : (
-                  s.state !== "validating" && (
-                    <div className="flex flex-wrap gap-2">
-                      {s.state === "failed" && (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={busy || !!step}
-                          onClick={() => begin(s.id)}
-                        >
-                          {t("self.retry")}
-                        </Button>
-                      )}
-                      {deleting === s.id ? (
-                        <>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => setDeleting(undefined)}
-                          >
-                            {t("self.cancel")}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            onClick={() => {
-                              update((old) => ({
-                                ...old,
-                                snapshots: old.snapshots.filter(
-                                  (item) =>
-                                    item.id !== s.id || item.referenced_by > 0,
-                                ),
-                              }));
-                              setDeleting(undefined);
-                            }}
-                          >
-                            {t("self.confirm")}
-                          </Button>
-                        </>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="danger-outline"
-                          disabled={s.referenced_by > 0 || busy || !!step}
-                          onClick={() => setDeleting(s.id)}
-                        >
-                          {t("self.delete")}
-                        </Button>
-                      )}
-                    </div>
-                  )
-                )}
-              </div>
-              {!!s.errors.length && (
-                <div
-                  role="alert"
-                  className="max-h-60 overflow-auto text-style-body text-color-danger"
-                >
-                  {s.errors.map((e, i) => (
-                    <p key={i}>
-                      {t("self.row", { value: number(e.row) })} · {e.column} ·{" "}
-                      {t("self.hints." + e.code, { defaultValue: e.message })}
-                    </p>
-                  ))}
-                </div>
-              )}
-            </li>
+          {snapshots.map((snapshot) => (
+            <Snapshot
+              key={snapshot.id}
+              projectId={projectId}
+              snapshot={snapshot}
+            />
           ))}
         </ul>
       )}
     </>
+  );
+}
+
+function DatasetUpload({
+  projectId,
+  onClose,
+}: {
+  projectId: string;
+  onClose: () => void;
+}) {
+  const { t, percent } = useCtFormatters();
+  const client = useQueryClient();
+  const versions = useProjectVersions(projectId);
+  const [version, setVersion] = useState("");
+  const schema = useQuery({
+    queryKey: ctQueryKeys.datasetSchema(projectId, version),
+    queryFn: ({ signal }) =>
+      selfServiceApi.versionSchema(projectId, version, signal),
+    enabled: !!version,
+    retry: false,
+  });
+  const features = featureColumns(schema.data);
+  const [data, setData] = useState<Selection>();
+  const [labels, setLabels] = useState<Selection>();
+  const [title, setTitle] = useState("");
+  const [sampleId, setSampleId] = useState("");
+  const [label, setLabel] = useState("");
+  const [positive, setPositive] = useState("1");
+  const [negative, setNegative] = useState("0");
+  const [eventTime, setEventTime] = useState("");
+  const [arrival, setArrival] = useState("");
+  const [eventClock, setEventClock] = useState<
+    "ordinal_column" | "timestamp_column"
+  >("ordinal_column");
+  const [labelClock, setLabelClock] = useState<
+    "ordinal_column" | "timestamp_column"
+  >("ordinal_column");
+  const [purpose, setPurpose] = useState<SplitPurpose | "hash">("hash");
+  const [preview, setPreview] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<number>();
+  const [error, setError] = useState("");
+  const [issues, setIssues] = useState<Issue[]>([]);
+  const [uploadKey, setUploadKey] = useState(() => crypto.randomUUID());
+  const mappingIntent = useRef<{ body: string; key: string }>(null);
+  async function read(file: File | null, separate: boolean) {
+    setError("");
+    setIssues([]);
+    setPreview(false);
+    setUploadKey(crypto.randomUUID());
+    if (separate) setLabels(undefined);
+    else {
+      setData(undefined);
+      setLabels(undefined);
+      setSampleId("");
+      setEventTime("");
+    }
+    setLabel("");
+    setArrival("");
+    if (!file) return;
+    if (!file.size || file.size > maxDatasetBytes) {
+      setError(t("self.csvError"));
+      return;
+    }
+    setBusy(true);
+    try {
+      const selection = { ...(await previewCsv(file)), file };
+      if (separate) setLabels(selection);
+      else {
+        setData(selection);
+        setTitle(file.name);
+      }
+    } catch {
+      setError(t("self.csvError"));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function submit() {
+    if (!data || busy) return;
+    setBusy(true);
+    setProgress(0);
+    setError("");
+    setIssues([]);
+    try {
+      const upload = await selfServiceApi.upload(
+        projectId,
+        version,
+        data.file,
+        uploadKey,
+        setProgress,
+      );
+      if (upload.state === "failed") {
+        setError(upload.error_summary[0]?.hint ?? t("self.csvError"));
+        return;
+      }
+      if (upload.state === "validating" && upload.expires_at) {
+        const privateLabels =
+          labels &&
+          (await selfServiceApi.upload(
+            projectId,
+            version,
+            labels.file,
+            uploadKey + "-labels",
+          ));
+        if (privateLabels && privateLabels.state !== "validating") {
+          setError(privateLabels.error_summary[0]?.hint ?? t("self.csvError"));
+          return;
+        }
+        const document: DatasetDocument = {
+          kind: "dataset",
+          schema_version: 1,
+          title,
+          source: { type: "upload", upload_session_id: upload.id },
+          format: {
+            encoding: "utf-8",
+            header: true,
+            delimiter: data.delimiter,
+          },
+          columns: {
+            sample_id: sampleId
+              ? { mode: "column", name: sampleId }
+              : { mode: "row_number" },
+            group_id: { mode: "none" },
+            label: { name: label, positive, negative },
+            features,
+            ignore: data.headers.filter(
+              (column) =>
+                ![
+                  ...features.order,
+                  sampleId,
+                  label,
+                  eventTime,
+                  arrival,
+                ].includes(column),
+            ),
+            event_time: eventTime
+              ? { mode: eventClock, name: eventTime }
+              : { mode: "row_order" },
+            label_time: arrival
+              ? { mode: labelClock, name: arrival }
+              : { mode: "none" },
+          },
+          splits:
+            purpose === "hash"
+              ? datasetSplits
+              : [{ purpose, rule: { type: "all" } }],
+          limits: { max_rows: 5000000, max_bytes: maxDatasetBytes },
+        };
+        const mapping = { document, expected_version: upload.version };
+        const body = JSON.stringify([mapping, privateLabels?.id]);
+        if (mappingIntent.current?.body !== body) {
+          mappingIntent.current = { body, key: crypto.randomUUID() };
+        }
+        await selfServiceApi.map(
+          projectId,
+          upload.id,
+          mapping,
+          mappingIntent.current.key,
+          privateLabels?.id,
+        );
+      } else if (upload.state !== "ready" && upload.state !== "validating") {
+        setError(t("self.expired"));
+        return;
+      }
+      onClose();
+    } catch (failure) {
+      setError(getApiErrorMessage(failure, t("self.csvError")));
+      setIssues(requestIssues(failure));
+    } finally {
+      setBusy(false);
+      setProgress(undefined);
+      await client.invalidateQueries({
+        queryKey: ctQueryKeys.datasets(projectId),
+      });
+    }
+  }
+  const options = (items: string[]) =>
+    [...new Set(items.filter(Boolean))].map((value) => ({
+      value,
+      label: value,
+    }));
+  const labelHeaders = (labels ?? data)?.headers ?? [];
+  const selectable = (data?.headers ?? []).filter(
+    (column) => !features.order.includes(column),
+  );
+  const inputReady =
+    !!features.order.length &&
+    !!label &&
+    !!title.trim() &&
+    !!positive &&
+    !!negative &&
+    (!labels ||
+      (!!sampleId &&
+        labels.headers.includes(sampleId) &&
+        labels.delimiter === data?.delimiter));
+  const chooser = (separate: boolean, selection?: Selection) => (
+    <FileDropzone
+      accept=".csv,text/csv"
+      title={selection?.file.name ?? t(separate ? "self.labels" : "self.data")}
+      subtitle={t("self.chooseFile")}
+      hint={t(separate ? "self.sharedId" : "self.fileHint")}
+      removeTitle={t("self.removeFile")}
+      disabled={busy}
+      hasFile={!!selection}
+      onChange={(file) => void read(file, separate)}
+    />
+  );
+  return (
+    <Card as="section" padding="md" className="min-w-0 space-y-4">
+      <fieldset disabled={busy} className="min-w-0 space-y-4">
+        <Select
+          placeholder={t("self.choose")}
+          label={t("self.params.bindings_champion_version_id.name")}
+          value={version}
+          disabled={busy || versions.isPending}
+          options={(versions.data ?? [])
+            .filter((item) => !item.deletion_requested)
+            .map((item) => ({
+              value: item.id,
+              label: item.version,
+            }))}
+          onChange={(value) => {
+            setVersion(value);
+            setPreview(false);
+            setUploadKey(crypto.randomUUID());
+          }}
+        />
+        {versions.isError || schema.isError ? (
+          <Callout
+            variant="danger"
+            title={getApiErrorMessage(
+              versions.error ?? schema.error,
+              t("self.error"),
+            )}
+          />
+        ) : null}
+        {schema.data && !preview && (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {chooser(false, data)}
+              {data && chooser(true, labels)}
+            </div>
+            {!!features.order.length && (
+              <p className="break-words text-style-body">
+                {t("self.features")} · {features.order.join(", ")}
+              </p>
+            )}
+            {data && (
+              <div className={grid}>
+                <Input
+                  label={t("self.params.title.name")}
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                />
+                <Select
+                  placeholder={t("self.choose")}
+                  label={t("self.id")}
+                  value={sampleId}
+                  disabled={busy}
+                  options={[
+                    { value: "", label: t("self.rowNumber") },
+                    ...options(selectable),
+                  ]}
+                  onChange={setSampleId}
+                />
+                <Select
+                  placeholder={t("self.choose")}
+                  label={t("self.label")}
+                  value={label}
+                  disabled={busy}
+                  options={options(labels ? labelHeaders : selectable)}
+                  onChange={setLabel}
+                />
+                <Input
+                  label={t("self.positiveClass")}
+                  value={positive}
+                  onChange={(event) => setPositive(event.target.value)}
+                />
+                <Input
+                  label={t("self.negativeClass")}
+                  value={negative}
+                  onChange={(event) => setNegative(event.target.value)}
+                />
+                <Select
+                  placeholder={t("self.choose")}
+                  label={t("self.time")}
+                  value={eventTime}
+                  disabled={busy}
+                  options={[
+                    { value: "", label: t("self.rowOrder") },
+                    ...options(selectable),
+                  ]}
+                  onChange={setEventTime}
+                />
+                {eventTime && (
+                  <Select
+                    placeholder={t("self.choose")}
+                    label={t("self.clock")}
+                    value={eventClock}
+                    disabled={busy}
+                    options={["ordinal_column", "timestamp_column"].map(
+                      (value) => ({ value, label: t("self." + value) }),
+                    )}
+                    onChange={(value) =>
+                      setEventClock(value as typeof eventClock)
+                    }
+                  />
+                )}
+                <Select
+                  placeholder={t("self.choose")}
+                  label={t("self.arrival")}
+                  value={arrival}
+                  disabled={busy}
+                  options={[
+                    { value: "", label: t("self.none") },
+                    ...options(labels ? labelHeaders : selectable),
+                  ]}
+                  onChange={setArrival}
+                />
+                {arrival && (
+                  <Select
+                    placeholder={t("self.choose")}
+                    label={t("self.labelClock")}
+                    value={labelClock}
+                    disabled={busy}
+                    options={["ordinal_column", "timestamp_column"].map(
+                      (value) => ({ value, label: t("self." + value) }),
+                    )}
+                    onChange={(value) =>
+                      setLabelClock(value as typeof labelClock)
+                    }
+                  />
+                )}
+              </div>
+            )}
+          </>
+        )}
+        {preview && data && (
+          <>
+            <div className="min-w-0 overflow-auto">
+              <Table<string[]>
+                data={data.rows}
+                columns={data.headers.map((header, index) => ({
+                  header,
+                  id: String(index),
+                  accessorFn: (row) => row[index],
+                }))}
+              />
+            </div>
+            <Select
+              placeholder={t("self.choose")}
+              label={t("self.split")}
+              value={purpose}
+              disabled={busy}
+              options={["hash", ...splitPurposes].map((value) => ({
+                value,
+                label: t("self." + value),
+              }))}
+              onChange={(value) => setPurpose(value as typeof purpose)}
+            />
+            {purpose === "hash" && (
+              <dl className={grid}>
+                {datasetSplits.map(({ purpose, rule }) => (
+                  <div
+                    key={purpose}
+                    className="flex justify-between gap-3 border-b border-border pb-2 text-style-body"
+                  >
+                    <dt>{t("self." + purpose)}</dt>
+                    <dd>
+                      {percent(
+                        (rule.hash_split!.percent_to -
+                          rule.hash_split!.percent_from) /
+                          100,
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </>
+        )}
+      </fieldset>
+      {!!error && (
+        <Callout
+          role="alert"
+          variant="danger"
+          title={error}
+          description={issues.map((issue, index) => (
+            <span className="block break-all" key={index}>
+              {issue.path} · {issue.message}
+            </span>
+          ))}
+        />
+      )}
+      {progress !== undefined && (
+        <progress
+          className="w-full accent-primary"
+          aria-label={t("self.uploading")}
+          max={100}
+          value={progress}
+        />
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" disabled={busy} onClick={onClose}>
+          {t("self.cancel")}
+        </Button>
+        {preview ? (
+          <>
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => setPreview(false)}
+            >
+              {t("self.back")}
+            </Button>
+            <Button
+              disabled={busy || !inputReady}
+              onClick={() => void submit()}
+            >
+              {t("self.create")}
+            </Button>
+          </>
+        ) : (
+          <Button
+            disabled={busy || !data || !inputReady}
+            onClick={() => setPreview(true)}
+          >
+            {t("self.preview")}
+          </Button>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function Snapshot({
+  projectId,
+  snapshot,
+}: {
+  projectId: string;
+  snapshot: DatasetView;
+}) {
+  const { t, date, number } = useCtFormatters();
+  const client = useQueryClient();
+  const [confirm, setConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState("");
+  const [showErrors, setShowErrors] = useState(false);
+  const rowErrors = useQuery({
+    queryKey: ctQueryKeys.datasetErrors(projectId, snapshot.id),
+    queryFn: ({ signal }) =>
+      selfServiceApi.rowErrors(projectId, snapshot.id, signal),
+    enabled: showErrors,
+  });
+  async function remove() {
+    setDeleting(true);
+    setError("");
+    try {
+      await selfServiceApi.deleteDataset(projectId, snapshot.id);
+      setConfirm(false);
+    } catch (failure) {
+      setError(getApiErrorMessage(failure, t("self.error")));
+    } finally {
+      await client.invalidateQueries({
+        queryKey: ctQueryKeys.datasets(projectId),
+      });
+      setDeleting(false);
+    }
+  }
+  const active =
+    snapshot.state === "deleting" ||
+    (snapshot.state === "validating" && !snapshot.expires_at);
+  return (
+    <li className="space-y-3 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="break-all text-style-heading">{snapshot.title}</h3>
+            <Badge
+              variant={
+                snapshot.state === "ready"
+                  ? "success"
+                  : snapshot.state === "failed"
+                    ? "danger"
+                    : "info"
+              }
+            >
+              {t(
+                snapshot.state === "validating" && snapshot.expires_at
+                  ? "self.awaitingMapping"
+                  : "self." + snapshot.state,
+              )}
+            </Badge>
+          </div>
+          <p className="break-all text-style-caption text-color-muted-foreground">
+            {snapshot.file_name} · {date(snapshot.created_at)}
+          </p>
+          {snapshot.rows != null && (
+            <p className="text-style-body">
+              {t("self.rows", { value: number(snapshot.rows) })} ·{" "}
+              {t("self.positive", { value: number(snapshot.positive_rows) })}
+            </p>
+          )}
+          {snapshot.referenced_by > 0 && (
+            <p className="text-style-caption text-color-muted-foreground">
+              {t("self.referenced", { value: number(snapshot.referenced_by) })}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {snapshot.state === "failed" && (
+            <Button
+              size="sm"
+              variant="secondary"
+              aria-expanded={showErrors}
+              onClick={() => setShowErrors(!showErrors)}
+            >
+              {t("self.rowErrors")}
+            </Button>
+          )}
+          {confirm ? (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={deleting}
+                onClick={() => setConfirm(false)}
+              >
+                {t("self.cancel")}
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={deleting || active || snapshot.referenced_by > 0}
+                onClick={() => void remove()}
+              >
+                {t("self.confirm")}
+              </Button>
+            </>
+          ) : (
+            <Button
+              size="sm"
+              variant="danger-outline"
+              disabled={active || snapshot.referenced_by > 0}
+              onClick={() => setConfirm(true)}
+            >
+              {t("self.delete")}
+            </Button>
+          )}
+        </div>
+      </div>
+      {error && <Callout role="alert" variant="danger" title={error} />}
+      {snapshot.error_summary.map((issue) => (
+        <p key={issue.code} className="text-style-body text-color-danger">
+          {number(issue.count)} ·{" "}
+          {t("self.hints." + issue.code, { defaultValue: issue.hint })}
+        </p>
+      ))}
+      {showErrors && (
+        <div
+          className="max-h-60 overflow-auto text-style-body text-color-danger"
+          aria-live="polite"
+        >
+          {rowErrors.isPending && t("self.loading")}
+          {rowErrors.isError && (
+            <Button size="sm" onClick={() => void rowErrors.refetch()}>
+              {t("self.retry")}
+            </Button>
+          )}
+          {rowErrors.data?.map((issue, index) => (
+            <p key={index}>
+              {t("self.row", { value: number(issue.row) })} · {issue.column} ·{" "}
+              {issue.message}
+            </p>
+          ))}
+        </div>
+      )}
+    </li>
   );
 }
