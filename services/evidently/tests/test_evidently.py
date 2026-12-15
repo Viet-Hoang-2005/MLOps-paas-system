@@ -346,6 +346,7 @@ def test_load_production_data_multi_tenant_scoping():
     assert 'INNER JOIN "control_plane"."identity_customuser" AS owner_user' in query
     assert "project.public_id = CAST(:project_id AS uuid)" in query
     assert "owner_user.tenant_id = :tenant_id" in query
+    assert "record.replay_session_id IS NULL" in query
     params = executed_params[0]
     assert params["tenant_id"] == "T-tenant-123"
     assert params["project_id"] == "00000000-0000-0000-0000-000000000002"

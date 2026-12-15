@@ -92,7 +92,13 @@ def materialize_period(period_id, now):
 
 
 def predictions(window):
-    return PredictionRecord.objects.filter(
+    records = PredictionRecord.objects.all()
+    if window.policy.config.get("origin") == "self_service" and window.replay_keys is not None:
+        session_id = window.replay_sessions.values_list("public_id", flat=True).first()
+        records = (
+            PredictionRecord.all_objects.filter(replay_session_id=session_id) if session_id else records.none()
+        )
+    return records.filter(
         project_id=window.project_id, model_version_id=window.champion_id,
         observed_at__gte=window.starts_at, observed_at__lt=window.ends_at,
     )
