@@ -1,0 +1,38 @@
+# Local self-service acceptance
+
+Run `python scripts/acceptance/run_acceptance.py` from the harness branch or from
+`integration/self-service` after merge. Install the Web dependencies with
+`pnpm install --frozen-lockfile` and Chromium with
+`pnpm exec playwright install chromium` from `web/`.
+
+The runner fetches the integration head and checks that the Web source and the
+existing `encantado` service bind mounts match it. Update the checkout already
+mounted by Compose and restart its affected services before the run. Rebuild
+images when the dependency set changes. Port 5173 must be free for Playwright's
+Vite server. The runner uses the existing API on 8000, Model Server on 5001, and
+MinIO on 9000. It does not start or reconfigure Compose.
+
+Each run writes a Markdown report and a separate directory with the Playwright
+JSON and per-Project cascade audits under `data/acceptance/`. The report includes
+the integration and harness revisions. A nonzero exit means the run failed or
+its environment did not match. An expected-pending step identifies the owner
+lane and is not evidence that the feature passed.
+
+Each account signs up with email and OTP through the Web. The harness reads
+its own registration OTP from the local development cache as a mailbox
+substitute. Account credentials stay in memory. The positive browser path uses
+the shipped Bank Marketing HGB fixture. The API checks use each account's
+ordinary credentials and test with the owner's resources present.
+
+Dataset upload, CT configuration, and record-only Replay exercise their real
+APIs if fresh accounts are eligible. FE1 currently uses fixture state.
+The Replay API case uses one window and no label delivery. A labelled decision,
+Candidate and Gate, replacement deployment, and reports have explicit pending
+entries. Replace each pending case when its lane exposes the browser flow.
+
+Run the read-only cascade audit separately with
+`python scripts/acceptance/cascade_check.py --project <uuid> --tenant <T-uuid> --id <child-uuid>`.
+Pass every known child UUID with a separate `--id`. The audit reports matching
+Postgres table counts, MinIO prefix counts, local image tags, and runtime
+container names. A store that cannot be read is a failure. UUID matches
+may include retained audit or staging records, which the report lists for review.
