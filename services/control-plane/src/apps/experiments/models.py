@@ -4,6 +4,38 @@ from django.conf import settings
 from django.db import models
 
 
+class ResilienceRun(models.Model):
+    """One immutable seal. The importer enforces unique timeline steps inside it."""
+
+    public_id = models.UUIDField(unique=True)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    project = models.ForeignKey("catalog.ModelProject", on_delete=models.CASCADE)
+    checksum = models.CharField(max_length=64, unique=True)
+    scenario = models.PositiveSmallIntegerField()
+    variant = models.CharField(max_length=48)
+    seed = models.PositiveIntegerField()
+    revision = models.CharField(max_length=80)
+    warmup = models.BooleanField()
+    attempt = models.PositiveIntegerField()
+    logical_jobs = models.PositiveIntegerField()
+    outcome = models.CharField(max_length=12)
+    reason = models.CharField(max_length=256)
+    injected_at = models.DateTimeField(null=True, db_index=True)
+    detected_at = models.DateTimeField(null=True)
+    restored_at = models.DateTimeField(null=True)
+    recovered_at = models.DateTimeField(null=True)
+    invariants = models.JSONField()
+    invariant_reasons = models.JSONField()
+    business_ids = models.JSONField()
+    timeline = models.JSONField()
+    log_refs = models.JSONField()
+    probes = models.JSONField()
+    probe_count = models.PositiveIntegerField()
+    probe_errors = models.PositiveIntegerField()
+    predict_interruption_seconds = models.FloatField(null=True)
+    imported_at = models.DateTimeField(auto_now_add=True)
+
+
 class BenchmarkReport(models.Model):
     SOURCES = ("fixture", "pilot", "benchmark", "real_pipeline")
     EXPECTED_SEEDS = (2101, 2102, 2103)
