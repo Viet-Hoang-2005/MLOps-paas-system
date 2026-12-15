@@ -183,14 +183,13 @@ def public_capacity(snapshot):
 
 def reserve(job, snapshot):
     """Called in the submit transaction. The pool row serializes all tenants."""
+    from apps.ct.candidate import lock_heavy_admission, reserved_runs
+
+    lock_heavy_admission()
     pool, _ = LocalTrainingPool.objects.get_or_create(daemon_id=snapshot["daemon_id"])
     pool = LocalTrainingPool.objects.select_for_update().get(pk=pool.pk)
-    from apps.ct.models import MaintenanceRun
-
-    candidate_jobs = MaintenanceRun.objects.filter(
-        decision__policy__config__execution_mode="candidate_only", state__in=("awaiting_execution", "running", "awaiting_gate"),
-    )
-    if candidate_jobs.exclude(training_job=job).exists() or (
+    candidate_jobs = reserved_runs()
+    if candidate_jobs.exclude(training_job=job, state="running").exists() or (
         candidate_jobs.filter(training_job=job).exists() and LocalTrainingReservation.objects.filter(
             pool=pool, active=True,
         ).exists()
