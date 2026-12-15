@@ -1,0 +1,6 @@
+{
+  "slope": 0.9993878029080614,
+  "intercept": -1.9023775639928708,
+  "decision_threshold": 0.15310306319913244,
+  "calibration_version": "v1-499dfb0e2641814d3c850f82dbc5c0b04b16b554bb00959f9156123d2684bde2"
+}

@@ -1,0 +1,21 @@
+{
+  "train_csv": "train.csv",
+  "retrain_csv": null,
+  "validation_csv": "validation.csv",
+  "calibration_csv": "calibration.csv",
+  "report_csv": "reference.csv",
+  "feature_schema": "feature_schema.json",
+  "label_column": "y",
+  "random_state": 445,
+  "learning_rate": 0.05,
+  "max_iter": 200,
+  "max_leaf_nodes": 15,
+  "min_samples_leaf": 40,
+  "class_weight": "balanced",
+  "early_stopping": false,
+  "algorithm": "hist_gradient_boosting",
+  "flavor": "sklearn",
+  "feature_count": 19,
+  "train_rows": 16579,
+  "calibration_version": "v1-499dfb0e2641814d3c850f82dbc5c0b04b16b554bb00959f9156123d2684bde2"
+}

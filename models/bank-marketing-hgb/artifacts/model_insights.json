@@ -1,0 +1,26 @@
+{
+  "calibration_version": "v1-499dfb0e2641814d3c850f82dbc5c0b04b16b554bb00959f9156123d2684bde2",
+  "training_mode": "initial",
+  "input_partitions": {
+    "train": {
+      "path": "train.csv",
+      "sha256": "e2ffefb0e13ad15c64ac5644ac24a6e2f4716933c5b4156fb8bfc8421133e46a",
+      "rows": 16579
+    },
+    "validation": {
+      "path": "validation.csv",
+      "sha256": "5bee739399e7b802a2af7cefd49e9a5bb5a79074c47b36e7727005c6518d72c9",
+      "rows": 4064
+    },
+    "calibration": {
+      "path": "calibration.csv",
+      "sha256": "e62bae5c9b43f33d9cdb4a82625e4e64eded218e7e6c0260b702353f15f5f62c",
+      "rows": 4203
+    },
+    "report": {
+      "path": "reference.csv",
+      "sha256": "9b5c7375d994e360b2718143368a863a0804a631514b6f2d938af8948c9cf113",
+      "rows": 4141
+    }
+  }
+}
