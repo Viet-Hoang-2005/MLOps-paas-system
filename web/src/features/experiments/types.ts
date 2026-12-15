@@ -1,3 +1,57 @@
+export interface ResilienceRun {
+  id: string;
+  project_id: string;
+  scenario: number;
+  variant: string;
+  seed: number;
+  revision: string;
+  warmup: boolean;
+  attempt: number;
+  logical_jobs: number;
+  outcome: "passed" | "failed" | "timeout";
+  reason: string;
+  injected_at: string | null;
+  detected_at: string | null;
+  restored_at: string | null;
+  recovered_at: string | null;
+  detection_seconds: number | null;
+  recovery_seconds: number | null;
+  impact_seconds: number | null;
+  predict_interruption_seconds: number | null;
+  handling_seconds: number | null;
+  invariants: Record<string, boolean>;
+  invariant_reasons: Record<string, string>;
+}
+
+export interface ResilienceDetail extends ResilienceRun {
+  business_ids: Record<string, string>;
+  timeline: { step: string; at: string }[];
+  probes: {
+    at: string;
+    ok: boolean;
+    version: string | null;
+    latency_ms: number;
+  }[];
+  log_refs: string[];
+  probe_seconds: number;
+  grafana_range: { from: number; to: number };
+}
+
+export interface ResilienceResults {
+  runs: ResilienceRun[];
+  aggregates: {
+    scenario: number;
+    variant: string;
+    n: number;
+    valid_samples: number;
+    timeouts: number;
+    failures: number;
+    invariant_violations: number;
+    median_seconds: number | null;
+    p95_seconds: number | null;
+  }[];
+}
+
 interface ReplaySource {
   id: string;
   project_id: string;

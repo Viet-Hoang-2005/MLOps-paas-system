@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { routes } from "@/app/router/paths";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Button } from "@/shared/components/ui/Button";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import {
@@ -22,7 +23,16 @@ export default function ExperimentsPage() {
   const noReplays = accessDenied(replays.error);
   return (
     <div className="space-y-5">
-      <PageHeader title={t("common:navigation.experiments")} />
+      <PageHeader
+        title={t("common:navigation.experiments")}
+        actions={
+          reports.isSuccess && (
+            <Button asChild variant="secondary">
+              <Link to={routes.resilience}>{t("resilience.title")}</Link>
+            </Button>
+          )
+        }
+      />
       {noReports && noReplays && (
         <Placeholder variant="error" title={t("denied")} />
       )}
