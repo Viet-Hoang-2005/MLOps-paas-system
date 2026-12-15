@@ -124,7 +124,7 @@ class AlertWebhookEndpoint(APIView):
             for recipient in recipients:
                 if _is_duplicate_alert(recipient, fingerprint):
                     continue
-                create_notification(
+                notification = create_notification(
                     user=recipient,
                     type=Notification.Type.ALERT,
                     level=level,
@@ -133,6 +133,8 @@ class AlertWebhookEndpoint(APIView):
                     link=link,
                     metadata=metadata,
                 )
+                if notification is None:
+                    continue
                 _mark_alert_seen(recipient, fingerprint)
                 created_count += 1
 
