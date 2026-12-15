@@ -84,3 +84,82 @@ def shared_celery_metrics():
         return ("\n".join(lines) + "\n").encode()
     except Exception:
         return b""
+
+
+MTTR_BUCKETS = (1, 2, 5, 10, 30, 60, 120, 300, 600, 1800, 3600)
+
+
+class DurableCTCollector:
+    """CT and RQ2 series derived from durable rows at scrape time.
+
+    Every replica reads the same rows, so Prometheus can combine replicas with max().
+    Labels are bounded enums; run, project and sample ids are never labels.
+    """
+
+    def collect(self):
+        from django.db.models import Count, F, Sum
+        from prometheus_client.core import CounterMetricFamily, GaugeMetricFamily, HistogramMetricFamily
+
+        from apps.ct.models import EvaluationGate, LabelBudget, LabelRequest, MaintenanceDecision, MaintenanceRun
+        from apps.experiments.models import ResilienceRun
+        from apps.experiments.rq2 import recovery
+
+        def by(model, field, names, name, doc, label):
+            seen = dict(model.objects.values_list(field).annotate(n=Count("pk")))
+            family = GaugeMetricFamily(name, doc, labels=[label])
+            for key in names:
+                family.add_metric([key], seen.get(key, 0))
+            return family
+
+        budgets = LabelBudget.objects.filter(status="open")
+        family = GaugeMetricFamily("ct_budget_remaining", "Unreserved label budget.", labels=["pool"])
+        for pool in ("verify", "train", "gate"):
+            total = budgets.aggregate(
+                v=Sum(F(f"{pool}_quota") - F(f"{pool}_held") - F(f"{pool}_used"))
+            )["v"]
+            family.add_metric([pool], total or 0)
+        yield family
+        yield by(MaintenanceRun, "state", [s for s, _ in MaintenanceRun.STATES],
+                 "ct_maintenance_run_state", "Maintenance runs by state.", "state")
+        yield by(LabelRequest, "status", [s for s, _ in LabelRequest.STATUSES],
+                 "ct_label_requests", "Label requests by state.", "state")
+        for name, doc, model, field, names, label in (
+            ("ct_decisions", "Maintenance decisions.", MaintenanceDecision, "action",
+             ("keep", "hold", "request_labels", "retrain"), "decision"),
+            ("ct_gate_evaluations", "Finished evaluation gates.", EvaluationGate, "status",
+             ("pass", "fail", "hold", "error"), "verdict"),
+        ):
+            seen = dict(model.objects.values_list(field).annotate(n=Count("pk")))
+            counter = CounterMetricFamily(name, doc, labels=[label])
+            for key in names:
+                counter.add_metric([key], seen.get(key, 0))
+            yield counter
+
+        runs = list(ResilienceRun.objects.filter(warmup=False).only(
+            "scenario", "variant", "outcome", "restored_at", "recovered_at", "probe_count", "probe_errors"))
+        samples = {}
+        for run in runs:
+            value = recovery(run)
+            if value is not None:
+                samples.setdefault((str(run.scenario), run.variant), []).append(value)
+        histogram = HistogramMetricFamily("ct_recovery_mttr_seconds", "RQ2 recovery time.", labels=["scenario", "variant"])
+        for labels, values in sorted(samples.items()):
+            buckets = [(str(b), sum(v <= b for v in values)) for b in MTTR_BUCKETS]
+            histogram.add_metric(list(labels), buckets + [("+Inf", len(values))], sum(values))
+        yield histogram
+        probes = CounterMetricFamily("ct_predict_probes", "Predict probes in sealed RQ2 runs.", labels=["result"])
+        total, errors = sum(r.probe_count for r in runs), sum(r.probe_errors for r in runs)
+        probes.add_metric(["success"], total - errors)
+        probes.add_metric(["error"], errors)
+        yield probes
+
+
+def ct_metrics():
+    from prometheus_client import CollectorRegistry, generate_latest
+
+    try:
+        registry = CollectorRegistry()
+        registry.register(DurableCTCollector())
+        return generate_latest(registry)
+    except Exception:
+        return b""
