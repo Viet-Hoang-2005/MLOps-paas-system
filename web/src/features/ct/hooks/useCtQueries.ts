@@ -107,13 +107,16 @@ export function useEvidenceWindows(
   projectId: string,
   page: number,
   episodeKey?: string,
+  replayActive?: boolean,
 ) {
   return useQuery({
     queryKey: ctQueryKeys.windows(projectId, page, episodeKey),
     queryFn: ({ signal }) => ctApi.windows(projectId, page, signal, episodeKey),
     ...ctOptions,
     refetchInterval: ({ state }) =>
-      listPoll(state.data, state.error, page, activeWindow),
+      replayActive && canPoll(state.error)
+        ? interval
+        : listPoll(state.data, state.error, page, activeWindow),
   });
 }
 
@@ -162,13 +165,18 @@ export function useMaintenanceRuns(
   projectId: string,
   page: number,
   episodeKey?: string,
+  replayActive?: boolean,
 ) {
   return useQuery({
     queryKey: ctQueryKeys.runs(projectId, page, episodeKey),
     queryFn: ({ signal }) => ctApi.runs(projectId, page, signal, episodeKey),
     ...ctOptions,
     refetchInterval: ({ state }) =>
-      listPoll(state.data, state.error, page, activeRun),
+      canPoll(state.error) &&
+      (replayActive ||
+        (replayActive === false && state.data?.results.some(activeRun)))
+        ? interval
+        : listPoll(state.data, state.error, page, activeRun),
   });
 }
 

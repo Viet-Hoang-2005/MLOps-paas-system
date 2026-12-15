@@ -1,6 +1,5 @@
 import csv
 import hashlib
-import json
 import logging
 from datetime import timedelta
 from io import TextIOWrapper
@@ -15,7 +14,6 @@ from django.utils import timezone
 from apps.catalog.datasets import service
 from apps.catalog.datasets.validation import Result, validate_csv
 from apps.catalog.models import Dataset, DatasetStagingCleanup, ModelProject
-from infrastructure.storage.paths import project_prefix
 
 logger = logging.getLogger(__name__)
 STORAGE_ERRORS = (BotoCoreError, ClientError, OSError)
@@ -32,16 +30,12 @@ def validate_snapshot(dataset, storage, labels_file):
     result = Result()
     if version is None:
         return result.error("missing_version", "Choose an available Version and start a new upload.")
-    artifact = version.artifacts.filter(kind="input_schema").order_by("-pk").first()
-    boundary = f"s3://{storage.bucket}/{project_prefix(project.owner.tenant_id, project.public_id)}/"
-    if artifact is None or not artifact.uri.startswith(boundary):
-        return result.error("missing_schema", "Register the Version with a raw input schema.")
     try:
-        schema = json.loads(storage.read(artifact.uri))
+        schema = service.read_version_schema(storage, project, version)
     except ValueError:
         return result.error("schema_mismatch", "Register a valid JSON input schema with the Version.")
-    if not isinstance(schema, dict):
-        return result.error("schema_mismatch", "Register a JSON object input schema with the Version.")
+    if schema is None:
+        return result.error("missing_schema", "Register the Version with a raw input schema.")
     labels = dataset.labels
     if labels and (labels.project_id != project.pk or not labels.verified):
         return result.error("missing_labels", "Select verified labels uploaded to this Project.")

@@ -1,0 +1,57 @@
+import type { ConfigRevision } from "@/features/ct/selfService/types";
+
+// Bank Marketing examples from common/contracts/examples/v1/dto/valid.json.
+export const published: ConfigRevision = {
+  id: "00000100-0000-4000-8000-000000000100",
+  project_id: "00000200-0000-4000-8000-000000000200",
+  revision: 2,
+  version: 3,
+  state: "published",
+  parent_revision_id: "00000101-0000-4000-8000-000000000101",
+  checksum: "0000000000000000000000000000000000000000000000000000000000000009",
+  baseline: "ready",
+  immutable: true,
+  document: {
+    kind: "ct.policy",
+    schema_version: 1,
+    title: "Bank Marketing B4 replay",
+    description: "B4 policy sized for an 11% positive rate.",
+    template: "b4",
+    mode: "replay",
+    seed: 445,
+    bindings: {
+      champion_version_id: "00000031-0000-4000-8000-000000000031",
+      dataset_id: "00000032-0000-4000-8000-000000000032",
+      recipe_id: "00000033-0000-4000-8000-000000000033",
+    },
+    window: { size_rows: 500, grace_seconds: 0 },
+    audit: { every_n_windows: 3, first_round_rows: 96, second_round_rows: 128 },
+    thresholds: {
+      delta_keep: 0.02,
+      delta_harm: 0.06,
+      tau_disagree: 0.05,
+      min_positive_labels: 1,
+    },
+    retrain: { min_rows: 200, min_positives: 20 },
+    gate: {
+      metric: "average_precision",
+      min_rows: 300,
+      min_positives: 25,
+      minimum_primary_improvement: 0.01,
+      historical_max_primary_loss: 0.01,
+      historical_max_recall_loss: 0.03,
+      historical_max_brier_increase: 0.01,
+    },
+    label_budget: {
+      pool_percent: { gate: 20, train: 20, verify: 60 },
+      collection_percent: 110,
+      quota: { mode: "auto" },
+    },
+    run_limits: { deadline_at: null, max_wall_seconds: 86400 },
+    compute_budget: { max_training_jobs: 1, max_vcpu_seconds: 7200 },
+    cutover: { mode: "stop_at_candidate" },
+  },
+  created_at: "2026-12-16T08:00:00Z",
+  updated_at: "2026-12-16T08:30:00Z",
+  published_at: "2026-12-16T08:30:00Z",
+};

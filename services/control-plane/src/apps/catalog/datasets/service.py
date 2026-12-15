@@ -1,4 +1,5 @@
 import hashlib
+import json
 import math
 from contextlib import ExitStack, contextmanager
 from datetime import timedelta
@@ -75,14 +76,25 @@ def new_upload(project, version, data):
     return dataset
 
 
-def view(dataset):
+def read_version_schema(storage, project, version):
+    artifact = version.artifacts.filter(kind="input_schema").order_by("-pk").first()
+    boundary = f"s3://{storage.bucket}/{project_prefix(project.owner.tenant_id, project.public_id)}/"
+    if artifact is None or not artifact.uri.startswith(boundary):
+        return None
+    schema = json.loads(storage.read(artifact.uri))
+    if not isinstance(schema, dict):
+        raise ValueError("Expected a JSON object.")
+    return schema
+
+
+def view(dataset, *, include_upload=True, reference_count=None):
     state = dataset.state
     upload = None
     if state == "uploading":
         remaining = math.floor((dataset.expires_at - timezone.now()).total_seconds())
         if remaining <= 0:
             state = "expired"
-        else:
+        elif include_upload:
             storage = S3Storage()
             url = presign_upload(
                 storage, uri(storage, dataset, "staging.csv"), expires_in=remaining, size_bytes=dataset.size_bytes
@@ -94,7 +106,8 @@ def view(dataset):
         "size_bytes": dataset.size_bytes, "sha256": dataset.sha256, "rows": dataset.rows,
         "positive_rows": dataset.positive_rows, "snapshot_digest": dataset.snapshot_digest or None,
         "error_summary": dataset.error_summary, "upload": upload, "expires_at": dataset.expires_at,
-        "referenced_by": dataset.referenced_by, "created_at": dataset.created_at,
+        "referenced_by": dataset.referenced_by if reference_count is None else reference_count,
+        "created_at": dataset.created_at,
     }
 
 
