@@ -88,7 +88,67 @@ export interface BlockedCell extends CellKey {
   reason: string;
 }
 
+export interface Candidate {
+  source: "offline_candidate" | "executed";
+  version: string;
+  measured_at: string;
+  future: { ordinal: number; error: number | null }[];
+  metric: "average_precision" | "balanced_accuracy";
+  delta: number | null;
+  verdict: "pass" | "fail";
+  reason: string;
+  steps: {
+    trigger: number;
+    train: number;
+    verdict: number;
+    promote: number | null;
+  };
+  recovery: {
+    degraded: number;
+    recovered: number;
+    censored_at_end: number;
+    segments: {
+      onset: number;
+      recovery: number | null;
+      status: string;
+      windows: number | null;
+      replay_seconds: number | null;
+      wall_seconds: number | null;
+    }[];
+  };
+}
+
+export interface Subgroup {
+  source: string;
+  attribute: string;
+  group: string;
+  n: number;
+  metric: string;
+  champion: number | null;
+  candidate: number | null;
+  status: string;
+  small_n_threshold: number | null;
+  threshold_source: string | null;
+}
+
+export interface Ablation {
+  model: string;
+  scenario: string;
+  variant: string;
+  ablation: string;
+  source: string;
+  metric: Metric;
+  paired_seeds: number[];
+  full: number | null;
+  ablated: number | null;
+  difference: number | null;
+  status: string;
+}
+
 export interface Cell extends CellKey {
+  source?: string;
+  candidate?: Candidate | null;
+  subgroups?: Subgroup[];
   cell_id: string;
   manifest_sha256: string;
   design_sha256: string;
@@ -144,10 +204,20 @@ export interface Pair extends Pick<
   sd_b4_minus_comparison: number | null;
 }
 
+export interface GateRate {
+  model: string;
+  source: string;
+  total: number;
+  failed: number;
+  rejection_rate: number;
+  reasons: Record<string, number>;
+}
 export interface BenchmarkResults {
+  gate_rates?: GateRate[];
   benchmark: Benchmark;
   cells: Cell[];
   paired: Pair[];
+  ablations?: Ablation[];
   blocked: BlockedCell[];
   filters: Filters;
 }

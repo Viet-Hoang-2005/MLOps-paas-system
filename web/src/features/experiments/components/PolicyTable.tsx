@@ -63,7 +63,16 @@ export function PolicyTable({ cells, cost }: { cells: Cell[]; cost: boolean }) {
     },
     {
       header: t("policy"),
-      cell: ({ row }) => <CellLink cell={row.original} />,
+      cell: ({ row }) => (
+        <>
+          <CellLink cell={row.original} />
+          {row.original.source && (
+            <div className="text-style-caption text-color-muted-foreground">
+              {t("source." + row.original.source)}
+            </div>
+          )}
+        </>
+      ),
     },
   ];
   if (cost)

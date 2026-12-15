@@ -11,21 +11,27 @@ from django.db import transaction
 from django.db.models import Max
 
 from models.dataset_snapshot import canonical_json
+from replay.demo.protocol import load
 from replay.pilot_data import json_digest
 from replay.rq1.contracts import POLICIES, design_and_lock, variants
+from replay.rq1.recovery import summarize_candidate
 from replay.rq1.report import cell, detection, paired
 
+from .extensions import ablation_rows, attach_groups
 from .models import BenchmarkCell, BenchmarkReport, BlockedCell, PairedRow
 from .selectors import linked_run
 
 
-def read_json(path, checksum):
+def read_json(path, checksum, *, summary=False):
     if path.is_symlink():
         raise ValueError(f"Unexpected symlink: {path.name}")
     raw = path.read_bytes()
     if hashlib.sha256(raw).hexdigest() != checksum:
         raise ValueError(f"Checksum mismatch: {path.name}")
-    return version_one(json.loads(raw), path)
+    data = json.loads(raw)
+    if summary and type(data.get("version")) is int and data["version"] == 2:
+        return data
+    return version_one(data, path)
 
 
 def version_one(data, path):
@@ -83,7 +89,7 @@ def matrix(design, models, seeds):
     return expected
 
 
-def scored_cell(root, entry, row):
+def scored_cell(root, entry, row, candidate, lock, design):
     path = root / entry["result"]
     if not path.resolve().is_relative_to(root) or path.name != "result.json":
         raise ValueError("Result outside run directory.")
@@ -121,15 +127,38 @@ def scored_cell(root, entry, row):
             raise ValueError("Invalid window metrics.")
         timeline.append({**point, "harm": score["harm"]})
     run_id = UUID(result["ct_run_id"]) if "ct_run_id" in result else None
+    if candidate is not None:
+        computed = summarize_candidate(result, candidate, lock, design)
+        if canonical_json(computed) != canonical_json(candidate["summary"]):
+            raise ValueError("Candidate summary differs from the sealed evidence.")
+        row = {
+            **row,
+            "candidate": {**computed, **{k: candidate[k] for k in ("source", "version", "measured_at", "future")}},
+        }
     return BenchmarkCell(row=row, timeline=timeline, ct_run_id=run_id)
 
 
 def validate_bundle(directory, paths, scope, checksum):
-    summary = read_json(directory / "summary.json", checksum)
+    summary = read_json(directory / "summary.json", checksum, summary=True)
     rows, pairs = summary["cells"], summary["paired"]
-    if set(summary) != {"version", "cells", "paired"} or not rows or not isinstance(rows, list):
+    fields = {"version", "cells", "paired"}
+    candidates = {}
+    if summary["version"] == 2:
+        fields.update({"subgroups", "ablations"})
+        if "candidates" in summary:
+            fields.add("candidates")
+        if not all(isinstance(summary.get(name, []), list) for name in ("subgroups", "ablations", "candidates")):
+            raise ValueError("Invalid supplemental rows.")
+        for candidate in summary.get("candidates", []):
+            if key(candidate) in candidates:
+                raise ValueError("Duplicate Candidate.")
+            candidates[key(candidate)] = candidate
+    if set(summary) != fields or not rows or not isinstance(rows, list):
         raise ValueError("Expected a non-empty summary.")
-    design, lock = design_and_lock()
+    if candidates:
+        _, design, lock = load()
+    else:
+        design, lock = design_and_lock()
     digest = json_digest(design)
     seeds = lock["benchmark_seeds" if scope == "benchmark" else "pilot_seeds"]
     expected = matrix(design, {row["episode"].split("/")[0] for row in rows}, seeds)
@@ -162,8 +191,8 @@ def validate_bundle(directory, paths, scope, checksum):
             or manifests.setdefault(row["episode"], manifest) != manifest
         ):
             raise ValueError("Invalid cell dimensions, design or manifest.")
-        completed.append(scored_cell(root, entry, row))
-    if entries or len(set(manifests.values())) != len(manifests):
+        completed.append(scored_cell(root, entry, row, candidates.pop(identity, None), lock, design))
+    if entries or candidates or len(set(manifests.values())) != len(manifests):
         raise ValueError("Incomplete summary or reused episode manifest.")
     cells = [item.row for item in completed]
     if canonical_json(paired(cells)) != canonical_json(pairs):
@@ -175,14 +204,23 @@ def validate_bundle(directory, paths, scope, checksum):
     comparisons = [PairedRow(row=row) for row in pairs]
     for seed in present:
         comparisons.extend(PairedRow(row=row, seed=seed) for row in paired([r for r in cells if r["seed"] == seed]))
-    return completed, blocked, comparisons, digest, present, list(expected)
+    if summary["version"] == 2:
+        for row in cells:
+            candidate = row.setdefault("candidate", None)
+            source = "simulated" if scope == "fixture" else "READY_FOR_RETRAIN" if row["ready_for_retrain"] else scope
+            row.update(source=candidate["source"] if candidate else source, subgroups=[])
+        attach_groups(cells, summary["subgroups"], scope)
+        comparisons.extend(PairedRow(row=row) for row in ablation_rows(cells, summary["ablations"], scope, design))
+    return completed, blocked, comparisons, digest, present, list(expected), summary["version"]
 
 
 def publish(directory, paths, owner_id, source, name, checksum):
     if not name or len(name) > 160:
         raise ValueError("A report name of 1–160 characters is required.")
     scope = "benchmark" if source == "real_pipeline" else source
-    completed, blocked, comparisons, digest, present, missing = validate_bundle(directory, paths, scope, checksum)
+    completed, blocked, comparisons, digest, present, missing, schema_version = validate_bundle(
+        directory, paths, scope, checksum
+    )
     rows = [item.row for item in completed] + blocked
     with transaction.atomic():
         owner = get_user_model().objects.select_for_update().get(public_id=owner_id, is_active=True, deleted_at=None)
@@ -191,6 +229,8 @@ def publish(directory, paths, owner_id, source, name, checksum):
         if source == "real_pipeline" and (not completed or any(not item.ct_run_id for item in completed)):
             raise ValueError("Real pipeline reports require CT runs.")
         for item in completed:
+            if source == "real_pipeline" and (item.row.get("candidate") or {}).get("source") == "offline_candidate":
+                raise ValueError("An offline Candidate is not a CT run.")
             if item.ct_run_id and (scope != "benchmark" or not linked_run(item, owner)):
                 raise ValueError("Unverified CT run.")
         reports = BenchmarkReport.objects.filter(owner=owner)
@@ -205,7 +245,7 @@ def publish(directory, paths, owner_id, source, name, checksum):
             source_kind=source,
             version=version,
             checksum=checksum,
-            schema_version=1,
+            schema_version=schema_version,
             scope=scope,
             design_sha256=digest,
             seeds_present=present,

@@ -173,3 +173,147 @@ it("opens a scored cell, links to the CT run and retains the report filters on r
     "/dashboard/experiments/benchmarks/report?seed=1701&metric=primary&cell=9",
   );
 });
+
+const v2 = {
+  ...results,
+  benchmark: { ...results.benchmark, schema_version: 2 },
+};
+it("keeps simulated and absent candidates out of quality recovery", async () => {
+  renderReport("?tab=updates", {
+    ...v2,
+    cells: [{ ...results.cells[3], source: "simulated", candidate: null }],
+  });
+  expect(await screen.findByText("Simulated")).toBeVisible();
+  expect(screen.getAllByText(/Recovery not measured/).length).toBeGreaterThan(
+    0,
+  );
+  expect(screen.queryByText(/Gate rejection rate/)).not.toBeInTheDocument();
+});
+
+it("separates replay time from missing wall time and explains a Gate rejection", async () => {
+  renderReport("?tab=updates", {
+    ...v2,
+    gate_rates: [
+      {
+        model: "baf-mlp",
+        source: "offline_candidate",
+        total: 1,
+        failed: 1,
+        rejection_rate: 1,
+        reasons: { minimum_primary_improvement: 1 },
+      },
+    ],
+    cells: [
+      {
+        ...results.cells[3],
+        source: "offline_candidate",
+        candidate: {
+          source: "offline_candidate",
+          version: "simulated-test",
+          measured_at: "2026-12-15T00:00:00Z",
+          future: [],
+          metric: "average_precision",
+          delta: -0.02,
+          reason: "minimum_primary_improvement",
+          verdict: "fail",
+          steps: { trigger: 2, train: 3, verdict: 3, promote: null },
+          recovery: {
+            degraded: 1,
+            recovered: 0,
+            censored_at_end: 1,
+            segments: [
+              {
+                onset: 2,
+                recovery: null,
+                status: "censored",
+                windows: null,
+                replay_seconds: null,
+                wall_seconds: null,
+              },
+            ],
+          },
+        },
+      },
+    ],
+  });
+  expect(
+    await screen.findByText(/Insufficient observation time/),
+  ).toBeVisible();
+  expect(screen.getByText(/0 of 1/)).toBeVisible();
+  expect(screen.getByText(/Primary improvement below minimum/)).toBeVisible();
+  expect(screen.getByText(/Average precision/)).toHaveTextContent("-0.02");
+  expect(screen.getByText(/Gate rejection rate/)).toHaveTextContent("100%");
+});
+
+it("shows missing groups and only flags a supplied threshold", async () => {
+  const cell = results.cells[4];
+  const group = {
+    attribute: "gender",
+    group: "Unknown",
+    source: "simulated",
+    n: 0,
+    metric: "recall",
+    champion: null,
+    candidate: null,
+    status: "missing_group",
+    small_n_threshold: null,
+    threshold_source: null,
+  };
+  renderReport("?tab=subgroups", {
+    ...v2,
+    cells: [
+      {
+        ...cell,
+        subgroups: [
+          group,
+          {
+            ...group,
+            attribute: "medical_specialty",
+            n: 2,
+            status: "insufficient_data",
+            small_n_threshold: 5,
+            threshold_source: "fixture cutoff",
+          },
+        ],
+      },
+    ],
+  });
+  expect(await screen.findByText("Missing group")).toBeVisible();
+  expect(screen.getByText(/fixture cutoff/)).toHaveTextContent("5");
+  expect(screen.getByText(/No cutoff/)).toBeVisible();
+});
+
+it("displays sealed single-pair values and labels absent pairs", async () => {
+  const row = {
+    model: "baf-mlp",
+    scenario: "S3",
+    variant: "age",
+    source: "simulated",
+    ablation: "no-audit",
+    paired_seeds: [1701],
+    metric: "primary" as const,
+    full: 0.8,
+    ablated: 0.78,
+    difference: 0.02,
+    status: "partial",
+  };
+  renderReport("?tab=ablations&model=baf-mlp&metric=primary", {
+    ...v2,
+    filters: { model: "baf-mlp" },
+    ablations: [
+      row,
+      {
+        ...row,
+        ablation: "one-round",
+        paired_seeds: [],
+        status: "unavailable",
+        full: null,
+        ablated: null,
+        difference: null,
+      },
+    ],
+  });
+  expect(await screen.findByText("+0.02")).toBeVisible();
+  expect(screen.getByText("No valid pairs for this metric")).toBeVisible();
+  expect(screen.getByText(/Without the second verification/)).toBeVisible();
+});
