@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rq1-baf-s3-restricted
+  namespace: mlops-paas-core
+spec:
+  storageClassName: ebs-gp3
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
