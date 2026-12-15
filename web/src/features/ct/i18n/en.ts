@@ -104,6 +104,8 @@ export const ctEn = {
       blocked: "Replay prerequisites",
       saveScenario: "Save scenario",
       noWindows: "No evidence windows recorded",
+      unknownWindowStatus: "Unknown status ({{status}})",
+      missingWindowStatus: "no value returned",
       windowNumber: "Window",
       state: "Status",
       issue: "Issue",

@@ -7,6 +7,7 @@ export type LoadingVariant = "spinner" | "progress";
 export type LoadingSize = "sm" | "md" | "lg" | "xl";
 
 export interface LoadingProps {
+  "aria-label"?: string;
   variant?: LoadingVariant;
   size?: LoadingSize;
   text?: string;
@@ -45,6 +46,7 @@ const progressTrackClasses: Record<LoadingSize, string> = {
 };
 
 export function Loading({
+  "aria-label": ariaLabel,
   variant = "spinner",
   size = "md",
   text,
@@ -79,7 +81,7 @@ export function Loading({
         aria-valuenow={isIndeterminate ? undefined : clampedValue}
         aria-valuemin={0}
         aria-valuemax={max}
-        aria-label={text ?? t("statuses.loading")}
+        aria-label={ariaLabel ?? text ?? t("statuses.loading")}
         className={cn("flex w-full flex-col gap-2", className)}
       >
         {(text || shouldShowPercent) && (

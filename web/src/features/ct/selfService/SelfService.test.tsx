@@ -1,9 +1,11 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test/renderWithProviders";
 import { published } from "test/fixtures/selfService";
 import ContinuousTrainingPage from "@/features/ct/pages/ContinuousTrainingPage";
+import { ctQueryKeys } from "@/features/ct/queryKeys";
+import { selfServiceApi } from "./api";
 import type { DatasetView } from "./types";
 
 const { get, put, post, remove } = vi.hoisted(() => ({
@@ -124,6 +126,67 @@ it("uses a localized chooser and guards referenced snapshots", async () => {
   ).toBeVisible();
 });
 
+it("reuses the data upload when replacing a separate label file", async () => {
+  const frozen = {
+    ...dataset,
+    state: "validating" as const,
+    expires_at: "2026-12-16T00:00:00Z",
+  };
+  const upload = vi
+    .spyOn(selfServiceApi, "upload")
+    .mockResolvedValueOnce(frozen)
+    .mockRejectedValueOnce(new Error("Label upload interrupted"))
+    .mockResolvedValueOnce(frozen)
+    .mockResolvedValueOnce({ ...frozen, id: "labels" });
+  try {
+    put.mockResolvedValue({ data: frozen });
+    const { user, container } = open("datasets");
+    await user.click(
+      await screen.findByRole(
+        "button",
+        { name: "Upload CSV" },
+        { timeout: 5000 },
+      ),
+    );
+    const pick = async (name: string, value: string) => {
+      await user.click(await screen.findByRole("combobox", { name }));
+      await user.click(await screen.findByRole("option", { name: value }));
+    };
+    await pick("Champion Version", "1");
+    await screen.findByText("Data file");
+    await user.upload(
+      container.querySelectorAll<HTMLInputElement>('input[type="file"]')[0],
+      new File(["id,age\na,30\nb,40"], "data.csv", { type: "text/csv" }),
+    );
+    for (const name of ["labels.csv", "labels-replacement.csv"]) {
+      await screen.findByRole("button", {
+        name: /Separate label file|labels.csv/,
+      });
+      await user.upload(
+        container.querySelectorAll<HTMLInputElement>('input[type="file"]')[1],
+        new File(["id,label\na,1\nb,0"], name, { type: "text/csv" }),
+      );
+      await screen.findByText(name);
+      await pick("Sample ID", "id");
+      await pick("Label column", "label");
+      await user.click(screen.getByRole("button", { name: "Preview" }));
+      await user.click(
+        screen.getByRole("button", { name: "Upload and validate" }),
+      );
+      if (name === "labels.csv") {
+        await screen.findByText("Label upload interrupted");
+        await user.click(screen.getByRole("button", { name: "Back" }));
+      }
+    }
+    const keys = upload.mock.calls.map(([, , , key]) => key);
+    expect(keys).toHaveLength(4);
+    expect(keys[2]).toBe(keys[0]);
+    expect(keys[3]).not.toBe(keys[1]);
+  } finally {
+    upload.mockRestore();
+  }
+});
+
 it("uses server validation pointers in both form and JSON modes", async () => {
   post.mockResolvedValueOnce({
     data: {
@@ -189,7 +252,9 @@ it("renders the active Replay and sends a versioned Step command", async () => {
   });
   const { user } = open("replay");
   const step = await screen.findByRole("button", { name: /^Step$/ });
-  expect(screen.getByRole("progressbar")).toHaveAttribute("max", "3");
+  expect(
+    screen.getByRole("progressbar", { name: "Replay progress" }),
+  ).toHaveAttribute("aria-valuemax", "3");
   step.focus();
   await user.keyboard("{Enter}");
   expect(post).toHaveBeenCalledWith(
@@ -197,6 +262,59 @@ it("renders the active Replay and sends a versioned Step command", async () => {
     { expected_version: 1 },
     { headers: { "Idempotency-Key": "run-1-advance" } },
   );
+});
+
+it("refreshes the evidence after Replay finishes and explains unexpected window states", async () => {
+  const original = get.getMockImplementation()!;
+  let windows = [{ id: "w1", ordinal: 1, status: "collecting", drift: {} }];
+  get.mockImplementation((url: string) =>
+    url.endsWith("/evidence-windows/")
+      ? {
+          data: {
+            count: windows.length,
+            results: windows,
+            episode_active: false,
+          },
+        }
+      : original(url),
+  );
+  const { queryClient } = open("replay");
+  expect(
+    await screen.findByText("Collecting", {}, { timeout: 5000 }),
+  ).toBeVisible();
+
+  windows = [
+    "collecting",
+    "sealed",
+    "awaiting_labels",
+    "decided",
+    "invalid",
+    "ready",
+  ].map((status, index) => ({
+    id: "w" + index,
+    ordinal: index + 1,
+    status,
+    drift: {},
+  }));
+  act(() => {
+    queryClient.setQueryData(ctQueryKeys.replaySessions("test"), [
+      { ...session, cursor: 3, state: "completed", allowed_actions: [] },
+    ]);
+  });
+
+  expect(await screen.findByText("Unknown status (ready)")).toBeVisible();
+  for (const label of [
+    "Collecting",
+    "Sealed",
+    "Awaiting labels",
+    "Decided",
+    "Invalid",
+  ]) {
+    expect(screen.getByText(label)).toBeVisible();
+  }
+  expect(
+    screen.getByRole("progressbar", { name: "Replay progress" }),
+  ).toHaveAttribute("aria-valuenow", "3");
 });
 
 it("keeps an incomplete Replay preview blocked and uses the project scenario endpoint", async () => {
