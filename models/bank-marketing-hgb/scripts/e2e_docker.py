@@ -105,6 +105,17 @@ def main():
     build = wait("build", lambda: call("GET", f"{api}/api/builds/{build['id']}/", token)[1], {"ready"}, {"failed", "cancelled"}, 900)
     print("build", build["id"], build["status"], "version", build["version_number"], build["version_id"])
 
+    call("POST", f"{api}/api/builds/{build['id']}/register/", token)
+    wait(
+        "registration",
+        lambda: (lambda b: {"status": b["registration_status"], "error_message": b["registration_error"]})(
+            call("GET", f"{api}/api/builds/{build['id']}/", token)[1]
+        ),
+        {"registered"}, {"failed"}, 300,
+    )
+    _, build = call("GET", f"{api}/api/builds/{build['id']}/", token)
+    print("registered version", build["version_number"], build["version_id"])
+
     _, deployment = call("POST", f"{api}/api/deployments/", token, {"build": build["id"]})
     deployment = wait(
         "deployment", lambda: call("GET", f"{api}/api/deployments/{deployment['id']}/", token)[1],
@@ -116,15 +127,22 @@ def main():
         "version": f"{server}/model-versions/{build['version_id']}/predict",
         "champion": f"{server}/projects/{project_id}/champion/predict",
     }
-    report = {}
+    problems = []
     for name, url in routes.items():
-        results = []
         for row in expected["rows"]:
             _, answer = call("POST", url, token, {"features": row["features"]})
-            results.append({"row_id": row["row_id"], "expected": row["positive_class_probability"], "answer": answer})
-        report[name] = results
-    print(json.dumps(report, indent=2)[:6000])
-    print(json.dumps({"project_id": project_id, "version_id": build["version_id"], "build_id": build["id"]}))
+            probability = answer["positive_class_probability"]
+            print(f"{name:9} row {str(row['row_id']):>6} p={probability:.6f} expected={row['positive_class_probability']:.6f} {answer['prediction']}")
+            if (
+                abs(probability - row["positive_class_probability"]) > 1e-9
+                or answer["prediction"] != row["label"]
+                or answer["class_mapping"] != expected["class_mapping"]
+                or answer["calibration_version"] != expected["calibration_version"]
+                or answer["decision_threshold"] != expected["decision_threshold"]
+            ):
+                problems.append((name, row["row_id"]))
+    print(json.dumps({"project_id": project_id, "version_id": build["version_id"], "build_id": build["id"], "mismatches": problems}))
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":

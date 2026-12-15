@@ -17,6 +17,17 @@ from scipy.special import expit
 BASE = Path(__file__).resolve().parents[1]
 RAW = BASE.parents[1] / "data" / "third-model" / "bank-marketing" / "bank-additional-full.csv"
 QUANTILES = (0.0, 0.01, 0.25, 0.5, 0.75, 0.99, 1.0)
+# Hand-searched feature rows at the model's score extremes (no CSV row reaches them), for edge checks in serving.
+EXTREMES = (
+    {"age": 76, "job": "admin.", "marital": "single", "education": "university.degree", "default": "yes", "housing": "no",
+     "loan": "no", "contact": "cellular", "month": "may", "day_of_week": "wed", "campaign": 3, "pdays": 3, "previous": 5,
+     "poutcome": "success", "emp.var.rate": -1.8, "cons.price.idx": 93.876, "cons.conf.idx": -41.8, "euribor3m": 0.682,
+     "nr.employed": 5008.7},
+    {"age": 59, "job": "housemaid", "marital": "unknown", "education": "basic.6y", "default": "no", "housing": "no",
+     "loan": "no", "contact": "telephone", "month": "nov", "day_of_week": "mon", "campaign": 21, "pdays": 999,
+     "previous": 0, "poutcome": "nonexistent", "emp.var.rate": 1.4, "cons.price.idx": 93.918, "cons.conf.idx": -42.7,
+     "euribor3m": 4.965, "nr.employed": 5228.1},
+)
 
 
 def main():
@@ -39,6 +50,14 @@ def main():
             "decision_score": float(score[index]),
             "positive_class_probability": float(probability[index]),
             "label": mapping["1" if positive else "0"],
+        })
+    for features_row in EXTREMES:
+        extreme = model.decision_function(pd.DataFrame([features_row])[features])[0]
+        p = float(expit(calibration["slope"] * extreme + calibration["intercept"]))
+        rows.append({
+            "row_id": None, "features": features_row, "decision_score": float(extreme),
+            "positive_class_probability": p,
+            "label": mapping["1" if p >= calibration["decision_threshold"] else "0"],
         })
     keep = sorted(set(range(0, len(frame), 400)) | set(picks))
     lines = RAW.read_bytes().splitlines(keepends=True)
