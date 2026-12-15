@@ -12,6 +12,12 @@ images when the dependency set changes. Port 5173 must be free for Playwright's
 Vite server. The runner uses the existing API on 8000, Model Server on 5001, and
 MinIO on 9000. It does not start or reconfigure Compose.
 
+Start the local stack with `SELF_SERVICE_AUTO_ENROLL=true`,
+`CT_SELF_SERVICE_ENABLED=true`, and `SCORING_ENABLED=true`. Set a local
+`SCORING_SERVICE_TOKEN` shared by Control Plane and Model Server. Replay
+also needs the local Evaluator with session delivery enabled. Use
+`--revision <commit>` to verify a combined local revision before merge.
+
 Each run writes a Markdown report and a separate directory with the Playwright
 JSON and per-Project cascade audits under `data/acceptance/`. The report includes
 the integration and harness revisions. A nonzero exit means the run failed or
