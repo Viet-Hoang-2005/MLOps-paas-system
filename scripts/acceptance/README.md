@@ -13,7 +13,8 @@ Vite server. The runner uses the existing API on 8000, Model Server on 5001, and
 MinIO on 9000. It does not start or reconfigure Compose.
 
 Start the local stack with `SELF_SERVICE_AUTO_ENROLL=true`,
-`CT_SELF_SERVICE_ENABLED=true`, and `SCORING_ENABLED=true`. Set a local
+`CT_SELF_SERVICE_ENABLED=true`, `SCORING_ENABLED=true`, and
+`CT_CANDIDATE_ENABLED=true`. Set a local
 `SCORING_SERVICE_TOKEN` shared by Control Plane and Model Server. Replay
 also needs the local Evaluator with session delivery enabled. Use
 `--revision <commit>` to verify a combined local revision before merge.
@@ -35,20 +36,15 @@ controls when the self-registered account is eligible. The harness checks
 the Web's access gate and records an owner-lane pending entry when the
 account lacks access. The Replay uses one window and private labels. It
 checks the recorded decision and verifies that record-only did not create
-a maintenance run. Candidate and Gate, replacement deployment, and reports
-have explicit pending entries.
-
-Enable steps 6–8 after the L12 backend and L13 Web flows merge. Use an
-automation fixture that reaches a passing Gate and a separate run for
-rejection. The record-only fixture used for steps 4–5 leaves the Champion
-in place.
+a maintenance run. Candidate trials use synthetic label reversal on public
+HGB fixture rows so B4 can see harm and the Gate can measure improvement.
 
 - **6. Candidate and Gate** — Start with `automation-trial`. Wait for
   the Candidate Version and Gate verdict, then verify the Champion route
   still resolves to the original Version.
-- **7. Deploy** — Confirm `candidate-reject` on one run and verify the
-  Champion is still unchanged. Confirm `candidate-approve` on the
-  Gate-passing run and verify the Champion route serves the approved Version.
+- **7. Deploy** — Approve both Gate-passing Candidates. Verify account A's
+  Candidate stays in service. Stop only account B's disposable Docker
+  Candidate during cutover and verify its original Champion returns.
 - **8. Report** — Open the owning session's `replay-report` and capture the
   downloads from `report-export-json` and `report-export-csv`. Verify
   the contents match that session and the other account cannot read or export
