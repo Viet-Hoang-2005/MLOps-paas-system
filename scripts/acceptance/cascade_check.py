@@ -39,6 +39,9 @@ print(json.dumps([f"{prefix}: {n} object(s)" for prefix, n in sorted(counts.item
 """
 
 
+NULL = chr(92) + "N"  # PostgreSQL COPY text format
+
+
 def docker_output(*args):
     return subprocess.run(
         ["docker", *args], check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -50,6 +53,8 @@ def copy_counts(lines, ids, staging_prefix=None):
     """Count matches in data rows without writing row contents to disk."""
     found = Counter()
     retained = Counter()
+    audit = Counter()
+    released = Counter()
     now = datetime.now(timezone.utc)
     table = None
     for line in lines:
@@ -66,10 +71,23 @@ def copy_counts(lines, ids, staging_prefix=None):
                         and row["key"].startswith(staging_prefix) and row["key"].endswith("/staging.csv")):
                     retained[table] += 1
                     continue
+            # Project deletion detaches training-job audit rows and keeps released capacity reservations by design.
+            name = table.rsplit(".", 1)[-1]
+            if name in {"observability_lifecycleevent", "training_localtrainingreservation"}:
+                row = dict(zip(columns, line.rstrip(chr(10)).split(chr(9)), strict=True))
+                if (name == "observability_lifecycleevent" and row["aggregate_type"] == "training_job"
+                        and row["project_id"] == NULL):
+                    audit[table] += 1
+                    continue
+                if name == "training_localtrainingreservation" and row["active"] == "f":
+                    released[table] += 1
+                    continue
             found[table] += 1
     return (
         [f"{name}: {count} row(s)" for name, count in sorted(found.items())],
-        [f"{name}: {count} temporary late-upload cleanup receipt(s)" for name, count in sorted(retained.items())],
+        [f"{name}: {count} temporary late-upload cleanup receipt(s)" for name, count in sorted(retained.items())]
+        + [f"{name}: {count} detached training-job audit row(s)" for name, count in sorted(audit.items())]
+        + [f"{name}: {count} released training reservation(s)" for name, count in sorted(released.items())],
     )
 
 

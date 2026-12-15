@@ -364,6 +364,7 @@ test("two self-registered accounts can run independent private Projects", async 
           owner.candidateIds.push(session.id);
           await stepReplayThroughWeb(page, session.id);
           const trial = await waitForCandidate(api, session.id);
+          expect(trial.state, trial.reason).toBe("awaiting_update");
           owner.candidateIds.push(trial.id);
           if (trial.candidate_version_id)
             owner.candidateIds.push(trial.candidate_version_id);
