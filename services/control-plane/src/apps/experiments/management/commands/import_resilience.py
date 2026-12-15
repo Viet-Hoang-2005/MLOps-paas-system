@@ -104,7 +104,7 @@ def publish(path, checksum, owner):
     evidence.is_valid(raise_exception=True)
     data = evidence.validated_data
     project = ModelProject.objects.select_for_update().select_related("owner").get(
-        public_id=data.pop("project_id"), is_active=True, deletion_state="active", name="rq2-resilience",
+        public_id=data.pop("project_id"), is_active=True, deletion_state="active", name__iexact="rq2-resilience",
         owner__public_id=owner, owner__is_active=True, owner__deleted_at=None,
     )
     if data.pop("owner_id") != owner or not project.owner.has_perm("experiments.view_benchmarkreport"):

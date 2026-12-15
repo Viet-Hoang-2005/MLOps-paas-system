@@ -23,7 +23,7 @@ def demo(django_user_model, monkeypatch, settings):
         monkeypatch.setitem(rq2.PROTOCOL, key, value)
     owner = django_user_model.objects.create_user("runner@example.com", "x")
     owner.user_permissions.add(Permission.objects.get(codename="view_benchmarkreport"))
-    return owner, ModelProject.objects.create(owner=owner, name="rq2-resilience")
+    return owner, ModelProject.objects.create(owner=owner, name="RQ2-Resilience")
 
 
 def attempt(demo, variant="quota-burst", **kw):
