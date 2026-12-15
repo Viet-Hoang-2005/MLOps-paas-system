@@ -44,7 +44,8 @@ def receipt(project_id, scope, key, payload, apply):
 
 
 def project_lock(project_id):
-    return ModelProject.objects.select_for_update().get(pk=project_id)
+    # NO KEY: prediction inserts hold FK KEY SHARE locks on this row; FOR UPDATE would queue behind them.
+    return ModelProject.objects.select_for_update(no_key=True).get(pk=project_id)
 
 
 def request_result(request):
