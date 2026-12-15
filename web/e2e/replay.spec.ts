@@ -1,10 +1,6 @@
 import { expect, isLiveMode, test } from "./fixtures/auth";
 import { installMockApi } from "./fixtures/mockApi";
-import {
-  benchmark,
-  bundle,
-  replay,
-} from "../src/features/experiments/fixtures";
+import { benchmark, bundle, replay } from "../test/fixtures/experiments";
 import type { ReplaySession } from "../src/features/experiments/types";
 
 const catalog = "/dashboard/experiments";
