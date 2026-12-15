@@ -3,14 +3,13 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { routes } from "@/app/router/paths";
-import { getDeployment } from "@/features/deployments/api/deploymentApi";
+import { deploymentDetailOptions } from "@/features/deployments/queryOptions";
 import { ReportError } from "@/features/experiments/components/ReportMeta";
 import { Outcome } from "@/features/experiments/components/ResilienceEvidence";
 import {
   useEvidenceFormat,
   useResilienceRun,
 } from "@/features/experiments/hooks/useResilience";
-import { experimentsQueryKeys } from "@/features/experiments/queryKeys";
 import type { ResilienceDetail } from "@/features/experiments/types";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
@@ -46,11 +45,7 @@ function Section({
 }
 
 function DeploymentId({ id, project }: { id: string; project: string }) {
-  const build = useQuery({
-    queryKey: experimentsQueryKeys.resilienceDeployment(id),
-    queryFn: () => getDeployment(id),
-    retry: false,
-  });
+  const build = useQuery({ ...deploymentDetailOptions(id), retry: false });
   return build.data ? (
     <Link
       className={linkClass}
@@ -157,7 +152,9 @@ function Detail({ run }: { run: ResilienceDetail }) {
           </ol>
           {run.timeline.length > 0 && (
             <>
-              <h3 className="text-style-label">{t("resilience.steps")}</h3>
+              <h3 className="text-style-body-strong">
+                {t("resilience.steps")}
+              </h3>
               <ol className="space-y-1">
                 {run.timeline.map((step, i) => (
                   <li
