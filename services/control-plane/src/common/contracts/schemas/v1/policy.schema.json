@@ -66,7 +66,7 @@
     "gate": {
       "type": "object",
       "properties": {
-        "metric": {"$ref": "common.schema.json#/$defs/metric_name"},
+        "metric": {"$ref": "common.schema.json#/$defs/gate_metric_name"},
         "min_rows": {"type": "integer", "minimum": 1, "maximum": 1000000},
         "min_positives": {"type": "integer", "minimum": 1, "maximum": 1000000},
         "minimum_primary_improvement": {"type": "number", "minimum": 0, "maximum": 1},

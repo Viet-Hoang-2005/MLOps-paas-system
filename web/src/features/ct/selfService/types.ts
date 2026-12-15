@@ -148,12 +148,7 @@ export interface PolicyDocument {
   };
   retrain: { min_rows: number; min_positives: number };
   gate: {
-    metric:
-      | "balanced_accuracy"
-      | "average_precision"
-      | "roc_auc"
-      | "f1"
-      | "error_rate";
+    metric: "balanced_accuracy" | "average_precision";
     min_rows: number;
     min_positives: number;
     minimum_primary_improvement: number;
@@ -331,7 +326,12 @@ export interface ReportDocument {
     labels_observed: number;
     quality: {
       estimator: "cbpe" | "atc" | "observed";
-      metric: PolicyDocument["gate"]["metric"];
+      metric:
+        | "balanced_accuracy"
+        | "average_precision"
+        | "roc_auc"
+        | "f1"
+        | "error_rate";
       value: number;
       lower: number;
       upper: number;
