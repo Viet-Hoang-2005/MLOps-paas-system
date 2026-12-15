@@ -1,0 +1,15 @@
+{
+  "train_csv": "train.csv",
+  "validation_csv": "validation.csv",
+  "calibration_csv": "calibration.csv",
+  "report_csv": "reference.csv",
+  "feature_schema": "feature_schema.json",
+  "label_column": "y",
+  "random_state": 445,
+  "learning_rate": 0.05,
+  "max_iter": 200,
+  "max_leaf_nodes": 15,
+  "min_samples_leaf": 40,
+  "class_weight": "balanced",
+  "early_stopping": false
+}
