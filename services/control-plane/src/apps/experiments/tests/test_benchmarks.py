@@ -93,7 +93,7 @@ def publish(bundle, owner, *, source="fixture", checksum=None):
         stdout=output,
         stderr=warnings,
     )
-    assert "2103" in warnings.getvalue()
+    assert ("1703" if source == "pilot" else "2103") in warnings.getvalue()
     return output.getvalue().strip()
 
 
@@ -327,3 +327,190 @@ def test_fail_closed(bundle, owner, fault):
     with pytest.raises(CommandError):
         publish(bundle, owner, checksum="0" * 64 if fault == "checksum" else None)
     assert client_for(owner).get(BASE).json() == []
+
+
+def v2_fixture(bundle):
+    path = bundle / "summary/summary.json"
+    summary = json.loads(path.read_bytes())
+    row = summary["cells"][0]
+    subgroup = {
+        "episode": row["episode"],
+        "policy": row["policy"],
+        "ablation": None,
+        "source": "simulated",
+        "attribute": "gender",
+        "group": "unknown",
+        "n": 0,
+        "metric": "recall",
+        "champion": None,
+        "candidate": None,
+        "status": "missing_group",
+        "small_n_threshold": None,
+        "threshold_source": None,
+    }
+    ablation = {
+        "model": row["model"],
+        "scenario": row["scenario"],
+        "variant": row["variant"],
+        "ablation": "no-audit",
+        "source": "simulated",
+        "metric": "primary",
+        "paired_seeds": [],
+        "full": None,
+        "ablated": None,
+        "difference": None,
+        "status": "unavailable",
+    }
+    summary.update(
+        version=2,
+        subgroups=[
+            subgroup,
+            {
+                **subgroup,
+                "attribute": "medical_specialty",
+                "n": 2,
+                "status": "insufficient_data",
+                "small_n_threshold": 5,
+                "threshold_source": "simulated",
+            },
+        ],
+        ablations=[ablation],
+    )
+    path.write_text(json.dumps(summary))
+    return path, summary
+
+
+def test_v2_sealed_extensions_and_v1_roundtrip(bundle, owner):
+    first = publish(bundle, owner)
+    _, summary = v2_fixture(bundle)
+    with pytest.raises(CommandError, match="Checksum mismatch"):
+        publish(bundle, owner, checksum="0" * 64)
+    second = publish(bundle, owner)
+    client = client_for(owner)
+    old = client.get(f"{BASE}{first}/results/").json()
+    assert "ablations" not in old and old["benchmark"]["schema_version"] == 1
+    url = f"{BASE}{second}/results/"
+    results = client.get(url).json()
+    assert results["benchmark"]["schema_version"] == 2
+    assert results["ablations"] == summary["ablations"]
+    assert results["cells"][0]["subgroups"] == summary["subgroups"]
+    assert results["cells"][0]["candidate"] is None
+    assert results["cells"][0]["source"] == "simulated"
+    assert client.get(url, {"policy": "B0"}).json()["ablations"] == []
+    owner.user_permissions.clear()
+    assert client_for(type(owner).objects.get(pk=owner.pk)).get(url).status_code == 403
+
+
+@pytest.mark.parametrize("fault", ["schema", "pair", "score", "threshold", "private", "candidate"])
+def test_v2_rejects_unsealed_data(bundle, owner, fault):
+    path, data = v2_fixture(bundle)
+    if fault == "schema":
+        data["version"] = 3
+    if fault == "pair":
+        data["ablations"][0].update(difference=0)
+    if fault == "score":
+        data["subgroups"][0].update(champion=1)
+    if fault == "threshold":
+        data["subgroups"][1].update(threshold_source=None)
+    if fault == "private":
+        data["subgroups"][1].update(labels=[])
+    if fault == "candidate":
+        data["candidates"] = [
+            {"episode": data["cells"][0]["episode"], "policy": "B0", "ablation": None, "source": "executed"}
+        ]
+    path.write_text(json.dumps(data))
+    with pytest.raises(CommandError):
+        publish(bundle, owner)
+    assert not BenchmarkReport.objects.exists()
+
+
+def test_simulated_v2_promotion_and_tampered_recovery(bundle, owner):
+    """Synthetic sealed result. No live CT or private labels are used."""
+    from replay.demo.protocol import load
+    from replay.rq1.recovery import summarize_candidate
+    from replay.rq1.report import detection, summarize
+
+    _, design, lock = load()
+    index = bundle / "runs/run-index.json"
+    entry = json.loads(index.read_bytes())["cells"][1]
+    path = index.parent / entry["result"]
+    result = json.loads(path.read_bytes())
+    entry.update(episode="baf-mlp/1701/S3/age", scope="pilot")
+    result.update(episode=entry["episode"], scope="pilot", scenario="S3", variant="age")
+    truth = result["evaluation"]["windows"]
+    for window in truth:
+        window.update(harm=True, error=0.5)
+    size = lock["models"]["baf-mlp"]["window_size"]
+    for i, window in enumerate(result["evidence"]):
+        window.update(start=i * size, end=(i + 1) * size, full=True)
+    tick = result["evidence"][1]["end"]
+    result["decisions"] = [
+        {"action": "TRIGGER", "window": 1, "tick": result["evidence"][0]["end"]},
+        {
+            "action": "READY_FOR_RETRAIN",
+            "window": 1,
+            "tick": tick,
+            "support": {"train": {"rows": 500, "positives": 12}, "gate": {"rows": 900, "positives": 14}},
+        },
+    ]
+    result["metrics"] = detection(truth, result["evidence"], result["decisions"])
+    path.write_text(json.dumps(result))
+    entry["result_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    index.write_text(json.dumps({"version": 1, "cells": [entry]}))
+    shutil.rmtree(bundle / "summary")
+    summary = summarize([index], bundle / "summary")
+    champion = dict(primary=0.5, recall=0.5, fnr=0.5, brier=0.2)
+    scored = {"champion": champion, "candidate": {**champion, "primary": 0.52}}
+    candidate = {
+        **{k: result[k] for k in ("episode", "policy", "ablation", "manifest_sha256")},
+        "source": "offline_candidate",
+        "version": "simulated",
+        "measured_at": "2026-12-15T00:00:00Z",
+        "gate": {"status": "scored", "gate": scored, "historical_holdout": scored},
+        "reference_error": 0.1,
+        "threshold": 0.5,
+        "train_tick": tick,
+        "verdict_tick": tick,
+        "promote_tick": tick,
+        "wall_times": [],
+        "future": [{"ordinal": w["ordinal"], "error": 0.1} for w in truth[2:]],
+    }
+    candidate["summary"] = summarize_candidate(result, candidate, lock, design)
+    summary.update(version=2, candidates=[candidate], ablations=[], subgroups=[])
+    report_path = bundle / "summary/summary.json"
+    report_path.write_text(json.dumps(summary))
+    report = publish(bundle, owner, source="pilot")
+    response = client_for(owner).get(f"{BASE}{report}/results/").json()
+    [rate] = response["gate_rates"]
+    assert rate["rejection_rate"] == 0 and rate["total"] == 1
+    [row] = response["cells"]
+    assert row["candidate"]["delta"] == pytest.approx(0.02)
+    [segment] = row["candidate"]["recovery"]["segments"]
+    assert segment["status"] == "recovered_after_update" and segment["recovery"] == 4
+    candidate["summary"]["recovery"]["recovered"] = 0
+    report_path.write_text(json.dumps(summary))
+    with pytest.raises(CommandError, match="Candidate summary"):
+        publish(bundle, owner, source="pilot")
+
+
+def test_single_pair_uses_both_sealed_arms(bundle):
+    from apps.experiments.extensions import ablation_rows
+    from replay.rq1.contracts import design_and_lock
+
+    design, _ = design_and_lock()
+    _, summary = v2_fixture(bundle)
+    [row] = summary["ablations"]
+    baseline = next(c for c in summary["cells"] if c["policy"] == "B4")
+    modified = {**baseline, "ablation": row["ablation"], "primary": 0.2}
+    row.update(
+        paired_seeds=[baseline["seed"]],
+        status="partial",
+        full=baseline["primary"],
+        ablated=0.2,
+        difference=baseline["primary"] - 0.2,
+    )
+    [pair] = ablation_rows([baseline, modified], [row], "fixture", design)
+    assert pair["difference"] == row["difference"]
+    row["difference"] = -1
+    with pytest.raises(ValueError, match="paired seeds"):
+        list(ablation_rows([baseline, modified], [row], "fixture", design))
