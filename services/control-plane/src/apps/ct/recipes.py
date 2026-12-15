@@ -34,10 +34,11 @@ def builtin_document():
 def enabled(project):
     from apps.ctconfig.baseline import scoring_allowed
 
+    backends = {settings.TRAINING_BACKEND, settings.BUILD_BACKEND, settings.DEPLOYMENT_BACKEND, settings.CT_GATE_BACKEND}
     return (
-        settings.CT_CANDIDATE_ENABLED and settings.TRAINING_BACKEND == "docker"
-        and settings.BUILD_BACKEND == "docker" and settings.DEPLOYMENT_BACKEND == "docker"
-        and settings.CT_GATE_BACKEND == "docker" and project.access_mode == "private"
+        settings.CT_CANDIDATE_ENABLED and len(backends) == 1
+        and (backends != {"argo"} or bool(settings.ARGO_CT_GATE_WEBHOOK_URL))
+        and project.access_mode == "private"
         and scoring_allowed(project) and project.owner.has_perm("catalog.add_dataset")
     )
 
