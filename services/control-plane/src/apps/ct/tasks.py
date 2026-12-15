@@ -32,7 +32,7 @@ def claim(event_id):
         return None
     from apps.catalog.models import ModelProject
 
-    project = ModelProject.objects.select_for_update().filter(pk=project_id, deletion_state="active").first()
+    project = ModelProject.objects.select_for_update(no_key=True).filter(pk=project_id, deletion_state="active").first()
     if not project:
         return None
     event = due_events(now).select_for_update(skip_locked=True, of=("self",)).filter(pk=event_id).first()
