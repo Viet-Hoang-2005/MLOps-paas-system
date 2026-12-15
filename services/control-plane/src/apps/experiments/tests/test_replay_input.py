@@ -221,7 +221,7 @@ def test_deliver_only_reserved_items_in_the_matching_pool_before_expiry(demo):
 
 @pytest.mark.django_db(transaction=True)
 def test_request_scoped_http_feedback_from_earlier_window(demo, live_server, monkeypatch, settings):
-    from replay.ct_evaluator import Handler, Server
+    from replay.ct_evaluator import Handler, Server, SessionDelivery
 
     session, delivery = demo.session, demo.delivery
     window = register_next(session)
@@ -251,6 +251,7 @@ def test_request_scoped_http_feedback_from_earlier_window(demo, live_server, mon
     with Server(("127.0.0.1", 0), Handler) as server:
         server.key = settings.RQ1_REPLAY_EVALUATOR_KEY.encode()
         server.bundles = {session.checksum: delivery}
+        server.session_delivery = SessionDelivery("http://control-plane:8000")
         settings.RQ1_REPLAY_EVALUATOR_URL = f"http://127.0.0.1:{server.server_port}/deliver"
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
