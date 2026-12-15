@@ -1,4 +1,4 @@
-"""Probe the Production Diabetes Champion until interrupted or access expires."""
+"""Probe the Production Diabetes Champion or an explicit serving Version."""
 
 import argparse
 import csv
@@ -13,12 +13,13 @@ from uuid import UUID
 import requests
 
 PROJECT = "d2438433-a368-49cc-bcde-a1672378eb33"
-URL = f"https://mlops-nids-nt114.id.vn/projects/{PROJECT}/champion/predict"
 
 
-def run(champion, output, token):
+def run(champion, output, token, *, version=None):
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", token):
         raise ValueError("Invalid access token.")
+    route = f"/model-versions/{version}/predict" if version else f"/projects/{PROJECT}/champion/predict"
+    url = "https://mlops-nids-nt114.id.vn" + route
     schema = json.loads((champion / "recipe/feature_schema.json").read_bytes())
     with (champion / "smoke.csv").open(encoding="utf-8", newline="") as stream:
         sample = next(csv.DictReader(stream))
@@ -29,10 +30,10 @@ def run(champion, output, token):
     with requests.Session() as client, (output / "probe.jsonl").open("a", encoding="utf-8", buffering=1) as log:
         client.headers["Authorization"] = f"Bearer {token}"
         while True:
-            row = {"utc": datetime.now(UTC).isoformat(), "status": None, "version_id": None}
+            row = {"utc": datetime.now(UTC).isoformat(), "route": route, "status": None, "version_id": None}
             start = time.monotonic()
             try:
-                response = client.post(URL, json={"features": features}, timeout=3, allow_redirects=False)
+                response = client.post(url, json={"features": features}, timeout=3, allow_redirects=False)
                 row["status"] = response.status_code
                 if response.status_code == 200:
                     row["version_id"] = str(UUID(str(response.json()["model_version_id"])))
@@ -51,9 +52,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("champion", type=Path, help="Phase 1 diabetes-logreg directory")
     parser.add_argument("output", type=Path, help="data/rq1-demo/phase3-<UTC>")
+    parser.add_argument("--version", type=UUID, help="Pin the Version route. This does not follow cutover.")
     args = parser.parse_args()
     try:
-        run(args.champion, args.output, getpass("Demo access JWT: ").strip())
+        run(args.champion, args.output, getpass("Demo access JWT: ").strip(), version=args.version)
     except KeyboardInterrupt:
         pass
     else:
