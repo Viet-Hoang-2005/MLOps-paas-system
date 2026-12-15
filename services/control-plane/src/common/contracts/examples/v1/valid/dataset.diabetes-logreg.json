@@ -1,0 +1,163 @@
+{
+  "kind": "dataset",
+  "schema_version": 1,
+  "title": "Diabetes readmission, prepared features",
+  "description": "The 20 engineered features of the RQ1 Diabetes case. Rows of one patient stay in one split.",
+  "source": {
+    "type": "artifact",
+    "artifact_id": "00002001-0000-4000-8000-000000002001"
+  },
+  "format": {
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "header": true
+  },
+  "columns": {
+    "sample_id": {
+      "mode": "column",
+      "name": "encounter_id"
+    },
+    "group_id": {
+      "mode": "column",
+      "name": "patient_nbr"
+    },
+    "label": {
+      "name": "Label",
+      "positive": "Readmission within 30 Days",
+      "negative": "No Readmission within 30 Days"
+    },
+    "features": {
+      "order": [
+        "time_in_hospital",
+        "num_lab_procedures",
+        "num_procedures",
+        "num_medications",
+        "number_diagnoses",
+        "gender",
+        "age",
+        "admission_source_id",
+        "medical_specialty",
+        "primary_diagnosis",
+        "max_glu_serum",
+        "A1Cresult",
+        "insulin",
+        "change",
+        "diabetesMed",
+        "medicare",
+        "medicaid",
+        "had_emergency",
+        "had_inpatient_days",
+        "had_outpatient_days"
+      ],
+      "numeric": [
+        "time_in_hospital",
+        "num_lab_procedures",
+        "num_procedures",
+        "num_medications",
+        "number_diagnoses",
+        "medicare",
+        "medicaid",
+        "had_emergency",
+        "had_inpatient_days",
+        "had_outpatient_days"
+      ],
+      "categorical": [
+        "gender",
+        "age",
+        "admission_source_id",
+        "medical_specialty",
+        "primary_diagnosis",
+        "max_glu_serum",
+        "A1Cresult",
+        "insulin",
+        "change",
+        "diabetesMed"
+      ]
+    },
+    "ignore": [],
+    "event_time": {
+      "mode": "row_order"
+    },
+    "label_time": {
+      "mode": "none"
+    }
+  },
+  "splits": [
+    {
+      "purpose": "initial_train",
+      "rule": {
+        "type": "all",
+        "hash_split": {
+          "seed": 445,
+          "key": "group_id",
+          "percent_from": 0,
+          "percent_to": 33
+        }
+      }
+    },
+    {
+      "purpose": "validation",
+      "rule": {
+        "type": "all",
+        "hash_split": {
+          "seed": 445,
+          "key": "group_id",
+          "percent_from": 33,
+          "percent_to": 50
+        }
+      }
+    },
+    {
+      "purpose": "calibration",
+      "rule": {
+        "type": "all",
+        "hash_split": {
+          "seed": 445,
+          "key": "group_id",
+          "percent_from": 50,
+          "percent_to": 67
+        }
+      }
+    },
+    {
+      "purpose": "reference",
+      "rule": {
+        "type": "all",
+        "hash_split": {
+          "seed": 445,
+          "key": "group_id",
+          "percent_from": 67,
+          "percent_to": 75
+        }
+      }
+    },
+    {
+      "purpose": "historical_holdout",
+      "rule": {
+        "type": "all",
+        "hash_split": {
+          "seed": 445,
+          "key": "group_id",
+          "percent_from": 75,
+          "percent_to": 83
+        }
+      }
+    },
+    {
+      "purpose": "replay",
+      "rule": {
+        "type": "all",
+        "hash_split": {
+          "seed": 445,
+          "key": "group_id",
+          "percent_from": 83,
+          "percent_to": 100
+        }
+      }
+    }
+  ],
+  "limits": {
+    "max_rows": 101766,
+    "max_bytes": 67108864
+  }
+}

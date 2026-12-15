@@ -1,0 +1,64 @@
+{
+  "case": "rq1-diabetes-s0-1701",
+  "description": "Fixed inputs of the RQ1 Diabetes S0 pilot episode. The self-service flow must reproduce these numbers.",
+  "model": "diabetes-logreg",
+  "episode": "diabetes-logreg/1701/S0/base",
+  "seed": 1701,
+  "pilot_lock_sha256": "6f46e48efcc0f63b69c7ff5708af22d5034fb14ce8add32cc137da8e91de95cc",
+  "design_sha256": "a009f3f5ccb0d659a5c301467ae53fe5ca0313ce54ae9ade34b87239e29f3a0e",
+  "snapshot_id": "9138f18374288a730e9ef41b13d8874045b783505845fa9eb97a3d1195d38a74",
+  "manifest_checksum": "74d8bd0569d31f613aa80dab566e246bd8de68dd27a81447099052b0c7da773e",
+  "window_size": 512,
+  "pilot_rows": 3314,
+  "windows": 7,
+  "expected": {
+    "quota": {
+      "verify": 896,
+      "train": 220,
+      "gate": 330
+    },
+    "quota_total": 1446
+  },
+  "pool_assignments": [
+    {
+      "key": "2278392",
+      "pool": "train",
+      "rank": 3827918098053012383
+    },
+    {
+      "key": "149190",
+      "pool": "verify",
+      "rank": 1377519501614837165
+    },
+    {
+      "key": "64410",
+      "pool": "verify",
+      "rank": 13156463931311196424
+    },
+    {
+      "key": "500364",
+      "pool": "gate",
+      "rank": 7565415855794626307
+    },
+    {
+      "key": "16680",
+      "pool": "verify",
+      "rank": 10568370402488851443
+    },
+    {
+      "key": "35754",
+      "pool": "verify",
+      "rank": 14121679404396452928
+    },
+    {
+      "key": "55842",
+      "pool": "verify",
+      "rank": 3904145120509622057
+    },
+    {
+      "key": "63768",
+      "pool": "gate",
+      "rank": 9920045612534496088
+    }
+  ]
+}

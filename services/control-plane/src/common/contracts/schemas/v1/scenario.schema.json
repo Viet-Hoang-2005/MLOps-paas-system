@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.mlops-paas.internal/v1/scenario.schema.json",
+  "title": "Replay scenario v1",
+  "description": "One reproducible Replay: pinned inputs, the two simulation clocks and the system limits.",
+  "type": "object",
+  "properties": {
+    "kind": {"const": "replay.scenario"},
+    "schema_version": {"const": 1},
+    "title": {"$ref": "common.schema.json#/$defs/title"},
+    "description": {"$ref": "common.schema.json#/$defs/text"},
+    "seed": {"$ref": "common.schema.json#/$defs/seed"},
+    "bindings": {
+      "type": "object",
+      "properties": {
+        "policy_revision_id": {"$ref": "common.schema.json#/$defs/nullable_uuid"},
+        "dataset_id": {"$ref": "common.schema.json#/$defs/nullable_uuid"},
+        "champion_version_id": {"$ref": "common.schema.json#/$defs/nullable_uuid"}
+      },
+      "required": ["policy_revision_id", "dataset_id", "champion_version_id"],
+      "additionalProperties": false
+    },
+    "scoring": {
+      "type": "object",
+      "properties": {
+        "source": {"enum": ["live_version", "recorded_probability"]},
+        "probability_column": {"$ref": "common.schema.json#/$defs/identifier"},
+        "batch_size": {"type": "integer", "minimum": 1, "maximum": 1000},
+        "max_concurrency": {"type": "integer", "minimum": 1, "maximum": 8}
+      },
+      "required": ["source", "batch_size", "max_concurrency"],
+      "additionalProperties": false
+    },
+    "event_clock": {
+      "description": "Simulation clock. Event time of row i is start_at + i * seconds_per_sample.",
+      "type": "object",
+      "properties": {
+        "start_at": {"$ref": "common.schema.json#/$defs/timestamp"},
+        "seconds_per_sample": {"type": "number", "minimum": 0.001, "maximum": 86400}
+      },
+      "required": ["start_at", "seconds_per_sample"],
+      "additionalProperties": false
+    },
+    "label_clock": {
+      "description": "Simulation clock. When a label becomes available, in windows after the sample's window.",
+      "type": "object",
+      "properties": {
+        "mode": {"enum": ["dataset_column", "fixed_delay", "never"]},
+        "delay_windows_min": {"type": "number", "minimum": 0, "maximum": 64},
+        "delay_windows_max": {"type": "number", "minimum": 0, "maximum": 64}
+      },
+      "required": ["mode"],
+      "allOf": [{"if": {"properties": {"mode": {"const": "fixed_delay"}}},
+                 "then": {"required": ["delay_windows_min", "delay_windows_max"]}}],
+      "additionalProperties": false
+    },
+    "pace": {
+      "description": "System clock. Wall seconds one window takes. Label arrival maps wall elapsed time to event ticks with this.",
+      "type": "object",
+      "properties": {
+        "mode": {"enum": ["step", "continuous"]},
+        "window_wall_seconds": {"type": "integer", "minimum": 60, "maximum": 86400}
+      },
+      "required": ["mode", "window_wall_seconds"],
+      "additionalProperties": false
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "max_rows": {"type": "integer", "minimum": 1, "maximum": 2560000},
+        "max_windows": {"type": "integer", "minimum": 1, "maximum": 128},
+        "max_predictions": {"type": "integer", "minimum": 1, "maximum": 2560000},
+        "deadline_at": {"$ref": "common.schema.json#/$defs/nullable_timestamp"},
+        "max_wall_seconds": {"type": "integer", "minimum": 60, "maximum": 604800}
+      },
+      "required": ["max_rows", "max_windows", "max_predictions", "deadline_at", "max_wall_seconds"],
+      "additionalProperties": false
+    },
+    "isolation": {"enum": ["isolated"]},
+    "execution_mode": {
+      "description": "record_only creates zero Training Jobs, Builds, Deployments and cutovers: decisions are only recorded. candidate_only may train a Candidate and run the Gate in the scenario scope but never switches traffic. Replay has no mode that switches traffic.",
+      "enum": ["record_only", "candidate_only"]
+    }
+  },
+  "required": [
+    "kind", "schema_version", "title", "seed", "bindings", "scoring", "event_clock", "label_clock", "pace", "limits",
+    "isolation", "execution_mode"
+  ],
+  "additionalProperties": false
+}

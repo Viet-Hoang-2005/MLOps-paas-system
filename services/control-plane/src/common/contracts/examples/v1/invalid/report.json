@@ -1,0 +1,923 @@
+[
+  {
+    "case": "ledger-overdrawn",
+    "expect": [
+      {
+        "code": "ledger_overdrawn",
+        "path": "/ledger/verify/used"
+      }
+    ],
+    "document": {
+      "kind": "replay.report",
+      "schema_version": 1,
+      "report_id": "00000036-0000-4000-8000-000000000036",
+      "session_id": "00000037-0000-4000-8000-000000000037",
+      "generated_at": "2026-12-16T09:00:00Z",
+      "origin": "simulation",
+      "execution_mode": "record_only",
+      "score_source": "live_version",
+      "label_source": "user_supplied",
+      "pins": {
+        "policy_revision_id": "00000035-0000-4000-8000-000000000035",
+        "policy_checksum": "0000000000000000000000000000000000000000000000000000000000000003",
+        "scenario_checksum": "000000000000000000000000000000000000000000000000000000000000000b",
+        "dataset_id": "00000032-0000-4000-8000-000000000032",
+        "dataset_digest": "0000000000000000000000000000000000000000000000000000000000000013",
+        "version_id": "00000031-0000-4000-8000-000000000031",
+        "image_digest": "sha256:000000000000000000000000000000000000000000000000000000000000001b",
+        "seed": 445,
+        "event_clock_start": "2020-01-01T00:00:00Z"
+      },
+      "windows": [
+        {
+          "ordinal": 1,
+          "starts_at": "2020-01-01T00:00:00Z",
+          "ends_at": "2020-01-01T00:08:20Z",
+          "samples": 500,
+          "labels_observed": 0,
+          "quality": null,
+          "decision": "none",
+          "reason": "baseline_window"
+        },
+        {
+          "ordinal": 2,
+          "starts_at": "2020-01-01T00:08:20Z",
+          "ends_at": "2020-01-01T00:16:40Z",
+          "samples": 500,
+          "labels_observed": 224,
+          "quality": {
+            "estimator": "cbpe",
+            "metric": "error_rate",
+            "value": 0.04,
+            "lower": 0.03,
+            "upper": 0.05
+          },
+          "decision": "pending",
+          "reason": "waiting_for_labels"
+        },
+        {
+          "ordinal": 3,
+          "starts_at": "2020-01-01T00:16:40Z",
+          "ends_at": "2020-01-01T00:25:00Z",
+          "samples": 500,
+          "labels_observed": 224,
+          "quality": {
+            "estimator": "cbpe",
+            "metric": "error_rate",
+            "value": 0.09,
+            "lower": 0.06,
+            "upper": 0.12
+          },
+          "decision": "retrain",
+          "reason": "label_requirements_met"
+        }
+      ],
+      "ledger": {
+        "verify": {
+          "quota": 1568,
+          "used": 99999
+        },
+        "train": {
+          "quota": 220,
+          "used": 0
+        },
+        "gate": {
+          "quota": 330,
+          "used": 0
+        }
+      },
+      "cost": {
+        "wall_seconds": 1800,
+        "predict_calls": 15,
+        "training_jobs": 0,
+        "vcpu_seconds": 0
+      },
+      "recovery": {
+        "status": "not_enough_windows",
+        "windows_to_recover": null
+      },
+      "missing": [
+        "recovery_not_measured"
+      ]
+    }
+  },
+  {
+    "case": "window-gap",
+    "expect": [
+      {
+        "code": "window_order",
+        "path": "/windows"
+      }
+    ],
+    "document": {
+      "kind": "replay.report",
+      "schema_version": 1,
+      "report_id": "00000036-0000-4000-8000-000000000036",
+      "session_id": "00000037-0000-4000-8000-000000000037",
+      "generated_at": "2026-12-16T09:00:00Z",
+      "origin": "simulation",
+      "execution_mode": "record_only",
+      "score_source": "live_version",
+      "label_source": "user_supplied",
+      "pins": {
+        "policy_revision_id": "00000035-0000-4000-8000-000000000035",
+        "policy_checksum": "0000000000000000000000000000000000000000000000000000000000000003",
+        "scenario_checksum": "000000000000000000000000000000000000000000000000000000000000000b",
+        "dataset_id": "00000032-0000-4000-8000-000000000032",
+        "dataset_digest": "0000000000000000000000000000000000000000000000000000000000000013",
+        "version_id": "00000031-0000-4000-8000-000000000031",
+        "image_digest": "sha256:000000000000000000000000000000000000000000000000000000000000001b",
+        "seed": 445,
+        "event_clock_start": "2020-01-01T00:00:00Z"
+      },
+      "windows": [
+        {
+          "ordinal": 1,
+          "starts_at": "2020-01-01T00:00:00Z",
+          "ends_at": "2020-01-01T00:08:20Z",
+          "samples": 500,
+          "labels_observed": 0,
+          "quality": null,
+          "decision": "none",
+          "reason": "baseline_window"
+        },
+        {
+          "ordinal": 2,
+          "starts_at": "2020-01-01T00:08:20Z",
+          "ends_at": "2020-01-01T00:16:40Z",
+          "samples": 500,
+          "labels_observed": 224,
+          "quality": {
+            "estimator": "cbpe",
+            "metric": "error_rate",
+            "value": 0.04,
+            "lower": 0.03,
+            "upper": 0.05
+          },
+          "decision": "pending",
+          "reason": "waiting_for_labels"
+        },
+        {
+          "ordinal": 4,
+          "starts_at": "2020-01-01T00:16:40Z",
+          "ends_at": "2020-01-01T00:25:00Z",
+          "samples": 500,
+          "labels_observed": 224,
+          "quality": {
+            "estimator": "cbpe",
+            "metric": "error_rate",
+            "value": 0.09,
+            "lower": 0.06,
+            "upper": 0.12
+          },
+          "decision": "retrain",
+          "reason": "label_requirements_met"
+        }
+      ],
+      "ledger": {
+        "verify": {
+          "quota": 1568,
+          "used": 448
+        },
+        "train": {
+          "quota": 220,
+          "used": 0
+        },
+        "gate": {
+          "quota": 330,
+          "used": 0
+        }
+      },
+      "cost": {
+        "wall_seconds": 1800,
+        "predict_calls": 15,
+        "training_jobs": 0,
+        "vcpu_seconds": 0
+      },
+      "recovery": {
+        "status": "not_enough_windows",
+        "windows_to_recover": null
+      },
+      "missing": [
+        "recovery_not_measured"
+      ]
+    }
+  },
+  {
+    "case": "recovery-count-without-measurement",
+    "expect": [
+      {
+        "code": "recovery_inconsistent",
+        "path": "/recovery/windows_to_recover"
+      }
+    ],
+    "document": {
+      "kind": "replay.report",
+      "schema_version": 1,
+      "report_id": "00000036-0000-4000-8000-000000000036",
+      "session_id": "00000037-0000-4000-8000-000000000037",
+      "generated_at": "2026-12-16T09:00:00Z",
+      "origin": "simulation",
+      "execution_mode": "record_only",
+      "score_source": "live_version",
+      "label_source": "user_supplied",
+      "pins": {
+        "policy_revision_id": "00000035-0000-4000-8000-000000000035",
+        "policy_checksum": "0000000000000000000000000000000000000000000000000000000000000003",
+        "scenario_checksum": "000000000000000000000000000000000000000000000000000000000000000b",
+        "dataset_id": "00000032-0000-4000-8000-000000000032",
+        "dataset_digest": "0000000000000000000000000000000000000000000000000000000000000013",
+        "version_id": "00000031-0000-4000-8000-000000000031",
+        "image_digest": "sha256:000000000000000000000000000000000000000000000000000000000000001b",
+        "seed": 445,
+        "event_clock_start": "2020-01-01T00:00:00Z"
+      },
+      "windows": [
+        {
+          "ordinal": 1,
+          "starts_at": "2020-01-01T00:00:00Z",
+          "ends_at": "2020-01-01T00:08:20Z",
+          "samples": 500,
+          "labels_observed": 0,
+          "quality": null,
+          "decision": "none",
+          "reason": "baseline_window"
+        },
+        {
+          "ordinal": 2,
+          "starts_at": "2020-01-01T00:08:20Z",
+          "ends_at": "2020-01-01T00:16:40Z",
+          "samples": 500,
+          "labels_observed": 224,
+          "quality": {
+            "estimator": "cbpe",
+            "metric": "error_rate",
+            "value": 0.04,
+            "lower": 0.03,
+            "upper": 0.05
+          },
+          "decision": "pending",
+          "reason": "waiting_for_labels"
+        },
+        {
+          "ordinal": 3,
+          "starts_at": "2020-01-01T00:16:40Z",
+          "ends_at": "2020-01-01T00:25:00Z",
+          "samples": 500,
+          "labels_observed": 224,
+          "quality": {
+            "estimator": "cbpe",
+            "metric": "error_rate",
+            "value": 0.09,
+            "lower": 0.06,
+            "upper": 0.12
+          },
+          "decision": "retrain",
+          "reason": "label_requirements_met"
+        }
+      ],
+      "ledger": {
+        "verify": {
+          "quota": 1568,
+          "used": 448
+        },
+        "train": {
+          "quota": 220,
+          "used": 0
+        },
+        "gate": {
+          "quota": 330,
+          "used": 0
+        }
+      },
+      "cost": {
+        "wall_seconds": 1800,
+        "predict_calls": 15,
+        "training_jobs": 0,
+        "vcpu_seconds": 0
+      },
+      "recovery": {
+        "status": "not_enough_windows",
+        "windows_to_recover": 2
+      },
+      "missing": [
+        "recovery_not_measured"
+      ]
+    }
+  },
+  {
+    "case": "quality-zero-instead-of-null",
+    "expect": [
+      {
+        "code": "missing_field",
+        "path": "/windows/0/quality/metric"
+      }
+    ],
+    "document": {
+      "kind": "replay.report",
+      "schema_version": 1,
+      "report_id": "00000036-0000-4000-8000-000000000036",
+      "session_id": "00000037-0000-4000-8000-000000000037",
+      "generated_at": "2026-12-16T09:00:00Z",
+      "origin": "simulation",
+      "execution_mode": "record_only",
+      "score_source": "live_version",
+      "label_source": "user_supplied",
+      "pins": {
+        "policy_revision_id": "00000035-0000-4000-8000-000000000035",
+        "policy_checksum": "0000000000000000000000000000000000000000000000000000000000000003",
+        "scenario_checksum": "000000000000000000000000000000000000000000000000000000000000000b",
+        "dataset_id": "00000032-0000-4000-8000-000000000032",
+        "dataset_digest": "0000000000000000000000000000000000000000000000000000000000000013",
+        "version_id": "00000031-0000-4000-8000-000000000031",
+        "image_digest": "sha256:000000000000000000000000000000000000000000000000000000000000001b",
+        "seed": 445,
+        "event_clock_start": "2020-01-01T00:00:00Z"
+      },
+      "windows": [
+        {
+          "ordinal": 1,
+          "starts_at": "2020-01-01T00:00:00Z",
+          "ends_at": "2020-01-01T00:08:20Z",
+          "samples": 500,
+          "labels_observed": 0,
+          "quality": {
+            "estimator": "cbpe"
+          },
+          "decision": "none",
+          "reason": "baseline_window"
+        },
+        {
+          "ordinal": 2,
+          "starts_at": "2020-01-01T00:08:20Z",
+          "ends_at": "2020-01-01T00:16:40Z",
+          "samples": 500,
+          "labels_observed": 224,
+          "quality": {
+            "estimator": "cbpe",
+            "metric": "error_rate",
+            "value": 0.04,
+            "lower": 0.03,
+            "upper": 0.05
+          },
+          "decision": "pending",
+          "reason": "waiting_for_labels"
+        },
+        {
+          "ordinal": 3,
+          "starts_at": "2020-01-01T00:16:40Z",
+          "ends_at": "2020-01-01T00:25:00Z",
+          "samples": 500,
+          "labels_observed": 224,
+          "quality": {
+            "estimator": "cbpe",
+            "metric": "error_rate",
+            "value": 0.09,
+            "lower": 0.06,
+            "upper": 0.12
+          },
+          "decision": "retrain",
+          "reason": "label_requirements_met"
+        }
+      ],
+      "ledger": {
+        "verify": {
+          "quota": 1568,
+          "used": 448
+        },
+        "train": {
+          "quota": 220,
+          "used": 0
+        },
+        "gate": {
+          "quota": 330,
+          "used": 0
+        }
+      },
+      "cost": {
+        "wall_seconds": 1800,
+        "predict_calls": 15,
+        "training_jobs": 0,
+        "vcpu_seconds": 0
+      },
+      "recovery": {
+        "status": "not_enough_windows",
+        "windows_to_recover": null
+      },
+      "missing": [
+        "recovery_not_measured"
+      ]
+    }
+  },
+  {
+    "case": "unknown-origin",
+    "expect": [
+      {
+        "code": "invalid_value",
+        "path": "/origin"
+      }
+    ],
+    "document": {
+      "kind": "replay.report",
+      "schema_version": 1,
+      "report_id": "00000036-0000-4000-8000-000000000036",
+      "session_id": "00000037-0000-4000-8000-000000000037",
+      "generated_at": "2026-12-16T09:00:00Z",
+      "origin": "production",
+      "execution_mode": "record_only",
+      "score_source": "live_version",
+      "label_source": "user_supplied",
+      "pins": {
+        "policy_revision_id": "00000035-0000-4000-8000-000000000035",
+        "policy_checksum": "0000000000000000000000000000000000000000000000000000000000000003",
+        "scenario_checksum": "000000000000000000000000000000000000000000000000000000000000000b",
+        "dataset_id": "00000032-0000-4000-8000-000000000032",
+        "dataset_digest": "0000000000000000000000000000000000000000000000000000000000000013",
+        "version_id": "00000031-0000-4000-8000-000000000031",
+        "image_digest": "sha256:000000000000000000000000000000000000000000000000000000000000001b",
+        "seed": 445,
+        "event_clock_start": "2020-01-01T00:00:00Z"
+      },
+      "windows": [
+        {
+          "ordinal": 1,
+          "starts_at": "2020-01-01T00:00:00Z",
+          "ends_at": "2020-01-01T00:08:20Z",
+          "samples": 500,
+          "labels_observed": 0,
+          "quality": null,
+          "decision": "none",
+          "reason": "baseline_window"
+        },
+        {
+          "ordinal": 2,
+          "starts_at": "2020-01-01T00:08:20Z",
+          "ends_at": "2020-01-01T00:16:40Z",
+          "samples": 500,
+          "labels_observed": 224,
+          "quality": {
+            "estimator": "cbpe",
+            "metric": "error_rate",
+            "value": 0.04,
+            "lower": 0.03,
+            "upper": 0.05
+          },
+          "decision": "pending",
+          "reason": "waiting_for_labels"
+        },
+        {
+          "ordinal": 3,
+          "starts_at": "2020-01-01T00:16:40Z",
+          "ends_at": "2020-01-01T00:25:00Z",
+          "samples": 500,
+          "labels_observed": 224,
+          "quality": {
+            "estimator": "cbpe",
+            "metric": "error_rate",
+            "value": 0.09,
+            "lower": 0.06,
+            "upper": 0.12
+          },
+          "decision": "retrain",
+          "reason": "label_requirements_met"
+        }
+      ],
+      "ledger": {
+        "verify": {
+          "quota": 1568,
+          "used": 448
+        },
+        "train": {
+          "quota": 220,
+          "used": 0
+        },
+        "gate": {
+          "quota": 330,
+          "used": 0
+        }
+      },
+      "cost": {
+        "wall_seconds": 1800,
+        "predict_calls": 15,
+        "training_jobs": 0,
+        "vcpu_seconds": 0
+      },
+      "recovery": {
+        "status": "not_enough_windows",
+        "windows_to_recover": null
+      },
+      "missing": [
+        "recovery_not_measured"
+      ]
+    }
+  },
+  {
+    "case": "image-by-tag",
+    "expect": [
+      {
+        "code": "invalid_format",
+        "path": "/pins/image_digest"
+      }
+    ],
+    "document": {
+      "kind": "replay.report",
+      "schema_version": 1,
+      "report_id": "00000036-0000-4000-8000-000000000036",
+      "session_id": "00000037-0000-4000-8000-000000000037",
+      "generated_at": "2026-12-16T09:00:00Z",
+      "origin": "simulation",
+      "execution_mode": "record_only",
+      "score_source": "live_version",
+      "label_source": "user_supplied",
+      "pins": {
+        "policy_revision_id": "00000035-0000-4000-8000-000000000035",
+        "policy_checksum": "0000000000000000000000000000000000000000000000000000000000000003",
+        "scenario_checksum": "000000000000000000000000000000000000000000000000000000000000000b",
+        "dataset_id": "00000032-0000-4000-8000-000000000032",
+        "dataset_digest": "0000000000000000000000000000000000000000000000000000000000000013",
+        "version_id": "00000031-0000-4000-8000-000000000031",
+        "image_digest": "latest",
+        "seed": 445,
+        "event_clock_start": "2020-01-01T00:00:00Z"
+      },
+      "windows": [
+        {
+          "ordinal": 1,
+          "starts_at": "2020-01-01T00:00:00Z",
+          "ends_at": "2020-01-01T00:08:20Z",
+          "samples": 500,
+          "labels_observed": 0,
+          "quality": null,
+          "decision": "none",
+          "reason": "baseline_window"
+        },
+        {
+          "ordinal": 2,
+          "starts_at": "2020-01-01T00:08:20Z",
+          "ends_at": "2020-01-01T00:16:40Z",
+          "samples": 500,
+          "labels_observed": 224,
+          "quality": {
+            "estimator": "cbpe",
+            "metric": "error_rate",
+            "value": 0.04,
+            "lower": 0.03,
+            "upper": 0.05
+          },
+          "decision": "pending",
+          "reason": "waiting_for_labels"
+        },
+        {
+          "ordinal": 3,
+          "starts_at": "2020-01-01T00:16:40Z",
+          "ends_at": "2020-01-01T00:25:00Z",
+          "samples": 500,
+          "labels_observed": 224,
+          "quality": {
+            "estimator": "cbpe",
+            "metric": "error_rate",
+            "value": 0.09,
+            "lower": 0.06,
+            "upper": 0.12
+          },
+          "decision": "retrain",
+          "reason": "label_requirements_met"
+        }
+      ],
+      "ledger": {
+        "verify": {
+          "quota": 1568,
+          "used": 448
+        },
+        "train": {
+          "quota": 220,
+          "used": 0
+        },
+        "gate": {
+          "quota": 330,
+          "used": 0
+        }
+      },
+      "cost": {
+        "wall_seconds": 1800,
+        "predict_calls": 15,
+        "training_jobs": 0,
+        "vcpu_seconds": 0
+      },
+      "recovery": {
+        "status": "not_enough_windows",
+        "windows_to_recover": null
+      },
+      "missing": [
+        "recovery_not_measured"
+      ]
+    }
+  },
+  {
+    "case": "token-in-report",
+    "expect": [
+      {
+        "code": "forbidden_secret",
+        "path": "/token"
+      }
+    ],
+    "document": {
+      "kind": "replay.report",
+      "schema_version": 1,
+      "report_id": "00000036-0000-4000-8000-000000000036",
+      "session_id": "00000037-0000-4000-8000-000000000037",
+      "generated_at": "2026-12-16T09:00:00Z",
+      "origin": "simulation",
+      "execution_mode": "record_only",
+      "score_source": "live_version",
+      "label_source": "user_supplied",
+      "pins": {
+        "policy_revision_id": "00000035-0000-4000-8000-000000000035",
+        "policy_checksum": "0000000000000000000000000000000000000000000000000000000000000003",
+        "scenario_checksum": "000000000000000000000000000000000000000000000000000000000000000b",
+        "dataset_id": "00000032-0000-4000-8000-000000000032",
+        "dataset_digest": "0000000000000000000000000000000000000000000000000000000000000013",
+        "version_id": "00000031-0000-4000-8000-000000000031",
+        "image_digest": "sha256:000000000000000000000000000000000000000000000000000000000000001b",
+        "seed": 445,
+        "event_clock_start": "2020-01-01T00:00:00Z"
+      },
+      "windows": [
+        {
+          "ordinal": 1,
+          "starts_at": "2020-01-01T00:00:00Z",
+          "ends_at": "2020-01-01T00:08:20Z",
+          "samples": 500,
+          "labels_observed": 0,
+          "quality": null,
+          "decision": "none",
+          "reason": "baseline_window"
+        },
+        {
+          "ordinal": 2,
+          "starts_at": "2020-01-01T00:08:20Z",
+          "ends_at": "2020-01-01T00:16:40Z",
+          "samples": 500,
+          "labels_observed": 224,
+          "quality": {
+            "estimator": "cbpe",
+            "metric": "error_rate",
+            "value": 0.04,
+            "lower": 0.03,
+            "upper": 0.05
+          },
+          "decision": "pending",
+          "reason": "waiting_for_labels"
+        },
+        {
+          "ordinal": 3,
+          "starts_at": "2020-01-01T00:16:40Z",
+          "ends_at": "2020-01-01T00:25:00Z",
+          "samples": 500,
+          "labels_observed": 224,
+          "quality": {
+            "estimator": "cbpe",
+            "metric": "error_rate",
+            "value": 0.09,
+            "lower": 0.06,
+            "upper": 0.12
+          },
+          "decision": "retrain",
+          "reason": "label_requirements_met"
+        }
+      ],
+      "ledger": {
+        "verify": {
+          "quota": 1568,
+          "used": 448
+        },
+        "train": {
+          "quota": 220,
+          "used": 0
+        },
+        "gate": {
+          "quota": 330,
+          "used": 0
+        }
+      },
+      "cost": {
+        "wall_seconds": 1800,
+        "predict_calls": 15,
+        "training_jobs": 0,
+        "vcpu_seconds": 0
+      },
+      "recovery": {
+        "status": "not_enough_windows",
+        "windows_to_recover": null
+      },
+      "missing": [
+        "recovery_not_measured"
+      ],
+      "token": "abcdef"
+    }
+  },
+  {
+    "case": "record-only-with-a-training-job",
+    "expect": [
+      {
+        "code": "record_only_violation",
+        "path": "/cost/training_jobs"
+      }
+    ],
+    "document": {
+      "kind": "replay.report",
+      "schema_version": 1,
+      "report_id": "00000036-0000-4000-8000-000000000036",
+      "session_id": "00000037-0000-4000-8000-000000000037",
+      "generated_at": "2026-12-16T09:00:00Z",
+      "origin": "simulation",
+      "execution_mode": "record_only",
+      "score_source": "live_version",
+      "label_source": "user_supplied",
+      "pins": {
+        "policy_revision_id": "00000035-0000-4000-8000-000000000035",
+        "policy_checksum": "0000000000000000000000000000000000000000000000000000000000000003",
+        "scenario_checksum": "000000000000000000000000000000000000000000000000000000000000000b",
+        "dataset_id": "00000032-0000-4000-8000-000000000032",
+        "dataset_digest": "0000000000000000000000000000000000000000000000000000000000000013",
+        "version_id": "00000031-0000-4000-8000-000000000031",
+        "image_digest": "sha256:000000000000000000000000000000000000000000000000000000000000001b",
+        "seed": 445,
+        "event_clock_start": "2020-01-01T00:00:00Z"
+      },
+      "windows": [
+        {
+          "ordinal": 1,
+          "starts_at": "2020-01-01T00:00:00Z",
+          "ends_at": "2020-01-01T00:08:20Z",
+          "samples": 500,
+          "labels_observed": 0,
+          "quality": null,
+          "decision": "none",
+          "reason": "baseline_window"
+        },
+        {
+          "ordinal": 2,
+          "starts_at": "2020-01-01T00:08:20Z",
+          "ends_at": "2020-01-01T00:16:40Z",
+          "samples": 500,
+          "labels_observed": 224,
+          "quality": {
+            "estimator": "cbpe",
+            "metric": "error_rate",
+            "value": 0.04,
+            "lower": 0.03,
+            "upper": 0.05
+          },
+          "decision": "pending",
+          "reason": "waiting_for_labels"
+        },
+        {
+          "ordinal": 3,
+          "starts_at": "2020-01-01T00:16:40Z",
+          "ends_at": "2020-01-01T00:25:00Z",
+          "samples": 500,
+          "labels_observed": 224,
+          "quality": {
+            "estimator": "cbpe",
+            "metric": "error_rate",
+            "value": 0.09,
+            "lower": 0.06,
+            "upper": 0.12
+          },
+          "decision": "retrain",
+          "reason": "label_requirements_met"
+        }
+      ],
+      "ledger": {
+        "verify": {
+          "quota": 1568,
+          "used": 448
+        },
+        "train": {
+          "quota": 220,
+          "used": 0
+        },
+        "gate": {
+          "quota": 330,
+          "used": 0
+        }
+      },
+      "cost": {
+        "wall_seconds": 1800,
+        "predict_calls": 15,
+        "training_jobs": 1,
+        "vcpu_seconds": 0
+      },
+      "recovery": {
+        "status": "not_enough_windows",
+        "windows_to_recover": null
+      },
+      "missing": [
+        "recovery_not_measured"
+      ]
+    }
+  },
+  {
+    "case": "unknown-execution-mode",
+    "expect": [
+      {
+        "code": "invalid_value",
+        "path": "/execution_mode"
+      }
+    ],
+    "document": {
+      "kind": "replay.report",
+      "schema_version": 1,
+      "report_id": "00000036-0000-4000-8000-000000000036",
+      "session_id": "00000037-0000-4000-8000-000000000037",
+      "generated_at": "2026-12-16T09:00:00Z",
+      "origin": "simulation",
+      "execution_mode": "retrain_and_switch",
+      "score_source": "live_version",
+      "label_source": "user_supplied",
+      "pins": {
+        "policy_revision_id": "00000035-0000-4000-8000-000000000035",
+        "policy_checksum": "0000000000000000000000000000000000000000000000000000000000000003",
+        "scenario_checksum": "000000000000000000000000000000000000000000000000000000000000000b",
+        "dataset_id": "00000032-0000-4000-8000-000000000032",
+        "dataset_digest": "0000000000000000000000000000000000000000000000000000000000000013",
+        "version_id": "00000031-0000-4000-8000-000000000031",
+        "image_digest": "sha256:000000000000000000000000000000000000000000000000000000000000001b",
+        "seed": 445,
+        "event_clock_start": "2020-01-01T00:00:00Z"
+      },
+      "windows": [
+        {
+          "ordinal": 1,
+          "starts_at": "2020-01-01T00:00:00Z",
+          "ends_at": "2020-01-01T00:08:20Z",
+          "samples": 500,
+          "labels_observed": 0,
+          "quality": null,
+          "decision": "none",
+          "reason": "baseline_window"
+        },
+        {
+          "ordinal": 2,
+          "starts_at": "2020-01-01T00:08:20Z",
+          "ends_at": "2020-01-01T00:16:40Z",
+          "samples": 500,
+          "labels_observed": 224,
+          "quality": {
+            "estimator": "cbpe",
+            "metric": "error_rate",
+            "value": 0.04,
+            "lower": 0.03,
+            "upper": 0.05
+          },
+          "decision": "pending",
+          "reason": "waiting_for_labels"
+        },
+        {
+          "ordinal": 3,
+          "starts_at": "2020-01-01T00:16:40Z",
+          "ends_at": "2020-01-01T00:25:00Z",
+          "samples": 500,
+          "labels_observed": 224,
+          "quality": {
+            "estimator": "cbpe",
+            "metric": "error_rate",
+            "value": 0.09,
+            "lower": 0.06,
+            "upper": 0.12
+          },
+          "decision": "retrain",
+          "reason": "label_requirements_met"
+        }
+      ],
+      "ledger": {
+        "verify": {
+          "quota": 1568,
+          "used": 448
+        },
+        "train": {
+          "quota": 220,
+          "used": 0
+        },
+        "gate": {
+          "quota": 330,
+          "used": 0
+        }
+      },
+      "cost": {
+        "wall_seconds": 1800,
+        "predict_calls": 15,
+        "training_jobs": 0,
+        "vcpu_seconds": 0
+      },
+      "recovery": {
+        "status": "not_enough_windows",
+        "windows_to_recover": null
+      },
+      "missing": [
+        "recovery_not_measured"
+      ]
+    }
+  }
+]

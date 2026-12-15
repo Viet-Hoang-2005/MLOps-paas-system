@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.mlops-paas.internal/v1/common.schema.json",
+  "title": "Shared definitions for the self-service CT and Replay contracts",
+  "$defs": {
+    "uuid": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "nullable_uuid": {"type": ["string", "null"], "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "image_digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "timestamp": {
+      "description": "UTC instant. Forms may accept offsets but normalise to this form before validation.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6})?Z$"
+    },
+    "nullable_timestamp": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6})?Z$"
+    },
+    "identifier": {
+      "description": "Column, key or slug. Never a path: no slash, backslash, colon or whitespace.",
+      "type": "string",
+      "pattern": "^(?!.*\\.\\.)[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"
+    },
+    "filename": {
+      "description": "A flat file name inside a snapshot. No directory part.",
+      "type": "string",
+      "pattern": "^(?!.*\\.\\.)[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$"
+    },
+    "title": {"type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[^\\u0000-\\u001f\\u007f]+$"},
+    "text": {"type": "string", "maxLength": 500, "pattern": "^[^\\u0000-\\u001f\\u007f]*$"},
+    "class_value": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[^\\u0000-\\u001f\\u007f]+$"},
+    "code": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"},
+    "json_pointer": {"type": "string", "pattern": "^(/[^/~]*(~[01][^/~]*)*)*$", "maxLength": 256},
+    "count": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+    "positive_count": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+    "seed": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "metric_name": {"enum": ["balanced_accuracy", "average_precision", "roc_auc", "f1", "error_rate"]},
+    "class_mapping": {
+      "type": "object",
+      "properties": {"0": {"$ref": "#/$defs/class_value"}, "1": {"$ref": "#/$defs/class_value"}},
+      "required": ["0", "1"],
+      "additionalProperties": false
+    },
+    "pools": {
+      "type": "object",
+      "properties": {
+        "verify": {"$ref": "#/$defs/count"},
+        "train": {"$ref": "#/$defs/count"},
+        "gate": {"$ref": "#/$defs/count"}
+      },
+      "required": ["verify", "train", "gate"],
+      "additionalProperties": false
+    },
+    "feature": {"enum": ["replay", "quality", "decision", "retrain", "gate", "cutover"]},
+    "issue": {
+      "description": "One validation finding. path is a JSON Pointer into the submitted document.",
+      "type": "object",
+      "properties": {
+        "code": {"$ref": "#/$defs/code"},
+        "path": {"$ref": "#/$defs/json_pointer"},
+        "message": {"$ref": "#/$defs/text"}
+      },
+      "required": ["code", "path", "message"],
+      "additionalProperties": false
+    },
+    "blocked_feature": {
+      "type": "object",
+      "properties": {
+        "feature": {"$ref": "#/$defs/feature"},
+        "missing": {"type": "array", "items": {"$ref": "#/$defs/code"}, "minItems": 1, "maxItems": 32}
+      },
+      "required": ["feature", "missing"],
+      "additionalProperties": false
+    }
+  }
+}
