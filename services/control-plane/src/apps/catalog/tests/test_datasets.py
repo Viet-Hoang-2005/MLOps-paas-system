@@ -94,6 +94,24 @@ def a(storage):
     return Account(storage)
 
 
+def test_list_and_schema_require_the_entitled_project_owner(a, storage):
+    uploaded = a.upload()
+    page = a.client.get(a.url).json()
+    assert page["next_cursor"] is None
+    assert [row["id"] for row in page["items"]] == [uploaded["id"]]
+    assert page["items"][0]["upload"] is None
+    assert page["items"][0]["referenced_by"] == 0
+    schema_url = f"{a.url}schema/{a.version.public_id}/"
+    assert a.client.get(schema_url).json()["properties"] == schema(mapping())["properties"]
+    other = Account(storage)
+    assert other.client.get(a.url).status_code == 404
+    assert other.client.get(schema_url).status_code == 404
+    a.user.user_permissions.clear()
+    a.user.refresh_from_db()
+    a.client.force_authenticate(get_user_model().objects.get(pk=a.user.pk))
+    assert a.client.get(a.url).status_code == 403
+
+
 def test_freeze_and_retry(a, storage, django_capture_on_commit_callbacks):
     first = a.create(key="create").json()
     assert first["id"] == a.create(key="create").json()["id"]

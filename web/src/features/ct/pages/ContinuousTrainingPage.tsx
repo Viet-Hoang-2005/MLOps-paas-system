@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { accessStatus } from "@/features/ct/selfService/api";
 import { useSelfService } from "@/features/ct/selfService/useSelfService";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -34,6 +35,7 @@ const tabs = [
   "overview",
   "datasets",
   "revisions",
+  "replay",
   "windows",
   "labels",
   "runs",
@@ -79,7 +81,10 @@ function SelectProject() {
 
 function CtProject({ projectId }: { projectId: string }) {
   const { t } = useTranslation("ct");
-  const { enabled, query, tenant, denied } = useSelfService();
+  const query = useSelfService(projectId);
+  const access = query.isError ? undefined : query.data;
+  const denied = accessStatus(query.error) === 403;
+  const unavailable = accessStatus(query.error) === 404;
   const [params, setParams] = useSearchParams();
   const tabValue = params.get("tab");
   const id = params.get("id");
@@ -88,6 +93,13 @@ function CtProject({ projectId }: { projectId: string }) {
     (id || params.has("page") ? "windows" : "overview");
   const episode = params.get("episode_key") || undefined;
   const overview = useCtOverview(projectId, episode, tab === "overview");
+  const isSelfService =
+    tab === "datasets" || tab === "revisions" || tab === "replay";
+  const configurationTab = access?.revisions
+    ? "revisions"
+    : access?.research
+      ? "configuration"
+      : null;
   const selected =
     episode ??
     (tab === "overview" && overview.data?.configured
@@ -107,7 +119,8 @@ function CtProject({ projectId }: { projectId: string }) {
       key &&
       item !== "configuration" &&
       item !== "datasets" &&
-      item !== "revisions"
+      item !== "revisions" &&
+      item !== "replay"
     )
       next.set("episode_key", key);
     return next;
@@ -155,9 +168,16 @@ function CtProject({ projectId }: { projectId: string }) {
         bordered
         tabClassName="max-sm:px-1"
         tabs={tabs
-          .filter(
-            (item) => enabled || (item !== "datasets" && item !== "revisions"),
-          )
+          .filter((item) => {
+            if (item === "configuration") return access?.research;
+            if (
+              item === "datasets" ||
+              item === "revisions" ||
+              item === "replay"
+            )
+              return access?.[item];
+            return true;
+          })
           .map((item) => ({
             label: t(`tabs.${item}`),
             isActive: tab === item,
@@ -167,19 +187,19 @@ function CtProject({ projectId }: { projectId: string }) {
             },
           }))}
       />
-      {(tab === "datasets" || tab === "revisions") &&
-        (enabled ? (
+      {isSelfService &&
+        (access?.[tab] ? (
           <Suspense fallback={<Loading />}>
             <Workspace
-              key={tenant}
+              key={tab}
               projectId={projectId}
-              tenant={tenant}
+              access={access}
               tab={tab}
             />
           </Suspense>
-        ) : tenant && query.isPending ? (
+        ) : query.isPending ? (
           <Loading />
-        ) : tenant && query.isError ? (
+        ) : query.isError && !unavailable ? (
           denied ? (
             <Placeholder variant="error" title={t("self.denied")} />
           ) : (
@@ -196,7 +216,14 @@ function CtProject({ projectId }: { projectId: string }) {
         ) : (
           <Placeholder title={t("self.disabled")} />
         ))}
-      {tab === "configuration" && <Configuration projectId={projectId} />}
+      {tab === "configuration" &&
+        (query.isPending ? (
+          <Loading />
+        ) : access?.research ? (
+          <Configuration projectId={projectId} />
+        ) : (
+          <Placeholder title={t("self.disabled")} />
+        ))}
       {tab === "overview" && (
         <CtContent query={overview}>
           {(data) =>
@@ -211,9 +238,13 @@ function CtProject({ projectId }: { projectId: string }) {
                 title={t("overview.notConfigured")}
                 description={t("overview.configure")}
                 action={
-                  <Button onClick={() => setParams(tabParams("configuration"))}>
-                    {t("configuration.open")}
-                  </Button>
+                  configurationTab && (
+                    <Button
+                      onClick={() => setParams(tabParams(configurationTab))}
+                    >
+                      {t("configuration.open")}
+                    </Button>
+                  )
                 }
               />
             )

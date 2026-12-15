@@ -4,6 +4,7 @@ from uuid import UUID
 
 from botocore.exceptions import BotoCoreError, ClientError
 from django.db import transaction
+from django.db.models import Count
 from rest_framework.exceptions import ParseError, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -57,10 +58,34 @@ class DatasetEndpoint(APIView):
             raise service.DatasetError(403, "feature_blocked", "Dataset uploads are unavailable for this account.")
         return project
 
-    def get(self, request, project_id, dataset_id=None):
+    def get(self, request, project_id, dataset_id=None, version_id=None):
+        project = self.project(request, project_id)
+        if self.action == "list":
+            cursor = request.query_params.get("cursor")
+            rows = project.datasets.annotate(
+                references_count=Count("references", distinct=True), consumers_count=Count("consumers", distinct=True),
+            ).order_by("-pk")
+            if cursor is not None:
+                if not cursor.isascii() or not cursor.isdecimal() or len(cursor) > 18:
+                    raise service.DatasetError(400, "validation_failed", "Use the next cursor returned by the server.")
+                rows = rows.filter(pk__lt=int(cursor))
+            page = list(rows[:101])
+            return Response({"items": [service.view(row, include_upload=False,
+                                                    reference_count=row.references_count + row.consumers_count)
+                                       for row in page[:100]],
+                             "next_cursor": str(page[99].pk) if len(page) > 100 else None})
+        if self.action == "schema":
+            version = find(project.versions, public_id=version_id, deletion_requested=False)
+            try:
+                schema = service.read_version_schema(service.S3Storage(), project, version)
+            except ValueError:
+                raise service.DatasetError(400, "validation_failed", "Register a valid JSON input schema.") from None
+            if schema is None:
+                raise service.DatasetError(404, "not_found", "Register the Version with a raw input schema.")
+            return Response({key: schema[key] for key in ("properties", "x-feature-order") if key in schema})
         if self.action not in {"detail", "errors"}:
             return self.http_method_not_allowed(request)
-        dataset = find(self.project(request, project_id).datasets, public_id=dataset_id)
+        dataset = find(project.datasets, public_id=dataset_id)
         if self.action == "detail":
             return Response(service.view(dataset))
         cursor = request.query_params.get("cursor", "0")

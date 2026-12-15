@@ -15,6 +15,9 @@ from apps.observability.runtime.api import ProductionDataEndpoint, RuntimeMetric
 from apps.registry.versions.api import ProjectVersionListEndpoint
 
 urlpatterns = [
+    path("<uuid:project_id>/datasets/", DatasetEndpoint.as_view(action="list"), name="dataset-list"),
+    path("<uuid:project_id>/datasets/schema/<uuid:version_id>/",
+         DatasetEndpoint.as_view(action="schema"), name="dataset-schema"),
     path("<uuid:project_id>/datasets/uploads/", DatasetEndpoint.as_view(action="create"), name="dataset-upload"),
     path("<uuid:project_id>/datasets/<uuid:dataset_id>/", DatasetEndpoint.as_view(action="detail"), name="dataset-detail"),
     path("<uuid:project_id>/datasets/<uuid:dataset_id>/complete/", DatasetEndpoint.as_view(action="complete"),

@@ -43,10 +43,14 @@ export const replayApi = {
       data.bundles.some((bundle) => !Array.isArray(bundle.issues))
     )
       throw new Error();
-    return data;
+    return {
+      ...data,
+      sessions: data.sessions.filter((session) => !("scenario_id" in session)),
+    };
   },
   async get(id: string, signal: AbortSignal, projectId?: string) {
     const { data } = await apiClient.get<ReplaySession>(detail(id), { signal });
+    if ("scenario_id" in data) throw new Error();
     return checkSession(data, id, projectId);
   },
   async command(this: void, command: Command) {
