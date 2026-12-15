@@ -39,7 +39,7 @@ Dùng hai Secret riêng thay vì thêm vào `mlops-paas-*-secret` vì hai lý do
 | --- | --- | --- | --- |
 | `CT_SELF_SERVICE_ENABLED` | `false` | `false` | Cổng toàn cục của cấu hình CT, Dataset, Replay tự phục vụ |
 | `SCORING_ENABLED` | `false` | `false` | Cổng toàn cục của chấm điểm Version đã ghim. Beat chỉ đăng ký `scoring-scan` và `ct-baseline-scan` khi cờ bật (cần khởi động lại beat) |
-| `CT_CANDIDATE_ENABLED` | `false` | `false` | Cờ huấn luyện P4 (Candidate, Gate, cutover). Chỉ có tác dụng khi build, training, deployment và Gate đều chạy backend `docker` (`ct/recipes.py`). Production chạy `argo`, nên cờ này không mở được P4 trên K3s |
+| `CT_CANDIDATE_ENABLED` | `false` | `false` | Cờ huấn luyện P4 (Candidate, Gate, cutover). Chỉ có tác dụng khi build, training, deployment và Gate cùng một backend: `docker`, hoặc `argo` có `ARGO_CT_GATE_WEBHOOK_URL` (`ct/recipes.py::enabled`). Trên K3s, P4 chạy bằng đường Argo (xem `self-service-p4.md`, mục Argo). Giữ `false` cho đến khi xong bước 1 đến 5 của mục 10 |
 | `SELF_SERVICE_AUTO_ENROLL` | `false` | `true` | Tự thêm tài khoản mới vào nhóm `self-service` lúc đăng ký (email và OAuth). Không đụng tài khoản có sẵn |
 | `SELF_SERVICE_AUTO_ENROLL_EMAIL_PATTERN` | rỗng | `.*` | Regex khớp toàn bộ email, không phân biệt hoa thường. **Rỗng nghĩa là không ai được enroll**, kể cả khi `SELF_SERVICE_AUTO_ENROLL=true` |
 
@@ -119,7 +119,7 @@ SELF_SERVICE_AUTO_ENROLL: "true"
 SELF_SERVICE_AUTO_ENROLL_EMAIL_PATTERN: 'mlops-ss-[ab]@example\.com'   # thay bằng email tài khoản thử
 ```
 
-Giữ `CT_CANDIDATE_ENABLED: "false"` (xem mục 10).
+Giữ `CT_CANDIDATE_ENABLED: "false"`. Chỉ bật ở bước 6 và 7 của mục 10, bằng một PR GitOps riêng.
 
 Vì ConfigMap nạp qua `envFrom`, Pod không tự khởi động lại. Sau khi Argo đồng bộ, khởi động lại theo thứ tự: `mlops-paas-model-server` (đọc token), `mlops-paas-celery-worker`, `mlops-paas-celery-beat` (đăng ký `scoring-scan` và `ct-baseline-scan`), `mlops-paas-control-plane`. Rồi:
 
@@ -130,7 +130,7 @@ Thu hồi: đặt lại pattern về rỗng (hoặc cờ `false`) và khởi đ�
 
 ## 10. Acceptance hai tài khoản trên K3s
 
-Giới hạn quan trọng: P4 (huấn luyện Candidate, Gate, cutover) chỉ chạy khi backend là `docker` (`ct/recipes.py::enabled`). Production dùng `EXECUTION_BACKEND=argo`, nên trên K3s chỉ kiểm được bước 1 đến 5 và 8 đến 9 của chương trình (Replay record-only tới HOLD hoặc RETRAIN, báo cáo, xóa). Bước 6 và 7 (Candidate, Gate, deploy Version mới) đã kiểm bằng `scripts/acceptance` trên Docker, trên K3s chưa có đường chạy. Cần quyết định có làm P4 trên Argo hay không.
+P4 (huấn luyện Candidate, Gate, cutover) chạy trên Argo bằng chính pipeline của đường nghiên cứu: TrainJob trên pool Karpenter, Kaniko build, Gate qua `ct/argo_gate.py`. Không có WorkflowTemplate mới. Bước 1 đến 5 và 8 đến 9 chạy khi `CT_CANDIDATE_ENABLED=false`; bước 6 và 7 cần bật cờ này ở mục 10b.
 
 Các bước, với hai tài khoản A và B, chỉ dùng trình duyệt:
 
@@ -143,6 +143,18 @@ Các bước, với hai tài khoản A và B, chỉ dùng trình duyệt:
 7. Quan sát Grafana và Loki trong suốt lượt chạy; ghi lại lỗi lặp lại.
 
 Mỗi lượt chạy tuần tự, một workload nặng một lúc, theo trần AWS đã đặt.
+
+### 10b. Bước 6 và 7 trên K3s (Candidate, Gate, deploy)
+
+Chỉ làm sau khi bước 1 đến 5 đạt và Kyverno IMDS gate (PR 171) đã chạy thật. Mỗi lượt có một job nặng; không chạy hai tài khoản song song ở phần huấn luyện.
+
+1. PR GitOps đặt `CT_CANDIDATE_ENABLED: "true"` trong ConfigMap Production, merge, khởi động lại control-plane, celery-worker, celery-beat. Xác nhận `ARGO_CT_GATE_WEBHOOK_URL` đã có. Với tài khoản thuộc nhóm, `GET /api/projects/<id>/ct/configurations/recipes/` trả `candidate_enabled: true`; tài khoản ngoài nhóm không thấy gì.
+2. A chọn recipe Bank Marketing HGB có sẵn, gắn vào cấu hình, đặt `cutover.mode=manual_approval`, publish, rồi chạy Replay `candidate_only` tới RETRAIN.
+3. Theo dõi trạng thái Candidate: `training` → `build` → `staging` → `gate`. Trong cụm: Pod TrainJob nằm trên node Karpenter (`kubectl get pod -n mlops-paas-training -o wide`), Pod Kaniko của build chạy và xong, Workflow Gate hoàn tất, runtime staging `Ready`. Trong lúc đó B bắt đầu `candidate_only` sẽ bị từ chối với `heavy_job_quota_exceeded`, và job huấn luyện thường của tài khoản khác bị từ chối với `training_concurrency_exceeded`.
+4. Gate đạt thì A duyệt. Trạng thái đi qua `verifying_cutover` tới `applied`; Champion của A là Version mới, Project của B không đổi. Thử thêm một lượt Gate không đạt hoặc từ chối: Champion giữ nguyên và runtime staging bị dừng.
+5. Dừng một Replay giữa lúc huấn luyện: Pod TrainJob và Workflow bị xóa, slot được nhả (B bắt đầu được), quota tuần của A ghi đúng số giây đã dùng.
+6. Xóa Project của A: không còn Version Candidate, image trong registry, kết quả Gate, Workflow hay output huấn luyện.
+7. Nếu Candidate treo hoặc cần dừng ngay: đặt lại `CT_CANDIDATE_ENABLED: "false"` và khởi động lại control-plane; run đang chạy chuyển `held` (`candidate_execution_disabled`) và được dọn.
 
 ## 11. Rollback
 
