@@ -1,5 +1,3 @@
-import json
-import threading
 import time
 from datetime import timedelta
 from uuid import uuid4
@@ -141,7 +139,7 @@ def test_catalog_defines_every_locked_variant():
 
 SEQUENTIAL = ["duplicate-reserve", "duplicate-feedback", "payload-conflict", "duplicate-callback", "reordered-callback",
               "checksum-mismatch", "gate-rejected", "champion-superseded", "object-unavailable", "gate-timeout",
-              "missing-callback"]
+              "missing-callback", "training-timeout", "build-timeout"]
 
 
 @pytest.mark.parametrize("variant", SEQUENTIAL)
@@ -199,3 +197,47 @@ def test_worker_death_redelivers_once(demo, monkeypatch, variant):
     document = attempt(demo, variant=variant).run(scenario, setup)
     assert document["outcome"] == "passed", document["reason"]
     assert {"injected", "detected", "restored", "recovered"} <= {s["step"] for s in document["timeline"]}
+
+
+class FakeCluster:
+    """Stands in for the Kubernetes API: records every scale and answers readiness at once."""
+
+    def __init__(self, project, replicas=0):
+        self.project, self.calls, self._replicas = project, [], replicas
+
+    def replicas(self):
+        return self._replicas
+
+    def ready(self):
+        return self._replicas
+
+    def scale(self, n):
+        self.calls.append(n)
+        self._replicas = n
+
+
+def test_worker_death_kills_and_replaces_the_test_worker(demo, monkeypatch, settings):
+    settings.CELERY_TASK_ALWAYS_EAGER = True
+    monkeypatch.setattr("apps.ct.tasks.LEASE_SECONDS", .3)
+    clusters = []
+    setup, scenario, _ = resilience_lab.drive("worker-after-outbox", lambda p: clusters.append(FakeCluster(p)) or clusters[0])
+    document = attempt(demo, variant="worker-after-outbox").run(scenario, setup)
+    assert document["outcome"] == "passed", document["reason"]
+    assert clusters[0].calls == [1, 0, 1, 0]  # up, killed, replaced, then back to the original zero
+    assert clusters[0].project.name.startswith("rq2-lab-")
+
+
+def test_interrupt_returns_the_test_worker_to_its_original_size(demo, monkeypatch):
+    monkeypatch.setattr("apps.ct.tasks.LEASE_SECONDS", .3)
+
+    class Dying(FakeCluster):
+        def ready(self):
+            if len(self.calls) == 3:  # the replacement worker is being started
+                raise Interrupted(15)
+            return super().ready()
+
+    clusters = []
+    setup, scenario, _ = resilience_lab.drive("worker-before-callback", lambda p: clusters.append(Dying(p)) or clusters[0])
+    document = attempt(demo, variant="worker-before-callback").run(scenario, setup)
+    assert document["reason"] == "interrupted" and document["invariants"]["cleanup"]
+    assert clusters[0].replicas() == 0

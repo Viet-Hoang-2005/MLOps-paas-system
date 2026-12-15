@@ -35,6 +35,7 @@ spec:
             - --revision=$(RQ2_REVISION)
             - --out=/evidence
             - --variant=quota-burst
+            # RQ2_EXTRA_ARGS (--repeats, --warmup, more --variant) are inserted here by sed before kubectl create
           env:
             - {name: RQ2_LAB, value: "1"}
           envFrom:
