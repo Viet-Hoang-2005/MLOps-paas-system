@@ -190,6 +190,11 @@ def parser():
     report = commands.add_parser("summarize")
     report.add_argument("output", type=Path)
     report.add_argument("run_index", type=Path, nargs="+")
+    report.add_argument(
+        "--official",
+        action="store_true",
+        help="Include benchmark subgroup, ablation and coverage tables.",
+    )
     return cli
 
 
@@ -222,7 +227,7 @@ def main():
         else:
             from replay.rq1.report import summarize
 
-            report = summarize(args.run_index, args.output)
+            report = summarize(args.run_index, args.output, official=args.official)
             output = {"cells": len(report["cells"]), "paired": len(report["paired"])}
     except (ValueError, OSError, KeyError, RuntimeError) as exc:
         cli.exit(1, f"RQ1: {exc}\n")

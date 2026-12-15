@@ -63,6 +63,23 @@ class BenchmarkListEndpoint(ResearchEndpoint):
         return Response([metadata(report) for report in self.reports().order_by("-imported_at", "-pk")])
 
 
+def gate_rates(cells):
+    groups = {}
+    for cell in cells:
+        candidate = cell.row["candidate"]
+        if candidate:
+            model, source = cell.row["model"], candidate["source"]
+            group = groups.setdefault(
+                (model, source), {"model": model, "source": source, "total": 0, "failed": 0, "reasons": {}}
+            )
+            group["total"] += 1
+            if candidate["verdict"] == "fail":
+                group["failed"] += 1
+                reason = candidate["reason"]
+                group["reasons"][reason] = group["reasons"].get(reason, 0) + 1
+    return [{**row, "rejection_rate": row["failed"] / row["total"]} for row in groups.values()]
+
+
 class BenchmarkResultsEndpoint(ResearchEndpoint):
     def get(self, request, report_id):
         report = get_object_or_404(self.reports(), public_id=report_id)
@@ -76,11 +93,20 @@ class BenchmarkResultsEndpoint(ResearchEndpoint):
         if "row__policy" in lookups:
             lookups["row__comparison"] = lookups.pop("row__policy")
         pairs = report.paired.filter(seed=seed, **lookups).order_by("pk")
+        rows = list(pairs.values_list("row", flat=True))
+        extra = {}
+        if report.schema_version == 2:
+            extra["gate_rates"] = gate_rates(cells)
+            extra["ablations"] = [
+                {k: v for k, v in row.items() if k != "comparison"} for row in rows if "difference" in row
+            ]
+            rows = [row for row in rows if "difference" not in row]
         return Response(
             {
+                **extra,
                 "benchmark": metadata(report),
                 "cells": [cell_result(cell) for cell in cells],
-                "paired": list(pairs.values_list("row", flat=True)),
+                "paired": rows,
                 "blocked": list(blocked.values_list("row", flat=True)),
                 "filters": filters,
             }

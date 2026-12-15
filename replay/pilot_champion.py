@@ -40,8 +40,8 @@ TRAIN_FILES = {
 }
 
 
-def train_champion(model: str, snapshot: Path, destination: Path) -> None:
-    """Use the same trainer and CSV partitions as Workspace Initial Train."""
+def train_champion(model: str, snapshot: Path, destination: Path, *, feedback=None) -> str | None:
+    """Use the same trainer and CSV partitions as Workspace Initial Train or CT retraining."""
     if destination.exists():
         raise FileExistsError(destination)
     manifest = snapshot_manifest(snapshot)
@@ -55,6 +55,15 @@ def train_champion(model: str, snapshot: Path, destination: Path) -> None:
             shutil.copyfile(verify_payload(snapshot, manifest, name), inputs / name)
         config = json.loads((source / "config.json").read_bytes())
         config.update({f"{role}_csv": name for role, name in TRAIN_FILES.items()})
+        retrain_digest = None
+        if feedback is not None:
+            retrain = inputs / "retrain.csv"
+            (inputs / TRAIN_FILES["train"]).rename(retrain)
+            if list(pd.read_csv(retrain, nrows=0)) != list(feedback):
+                raise ValueError("Training features differ from the locked snapshot.")
+            feedback.to_csv(retrain, mode="a", index=False, header=False, lineterminator="\n")
+            config.update(train_csv=retrain.name, retrain_csv=retrain.name)
+            retrain_digest = sha256(retrain)
         if model == "baf-mlp":
             config.update(device="cpu", max_threads=4, threshold_strategy="f1")
         (inputs / "config.json").write_bytes(canonical_json(config))
@@ -75,9 +84,10 @@ def train_champion(model: str, snapshot: Path, destination: Path) -> None:
             "snapshot_id": snapshot.name, "schema_sha256": manifest["schema_sha256"],
         }))
         result.rename(destination.resolve())
+        return retrain_digest
 
 
-def score_champion(model: str, directory: Path, manifest: dict, frames: dict[str, pd.DataFrame]):
+def score_champion(model: str, directory: Path, manifest: dict, frames: dict[str, pd.DataFrame], *, retrain_digest=None):
     baf = model == "baf-mlp"
     flavor = "pytorch" if baf else "sklearn"
     model_path = directory / ("model.pt" if baf else "model.joblib")
@@ -86,13 +96,16 @@ def score_champion(model: str, directory: Path, manifest: dict, frames: dict[str
     provenance = json.loads((directory / "snapshot.json").read_bytes())
     report = json.loads((directory / "training_report.json").read_bytes())
     config = json.loads((directory / "config.json").read_bytes())
+    role = "retrain" if retrain_digest else "train"
+    expected = retrain_digest or manifest["partitions"]["initial_train"]["sha256"]
     if (
         provenance["snapshot_id"] != manifest["snapshot_id"]
         or sha256(directory / "feature_schema.json") != provenance["schema_sha256"]
         or provenance["schema_sha256"] != manifest["files"]["feature_schema.json"]["sha256"]
-        or report["training_mode"] != "initial"
+        or report["training_mode"] != ("retrain" if retrain_digest else "initial")
+        or report["input_partitions"][role]["sha256"] != expected
         or any(report["input_partitions"][role]["sha256"] != manifest["partitions"][partition]["sha256"]
-               for role, partition in (("train", "initial_train"), ("validation", "validation"),
+               for role, partition in (("validation", "validation"),
                                        ("calibration", "calibration"), ("report", "reference")))
         or (baf and (config["threshold_strategy"] != "f1" or report["threshold_strategy"] != "f1"))
     ):

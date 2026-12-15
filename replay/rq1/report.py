@@ -180,18 +180,19 @@ def paired(cells):
     ]
 
 
-def summarize(input_paths, output):
+def summarize(input_paths, output, *, official=False):
     cells, blocked = {}, {}
+    subgroups, counts = [], {}
+    if official:
+        from replay.rq1.official import evidence_counts, tables
+
     for path in input_paths:
         index = json.loads(path.read_bytes())
         for entry in index["cells"]:
+            key = (entry["scope"], entry["episode"], entry["policy"], entry["ablation"])
+            if official and (key in cells or key in blocked):
+                raise ValueError("Duplicate official cell.")
             if entry["status"] == "BLOCKED":
-                key = (
-                    entry["scope"],
-                    entry["episode"],
-                    entry["policy"],
-                    entry["ablation"],
-                )
                 blocked[key] = entry
                 continue
             result_path = path.parent / entry["result"]
@@ -207,6 +208,31 @@ def summarize(input_paths, output):
             if timing_path.is_file():
                 result["timing"] = json.loads(timing_path.read_bytes())
             row = cell(result)
+            if official:
+                if any(
+                    entry[k] != row[k]
+                    for k in (
+                        "scope",
+                        "episode",
+                        "policy",
+                        "ablation",
+                        "manifest_sha256",
+                        "status",
+                    )
+                ):
+                    raise ValueError("Run index does not match the scored cell.")
+                counts[key] = evidence_counts(result)
+                if row["model"] == "diabetes-logreg" and row["policy"] == "B0":
+                    subgroups.extend(
+                        dict(
+                            group,
+                            episode=row["episode"],
+                            policy="B0",
+                            ablation=None,
+                            source=row["scope"],
+                        )
+                        for group in result["evaluation"]["subgroups"]
+                    )
             key = (row["scope"], row["episode"], row["policy"], row["ablation"])
             if key in cells and any(
                 cells[key][field] != value
@@ -222,8 +248,16 @@ def summarize(input_paths, output):
         blocked[key] for key in sorted(blocked.keys() - cells.keys(), key=str)
     ]
     report = {"version": 1, "cells": rows, "paired": paired(completed)}
+    exports = {"cells": rows, "paired": report["paired"]}
+    if official:
+        inventory, means, differences, ablations = tables(
+            [{**row, **counts[key]} for key, row in cells.items()]
+            + list(blocked.values())
+        )
+        report.update(version=2, subgroups=subgroups, ablations=ablations)
+        exports.update(inventory=inventory, means=means, differences=differences)
     write_json(output / "summary.json", report)
-    for name, contents in (("cells", rows), ("paired", report["paired"])):
+    for name, contents in exports.items():
         with (output / f"{name}.csv").open("w", encoding="utf-8", newline="") as stream:
             writer = csv.DictWriter(
                 stream, fieldnames=sorted({key for row in contents for key in row})
