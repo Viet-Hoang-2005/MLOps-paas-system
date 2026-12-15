@@ -14,7 +14,8 @@ def test_probe_rejects_invalid_header_before_sending(tmp_path):
         probe.run(tmp_path, tmp_path, "bad\nheader")
 
 
-def test_probe_records_serving_version_and_failures_without_payloads(tmp_path, monkeypatch):
+@pytest.mark.parametrize("pinned", [False, True])
+def test_probe_records_serving_version_and_failures_without_payloads(tmp_path, monkeypatch, pinned):
     (tmp_path / "recipe").mkdir()
     (tmp_path / "recipe/feature_schema.json").write_text(json.dumps({
         "feature_order": ["age", "count"], "numeric_features": ["count"],
@@ -28,10 +29,14 @@ def test_probe_records_serving_version_and_failures_without_payloads(tmp_path, m
     ])
     monkeypatch.setattr(requests.Session, "post", post)
     monkeypatch.setattr(probe.time, "sleep", lambda _: None)
-    probe.run(tmp_path, tmp_path, "private")
+    version = uuid4() if pinned else None
+    probe.run(tmp_path, tmp_path, "private", version=version)
     raw = (tmp_path / "probe.jsonl").read_text()
     rows = [json.loads(line) for line in raw.splitlines()]
     assert "private" not in raw
+    route = f"/model-versions/{version}/predict" if pinned else f"/projects/{probe.PROJECT}/champion/predict"
+    assert post.call_args.args == ("https://mlops-nids-nt114.id.vn" + route,)
+    assert all(r["route"] == route for r in rows)
     assert post.call_args.kwargs["json"] == {"features": {"age": "old", "count": 2}}
     assert post.call_args.kwargs["allow_redirects"] is False
     assert [r["status"] for r in rows] == [200, None, 503, 200, 200, 401]
