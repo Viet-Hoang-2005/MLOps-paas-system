@@ -171,7 +171,6 @@ def candidate_inputs(run, storage, train):
     schema = json.loads(sources[workspace["feature_schema_file"]])
     if schema["feature_order"] != snapshot.features:
         raise ValueError("The recipe's feature order differs from the dataset snapshot.")
-    labels = {str(label): str(index) for index, label in enumerate(snapshot.label_classes)}
     label_column = config.get("label_column", "y")
     if not isinstance(label_column, str) or label_column in snapshot.features:
         raise ValueError("The recipe needs a distinct training label column.")
@@ -181,7 +180,7 @@ def candidate_inputs(run, storage, train):
     for writer in writers.values():
         writer.writerow(columns)
     for item, label in iter_purposes(snapshot, streams.keys()):
-        writers[item["purpose"]].writerow([*(item["features"][name] for name in snapshot.features), labels[str(label)]])
+        writers[item["purpose"]].writerow([*(item["features"][name] for name in snapshot.features), int(label)])
     for feedback in train:
         writers["initial_train"].writerow([*(feedback.prediction.features[name] for name in snapshot.features), feedback.true_label])
     for item in recipe["inputs"]:
