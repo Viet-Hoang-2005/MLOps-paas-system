@@ -68,6 +68,11 @@ def check_quota(job):
         return None
     if TrainingQuotaReservation.objects.filter(owner_id=job.owner_id, active=True).exists():
         raise TrainingConcurrencyExceeded("Another training job is still active or being cleaned up.")
+    from apps.ct.candidate import lock_heavy_admission, reserved_runs
+
+    lock_heavy_admission()
+    if reserved_runs().exclude(training_job__public_id=job.public_id, state="running").exists():
+        raise TrainingConcurrencyExceeded("A Replay Candidate has exclusive training capacity.")
     now = timezone.now()
     deadline = now + timedelta(seconds=settings.EXECUTION_DISPATCH_TIMEOUT_SECONDS)
     resource = resource_for(job)
