@@ -1,45 +1,55 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useTranslation } from "react-i18next";
-import { ctQueryKeys } from "@/features/ct/queryKeys";
-import { Loading } from "@/shared/components/feedback/Loading";
-import { loadWorkspace, type Workspace } from "./fixtures";
+import { CtContent } from "@/features/ct/components/CtContent";
 import { Datasets } from "./Datasets";
 import { Revisions } from "./Revisions";
+import { Replay } from "./Replay";
+import { useDatasetSnapshots, useRevisions } from "./useSelfService";
+import type { ConfigurationAccess } from "./api";
 
-export default function FixtureWorkspace({
+export default function Workspace({
   projectId,
-  tenant,
+  access,
   tab,
 }: {
   projectId: string;
-  tenant: string;
-  tab: "datasets" | "revisions";
+  access: ConfigurationAccess;
+  tab: "datasets" | "revisions" | "replay";
 }) {
-  const client = useQueryClient();
-  const queryKey = ctQueryKeys.selfService(projectId, tenant);
-  const { data } = useQuery({
-    queryKey,
-    queryFn: () => loadWorkspace(projectId),
-    staleTime: Infinity,
-  });
-  const { t } = useTranslation("ct");
-  if (!data) return <Loading />;
-  function update(change: (value: Workspace) => Workspace) {
-    client.setQueryData<Workspace>(queryKey, (old) => old && change(old));
-  }
+  const datasets = useDatasetSnapshots(
+    projectId,
+    access.datasets || access.replay,
+  );
+  const revisions = useRevisions(projectId, tab !== "datasets");
   return (
     <section className="min-w-0 space-y-4">
-      <p className="text-style-caption text-color-muted-foreground">
-        {t("self.notice")}
-      </p>
       {tab === "datasets" ? (
-        <Datasets
-          projectId={projectId}
-          snapshots={data.snapshots}
-          update={update}
-        />
+        <CtContent query={datasets}>
+          {(data) => <Datasets projectId={projectId} snapshots={data} />}
+        </CtContent>
+      ) : tab === "replay" ? (
+        <CtContent query={datasets}>
+          {(snapshots) => (
+            <CtContent query={revisions}>
+              {(rows) => (
+                <Replay
+                  projectId={projectId}
+                  snapshots={snapshots}
+                  revisions={rows}
+                />
+              )}
+            </CtContent>
+          )}
+        </CtContent>
       ) : (
-        <Revisions workspace={data} projectId={projectId} update={update} />
+        <CtContent query={revisions}>
+          {(rows) => (
+            <Revisions
+              projectId={projectId}
+              snapshots={datasets.data ?? []}
+              revisions={rows}
+              canComputeBaseline={access.baseline}
+            />
+          )}
+        </CtContent>
       )}
     </section>
   );

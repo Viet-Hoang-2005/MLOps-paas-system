@@ -74,6 +74,11 @@ test.describe("CT configuration", () => {
     isLiveMode,
     "Uses a mocked project and never provisions live episodes",
   );
+  test.beforeEach(async ({ page }) => {
+    await page.route(`**${endpoint}access/`, (route) =>
+      route.fulfill({ json: { research: true } }),
+    );
+  });
 
   test("opens the empty overview, activates B4 and reads back the saved episode", async ({
     page,

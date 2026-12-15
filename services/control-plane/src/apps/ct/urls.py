@@ -4,6 +4,7 @@ from apps.ct import api, configuration, overview
 
 urlpatterns = [
     path("configuration/", configuration.ConfigurationEndpoint.as_view()),
+    path("configuration/access/", configuration.ConfigurationAccessEndpoint.as_view()),
     path("configurations/", include("apps.ctconfig.urls")),
     path("overview/", overview.OverviewEndpoint.as_view()),
     path("label-budgets/", overview.LabelBudgetsEndpoint.as_view()),

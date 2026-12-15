@@ -10,7 +10,15 @@ vi.mock("@/features/projects/components/ProjectPageSelect", () => ({
   ProjectPageSelect: () => null,
 }));
 const { get, put } = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }));
-vi.mock("@/shared/api/client", () => ({ apiClient: { get, put } }));
+vi.mock("@/shared/api/client", () => ({
+  apiClient: {
+    get: (url: string, options: unknown) =>
+      url.endsWith("/configuration/access/")
+        ? Promise.resolve({ data: { research: true } })
+        : get(url, options),
+    put,
+  },
+}));
 
 const endpoint = expect.stringMatching(
   /\/projects\/project\/ct\/configuration\/$/,

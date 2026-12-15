@@ -1,27 +1,90 @@
-import { screen, fireEvent, act } from "@testing-library/react";
-import { webcrypto } from "node:crypto";
-import { ctQueryKeys } from "@/features/ct/queryKeys";
-import { mapping, published, type Workspace } from "./fixtures";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
-import { beforeEach, afterEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test/renderWithProviders";
+import { published } from "test/fixtures/selfService";
 import ContinuousTrainingPage from "@/features/ct/pages/ContinuousTrainingPage";
-import { getProfile } from "@/features/settings/api/profileApi";
+import type { DatasetView } from "./types";
 
-vi.mock("@/features/settings/api/profileApi", () => ({ getProfile: vi.fn() }));
+const { get, put, post, remove } = vi.hoisted(() => ({
+  get: vi.fn(),
+  put: vi.fn(),
+  post: vi.fn(),
+  remove: vi.fn(),
+}));
+vi.mock("@/shared/api/client", () => ({
+  apiClient: { get, put, post, delete: remove },
+}));
 vi.mock("@/features/projects/components/ProjectPageSelect", () => ({
   ProjectPageSelect: () => null,
 }));
+
+const access = {
+  datasets: true,
+  revisions: true,
+  replay: true,
+  research: false,
+  baseline: true,
+};
+const draft = { ...published, state: "draft", immutable: false, version: 2 };
+const dataset: DatasetView = {
+  id: published.document.bindings.dataset_id!,
+  project_id: "test",
+  version: 3,
+  state: "ready",
+  title: "January data",
+  file_name: "january.csv",
+  size_bytes: 3000,
+  sha256: "a".repeat(64),
+  rows: 200,
+  positive_rows: 20,
+  snapshot_digest: "b".repeat(64),
+  error_summary: [],
+  upload: null,
+  expires_at: null,
+  referenced_by: 1,
+  created_at: "2026-12-15T00:00:00Z",
+};
+const session = {
+  id: "run",
+  project_id: "test",
+  scenario_id: "scenario",
+  run_number: 1,
+  mode: "step",
+  state: "ready",
+  version: 1,
+  cursor: 0,
+  total_windows: 3,
+  execution: { episode_key: "isolated" },
+  allowed_actions: ["advance", "stop"],
+};
+
 beforeEach(() => {
-  vi.stubEnv("VITE_CT_FIXTURE_TENANT", "pilot");
-  vi.mocked(getProfile).mockResolvedValue({ tenant_id: "pilot" } as Awaited<
-    ReturnType<typeof getProfile>
-  >);
+  for (const mock of [get, put, post, remove]) mock.mockReset();
+  get.mockImplementation((url: string) => {
+    if (url.endsWith("/configuration/access/")) return { data: access };
+    if (url.endsWith("/datasets/"))
+      return { data: { items: [dataset], next_cursor: null } };
+    if (url.endsWith("/configurations/"))
+      return { data: { items: [draft], next_cursor: null } };
+    if (url.endsWith("/versions/"))
+      return {
+        data: { results: [{ id: "version", version: "1" }], next: null },
+      };
+    if (url.endsWith("/schema/version/"))
+      return { data: { properties: { age: { type: "integer" } } } };
+    if (url.endsWith("/replay/scenarios/"))
+      return { data: [{ id: "scenario", document: { title: "Scenario A" } }] };
+    if (url.endsWith("/replays/")) return { data: { sessions: [session] } };
+    if (
+      url.endsWith("/evidence-windows/") ||
+      url.endsWith("/maintenance-runs/")
+    )
+      return { data: { count: 0, results: [], episode_active: false } };
+    throw new Error(url);
+  });
 });
-afterEach(() => {
-  vi.unstubAllEnvs();
-  vi.unstubAllGlobals();
-});
+
 function open(tab: string, language: "en" | "vi" = "en") {
   return renderWithProviders(
     <Routes>
@@ -30,143 +93,155 @@ function open(tab: string, language: "en" | "vi" = "en") {
     { initialEntries: ["/test/ct?tab=" + tab], language },
   );
 }
-const button = (name: string) => screen.getByRole("button", { name });
-it("gates deep links and hides the fixture tabs outside the cohort", async () => {
-  vi.stubEnv("VITE_CT_FIXTURE_TENANT", "other");
+
+it("gates deep links and hides both configuration tabs without entitlement or a research catalog", async () => {
+  get.mockResolvedValueOnce({
+    data: { ...access, datasets: false, revisions: false },
+  });
   open("datasets");
   expect(
     await screen.findByText(/not enabled for this account/i),
   ).toBeVisible();
   expect(screen.queryByRole("button", { name: "Datasets" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Research configuration" }),
+  ).toBeNull();
+  expect(get).toHaveBeenCalledTimes(1);
 });
-it("opens the upload wizard by keyboard and guards referenced snapshots", async () => {
-  const { user } = open("datasets");
-  const start = await screen.findByRole(
-    "button",
-    { name: "Upload CSV" },
-    { timeout: 5000 },
-  );
-  expect(button("Delete")).toBeDisabled();
+
+it("uses a localized chooser and guards referenced snapshots", async () => {
+  const { user } = open("datasets", "vi");
+  expect(
+    await screen.findByRole("button", { name: "Xóa" }, { timeout: 5000 }),
+  ).toBeDisabled();
+  const start = screen.getByRole("button", { name: "Tải CSV lên" });
   start.focus();
   await user.keyboard("{Enter}");
-  await user.upload(
-    screen.getByLabelText("Data file"),
-    new File(["age,job,y\n33,admin,yes"], "data.csv", { type: "text/csv" }),
-  );
-  expect(await screen.findByRole("button", { name: "Preview" })).toBeDisabled();
-});
-it("uses Vietnamese copy", async () => {
-  open("datasets", "vi");
+  await user.click(await screen.findByRole("combobox"));
+  await user.click(await screen.findByRole("option", { name: "1" }));
   expect(
-    await screen.findByRole("button", { name: "Tải CSV lên" }),
+    await screen.findByRole("button", { name: /Chọn tệp CSV/ }),
   ).toBeVisible();
 });
-it("round trips a draft and shares field errors with JSON before publishing", async () => {
-  const { user } = open("revisions");
-  await user.click(await screen.findByRole("button", { name: "New B4 draft" }));
-  const size = screen.getByLabelText("Rows per window");
-  fireEvent.change(size, { target: { value: "10" } });
-  await user.click(button("Validate"));
-  expect(size).toHaveAttribute("aria-invalid", "true");
-  await user.click(button("JSON"));
-  expect(screen.getByText(/\/window\/size_rows/)).toBeVisible();
-  const editor = screen.getByLabelText<HTMLTextAreaElement>("Policy JSON");
-  const doc = JSON.parse(editor.value);
-  expect(doc.window.size_rows).toBe(10);
-  doc.window.size_rows = 600;
-  fireEvent.change(editor, { target: { value: JSON.stringify(doc) } });
-  await user.click(button("Form"));
-  expect(screen.getByLabelText("Rows per window")).toHaveValue(600);
-  await user.click(button("Validate"));
-  await user.click(button("Publish"));
-  expect(screen.getByLabelText("Rows per window")).toBeDisabled();
-  await user.click(button("Compare revisions"));
-  expect(screen.getByText("/window/size_rows")).toBeVisible();
-});
-it("joins a label file by ID and retries a failed upload", async () => {
-  vi.stubGlobal("crypto", webcrypto);
-  const { user } = open("datasets");
-  await user.click(await screen.findByRole("button", { name: "Upload CSV" }));
-  const features = mapping.columns.features.order;
-  const csv = [
-    "id," + features.join(","),
-    ...[1, 2].map((id) => [id, ...features.map(() => 1)].join(",")),
-  ].join("\n");
-  for (const label of ["bad", "no"]) {
-    await user.upload(
-      screen.getByLabelText("Data file"),
-      new File([csv], "batch.csv", { type: "text/csv" }),
-    );
-    await user.upload(
-      await screen.findByLabelText(/Separate label file/),
-      new File(["id,y\n2,yes\n1," + label], "labels.csv", { type: "text/csv" }),
-    );
-    await screen.findByText("ID in label file");
-    await user.click(button("Preview"));
-    expect(screen.getByText(/Deterministic split/)).toBeVisible();
-    await user.click(button("Upload and validate"));
-    expect(await screen.findByRole("progressbar")).toBeVisible();
-    if (label === "bad") {
-      expect(
-        await screen.findByText(/Row 2.*matching ID/, {}, { timeout: 3000 }),
-      ).toBeVisible();
-      await user.click(button("Retry"));
-    }
-  }
-  expect(
-    await screen.findByText(/2 rows · 1 positive/, {}, { timeout: 3000 }),
-  ).toBeVisible();
-  expect(screen.getAllByText("Ready")).toHaveLength(2);
-});
-it("keeps a stale draft and offers to reload after a publish conflict", async () => {
-  const { queryClient, user } = open("revisions");
-  await user.click(await screen.findByRole("button", { name: "New B4 draft" }));
-  await user.click(button("Validate"));
-  act(() => {
-    queryClient.setQueryData<Workspace>(
-      ctQueryKeys.selfService("test", "pilot"),
-      (old) =>
-        old && {
-          ...old,
-          revisions: old.revisions.map((r) => ({
-            ...r,
-            version: r.version + 1,
-          })),
+
+it("uses server validation pointers in both form and JSON modes", async () => {
+  post.mockResolvedValueOnce({
+    data: {
+      valid: false,
+      errors: [
+        {
+          path: "/document/window/size_rows",
+          code: "invalid_value",
+          message: "Server row limit",
         },
-    );
+      ],
+      warnings: [],
+      blocked: [],
+      unbound: [],
+      checksum: null,
+    },
   });
-  await user.click(button("Publish"));
-  expect(await screen.findByText(/changed elsewhere/)).toBeVisible();
-  expect(button("Publish")).toBeDisabled();
-  await user.click(button("Reload latest"));
-  expect(button("Publish")).toBeEnabled();
-});
-it("exports a portable v1 document and clears imported resource IDs", async () => {
   const { user } = open("revisions");
-  const link = await screen.findByRole("link", { name: "Export JSON" });
-  const value = JSON.parse(
-    decodeURIComponent(link.getAttribute("href")!.split(",")[1]),
-  );
-  expect(value.schema_version).toBe(1);
-  expect(Object.values(value.bindings)).toEqual([null, null, null]);
-  await user.click(button("Import JSON"));
-  fireEvent.change(screen.getByLabelText(/Paste exported/), {
-    target: { value: JSON.stringify(published.document) },
-  });
-  await user.click(button("Remap project resources"));
-  await user.click(button("Validate"));
-  expect(screen.getByText(/\/bindings\/dataset_id/)).toBeVisible();
-  expect(button("Publish")).toBeDisabled();
+  const size = await screen.findByLabelText("Rows per window");
+  fireEvent.change(size, { target: { value: "10" } });
+  await user.click(screen.getByRole("button", { name: "Validate" }));
+  expect(
+    await screen.findByText("/document/window/size_rows · Server row limit"),
+  ).toBeVisible();
+  expect(size).toHaveAttribute("aria-invalid", "true");
+  expect(put).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "JSON" }));
+  expect(screen.getByLabelText("Policy JSON")).toBeVisible();
+  expect(
+    screen.getByText("/document/window/size_rows · Server row limit"),
+  ).toBeVisible();
 });
-it("distinguishes denied access from a failed profile request", async () => {
-  vi.mocked(getProfile).mockRejectedValueOnce({
+
+it("keeps local edits after an expected_version conflict until explicitly reloaded", async () => {
+  put.mockRejectedValueOnce({
     isAxiosError: true,
-    response: { status: 403 },
+    response: { status: 409, data: { code: "version_conflict" } },
   });
-  const { unmount } = open("revisions");
-  expect(await screen.findByText(/don’t have permission/)).toBeVisible();
-  unmount();
-  vi.mocked(getProfile).mockRejectedValueOnce(new Error());
-  open("datasets");
-  expect(await screen.findByText(/Couldn’t check account/)).toBeVisible();
+  const { user } = open("revisions");
+  const size = await screen.findByLabelText("Rows per window");
+  fireEvent.change(size, { target: { value: "900" } });
+  await user.click(screen.getByRole("button", { name: "Save draft" }));
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(/changed elsewhere/i);
+  expect(size).toHaveValue(900);
+  expect(screen.getByRole("button", { name: "Validate" })).toBeDisabled();
+  expect(put.mock.calls[0][1]).toMatchObject({ expected_version: 2 });
+  get.mockResolvedValueOnce({ data: { ...draft, version: 3 } });
+  await user.click(
+    within(alert).getByRole("button", { name: "Reload latest" }),
+  );
+  expect(await screen.findByDisplayValue("500")).toBeVisible();
+});
+
+it("renders the active Replay and sends a versioned Step command", async () => {
+  post.mockResolvedValue({
+    data: {
+      ...session,
+      version: 2,
+      state: "running",
+      allowed_actions: ["pause", "stop"],
+    },
+  });
+  const { user } = open("replay");
+  const step = await screen.findByRole("button", { name: /^Step$/ });
+  expect(screen.getByRole("progressbar")).toHaveAttribute("max", "3");
+  step.focus();
+  await user.keyboard("{Enter}");
+  expect(post).toHaveBeenCalledWith(
+    expect.stringMatching(/\/replays\/run\/advance\/$/),
+    { expected_version: 1 },
+    { headers: { "Idempotency-Key": "run-1-advance" } },
+  );
+});
+
+it("keeps an incomplete Replay preview blocked and uses the project scenario endpoint", async () => {
+  const original = get.getMockImplementation()!;
+  get.mockImplementation((url: string) =>
+    url.endsWith("/configurations/")
+      ? { data: { items: [published], next_cursor: null } }
+      : original(url),
+  );
+  post.mockResolvedValue({
+    data: {
+      valid: true,
+      errors: [],
+      blocked: [{ feature: "replay", missing: ["baseline_computed"] }],
+      windows: { count: 3, full: 2, partial_rows: 50 },
+      predictions: 1050,
+      label_quota: null,
+      estimate: { wall_seconds: 180, vcpu_seconds: 0 },
+      checksum: null,
+      event_range: null,
+    },
+  });
+  const { user } = open("replay");
+  await user.click(
+    await screen.findByRole(
+      "button",
+      { name: "New scenario" },
+      { timeout: 5000 },
+    ),
+  );
+  await user.type(screen.getByLabelText("Scenario name"), "January");
+  await user.click(screen.getByRole("combobox", { name: "Dataset snapshots" }));
+  await user.click(screen.getByRole("option", { name: "January data" }));
+  await user.click(screen.getByRole("combobox", { name: "Revision history" }));
+  await user.click(screen.getByRole("option", { name: /Bank Marketing/ }));
+  await user.click(screen.getByRole("button", { name: "Preview" }));
+  expect(await screen.findByText(/baseline_computed/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Save scenario" })).toBeDisabled();
+  expect(post).toHaveBeenCalledWith(
+    expect.stringMatching(/\/projects\/test\/replay\/scenarios\/preview\/$/),
+    expect.objectContaining({
+      document: expect.objectContaining({
+        isolation: "isolated",
+        execution_mode: "record_only",
+      }),
+    }),
+  );
 });

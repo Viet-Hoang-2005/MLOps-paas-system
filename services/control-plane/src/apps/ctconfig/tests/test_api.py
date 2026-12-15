@@ -128,6 +128,20 @@ def publish(world, row, key="publish"):
 
 
 @pytest.mark.django_db
+def test_configuration_access_uses_the_project_owners_permissions(world, settings):
+    url = f"/api/projects/{world.project.public_id}/ct/configuration/access/"
+    assert world.client.get(url).json() == {
+        "datasets": True, "revisions": True, "baseline": True, "replay": True, "research": False,
+    }
+    other = world.create("other-self-service-ct@example.com")
+    assert other.client.get(url).status_code == 404
+    settings.CT_SELF_SERVICE_ENABLED = False
+    assert world.client.get(url).json() == {
+        "datasets": True, "revisions": False, "baseline": False, "replay": False, "research": False,
+    }
+
+
+@pytest.mark.django_db
 def test_revision_api_form_validation_retry_diff_export_and_import(world):
     data = {"document": world.doc}
     json_result = world.client.post(world.url + "validate/", data, format="json").json()
