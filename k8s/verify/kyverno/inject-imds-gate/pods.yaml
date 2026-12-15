@@ -1,0 +1,81 @@
+# Sample Pod shapes for each workload type that runs in the user-code namespaces.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: serving-no-init
+  namespace: mlops-paas-serving
+  labels: {app.kubernetes.io/name: mlops-paas-model-serving}
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: model-server
+      image: registry.mlops-nids-nt114.id.vn/user-images/image-x@sha256:0000000000000000000000000000000000000000000000000000000000000000
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: serving-mislabelled
+  namespace: mlops-paas-serving
+  labels: {app: oops}
+spec:
+  containers:
+    - name: user
+      image: example.invalid/user:1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: argo-build-step
+  namespace: mlops-paas-execution
+  labels: {app.kubernetes.io/name: mlops-paas-model-packager}
+spec:
+  initContainers:
+    - name: init
+      image: quay.io/argoproj/argoexec:v3.7.0
+  containers:
+    - name: wait
+      image: quay.io/argoproj/argoexec:v3.7.0
+    - name: main
+      image: gcr.io/kaniko-project/executor:v1.23.2
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: training-job
+  namespace: mlops-paas-training
+  labels: {app.kubernetes.io/name: mlops-paas-training-runner}
+spec:
+  initContainers:
+    - name: prepare-input
+      image: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-training-runner:cc38b404f7e36925f7e8e4be201bf07b9e9c3d1c
+  containers:
+    - name: node
+      image: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-training-runner:cc38b404f7e36925f7e8e4be201bf07b9e9c3d1c
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: supplied-gate
+  namespace: mlops-paas-execution
+  labels: {app.kubernetes.io/name: mlops-paas-evaluation-gate}
+spec:
+  initContainers:
+    - name: imds-gate
+      image: example.invalid/user:1
+      command: [sh, -c, 'exit 0']
+    - name: init
+      image: quay.io/argoproj/argoexec:v3.7.0
+  containers:
+    - name: main
+      image: example.invalid/evaluator:1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: evaluator-core
+  namespace: mlops-paas-core
+  labels: {app.kubernetes.io/name: mlops-paas-rq1-evaluator}
+spec:
+  containers:
+    - name: evaluator
+      image: example.invalid/evaluator:1

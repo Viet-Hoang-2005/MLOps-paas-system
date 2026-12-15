@@ -1,0 +1,16 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: inject-imds-gate
+policies:
+  - ../../../cluster/image/inject-imds-gate.yaml
+resources:
+  - pods.yaml
+results:
+  - {policy: inject-imds-gate, rule: prepend-imds-gate, kind: Pod, resources: [serving-no-init], result: pass, patchedResources: patched-serving-no-init.yaml}
+  - {policy: inject-imds-gate, rule: prepend-imds-gate, kind: Pod, resources: [serving-mislabelled], result: pass, patchedResources: patched-serving-mislabelled.yaml}
+  - {policy: inject-imds-gate, rule: prepend-imds-gate, kind: Pod, resources: [argo-build-step], result: pass, patchedResources: patched-argo-build-step.yaml}
+  - {policy: inject-imds-gate, rule: prepend-imds-gate, kind: Pod, resources: [training-job], result: pass, patchedResources: patched-training-job.yaml}
+  - {policy: inject-imds-gate, rule: prepend-imds-gate, kind: Pod, resources: [supplied-gate], result: pass, patchedResources: patched-supplied-gate.yaml}
+  # mlops-paas-core (Evaluator needs IMDS by design) is out of scope
+  - {policy: inject-imds-gate, rule: prepend-imds-gate, kind: Pod, resources: [evaluator-core], result: skip}
