@@ -1,5 +1,6 @@
 from django.urls import include, path
 
+from apps.catalog.datasets.api import DatasetEndpoint
 from apps.catalog.preview.api import (
     PreviewAttributesEndpoint,
     ProjectCreateUploadUrlsEndpoint,
@@ -13,6 +14,14 @@ from apps.observability.runtime.api import ProductionDataEndpoint, RuntimeMetric
 from apps.registry.versions.api import ProjectVersionListEndpoint
 
 urlpatterns = [
+    path("<uuid:project_id>/datasets/uploads/", DatasetEndpoint.as_view(action="create"), name="dataset-upload"),
+    path("<uuid:project_id>/datasets/<uuid:dataset_id>/", DatasetEndpoint.as_view(action="detail"), name="dataset-detail"),
+    path("<uuid:project_id>/datasets/<uuid:dataset_id>/complete/", DatasetEndpoint.as_view(action="complete"),
+         name="dataset-complete"),
+    path("<uuid:project_id>/datasets/<uuid:dataset_id>/mapping/", DatasetEndpoint.as_view(action="mapping"),
+         name="dataset-mapping"),
+    path("<uuid:project_id>/datasets/<uuid:dataset_id>/errors/", DatasetEndpoint.as_view(action="errors"),
+         name="dataset-errors"),
     path("<uuid:project_id>/ct/", include("apps.ct.urls")),
     path("", ModelProjectListCreateEndpoint.as_view(), name="model-list"),
     path("preview/upload-urls/", ProjectCreateUploadUrlsEndpoint.as_view(), name="project-create-upload-urls"),
