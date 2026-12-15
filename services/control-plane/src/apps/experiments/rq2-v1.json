@@ -1,0 +1,204 @@
+{
+  "duration": "recovered_at-restored_at",
+  "p95": "nearest_rank",
+  "warmup": 1,
+  "probe_seconds": 1,
+  "probe_timeout_seconds": 3,
+  "baseline_seconds": 30,
+  "followup_seconds": 30,
+  "groups": [
+    {
+      "group": 1,
+      "repeats": 20,
+      "observe_seconds": 600,
+      "total_seconds": 900,
+      "mttr": [
+        "quota-burst"
+      ],
+      "invariants": [
+        "duplicate-reserve",
+        "duplicate-feedback",
+        "payload-conflict",
+        "expired"
+      ]
+    },
+    {
+      "group": 2,
+      "repeats": 20,
+      "observe_seconds": 600,
+      "total_seconds": 900,
+      "mttr": [
+        "worker-after-outbox",
+        "worker-before-callback"
+      ],
+      "invariants": []
+    },
+    {
+      "group": 3,
+      "repeats": 20,
+      "observe_seconds": 600,
+      "total_seconds": 900,
+      "mttr": [
+        "missing-callback",
+        "late-callback"
+      ],
+      "invariants": [
+        "duplicate-callback",
+        "reordered-callback"
+      ]
+    },
+    {
+      "group": 4,
+      "repeats": 5,
+      "observe_seconds": 1800,
+      "total_seconds": 3600,
+      "mttr": [
+        "training-timeout",
+        "build-timeout",
+        "gate-timeout",
+        "object-unavailable"
+      ],
+      "invariants": [
+        "checksum-mismatch"
+      ]
+    },
+    {
+      "group": 5,
+      "repeats": 5,
+      "observe_seconds": 1800,
+      "total_seconds": 3600,
+      "mttr": [
+        "cutover-unhealthy"
+      ],
+      "invariants": [
+        "gate-rejected",
+        "champion-superseded"
+      ]
+    }
+  ],
+  "stop_on": [
+    "scope_violation",
+    "budget_violation",
+    "duplicate_job",
+    "duplicate_deployment",
+    "wrong_champion",
+    "unexpected_outage",
+    "cleanup_unverified",
+    "missing_trace"
+  ],
+  "time_rules": {
+    "detection": "detected_at - injected_at",
+    "recovery": "recovered_at - restored_at; only for passed MTTR variants",
+    "impact": "recovered_at - injected_at",
+    "handling": "detected_at - injected_at, for rejection variants that have no restored_at or recovered_at (N/A recovery)",
+    "predict_interruption": "seconds from the first failed probe to the next successful one, summed over the case",
+    "timeout": "kept as outcome=timeout, never 0 and never dropped from N"
+  },
+  "variants": {
+    "quota-burst": {
+      "fault": "8 concurrent reserves against a quota of 5",
+      "detected": "first quota rejection",
+      "restored": "every burst request has finished",
+      "recovered": "a valid request after releasing one hold is accepted and the ledger stays within quota"
+    },
+    "duplicate-reserve": {
+      "fault": "same reserve key sent twice",
+      "detected": "second call replays the first result",
+      "na": "pure idempotent rejection"
+    },
+    "duplicate-feedback": {
+      "fault": "same feedback key sent twice",
+      "detected": "second call replays the first result",
+      "na": "pure idempotent rejection"
+    },
+    "payload-conflict": {
+      "fault": "same reserve key with a changed payload",
+      "detected": "Conflict returned",
+      "na": "pure rejection"
+    },
+    "expired": {
+      "fault": "feedback after the request expired",
+      "detected": "Conflict returned and the hold is released",
+      "na": "pure rejection"
+    },
+    "worker-after-outbox": {
+      "fault": "worker claims the outbox event then dies before any effect",
+      "detected": "lease expires and the event is due again",
+      "restored": "replacement worker is ready",
+      "recovered": "the same event completes on attempt 2 with one effect"
+    },
+    "worker-before-callback": {
+      "fault": "worker applies the effect then dies before recording completion",
+      "detected": "lease expires and the event is due again",
+      "restored": "replacement worker is ready",
+      "recovered": "the same event completes on attempt 2 and the effect is not repeated"
+    },
+    "missing-callback": {
+      "fault": "Argo finished but its callback was dropped",
+      "detected": "reconciler polls Argo for the workflow",
+      "restored": "reconciled state is delivered",
+      "recovered": "Gate result is read and checksum verified"
+    },
+    "late-callback": {
+      "fault": "callback arrives after at least one reconciliation poll",
+      "detected": "reconciler poll finds no result",
+      "restored": "late callback is accepted",
+      "recovered": "Gate result is read and checksum verified"
+    },
+    "duplicate-callback": {
+      "fault": "completed callback delivered twice",
+      "detected": "second delivery ignored",
+      "na": "pure idempotent rejection"
+    },
+    "reordered-callback": {
+      "fault": "running callback delivered after completed",
+      "detected": "stale delivery ignored, state not regressed",
+      "na": "pure rejection"
+    },
+    "training-timeout": {
+      "fault": "training job exceeds its execution deadline",
+      "detected": "run fails with training_failed_or_cancelled",
+      "restored": "executor released",
+      "recovered": "next CT cycle can start; not driven on the lab target"
+    },
+    "build-timeout": {
+      "fault": "build exceeds its execution deadline",
+      "detected": "run fails with build_or_registration_failed",
+      "restored": "builder released",
+      "recovered": "next CT cycle can start; not driven on the lab target"
+    },
+    "gate-timeout": {
+      "fault": "Gate attempt older than the one-hour limit",
+      "detected": "run fails with gate_deadline_exceeded",
+      "restored": "Gate finalised and Champion still serving",
+      "recovered": "cleanup finished and no active run blocks the next cycle"
+    },
+    "object-unavailable": {
+      "fault": "object store unreachable while reading the Gate result",
+      "detected": "read raises and the event stays retryable",
+      "restored": "object store reachable again",
+      "recovered": "retry reads and verifies the result"
+    },
+    "checksum-mismatch": {
+      "fault": "Gate result with a wrong checksum",
+      "detected": "read rejected, original snapshot intact",
+      "na": "pure rejection"
+    },
+    "cutover-unhealthy": {
+      "fault": "candidate unhealthy after cutover",
+      "detected": "first unhealthy observation",
+      "restored": "rollback to the previous Deployment",
+      "recovered": "probe answers with the previous Version"
+    },
+    "gate-rejected": {
+      "fault": "Gate verdict fail",
+      "detected": "cutover refused, run failed, Champion kept",
+      "na": "pure rejection"
+    },
+    "champion-superseded": {
+      "fault": "operator replaces the Champion mid-run",
+      "detected": "run becomes superseded, no rollback over the operator",
+      "na": "pure rejection"
+    }
+  }
+}
