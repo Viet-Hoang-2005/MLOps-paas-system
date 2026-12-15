@@ -50,7 +50,7 @@ class Command(BaseCommand):
         if not o["variant"] or unknown or not (o["owner"] and o["project"] and o["revision"]):
             raise CommandError(f"Need --owner, --project, --revision and driven variants (bad: {unknown}).")
         owner = get_user_model().objects.get(public_id=o["owner"], is_active=True)
-        project = ModelProject.objects.get(public_id=o["project"], owner=owner, name="rq2-resilience")
+        project = ModelProject.objects.get(public_id=o["project"], owner=owner, name__iexact="rq2-resilience")
         settings.CT_ENABLED = True
         o["out"].mkdir(parents=True, exist_ok=True)
         try:

@@ -331,10 +331,13 @@ def worker_death(a, env, *, after_effect):
     a.wait_until(lambda: tasks.due_events(timezone.now()).filter(pk=event.pk).exists(), 240, .2)
     a.mark("detected")
     if cluster:
+        # Keep the shared workers' periodic scan from taking the event before the replacement is up.
+        CTOutboxEvent.objects.filter(pk=event.pk).update(available_at=timezone.now() + timedelta(hours=1))
         cluster.scale(1)
         a.wait_until(lambda: cluster.ready() >= 1, 180, 2)
     a.mark("restored")  # replacement worker is ready
     if cluster:
+        CTOutboxEvent.objects.filter(pk=event.pk).update(available_at=timezone.now())
         tasks.process_ct_event.apply_async(args=[event.pk], queue=QUEUE)  # only the rq2-test worker listens
         a.wait_until(lambda: CTOutboxEvent.objects.get(pk=event.pk).completed_at is not None, 120, 1)
     else:
