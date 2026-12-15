@@ -1,9 +1,11 @@
+from django.db import transaction
 from django.utils import timezone
 
 from apps.notifications.models import Notification
 from apps.notifications.selectors import get_notification_by_public_id
 
 
+@transaction.atomic
 def create_notification(
     user,
     *,
@@ -13,8 +15,14 @@ def create_notification(
     level: str = Notification.Level.INFO,
     link: str = "",
     metadata: dict | None = None,
-) -> Notification:
+) -> Notification | None:
     """Create a persistent notification for a user."""
+    if project_id := (metadata or {}).get("project_id"):
+        from apps.catalog.models import ModelProject
+
+        # Serialize with removal so a late reporter cannot recreate a deleted Project's notifications.
+        if not ModelProject.objects.select_for_update(no_key=True).filter(public_id=project_id).exists():
+            return None
     tenant_id = getattr(user, "tenant_id", "")
     return Notification.objects.create(
         user=user,

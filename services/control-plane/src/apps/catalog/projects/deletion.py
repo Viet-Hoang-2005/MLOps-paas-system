@@ -181,6 +181,7 @@ def finalize_project_deletion(project, *, storage=None):
         project = ModelProject.objects.select_for_update().get(pk=project.pk)
         from apps.ct import models as ct
         from apps.drift.models import DriftMonitor, DriftRun
+        from apps.notifications.models import Notification
         from apps.observability.models import EventOutbox, LifecycleEvent
         from apps.registry.models import RegistryAlias
         from infrastructure.redis import redis_client
@@ -227,6 +228,7 @@ def finalize_project_deletion(project, *, storage=None):
         DriftMonitor.objects.filter(version__project=project).delete()
         RegistryAlias.objects.filter(project=project).delete()
         Deployment.objects.filter(version__project=project).delete()
+        Notification.objects.filter(metadata__project_id=str(project.public_id)).delete()
         EventOutbox.objects.filter(aggregate_id__in=aggregates).delete()
         training_ids = project.training_jobs.values_list("public_id", flat=True)
         LifecycleEvent.objects.filter(
