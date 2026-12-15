@@ -82,7 +82,16 @@ class DatasetEndpoint(APIView):
                 raise service.DatasetError(400, "validation_failed", "Register a valid JSON input schema.") from None
             if schema is None:
                 raise service.DatasetError(404, "not_found", "Register the Version with a raw input schema.")
-            return Response({key: schema[key] for key in ("properties", "x-feature-order") if key in schema})
+            properties = schema.get("properties")
+            order = schema.get("x-feature-order", list(properties) if isinstance(properties, dict) else None)
+            if (
+                schema.get("type") != "object" or not isinstance(properties, dict) or not properties
+                or not isinstance(order, list) or not all(isinstance(name, str) for name in order)
+                or len(order) != len(properties) or set(order) != properties.keys()
+                or not all(isinstance(value, dict) for value in properties.values())
+            ):
+                raise service.DatasetError(400, "validation_failed", "Register a valid Version feature schema.")
+            return Response({"properties": properties, "x-feature-order": order})
         if self.action not in {"detail", "errors"}:
             return self.http_method_not_allowed(request)
         dataset = find(project.datasets, public_id=dataset_id)

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -12,10 +12,12 @@ import {
   useMaintenanceRuns,
 } from "@/features/ct/hooks/useCtQueries";
 import { activeRun } from "@/features/ct/status";
+import { windowStatuses } from "@/features/ct/types";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Table } from "@/shared/components/data-display/Table";
 import { Callout } from "@/shared/components/feedback/Callout";
+import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
@@ -196,8 +198,10 @@ export function Replay({
                         {t("self.replayConsole.states." + session.state)}
                       </Badge>
                     </div>
-                    <progress
-                      className="w-full accent-primary"
+                    <Loading
+                      variant="progress"
+                      showPercent={false}
+                      indicatorClassName="motion-reduce:transition-none"
                       aria-label={t("self.replayConsole.progress")}
                       value={session.cursor}
                       max={session.total_windows || 1}
@@ -640,6 +644,16 @@ function ReplayActivity({
   const running = !replayFinished(session);
   const windows = useEvidenceWindows(projectId, page, episode, running);
   const runs = useMaintenanceRuns(projectId, 1, episode, running);
+  const wasRunning = useRef(running);
+  const { refetch: refreshWindows } = windows;
+  const { refetch: refreshRuns } = runs;
+  useEffect(() => {
+    if (wasRunning.current && !running) {
+      void refreshWindows();
+      void refreshRuns();
+    }
+    wasRunning.current = running;
+  }, [running, refreshWindows, refreshRuns]);
   return (
     <div className="min-w-0 space-y-3">
       <h4 className="text-style-heading">{t("tabs.windows")}</h4>
@@ -659,9 +673,19 @@ function ReplayActivity({
               },
               {
                 header: t("self.replayConsole.state"),
-                cell: ({ row }) => (
-                  <CtStatusBadge status={row.original.status} />
-                ),
+                cell: ({ row }) => {
+                  const { status } = row.original;
+                  return windowStatuses.includes(status) ? (
+                    <CtStatusBadge status={status} />
+                  ) : (
+                    <Badge variant="warning" className="wrap-anywhere">
+                      {t("self.replayConsole.unknownWindowStatus", {
+                        status:
+                          status || t("self.replayConsole.missingWindowStatus"),
+                      })}
+                    </Badge>
+                  );
+                },
               },
               {
                 header: t("self.replayConsole.issue"),
