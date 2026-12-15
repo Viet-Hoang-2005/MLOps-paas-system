@@ -29,7 +29,7 @@ spec:
         command: [sh, -ec]
         args:
         - |
-          mkdir -p /rq1/tmp /rq1/restricted
+          mkdir -p /rq1/tmp /rq1/restricted /rq1/restricted-baf
           python -m replay.production_bundle fetch public /rq1/public --baf-s3
           cp /run/rq1-labels/manifest.json /run/rq1-labels/labels.csv /rq1/restricted/
         env:
