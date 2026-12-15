@@ -21,3 +21,4 @@ fit_atc = _module.fit_atc
 atc_error = _module.atc_error
 verify_error = _module.verify_error
 decide_b4 = _module.decide_b4
+verdict = _module.verdict

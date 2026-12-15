@@ -93,3 +93,31 @@ def decide_b4(*, due, round_number, evidence, new_labels, can_request, policy):
     if round_number == 2 and not new_labels:
         return "HOLD", "second_round_no_feedback"
     return evidence["decision"], evidence["reason"]
+
+
+def verdict(result, limits):
+    status = result.get("status")
+    if status in {"hold", "error"}:
+        return status, str(result.get("reason", "gate_result_unavailable"))[:100]
+    if status != "scored":
+        raise ValueError("Unrecognized Gate status.")
+    for role in ("gate", "historical_holdout"):
+        for side in ("candidate", "champion"):
+            values = result[role][side]
+            if any(not math.isfinite(values[key]) or not 0 <= values[key] <= 1 for key in ("primary", "recall", "fnr", "brier")):
+                raise ValueError("Gate metric is outside its valid range.")
+    scored, history = result["gate"], result["historical_holdout"]
+    candidate, champion = history["candidate"], history["champion"]
+    checks = {
+        "minimum_primary_improvement": scored["candidate"]["primary"] - scored["champion"]["primary"],
+        "historical_max_primary_loss": champion["primary"] - candidate["primary"],
+        "historical_max_recall_loss": champion["recall"] - candidate["recall"],
+        "historical_max_brier_increase": candidate["brier"] - champion["brier"],
+    }
+    for key, value in checks.items():
+        limit = limits[key]
+        if math.isclose(value, limit, rel_tol=0, abs_tol=1e-12):
+            continue
+        if (value < limit if key == "minimum_primary_improvement" else value > limit):
+            return "fail", key
+    return "pass", "gate_passed"
