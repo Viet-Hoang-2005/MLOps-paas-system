@@ -50,7 +50,9 @@ def open_inputs(storage, dataset):
 
 def available_bytes(owner):
     used = Dataset.objects.filter(project__owner=owner).aggregate(total=Sum("size_bytes", default=0))["total"]
-    return settings.DATASET_QUOTA_BYTES - used
+    pending_uploads = DatasetStagingCleanup.objects.filter(owner_id=owner.public_id, dataset=None)
+    orphaned = pending_uploads.aggregate(total=Sum("size_bytes", default=0))["total"]
+    return settings.DATASET_QUOTA_BYTES - used - orphaned
 
 
 def reserve(owner, size_bytes):
@@ -67,7 +69,8 @@ def new_upload(project, version, data):
         **data,
     )
     DatasetStagingCleanup.objects.create(
-        key=prefix(dataset) + "staging.csv", expires_at=dataset.expires_at + timedelta(minutes=15)
+        dataset=dataset, owner_id=project.owner.public_id, size_bytes=dataset.size_bytes,
+        key=prefix(dataset) + "staging.csv", expires_at=dataset.expires_at + timedelta(minutes=15),
     )
     return dataset
 
@@ -199,5 +202,5 @@ def digest_snapshot(dataset, sets):
     document = {key: value for key, value in dataset.document.items() if key != "source"}
     return hashlib.sha256(canonical_json([
         document, dataset.sha256, dataset.labels.sha256 if dataset.labels else None,
-        str(dataset.version_id), dataset.input_schema, sets,
+        str(dataset.version_id), dataset.input_schema, sets, dataset.labels_sha256,
     ])).hexdigest()

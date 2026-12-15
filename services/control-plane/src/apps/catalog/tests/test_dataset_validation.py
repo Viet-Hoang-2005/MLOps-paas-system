@@ -64,6 +64,8 @@ def test_separate_labels_join_by_id_and_never_enter_predict():
     assert joined.sets == validate_csv(BytesIO(CSV), doc, schema(doc)).sets
     bad = validate_csv(BytesIO(features), doc, schema(doc), BytesIO(labels.replace(b"b,", b"a,")))
     assert {"duplicate_id", "missing_label"} <= {e["code"] for e in bad.errors}
+    extra = validate_csv(BytesIO(features), doc, schema(doc), BytesIO(labels + b"c,3,no\n"))
+    assert extra.errors[0]["code"] == "orphan_label"
 
 
 def test_splits_overlap_limits_and_schema():
@@ -72,6 +74,8 @@ def test_splits_overlap_limits_and_schema():
     result = validate_csv(BytesIO(CSV), doc, schema(doc))
     assert result.errors[0]["code"] == "overlapping_sets"
     assert validate_csv(BytesIO(CSV), doc, {}).errors[0]["code"] == "schema_mismatch"
+    doc["splits"][1]["rule"] = {"type": "row_range", "start": 2, "end": 3}
+    assert validate_csv(BytesIO(CSV), doc, schema(doc)).errors[0]["code"] == "empty_set"
     doc["limits"]["max_rows"] = 1
     assert "row_limit" in {e["code"] for e in validate_csv(BytesIO(CSV), doc, schema(doc)).errors}
 
@@ -110,8 +114,9 @@ def test_full_bank_csv():
     path = Path("data/third-model/bank-marketing/bank-additional-full.csv")
     if not path.exists():
         pytest.skip("Run fetch_bank_marketing.py from services/control-plane")
+    artifact = Path(__file__).resolve().parents[6] / "models/bank-marketing-hgb/artifacts/input_schema.json"
     with path.open("rb") as stream:
-        result = validate_csv(stream, doc, schema(doc))
+        result = validate_csv(stream, doc, json.loads(artifact.read_text(encoding="utf-8")))
     assert not result.errors
     assert (result.rows, result.positive_rows) == (41188, 4640)
     assert sum(s["rows"] for s in result.sets.values()) == 41188

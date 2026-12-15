@@ -13,14 +13,6 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.CreateModel(
-            name='DatasetStagingCleanup',
-            fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('key', models.CharField(max_length=256, unique=True)),
-                ('expires_at', models.DateTimeField(db_index=True)),
-            ],
-        ),
-        migrations.CreateModel(
             name='Dataset',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
@@ -38,6 +30,8 @@ class Migration(migrations.Migration):
                 ('positive_rows', models.PositiveIntegerField(null=True)),
                 ('sets', models.JSONField(default=dict)),
                 ('snapshot_digest', models.CharField(blank=True, max_length=64)),
+                ('labels_key', models.CharField(blank=True, max_length=256)),
+                ('labels_sha256', models.CharField(blank=True, max_length=64)),
                 ('error_summary', models.JSONField(default=list)),
                 ('errors', models.JSONField(default=list)),
                 ('expires_at', models.DateTimeField(db_index=True, null=True)),
@@ -46,6 +40,17 @@ class Migration(migrations.Migration):
                 ('updated_at', models.DateTimeField(auto_now=True)),
                 ('labels', models.ForeignKey(null=True, on_delete=django.db.models.deletion.RESTRICT, related_name='consumers', to='catalog.dataset')),
                 ('project', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='datasets', to='catalog.modelproject')),
+            ],
+        ),
+        migrations.CreateModel(
+            name='DatasetStagingCleanup',
+            fields=[
+                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('key', models.CharField(max_length=256, unique=True)),
+                ('owner_id', models.UUIDField(db_index=True)),
+                ('size_bytes', models.PositiveBigIntegerField()),
+                ('expires_at', models.DateTimeField(db_index=True)),
+                ('dataset', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, to='catalog.dataset')),
             ],
         ),
         migrations.CreateModel(
