@@ -13,7 +13,7 @@ configMapGenerator:
 images:
   - name: mlops-paas-rq1-replay
     newName: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-rq1-replay
-    digest: sha256:86259ceeaf49599d43031b3d2c2c69e23307bdfdd3e832439db593958cb5be7c
+    digest: sha256:0ae050a9e7411f565b38ff871909b55ba6c3e340b667721a62adf9052c43d4cf
 resources:
   - evaluator.yaml
   - network-policy.yaml
