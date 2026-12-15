@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - external-secrets.yaml
   - verify-platform-images.yaml
+  - inject-imds-gate.yaml
