@@ -40,6 +40,8 @@ spec:
                   - mlops-paas-control-plane-migration
                   - mlops-paas-rq1-import
                   - mlops-paas-celery-worker
+                  - rq2-test-worker
+                  - mlops-paas-rq2-runner
                   - mlops-paas-celery-beat
                   - mlops-paas-celery-health-worker
                   - mlops-paas-consumer
