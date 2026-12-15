@@ -1,3 +1,5 @@
+import { lazy, Suspense } from "react";
+import { useSelfService } from "@/features/ct/selfService/useSelfService";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { routes } from "@/app/router/paths";
@@ -27,8 +29,11 @@ import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Button } from "@/shared/components/ui/Button";
 
+const Workspace = lazy(() => import("@/features/ct/selfService/Workspace"));
 const tabs = [
   "overview",
+  "datasets",
+  "revisions",
   "windows",
   "labels",
   "runs",
@@ -74,6 +79,7 @@ function SelectProject() {
 
 function CtProject({ projectId }: { projectId: string }) {
   const { t } = useTranslation("ct");
+  const { enabled, query, tenant, denied } = useSelfService();
   const [params, setParams] = useSearchParams();
   const tabValue = params.get("tab");
   const id = params.get("id");
@@ -97,7 +103,13 @@ function CtProject({ projectId }: { projectId: string }) {
 
   function tabParams(item: typeof tab, key = selected) {
     const next = new URLSearchParams({ tab: item });
-    if (key && item !== "configuration") next.set("episode_key", key);
+    if (
+      key &&
+      item !== "configuration" &&
+      item !== "datasets" &&
+      item !== "revisions"
+    )
+      next.set("episode_key", key);
     return next;
   }
 
@@ -142,15 +154,48 @@ function CtProject({ projectId }: { projectId: string }) {
       <PageTabs
         bordered
         tabClassName="max-sm:px-1"
-        tabs={tabs.map((item) => ({
-          label: t(`tabs.${item}`),
-          isActive: tab === item,
-          onClick: () => {
-            if (item !== tab) setParams(tabParams(item));
-            else if (id) setParams(listParams());
-          },
-        }))}
+        tabs={tabs
+          .filter(
+            (item) => enabled || (item !== "datasets" && item !== "revisions"),
+          )
+          .map((item) => ({
+            label: t(`tabs.${item}`),
+            isActive: tab === item,
+            onClick: () => {
+              if (item !== tab) setParams(tabParams(item));
+              else if (id) setParams(listParams());
+            },
+          }))}
       />
+      {(tab === "datasets" || tab === "revisions") &&
+        (enabled ? (
+          <Suspense fallback={<Loading />}>
+            <Workspace
+              key={tenant}
+              projectId={projectId}
+              tenant={tenant}
+              tab={tab}
+            />
+          </Suspense>
+        ) : tenant && query.isPending ? (
+          <Loading />
+        ) : tenant && query.isError ? (
+          denied ? (
+            <Placeholder variant="error" title={t("self.denied")} />
+          ) : (
+            <Placeholder
+              variant="error"
+              title={t("self.error")}
+              action={
+                <Button onClick={() => void query.refetch()}>
+                  {t("self.retry")}
+                </Button>
+              }
+            />
+          )
+        ) : (
+          <Placeholder title={t("self.disabled")} />
+        ))}
       {tab === "configuration" && <Configuration projectId={projectId} />}
       {tab === "overview" && (
         <CtContent query={overview}>
