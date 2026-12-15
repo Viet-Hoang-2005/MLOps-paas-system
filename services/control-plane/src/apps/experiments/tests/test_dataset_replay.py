@@ -368,3 +368,37 @@ def test_never_mode_allocates_zero_label_quota(world):
     assert result.status_code == 201, result.json()
     session = ReplaySession.objects.get(public_id=result.json()["id"])
     assert session.budget.total_quota == 0
+
+
+def test_scalar_create_body_returns_validation_error(world):
+    result = world.client.post(REPLAYS, "null", content_type="application/json")
+    assert result.status_code == 400
+    assert result.json()["code"] == "validation_failed"
+
+
+def test_stop_rejects_a_new_reservation_before_reconciliation(world):
+    session = ReplaySession.objects.get(public_id=create(world, scenario_id(world)).json()["id"])
+    step(world, session)
+    window = session.current_window
+    freeze_membership(window, timezone.now())
+    window.status, window.sealed_at = "sealed", timezone.now()
+    window.save(update_fields=["status", "sealed_at"])
+    action(world, session, "stop")
+    url = f"/api/projects/{world.project.public_id}/ct/evidence-windows/{window.public_id}/label-requests/"
+    result = world.client.post(url, {"purpose": "verify", "round": 1, "count": 1,
+                                     "expires_at": session.budget.deadline_at.isoformat()},
+                               format="json", HTTP_IDEMPOTENCY_KEY="reserve-after-stop")
+    assert result.status_code == 409
+    assert not window.label_requests.exists()
+
+
+def test_registration_commit_releases_the_lease_without_task_cleanup(world):
+    session = ReplaySession.objects.get(public_id=create(world, scenario_id(world)).json()["id"])
+    action(world, session, "advance")
+    tasks.reconcile_replay(session.public_id)
+    claim, work = tasks.reconcile(session.public_id)
+    assert work == "register" and claim.feedback_until
+    dataset_replay.register_window(claim)
+    session.refresh_from_db()
+    assert session.current_window_id is not None
+    assert session.feedback_until is None
