@@ -16,6 +16,7 @@ from apps.ct.labeling import project_lock
 from apps.ct.models import DatasetSnapshot, EvaluationGate, MaintenanceRun
 from apps.deployment.builds.registration import request_registration
 from apps.deployment.builds.submission import request_cancel, request_training_build
+from apps.deployment.builds.tasks import cancel_build
 from apps.deployment.models import Deployment
 from apps.deployment.serving.rollout import request_deployment
 from apps.deployment.serving.rollout_tasks import claim_deployment_stop
@@ -23,6 +24,7 @@ from apps.training.jobs.lifecycle import _submit_job_atomic, cancel_job
 from apps.training.jobs.models import TrainingJob
 from apps.training.jobs.project_assignment import assign_project
 from apps.training.outputs.index import public_outputs
+from apps.training.resources.models import LocalTrainingReservation
 from apps.training.workspace.models import TrainingWorkspace
 from infrastructure.storage import S3Storage
 
@@ -452,11 +454,21 @@ def cleanup(event):
                 TrainingJob.objects.filter(pk=run.training_job_id, submitted_at__isnull=True).update(
                     status="cancelled", completed_at=timezone.now(),
                 )
+        stopped = True
         if run.training_job_id:
-            for build in run.training_job.builds.exclude(status__in=("ready", "failed", "cancelled")):
+            builds = run.training_job.builds
+            if publication.manual(run):
+                for build_id in builds.filter(status="cancelled", completed_at__isnull=True).values_list("public_id", flat=True):
+                    transaction.on_commit(lambda public_id=build_id: cancel_build.delay(str(public_id)))
+            for build in builds.exclude(status__in=("ready", "failed", "cancelled")):
                 request_cancel(build)
+            if publication.manual(run):
+                stopped = not builds.filter(status="cancelled", completed_at__isnull=True).exists()
+                stopped = stopped and not LocalTrainingReservation.objects.filter(
+                    job_id=run.training_job.public_id, active=True,
+                ).exists()
         run.step_attempts.filter(status="running").update(status="cancelled", completed_at=timezone.now())
-    return True
+    return stopped
 
 
 def invalidate(event):
