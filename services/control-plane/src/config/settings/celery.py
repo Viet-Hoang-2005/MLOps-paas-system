@@ -8,6 +8,7 @@ from .execution import (
     ACCOUNT_DELETION_PURGE_INTERVAL_SECONDS,
     ARGO_RECONCILE_WEBHOOK_URL,
     CT_ENABLED,
+    SCORING_ENABLED,
     DELETION_RECONCILE_INTERVAL_SECONDS,
     DRIFT_EXECUTION_WATCH_ENABLED,
     LOCAL_DEPLOYMENT_WATCH_ENABLED,
@@ -106,6 +107,13 @@ if CT_ENABLED:
         "task": "apps.ct.tasks.scan_ct",
         "schedule": 10,
         "options": {"expires": 10},
+    }
+
+if SCORING_ENABLED:
+    CELERY_BEAT_SCHEDULE["scoring-scan"] = {
+        "task": "apps.scoring.tasks.scan_scoring",
+        "schedule": 30,
+        "options": {"expires": 30},
     }
 
 if LOCAL_DEPLOYMENT_WATCH_ENABLED:
