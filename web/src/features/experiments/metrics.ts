@@ -21,6 +21,9 @@ export function cellValue(
   language: string,
   missing: string,
 ) {
+  const candidate = measured(cell);
+  if (candidate && (key === "train" || key === "promote"))
+    return numberText(candidate.steps[key] === null ? 0 : 1, language, missing);
   const value = cell[key];
   if (
     key !== "detection_rate" &&
@@ -49,4 +52,12 @@ export function cellValue(
 
 export function policyName(policy: string, ablation: string | null) {
   return ablation ? policy + " · " + ablation : policy;
+}
+
+export function measured(cell: Cell) {
+  const source = cell.candidate?.source;
+  return (source === "executed" || source === "offline_candidate") &&
+    cell.source === source
+    ? cell.candidate
+    : null;
 }
