@@ -58,6 +58,25 @@ def align_bundle(path, manifest, scope):
     )
 
 
+def verify_champion(manifest, champion, locked):
+    baf = manifest["model"] == "baf-mlp"
+    artifacts = {
+        "model_sha256": "model.pt" if baf else "model.joblib",
+        "calibration_sha256": "calibration.json",
+        "input_schema_sha256": "input_schema.json",
+        "label_mapping_sha256": "label_mapping.json",
+        "feature_schema_sha256": "feature_schema.json",
+        "training_config_sha256": "config.json",
+    }
+    if baf:
+        artifacts["transformer_sha256"] = "preprocessor.skops"
+    if any(
+        sha256(champion / name) != locked["champion"][key]
+        for key, name in artifacts.items()
+    ):
+        raise ValueError("Champion artifact bytes differ from the approved lock.")
+
+
 def read_base(pilot, benchmark, champion, scope, locked):
     manifest = verify_bundle(pilot, "pilot", PILOT_FILES)
     if (
@@ -91,22 +110,7 @@ def read_base(pilot, benchmark, champion, scope, locked):
         "reference": read_csv(pilot / "reference.csv"),
         "calibration": read_csv(pilot / "calibration.csv"),
     }
-    baf = manifest["model"] == "baf-mlp"
-    artifacts = {
-        "model_sha256": "model.pt" if baf else "model.joblib",
-        "calibration_sha256": "calibration.json",
-        "input_schema_sha256": "input_schema.json",
-        "label_mapping_sha256": "label_mapping.json",
-        "feature_schema_sha256": "feature_schema.json",
-        "training_config_sha256": "config.json",
-    }
-    if baf:
-        artifacts["transformer_sha256"] = "preprocessor.skops"
-    if any(
-        sha256(champion / name) != locked["champion"][key]
-        for key, name in artifacts.items()
-    ):
-        raise ValueError("Champion artifact bytes differ from the approved lock.")
+    verify_champion(manifest, champion, locked)
     scores, mapping, identity = score_champion(
         manifest["model"], champion, manifest, frames
     )
