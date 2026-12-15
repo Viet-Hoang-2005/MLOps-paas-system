@@ -174,7 +174,18 @@ def finalize_project_deletion(project, *, storage=None):
         raise ValidationError({"project": "Project cleanup cannot delete legacy training job history."})
     if project.training_jobs.exclude(status__in=("completed", "failed", "cancelled")).exists():
         raise ValidationError({"project": "Training cancellation has not completed; retry project cleanup."})
+    from apps.training.jobs.logs import delete_training_logs
+    from apps.training.jobs.storage_scope import training_prefix_for
+    from apps.training.resources.local_capacity import release as release_local_training
+    from apps.training.workspace.models import TrainingWorkspace
+
     storage = storage or S3Storage()
+    candidate_jobs = list(project.training_jobs.filter(
+        maintenance_decisions__policy__config__execution_mode="candidate_only",
+    ).select_related("owner"))
+    for job in candidate_jobs:
+        storage.delete_prefix(f"{training_prefix_for(job)}/")
+        delete_training_logs(job.public_id)
     storage.delete_prefix(project_prefix(project.owner.tenant_id, project.public_id))
     storage.delete_prefix(preview_staging_prefix(project.owner.tenant_id, project.public_id))
     with transaction.atomic():
@@ -235,6 +246,13 @@ def finalize_project_deletion(project, *, storage=None):
             project=project, aggregate_type="training_job", aggregate_id__in=training_ids
         ).update(project=None)
         LifecycleEvent.objects.filter(project=project).delete()
+        for job in candidate_jobs:
+            workspace_id = job.workspace_id
+            release_local_training(job)
+            job.delete()
+            TrainingWorkspace.objects.filter(
+                pk=workspace_id, jobs__isnull=True, entries__isnull=True, secrets__isnull=True,
+            ).delete()
         record_transition(project, "deleted")
         project.delete()
     return project
