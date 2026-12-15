@@ -137,7 +137,14 @@ const report = {
   },
 } satisfies ReplayReportView;
 
-async function mockP4(page: Page, { enabled = true, hasSession = true } = {}) {
+async function mockP4(
+  page: Page,
+  {
+    enabled = true,
+    hasSession = true,
+    policyTitle = published.document.title,
+  } = {},
+) {
   const record = {
     id: session,
     project_id: "project-diabetes",
@@ -156,7 +163,11 @@ async function mockP4(page: Page, { enabled = true, hasSession = true } = {}) {
   let finished = false;
   const revision: ConfigRevision = {
     ...published,
-    document: { ...published.document, cutover: { mode: "manual_approval" } },
+    document: {
+      ...published.document,
+      title: policyTitle,
+      cutover: { mode: "manual_approval" },
+    },
   };
   const draft: ConfigRevision = {
     ...revision,
@@ -390,12 +401,14 @@ test("maps a Workspace snapshot and displays server validation at the output fie
 test("prefills the Candidate-only scenario from the published revision", async ({
   page,
 }) => {
-  await mockP4(page, { hasSession: false });
+  const policyTitle = "A".repeat(80);
+  await mockP4(page, { hasSession: false, policyTitle });
   await page.goto(`${root}?tab=automation`);
   await page.getByRole("link", { name: "Set up Candidate trial" }).click();
   await expect(
     page.getByRole("combobox", { name: "Execution mode" }),
   ).toHaveText("Train and evaluate Candidate");
+  await expect(page.getByLabel("Scenario name")).toHaveValue(policyTitle);
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   await page.getByRole("button", { name: "Save scenario" }).click();
   await page.getByTestId("automation-trial").click();
@@ -421,6 +434,9 @@ test("confirms the current Champion with the keyboard, deploys, and exports the 
   await page.goto(`${root}?tab=replay&session=${session}`);
   const approve = page.getByTestId("candidate-approve");
   await expect(approve).toBeEnabled();
+  const main = page.locator("main");
+  await expect(main.getByText("Deployment", { exact: true })).toHaveCount(1);
+  await expect(main.getByText("deploy-2", { exact: true })).toBeVisible();
   await approve.press("Enter");
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("Bank Marketing · Version v1");
@@ -431,6 +447,7 @@ test("confirms the current Champion with the keyboard, deploys, and exports the 
     .getByRole("button", { name: "Approve and deploy" })
     .press("Enter");
   await expect(page.getByText("No rollback recorded")).toBeVisible();
+  await expect(main.getByText("Deployment", { exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: "View report" }).click();
   await expect(page.getByTestId("replay-report")).toContainText(
     "Recovery not measured",
