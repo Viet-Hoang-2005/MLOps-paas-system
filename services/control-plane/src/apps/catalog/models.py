@@ -89,3 +89,70 @@ class PreviewAsset(models.Model):
 
     def __str__(self):
         return f"{self.preview_id}/{self.kind}"
+
+
+class Dataset(models.Model):
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    project = models.ForeignKey(ModelProject, on_delete=models.CASCADE, related_name="datasets")
+    version_id = models.UUIDField()
+    labels = models.ForeignKey("self", null=True, on_delete=models.RESTRICT, related_name="consumers")
+    version = models.PositiveIntegerField(default=1)
+    state = models.CharField(max_length=16, default="uploading", db_index=True)
+    file_name = models.CharField(max_length=64)
+    size_bytes = models.PositiveBigIntegerField()
+    sha256 = models.CharField(max_length=64)
+    verified = models.BooleanField(default=False)
+    document = models.JSONField(default=dict)
+    input_schema = models.JSONField(default=dict)
+    rows = models.PositiveIntegerField(null=True)
+    positive_rows = models.PositiveIntegerField(null=True)
+    sets = models.JSONField(default=dict)
+    snapshot_digest = models.CharField(max_length=64, blank=True)
+    error_summary = models.JSONField(default=list)
+    errors = models.JSONField(default=list)
+    expires_at = models.DateTimeField(null=True, db_index=True)
+    validation_started_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return str(self.public_id)
+
+    @property
+    def referenced_by(self):
+        return self.references.count() + self.consumers.count()
+
+
+class DatasetReference(models.Model):
+    dataset = models.ForeignKey(Dataset, on_delete=models.RESTRICT, related_name="references")
+    kind = models.CharField(max_length=16, choices=(("revision", "Revision"), ("session", "Session")))
+    public_id = models.UUIDField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["dataset", "kind", "public_id"], name="dataset_reference_unique")]
+
+    def __str__(self):
+        return f"{self.kind}/{self.public_id}"
+
+
+class DatasetReceipt(models.Model):
+    project = models.ForeignKey(ModelProject, on_delete=models.CASCADE)
+    key = models.CharField(max_length=120)
+    fingerprint = models.CharField(max_length=64)
+    result_id = models.UUIDField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["project", "key"], name="dataset_request_unique")]
+
+    def __str__(self):
+        return str(self.result_id)
+
+
+class DatasetStagingCleanup(models.Model):
+    """Outlive the Project until the last signed PUT has expired."""
+
+    key = models.CharField(max_length=256, unique=True)
+    expires_at = models.DateTimeField(db_index=True)
+
+    def __str__(self):
+        return self.key
