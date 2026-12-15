@@ -1,4 +1,6 @@
 numpy==1.26.4
+# Keep the inherited Arrow extension compatible with the locked NumPy ABI.
+pyarrow==20.0.0
 pandas==2.2.1
 scipy==1.15.3
 scikit-learn==1.7.2
