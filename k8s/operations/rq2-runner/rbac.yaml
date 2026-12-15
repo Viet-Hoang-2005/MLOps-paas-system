@@ -1,0 +1,38 @@
+# Not applied by GitOps. The Runner may only scale and read its own test worker.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: rq2-runner
+  namespace: mlops-paas-core
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: rq2-runner
+  namespace: mlops-paas-core
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["rq2-test-worker"]
+    verbs: ["get"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    resourceNames: ["rq2-test-worker"]
+    verbs: ["get", "patch", "update"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: rq2-runner
+  namespace: mlops-paas-core
+subjects:
+  - kind: ServiceAccount
+    name: rq2-runner
+    namespace: mlops-paas-core
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: rq2-runner

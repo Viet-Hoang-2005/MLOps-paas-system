@@ -1,0 +1,62 @@
+# Not applied by GitOps. One case list per Job, one Job at a time (the Runner also takes a database lock).
+# RQ2_LAB=1 is the explicit opt-in; it makes the Runner create and delete scratch rq2-lab-* Projects.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: rq2-runner-
+  namespace: mlops-paas-core
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 14400
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mlops-paas-rq2-runner
+    spec:
+      restartPolicy: Never
+      serviceAccountName: rq2-runner
+      terminationGracePeriodSeconds: 120  # SIGTERM runs every undo before the pod is killed
+      nodeSelector:
+        workload-type: worker
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: runner
+          image: RQ2_RUNTIME_IMAGE
+          command: ["python", "manage.py", "run_resilience"]
+          args:
+            - --owner=$(RQ2_OWNER)
+            - --project=$(RQ2_PROJECT)
+            - --revision=$(RQ2_REVISION)
+            - --out=/evidence
+            - --variant=quota-burst
+          env:
+            - {name: RQ2_LAB, value: "1"}
+          envFrom:
+            - configMapRef:
+                name: mlops-paas-control-plane-config
+            - configMapRef:
+                name: rq2-runner
+            - secretRef:
+                name: mlops-paas-control-plane-secret
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 100m, memory: 192Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+          volumeMounts:
+            - {name: evidence, mountPath: /evidence}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: evidence
+          emptyDir: {sizeLimit: 64Mi}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}

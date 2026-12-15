@@ -1,0 +1,51 @@
+# Dedicated queue so a fault never touches the shared workers (already at 60-67% RAM). Starts at zero.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rq2-test-worker
+  namespace: mlops-paas-core
+  labels:
+    app.kubernetes.io/name: rq2-test-worker
+    app.kubernetes.io/part-of: mlops-paas
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rq2-test-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rq2-test-worker
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        workload-type: worker
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: RQ2_RUNTIME_IMAGE
+          command: ["celery"]
+          args: ["-A", "config", "worker", "-Q", "rq2-test", "--concurrency=1", "--max-tasks-per-child=50"]
+          envFrom:
+            - configMapRef:
+                name: mlops-paas-control-plane-config
+            - secretRef:
+                name: mlops-paas-control-plane-secret
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 50m, memory: 192Mi}
+            limits: {cpu: 250m, memory: 320Mi}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
