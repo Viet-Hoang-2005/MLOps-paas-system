@@ -13,9 +13,10 @@ from rest_framework.exceptions import ValidationError
 
 from apps.catalog.models import ModelProject
 from apps.experiments import resilience_lab
+from apps.experiments.resilience_k8s import Cluster
 from apps.experiments.management.commands.import_resilience import publish
 from apps.experiments.resilience_runner import Attempt, TargetBusy, interruptible, seal, target_lock
-from apps.experiments.rq2 import GROUPS, recovery
+from apps.experiments.rq2 import GROUPS
 
 
 class Command(BaseCommand):
@@ -43,6 +44,8 @@ class Command(BaseCommand):
             return
         if os.environ.get("RQ2_LAB") != "1":
             raise CommandError("Refusing to run: the lab target needs RQ2_LAB=1 and an isolated database.")
+        if set(o["variant"]) & resilience_lab.CLUSTER_VARIANTS and not os.environ.get("KUBERNETES_SERVICE_HOST"):
+            raise CommandError("Worker variants act on the K3s test worker and must run inside the cluster.")
         unknown = [v for v in o["variant"] if v not in resilience_lab.SCENARIOS]
         if not o["variant"] or unknown or not (o["owner"] and o["project"] and o["revision"]):
             raise CommandError(f"Need --owner, --project, --revision and driven variants (bad: {unknown}).")
@@ -56,10 +59,12 @@ class Command(BaseCommand):
         except TargetBusy:
             raise CommandError("Another RQ2 case holds this target.") from None
 
+    cluster_for = staticmethod(Cluster)
+
     def run_all(self, o, owner, project):
         for variant in o["variant"]:
             for repeat in range(o["repeats"]):
-                setup, scenario, probe = resilience_lab.drive(variant)
+                setup, scenario, probe = resilience_lab.drive(variant, self.cluster_for)
                 attempt = Attempt(
                     project=project, owner=owner, variant=variant, seed=o["seed"] + repeat, revision=o["revision"],
                     attempt=o["attempt"], warmup=o["warmup"], probe=probe, timeout=o["timeout"],
