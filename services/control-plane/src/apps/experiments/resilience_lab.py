@@ -290,8 +290,11 @@ def expired(a, env):
 
 
 def worker_death(a, env, *, after_effect):
-    request = env.reserved(count=2)
-    event = tasks.claim(enqueue(env.project.pk, "expire-labels", request.public_id).pk)
+    request = env.reserved(count=2, seconds=1)
+    a.wait_until(lambda: timezone.now() >= request.expires_at, 10, .1)
+    pending = CTOutboxEvent.objects.get(project=env.project, kind="expire-labels", aggregate_id=request.public_id)
+    CTOutboxEvent.objects.filter(pk=pending.pk).update(available_at=timezone.now())
+    event = tasks.claim(pending.pk)
     a.mark("injected")
     if after_effect:
         tasks.handle_event(event)  # the side effect landed, the completion write did not
