@@ -241,3 +241,108 @@ def test_interrupt_returns_the_test_worker_to_its_original_size(demo, monkeypatc
     document = attempt(demo, variant="worker-before-callback").run(scenario, setup)
     assert document["reason"] == "interrupted" and document["invariants"]["cleanup"]
     assert clusters[0].replicas() == 0
+
+
+def test_scan_cannot_lease_the_seal_event_before_the_runner_claims_it(demo):
+    """The shared beat scan leases any due event; the lab's seal event must not be reachable until claimed."""
+    from django.db.models.signals import post_save
+
+    from apps.ct import tasks
+    from apps.ct.models import CTOutboxEvent
+    from apps.production.models import PredictionRecord
+
+    scanned = []
+
+    def scan(sender, instance, created, **kw):
+        if created and not scanned:
+            event = CTOutboxEvent.objects.get(project=instance.project, kind="seal-window")
+            scanned.append(tasks.claim(event.pk))
+
+    post_save.connect(scan, sender=PredictionRecord)
+    try:
+        run = attempt(demo)
+        env = resilience_lab.Env(run)
+        run._cleanup()
+    finally:
+        post_save.disconnect(scan, sender=PredictionRecord)
+    assert scanned == [None]
+    assert env.window.status == "sealed"
+
+
+def test_lost_seal_claim_is_a_harness_error(demo, monkeypatch):
+    monkeypatch.setattr("apps.ct.tasks.claim", lambda _pk: None)
+    run = attempt(demo)
+    setup, scenario, _ = resilience_lab.drive("quota-burst")
+    document = run.run(scenario, setup)
+    assert document["outcome"] == "failed" and "seal-window" in document["reason"]
+    assert run.stop_reason().startswith("harness error")
+    assert document["invariants"]["cleanup"]
+
+
+def case(demo, scenario, **kw):
+    run = attempt(demo, **kw)
+    run.run(scenario)
+    return run
+
+
+def test_stop_reason_separates_samples_from_harness_errors(demo):
+    def observed(a):
+        passing(a)
+        a.check("event_completed", False, "event not re-delivered once")
+
+    def violating(a):
+        passing(a)
+        a.check("champion", False, "Champion switched unexpectedly")
+
+    def crashing(a):
+        raise KeyError("bug in the scenario")
+
+    def timing_out(a):
+        a.wait_until(lambda: False, 0)
+
+    assert case(demo, observed).stop_reason() is None
+    assert case(demo, timing_out).stop_reason() is None
+    assert "champion" in case(demo, violating).stop_reason()
+    assert case(demo, crashing).stop_reason().startswith("harness error")
+    assert case(demo, lambda a: None).stop_reason().startswith("harness error")  # never verified anything
+
+
+@pytest.fixture
+def batch(demo, monkeypatch, tmp_path):
+    owner, project = demo
+    monkeypatch.setenv("RQ2_LAB", "1")
+    monkeypatch.setitem(rq2.PROTOCOL, "probe_seconds", .05)
+    calls = []
+
+    def run(scenario, repeats=3):
+        def counted(a, env):
+            calls.append(a.seed)
+            scenario(a, env)
+
+        monkeypatch.setitem(resilience_lab.SCENARIOS, "missing-callback", counted)
+        call_command("run_resilience", "--variant", "missing-callback", "--owner", str(owner.public_id),
+                     "--project", str(project.public_id), "--revision", "t", "--repeats", str(repeats), "--seed", "7",
+                     "--out", str(tmp_path))
+    return run, calls
+
+
+def test_command_records_observed_failures_and_keeps_going(batch):
+    def observed(a, env):
+        passing(a)
+        a.check("event_completed", False, "event not re-delivered once")
+
+    run, calls = batch
+    run(observed)
+    assert calls == [7, 8, 9]
+    assert list(ResilienceRun.objects.order_by("seed").values_list("outcome", flat=True)) == ["failed"] * 3
+
+
+def test_command_stops_on_a_harness_error(batch):
+    def crashing(a, env):
+        raise KeyError("bug in the scenario")
+
+    run, calls = batch
+    with pytest.raises(CommandError, match="harness error"):
+        run(crashing)
+    assert calls == [7]
+    assert ResilienceRun.objects.count() == 1  # the failed case is still recorded

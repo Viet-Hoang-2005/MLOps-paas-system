@@ -80,5 +80,5 @@ class Command(BaseCommand):
                     "reason": document["reason"], "evidence": str(path), "sha256": checksum,
                     "invariants": document["invariants"],
                 }))
-                if document["outcome"] != "passed":
-                    raise CommandError(f"Stopped after {variant}: {document['outcome']} ({document['reason']}).")
+                if reason := attempt.stop_reason():  # a failure or timeout the system caused is a sample: keep going
+                    raise CommandError(f"Stopped after {variant}: {reason} ({document['reason']}).")
