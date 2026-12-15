@@ -135,30 +135,101 @@ def append_csv(initial, extra):
     return initial.rstrip(b"\r\n") + b"\n" + extra.split(b"\n", 1)[1]
 
 
+def candidate_snapshot(run):
+    from apps.ctconfig.snapshots import get_snapshot
+
+    policy = run.decision.policy.config
+    snapshot = get_snapshot(run.project, policy["dataset_id"])
+    if snapshot.digest != policy["dataset_sha256"]:
+        raise ValueError("Candidate dataset snapshot digest changed.")
+    return snapshot
+
+
+def snapshot_csv(snapshot, purpose, columns):
+    from apps.ctconfig.snapshots import iter_rows
+
+    stream = io.StringIO(newline="")
+    writer = csv.writer(stream, lineterminator="\n")
+    writer.writerow(columns)
+    features = columns[:-1]
+    for _, row, label in iter_rows(snapshot, purpose):
+        writer.writerow([*(row[name] for name in features), str(label)])
+    return stream.getvalue().encode()
+
+
+def candidate_inputs(run, storage, train):
+    from apps.ct.recipes import PURPOSES
+    from apps.ctconfig.snapshots import iter_purposes
+
+    recipe = run.recipe["document"]
+    workspace = recipe["workspace"]
+    snapshot = candidate_snapshot(run)
+    sources = {name: read(storage, ref, 1024**2) for name, ref in run.recipe["files"].items()}
+    config = json.loads(sources[workspace["config_file"]])
+    config.update(recipe["hyperparameters"])
+    config["feature_schema"] = workspace["feature_schema_file"]
+    schema = json.loads(sources[workspace["feature_schema_file"]])
+    if schema["feature_order"] != snapshot.features:
+        raise ValueError("The recipe's feature order differs from the dataset snapshot.")
+    labels = {str(label): str(index) for index, label in enumerate(snapshot.label_classes)}
+    label_column = config.get("label_column", "y")
+    if not isinstance(label_column, str) or label_column in snapshot.features:
+        raise ValueError("The recipe needs a distinct training label column.")
+    columns = [*snapshot.features, label_column]
+    streams = {PURPOSES[item["role"]]: io.StringIO(newline="") for item in recipe["inputs"]}
+    writers = {role: csv.writer(stream, lineterminator="\n") for role, stream in streams.items()}
+    for writer in writers.values():
+        writer.writerow(columns)
+    for item, label in iter_purposes(snapshot, streams.keys()):
+        writers[item["purpose"]].writerow([*(item["features"][name] for name in snapshot.features), labels[str(label)]])
+    for feedback in train:
+        writers["initial_train"].writerow([*(feedback.prediction.features[name] for name in snapshot.features), feedback.true_label])
+    for item in recipe["inputs"]:
+        role, name = item["role"], item["file_name"]
+        config[item["config_key"]] = name
+        sources[name] = streams[PURPOSES[role]].getvalue().encode()
+    sources[workspace["config_file"]] = canonical_json(config)
+    return sources, sources[workspace["requirements_file"]].decode(), snapshot.split_counts["initial_train"]
+
+
+def prepare_candidate_gate(run, storage):
+    snapshot = candidate_snapshot(run)
+    features = run.decision.policy.config["features"]
+    prefix = f"{project_prefix(run.project.owner.tenant_id, run.project.public_id)}/ct/runs/{run.public_id}"
+    rows = frozen_feedback(run, "gate")
+    gate = store(storage, prefix, "gate.csv", make_csv(features, rows), "text/csv")
+    historical = snapshot_csv(snapshot, "historical_holdout", [*features, "Label"])
+    return {**gate, "rows": len(rows)}, store(storage, prefix, "historical_holdout.csv", historical, "text/csv")
+
+
 def prepare_run(run, job, storage):
     policy = run.decision.policy.config
     features = policy["features"]
     prefix = f"{project_prefix(run.project.owner.tenant_id, run.project.public_id)}/ct/runs/{run.public_id}"
-    train, gate = (frozen_feedback(run, purpose) for purpose in ("train", "gate"))
-    initial = read(storage, run.recipe["inputs"]["initial_train"])
-    initial_rows = run.recipe["inputs"]["initial_train"].get("rows")
-    if initial_rows is None:
-        initial_rows = sum(1 for _ in csv_reader(initial, [*features, "Label"]))
-    retrain = append_csv(initial, make_csv(features, train))
-    gate_ref = store(storage, prefix, "gate.csv", make_csv(features, gate), "text/csv")
-    gate_ref["rows"] = len(gate)
     from apps.training.jobs.storage_scope import expected_training_uris
 
     uris = expected_training_uris(job, storage.bucket)
-    sources = {name: read(storage, ref, 1024**2) for name, ref in run.recipe["files"].items()}
-    sources["config.json"] = prepared_config(sources["config.json"], policy)
+    gate_ref = {}
+    if "document" in run.recipe:
+        train = frozen_feedback(run, "train")
+        sources, requirements, initial_rows = candidate_inputs(run, storage, train)
+    else:
+        train, gate = (frozen_feedback(run, purpose) for purpose in ("train", "gate"))
+        initial = read(storage, run.recipe["inputs"]["initial_train"])
+        initial_rows = run.recipe["inputs"]["initial_train"].get("rows")
+        if initial_rows is None:
+            initial_rows = sum(1 for _ in csv_reader(initial, [*features, "Label"]))
+        gate_ref = store(storage, prefix, "gate.csv", make_csv(features, gate), "text/csv")
+        gate_ref["rows"] = len(gate)
+        sources = {name: read(storage, ref, 1024**2) for name, ref in run.recipe["files"].items()}
+        sources["config.json"] = prepared_config(sources["config.json"], policy)
+        sources["retrain.csv"] = append_csv(initial, make_csv(features, train))
+        sources.update({f"{name}.csv": read(storage, run.recipe["inputs"][name])
+                        for name in ("validation", "calibration", "reference")})
+        requirements = sources["requirements.txt"].decode()
     with SpooledTemporaryFile(max_size=8 * 1024**2) as stream:
         with ZipFile(stream, "w") as archive:
-            for name, value in (
-                *sources.items(), ("retrain.csv", retrain),
-                *((f"{name}.csv", read(storage, run.recipe["inputs"][name]))
-                  for name in ("validation", "calibration", "reference")),
-            ):
+            for name, value in sources.items():
                 archive.writestr(ZipInfo(name), value, compress_type=ZIP_DEFLATED)
         size = stream.tell()
         stream.seek(0)
@@ -169,7 +240,8 @@ def prepare_run(run, job, storage):
     if storage.compute_sha256(uris["code"]) != digest:
         raise ValueError("Retraining Input archive checksum mismatch.")
     return {
-        "code": {"uri": uris["code"], "sha256": digest}, "gate": gate_ref, "output_uri": uris["output"],
-        "requirements": sources["requirements.txt"].decode(), "retrain_rows": initial_rows + len(train),
+        "code": {"uri": uris["code"], "sha256": digest}, "output_uri": uris["output"],
+        **({"gate": gate_ref} if gate_ref else {}),
+        "requirements": requirements, "retrain_rows": initial_rows + len(train),
         "new_labels": len(train),
     }

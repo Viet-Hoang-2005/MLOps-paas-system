@@ -11,6 +11,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework.parsers import BaseParser, FormParser, MultiPartParser
 from rest_framework.response import Response
 
+from apps.ct import recipes
 from apps.ct.api import OwnerEndpoint
 from apps.ct.bootstrap import active_champion
 from apps.ct.labeling import project_lock, receipt
@@ -113,6 +114,31 @@ class ConfigEndpoint(OwnerEndpoint):
         if isinstance(exc, (Http404, NotFound)):
             return Response({"code": "not_found", "message": "Resource not found.", "errors": []}, status=404)
         return super().handle_exception(exc)
+
+
+class RecipeEndpoint(ConfigEndpoint):
+    def get(self, request, project_id):
+        project = self.project(request, project_id)
+        enabled = recipes.enabled(project)
+        return Response({"candidate_enabled": enabled, "recipes": [
+            self.render(recipe) for recipe in project.training_recipes.order_by("pk")
+        ] if enabled else []})
+
+    @transaction.atomic
+    def post(self, request, project_id):
+        project = self.project(request, project_id, lock=True)
+        if not recipes.enabled(project):
+            raise NotFound()
+        if request.data != {}:
+            result = validator.validate(request.data, kind="training.recipe")
+            if result.errors:
+                raise InvalidRequest(result.errors)
+        document = request.data if request.data != {} else None
+        return Response(self.render(recipes.freeze(project, document)), status=201)
+
+    @staticmethod
+    def render(recipe):
+        return {"id": str(recipe.public_id), "document": recipe.document, "checksum": recipe.checksum}
 
 
 class TemplateEndpoint(ConfigEndpoint):
