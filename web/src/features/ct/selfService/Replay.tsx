@@ -643,7 +643,7 @@ function ScenarioForm({
                 delay_windows_min: delay,
                 delay_windows_max: delay,
               },
-        pace: { mode: "step", window_wall_seconds: 60 },
+        pace: { mode: "step", window_wall_seconds: 600 },
         limits: {
           max_rows: maxRows,
           max_predictions: maxRows,
