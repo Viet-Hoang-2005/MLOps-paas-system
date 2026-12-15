@@ -13,7 +13,7 @@ import uuid
 from datetime import timedelta
 from unittest.mock import patch
 
-from django.db import close_old_connections
+from django.db import close_old_connections, transaction
 from django.test import Client
 from django.utils import timezone
 
@@ -32,6 +32,7 @@ from apps.training.jobs.models import TrainingJob
 from apps.deployment.serving.rollout_tasks import _mark_deployment_succeeded
 from apps.production.models import PredictionRecord
 from apps.experiments.resilience_k8s import QUEUE
+from apps.experiments.resilience_runner import HarnessError
 from common.api.exceptions import Conflict
 
 
@@ -95,7 +96,10 @@ class Env:
             total_quota=5, verify_quota=5, train_quota=2, gate_quota=2,
         )
         end = now - timedelta(minutes=2)
-        self.window = create_window(self.policy, self.budget, self.champion.pk, end - timedelta(minutes=10), end)
+        with transaction.atomic():  # the shared beat scan leases any due event, so hide the seal event until we claim it
+            self.window = create_window(self.policy, self.budget, self.champion.pk, end - timedelta(minutes=10), end)
+            self.seal_event = self.project.ct_outbox_events.get(kind="seal-window")
+            CTOutboxEvent.objects.filter(pk=self.seal_event.pk).update(available_at=now + timedelta(hours=1))
         for _ in range(40):
             row = PredictionRecord.objects.create(
                 project=self.project, model_version=self.champion, observed_at=self.window.starts_at,
@@ -104,7 +108,11 @@ class Env:
                 decision_threshold=.8,
             )
             PredictionRecord.objects.filter(pk=row.pk).update(created_at=self.window.freeze_at)
-        sealing = tasks.claim(self.project.ct_outbox_events.get(kind="seal-window").pk)
+        with transaction.atomic():  # the update locks the row, so a scan that sees it due skips it
+            CTOutboxEvent.objects.filter(pk=self.seal_event.pk).update(available_at=timezone.now())
+            sealing = tasks.claim(self.seal_event.pk)
+        if sealing is None:
+            raise HarnessError("The seal-window event was leased by another worker before the Runner claimed it.")
         seal_window(sealing, self.window, self.store, now)
         self.window.refresh_from_db()
         attempt.business_ids.update(window_id=self.window.public_id)
