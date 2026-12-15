@@ -1,0 +1,89 @@
+{
+  "duration": "recovered_at-restored_at",
+  "p95": "nearest_rank",
+  "warmup": 1,
+  "probe_seconds": 1,
+  "probe_timeout_seconds": 3,
+  "baseline_seconds": 30,
+  "followup_seconds": 30,
+  "groups": [
+    {
+      "group": 1,
+      "repeats": 20,
+      "observe_seconds": 600,
+      "total_seconds": 900,
+      "mttr": [
+        "quota-burst"
+      ],
+      "invariants": [
+        "duplicate-reserve",
+        "duplicate-feedback",
+        "payload-conflict",
+        "expired"
+      ]
+    },
+    {
+      "group": 2,
+      "repeats": 20,
+      "observe_seconds": 600,
+      "total_seconds": 900,
+      "mttr": [
+        "worker-after-outbox",
+        "worker-before-callback"
+      ],
+      "invariants": []
+    },
+    {
+      "group": 3,
+      "repeats": 20,
+      "observe_seconds": 600,
+      "total_seconds": 900,
+      "mttr": [
+        "missing-callback",
+        "late-callback"
+      ],
+      "invariants": [
+        "duplicate-callback",
+        "reordered-callback"
+      ]
+    },
+    {
+      "group": 4,
+      "repeats": 5,
+      "observe_seconds": 1800,
+      "total_seconds": 3600,
+      "mttr": [
+        "training-timeout",
+        "build-timeout",
+        "gate-timeout",
+        "object-unavailable"
+      ],
+      "invariants": [
+        "checksum-mismatch"
+      ]
+    },
+    {
+      "group": 5,
+      "repeats": 5,
+      "observe_seconds": 1800,
+      "total_seconds": 3600,
+      "mttr": [
+        "cutover-unhealthy"
+      ],
+      "invariants": [
+        "gate-rejected",
+        "champion-superseded"
+      ]
+    }
+  ],
+  "stop_on": [
+    "scope_violation",
+    "budget_violation",
+    "duplicate_job",
+    "duplicate_deployment",
+    "wrong_champion",
+    "unexpected_outage",
+    "cleanup_unverified",
+    "missing_trace"
+  ]
+}

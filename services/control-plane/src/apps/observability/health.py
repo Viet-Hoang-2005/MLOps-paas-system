@@ -7,7 +7,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, CollectorRegistry, 
 from rest_framework.permissions import AllowAny
 from rest_framework.views import APIView
 
-from common.telemetry.metrics import shared_celery_metrics
+from common.telemetry.metrics import ct_metrics, shared_celery_metrics
 from infrastructure.redis import redis_client
 
 logger = logging.getLogger(__name__)
@@ -56,6 +56,6 @@ class MetricsEndpoint(APIView):
             registry = CollectorRegistry()
             multiprocess.MultiProcessCollector(registry)
         return HttpResponse(
-            generate_latest(registry) + shared_celery_metrics() + execution_metrics(),
+            generate_latest(registry) + shared_celery_metrics() + execution_metrics() + ct_metrics(),
             content_type=CONTENT_TYPE_LATEST,
         )
