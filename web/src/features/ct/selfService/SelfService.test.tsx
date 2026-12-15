@@ -359,6 +359,14 @@ it("keeps an incomplete Replay preview blocked and uses the project scenario end
       document: expect.objectContaining({
         isolation: "isolated",
         execution_mode: "record_only",
+        event_clock: {
+          start_at: "2026-12-14T23:56:40.000Z",
+          seconds_per_sample: 1,
+        },
+        limits: expect.objectContaining({
+          max_rows: 200,
+          max_predictions: 200,
+        }),
       }),
     }),
   );
