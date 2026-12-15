@@ -1,0 +1,64 @@
+{
+  "kind": "ct.policy",
+  "schema_version": 1,
+  "title": "BAF B4 replay",
+  "description": "B4 policy with the pilot-locked parameters.",
+  "template": "b4",
+  "mode": "replay",
+  "seed": 1701,
+  "bindings": {
+    "champion_version_id": "00000011-0000-4000-8000-000000000011",
+    "dataset_id": "00000012-0000-4000-8000-000000000012",
+    "recipe_id": "00000013-0000-4000-8000-000000000013"
+  },
+  "window": {
+    "size_rows": 8192,
+    "grace_seconds": 0
+  },
+  "audit": {
+    "every_n_windows": 3,
+    "first_round_rows": 512,
+    "second_round_rows": 512
+  },
+  "thresholds": {
+    "delta_keep": 0.005,
+    "delta_harm": 0.02,
+    "tau_disagree": 0.02,
+    "min_positive_labels": 8
+  },
+  "retrain": {
+    "min_rows": 500,
+    "min_positives": 10
+  },
+  "gate": {
+    "metric": "average_precision",
+    "min_rows": 900,
+    "min_positives": 12,
+    "minimum_primary_improvement": 0.01,
+    "historical_max_primary_loss": 0.01,
+    "historical_max_recall_loss": 0.03,
+    "historical_max_brier_increase": 0.01
+  },
+  "label_budget": {
+    "pool_percent": {
+      "gate": 20,
+      "train": 20,
+      "verify": 60
+    },
+    "collection_percent": 110,
+    "quota": {
+      "mode": "auto"
+    }
+  },
+  "run_limits": {
+    "deadline_at": null,
+    "max_wall_seconds": 86400
+  },
+  "compute_budget": {
+    "max_training_jobs": 1,
+    "max_vcpu_seconds": 28800
+  },
+  "cutover": {
+    "mode": "stop_at_candidate"
+  }
+}

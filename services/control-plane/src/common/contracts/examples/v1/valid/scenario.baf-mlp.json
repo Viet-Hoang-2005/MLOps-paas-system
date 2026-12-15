@@ -1,0 +1,38 @@
+{
+  "kind": "replay.scenario",
+  "schema_version": 1,
+  "title": "BAF replay S0",
+  "seed": 1701,
+  "bindings": {
+    "policy_revision_id": "00000015-0000-4000-8000-000000000015",
+    "dataset_id": "00000012-0000-4000-8000-000000000012",
+    "champion_version_id": "00000011-0000-4000-8000-000000000011"
+  },
+  "scoring": {
+    "source": "live_version",
+    "batch_size": 100,
+    "max_concurrency": 2
+  },
+  "event_clock": {
+    "start_at": "2020-01-01T00:00:00Z",
+    "seconds_per_sample": 1
+  },
+  "label_clock": {
+    "mode": "fixed_delay",
+    "delay_windows_min": 0,
+    "delay_windows_max": 0.25
+  },
+  "pace": {
+    "mode": "step",
+    "window_wall_seconds": 600
+  },
+  "limits": {
+    "max_rows": 41001,
+    "max_windows": 6,
+    "max_predictions": 41001,
+    "deadline_at": null,
+    "max_wall_seconds": 86400
+  },
+  "isolation": "isolated",
+  "cutover": "record_only"
+}

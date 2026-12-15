@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.mlops-paas.internal/v1/recipe.schema.json",
+  "title": "Training recipe v1",
+  "description": "Frozen input and output contract for one Training Job. Code lives in the referenced Workspace snapshot, never in this document.",
+  "type": "object",
+  "properties": {
+    "kind": {"const": "training.recipe"},
+    "schema_version": {"const": 1},
+    "title": {"$ref": "common.schema.json#/$defs/title"},
+    "description": {"$ref": "common.schema.json#/$defs/text"},
+    "flavor": {"enum": ["sklearn", "pytorch"]},
+    "algorithm": {"$ref": "common.schema.json#/$defs/identifier"},
+    "workspace": {
+      "type": "object",
+      "properties": {
+        "snapshot_id": {"$ref": "common.schema.json#/$defs/nullable_uuid"},
+        "entrypoint": {"$ref": "common.schema.json#/$defs/filename"},
+        "config_file": {"$ref": "common.schema.json#/$defs/filename"},
+        "requirements_file": {"$ref": "common.schema.json#/$defs/filename"},
+        "feature_schema_file": {"$ref": "common.schema.json#/$defs/filename"}
+      },
+      "required": ["snapshot_id", "entrypoint", "config_file", "requirements_file", "feature_schema_file"],
+      "additionalProperties": false
+    },
+    "inputs": {
+      "description": "The platform writes each role as a CSV with this file name and sets config_key in the config file to it. The gate role is never listed here.",
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {"enum": ["retrain", "validation", "calibration", "reference"]},
+          "file_name": {"$ref": "common.schema.json#/$defs/filename"},
+          "config_key": {"$ref": "common.schema.json#/$defs/identifier"}
+        },
+        "required": ["role", "file_name", "config_key"],
+        "additionalProperties": false
+      }
+    },
+    "outputs": {
+      "description": "Role to file name the trainer must write. Replaces branching on the model name.",
+      "type": "object",
+      "properties": {
+        "model": {"$ref": "common.schema.json#/$defs/filename"},
+        "input_schema": {"$ref": "common.schema.json#/$defs/filename"},
+        "label_mapping": {"$ref": "common.schema.json#/$defs/filename"},
+        "calibration": {"$ref": "common.schema.json#/$defs/filename"},
+        "metrics": {"$ref": "common.schema.json#/$defs/filename"},
+        "transformer": {"$ref": "common.schema.json#/$defs/filename"}
+      },
+      "required": ["model", "input_schema", "label_mapping", "calibration", "metrics"],
+      "additionalProperties": false
+    },
+    "calibration": {
+      "type": "object",
+      "properties": {
+        "method": {"enum": ["platt", "temperature"]},
+        "score_source": {"enum": ["decision_function", "raw_logit", "predict_proba_logit"]}
+      },
+      "required": ["method", "score_source"],
+      "additionalProperties": false
+    },
+    "hyperparameters": {
+      "description": "Scalar values only. Written into the config file as is.",
+      "type": "object",
+      "propertyNames": {"pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"},
+      "additionalProperties": {
+        "type": ["number", "boolean", "null", "string"],
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9_.-]*$"
+      },
+      "maxProperties": 64
+    },
+    "resources": {
+      "type": "object",
+      "properties": {
+        "cpu_profile": {"enum": ["small", "medium", "large"]},
+        "max_runtime_seconds": {"type": "integer", "minimum": 60, "maximum": 3600}
+      },
+      "required": ["cpu_profile", "max_runtime_seconds"],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "kind", "schema_version", "title", "flavor", "algorithm", "workspace", "inputs", "outputs", "calibration",
+    "hyperparameters", "resources"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,287 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.mlops-paas.internal/v1/api.schema.json",
+  "title": "DTOs for the P1-P3 self-service APIs",
+  "description": "Every key under $defs is one request or response body. Requests never carry URIs or paths. Idempotency-Key travels in a header.",
+  "$defs": {
+    "ConfigDraftCreateRequest": {
+      "type": "object",
+      "properties": {
+        "document": {"$ref": "policy.schema.json"},
+        "base_revision_id": {"$ref": "common.schema.json#/$defs/nullable_uuid"}
+      },
+      "required": ["document", "base_revision_id"],
+      "additionalProperties": false
+    },
+    "ConfigDraftUpdateRequest": {
+      "type": "object",
+      "properties": {
+        "expected_version": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+        "document": {"$ref": "policy.schema.json"}
+      },
+      "required": ["expected_version", "document"],
+      "additionalProperties": false
+    },
+    "ConfigValidateRequest": {
+      "type": "object",
+      "properties": {"document": {"$ref": "policy.schema.json"}},
+      "required": ["document"],
+      "additionalProperties": false
+    },
+    "ConfigValidateResponse": {
+      "type": "object",
+      "properties": {
+        "valid": {"type": "boolean"},
+        "errors": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/issue"}, "maxItems": 100},
+        "warnings": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/issue"}, "maxItems": 100},
+        "blocked": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/blocked_feature"}, "maxItems": 6},
+        "unbound": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/identifier"}, "maxItems": 8},
+        "checksum": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"}
+      },
+      "required": ["valid", "errors", "warnings", "blocked", "unbound", "checksum"],
+      "additionalProperties": false
+    },
+    "ConfigPublishRequest": {
+      "type": "object",
+      "properties": {"expected_version": {"type": "integer", "minimum": 1, "maximum": 2147483647}},
+      "required": ["expected_version"],
+      "additionalProperties": false
+    },
+    "ConfigRevision": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref": "common.schema.json#/$defs/uuid"},
+        "project_id": {"$ref": "common.schema.json#/$defs/uuid"},
+        "revision": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+        "version": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+        "state": {"enum": ["draft", "validated", "published", "superseded"]},
+        "parent_revision_id": {"$ref": "common.schema.json#/$defs/nullable_uuid"},
+        "checksum": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+        "baseline": {"enum": ["not_started", "computing", "ready", "stale", "failed"]},
+        "document": {"$ref": "policy.schema.json"},
+        "created_at": {"$ref": "common.schema.json#/$defs/timestamp"},
+        "updated_at": {"$ref": "common.schema.json#/$defs/timestamp"},
+        "published_at": {"$ref": "common.schema.json#/$defs/nullable_timestamp"}
+      },
+      "required": [
+        "id", "project_id", "revision", "version", "state", "parent_revision_id", "checksum", "baseline", "document",
+        "created_at", "updated_at", "published_at"
+      ],
+      "additionalProperties": false
+    },
+    "ConfigRevisionList": {
+      "type": "object",
+      "properties": {
+        "items": {"type": "array", "items": {"$ref": "#/$defs/ConfigRevision"}, "maxItems": 100},
+        "next_cursor": {"type": ["string", "null"], "maxLength": 128, "pattern": "^[A-Za-z0-9_-]*$"}
+      },
+      "required": ["items", "next_cursor"],
+      "additionalProperties": false
+    },
+    "ConfigDiffResponse": {
+      "type": "object",
+      "properties": {
+        "from_revision": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+        "to_revision": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+        "changes": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {"$ref": "common.schema.json#/$defs/json_pointer"},
+              "op": {"enum": ["add", "remove", "replace"]},
+              "before": {},
+              "after": {}
+            },
+            "required": ["path", "op", "before", "after"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["from_revision", "to_revision", "changes"],
+      "additionalProperties": false
+    },
+    "DatasetUploadCreateRequest": {
+      "type": "object",
+      "properties": {
+        "file_name": {"$ref": "common.schema.json#/$defs/filename"},
+        "size_bytes": {"type": "integer", "minimum": 1, "maximum": 536870912},
+        "sha256": {"$ref": "common.schema.json#/$defs/sha256"}
+      },
+      "required": ["file_name", "size_bytes", "sha256"],
+      "additionalProperties": false
+    },
+    "DatasetUploadCompleteRequest": {
+      "type": "object",
+      "properties": {"sha256": {"$ref": "common.schema.json#/$defs/sha256"}},
+      "required": ["sha256"],
+      "additionalProperties": false
+    },
+    "DatasetMappingRequest": {
+      "type": "object",
+      "properties": {
+        "expected_version": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+        "document": {"$ref": "dataset.schema.json"}
+      },
+      "required": ["expected_version", "document"],
+      "additionalProperties": false
+    },
+    "DatasetView": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref": "common.schema.json#/$defs/uuid"},
+        "project_id": {"$ref": "common.schema.json#/$defs/uuid"},
+        "version": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+        "state": {"enum": ["uploading", "validating", "ready", "failed", "expired"]},
+        "title": {"$ref": "common.schema.json#/$defs/title"},
+        "file_name": {"$ref": "common.schema.json#/$defs/filename"},
+        "size_bytes": {"type": "integer", "minimum": 1, "maximum": 536870912},
+        "sha256": {"$ref": "common.schema.json#/$defs/sha256"},
+        "rows": {"type": ["integer", "null"], "minimum": 0, "maximum": 5000000},
+        "positive_rows": {"type": ["integer", "null"], "minimum": 0, "maximum": 5000000},
+        "snapshot_digest": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+        "error_summary": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {"$ref": "common.schema.json#/$defs/code"},
+              "count": {"$ref": "common.schema.json#/$defs/positive_count"},
+              "hint": {"$ref": "common.schema.json#/$defs/text"}
+            },
+            "required": ["code", "count", "hint"],
+            "additionalProperties": false
+          }
+        },
+        "upload": {
+          "description": "Present only while uploading. The URL is minted by the backend and expires.",
+          "type": ["object", "null"],
+          "properties": {
+            "method": {"const": "PUT"},
+            "url": {"type": "string", "maxLength": 2048},
+            "expires_at": {"$ref": "common.schema.json#/$defs/timestamp"}
+          },
+          "required": ["method", "url", "expires_at"],
+          "additionalProperties": false
+        },
+        "expires_at": {"$ref": "common.schema.json#/$defs/nullable_timestamp"},
+        "referenced_by": {"$ref": "common.schema.json#/$defs/count"},
+        "created_at": {"$ref": "common.schema.json#/$defs/timestamp"}
+      },
+      "required": [
+        "id", "project_id", "version", "state", "title", "file_name", "size_bytes", "sha256", "rows",
+        "positive_rows", "snapshot_digest", "error_summary", "upload", "expires_at", "referenced_by", "created_at"
+      ],
+      "additionalProperties": false
+    },
+    "DatasetRowErrorList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "properties": {
+              "row": {"type": "integer", "minimum": 1, "maximum": 5000001},
+              "column": {"type": ["string", "null"], "pattern": "^(?!.*\\.\\.)[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+              "code": {"$ref": "common.schema.json#/$defs/code"},
+              "message": {"$ref": "common.schema.json#/$defs/text"}
+            },
+            "required": ["row", "column", "code", "message"],
+            "additionalProperties": false
+          }
+        },
+        "next_cursor": {"type": ["string", "null"], "maxLength": 128, "pattern": "^[A-Za-z0-9_-]*$"}
+      },
+      "required": ["items", "next_cursor"],
+      "additionalProperties": false
+    },
+    "ReplayScenarioPreviewRequest": {
+      "type": "object",
+      "properties": {"document": {"$ref": "scenario.schema.json"}},
+      "required": ["document"],
+      "additionalProperties": false
+    },
+    "ReplayScenarioPreviewResponse": {
+      "type": "object",
+      "properties": {
+        "valid": {"type": "boolean"},
+        "errors": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/issue"}, "maxItems": 100},
+        "blocked": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/blocked_feature"}, "maxItems": 6},
+        "event_range": {
+          "type": ["object", "null"],
+          "properties": {
+            "start_at": {"$ref": "common.schema.json#/$defs/timestamp"},
+            "end_at": {"$ref": "common.schema.json#/$defs/timestamp"}
+          },
+          "required": ["start_at", "end_at"],
+          "additionalProperties": false
+        },
+        "windows": {
+          "type": ["object", "null"],
+          "properties": {
+            "count": {"$ref": "common.schema.json#/$defs/count"},
+            "full": {"$ref": "common.schema.json#/$defs/count"},
+            "partial_rows": {"$ref": "common.schema.json#/$defs/count"}
+          },
+          "required": ["count", "full", "partial_rows"],
+          "additionalProperties": false
+        },
+        "predictions": {"type": ["integer", "null"], "minimum": 0, "maximum": 2560000},
+        "label_quota": {"oneOf": [{"$ref": "common.schema.json#/$defs/pools"}, {"type": "null"}]},
+        "estimate": {
+          "type": ["object", "null"],
+          "properties": {
+            "wall_seconds": {"$ref": "common.schema.json#/$defs/count"},
+            "vcpu_seconds": {"$ref": "common.schema.json#/$defs/count"}
+          },
+          "required": ["wall_seconds", "vcpu_seconds"],
+          "additionalProperties": false
+        },
+        "checksum": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"}
+      },
+      "required": [
+        "valid", "errors", "blocked", "event_range", "windows", "predictions", "label_quota", "estimate", "checksum"
+      ],
+      "additionalProperties": false
+    },
+    "ReplaySessionView": {
+      "description": "Generic form of the live session snapshot. Field names and states match ReplaySession today.",
+      "type": "object",
+      "properties": {
+        "id": {"$ref": "common.schema.json#/$defs/uuid"},
+        "project_id": {"$ref": "common.schema.json#/$defs/uuid"},
+        "scenario_id": {"$ref": "common.schema.json#/$defs/uuid"},
+        "policy_revision_id": {"$ref": "common.schema.json#/$defs/uuid"},
+        "dataset_id": {"$ref": "common.schema.json#/$defs/uuid"},
+        "version_id": {"$ref": "common.schema.json#/$defs/uuid"},
+        "report_id": {"$ref": "common.schema.json#/$defs/nullable_uuid"},
+        "mode": {"enum": ["step", "continuous"]},
+        "state": {"enum": ["ready", "running", "pausing", "paused", "stopping", "stopped", "completed", "failed"]},
+        "version": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+        "cursor": {"$ref": "common.schema.json#/$defs/count"},
+        "total_windows": {"$ref": "common.schema.json#/$defs/count"},
+        "allowed_actions": {
+          "type": "array",
+          "items": {"enum": ["start", "pause", "resume", "advance", "stop"]},
+          "uniqueItems": true,
+          "maxItems": 5
+        },
+        "wait_reason": {"type": ["string", "null"], "maxLength": 160},
+        "error": {"type": ["string", "null"], "maxLength": 160},
+        "deadline_at": {"$ref": "common.schema.json#/$defs/nullable_timestamp"},
+        "window_id": {"$ref": "common.schema.json#/$defs/nullable_uuid"},
+        "run_id": {"$ref": "common.schema.json#/$defs/nullable_uuid"}
+      },
+      "required": [
+        "id", "project_id", "scenario_id", "policy_revision_id", "dataset_id", "version_id", "report_id", "mode",
+        "state", "version", "cursor", "total_windows", "allowed_actions", "wait_reason", "error", "deadline_at",
+        "window_id", "run_id"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

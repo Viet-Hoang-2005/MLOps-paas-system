@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.mlops-paas.internal/v1/dataset.schema.json",
+  "title": "Dataset mapping v1",
+  "description": "How one uploaded CSV maps to features, label, event time and purpose splits. Rows are never embedded.",
+  "type": "object",
+  "properties": {
+    "kind": {"const": "dataset"},
+    "schema_version": {"const": 1},
+    "title": {"$ref": "common.schema.json#/$defs/title"},
+    "description": {"$ref": "common.schema.json#/$defs/text"},
+    "source": {
+      "description": "A reference the caller may use. The backend resolves it to a storage key it generates itself.",
+      "type": "object",
+      "properties": {
+        "type": {"enum": ["upload", "artifact", "sealed_snapshot"]},
+        "upload_session_id": {"$ref": "common.schema.json#/$defs/uuid"},
+        "artifact_id": {"$ref": "common.schema.json#/$defs/uuid"},
+        "snapshot_id": {"$ref": "common.schema.json#/$defs/sha256"}
+      },
+      "required": ["type"],
+      "allOf": [
+        {"if": {"properties": {"type": {"const": "upload"}}}, "then": {"required": ["upload_session_id"]}},
+        {"if": {"properties": {"type": {"const": "artifact"}}}, "then": {"required": ["artifact_id"]}},
+        {"if": {"properties": {"type": {"const": "sealed_snapshot"}}}, "then": {"required": ["snapshot_id"]}}
+      ],
+      "additionalProperties": false
+    },
+    "format": {
+      "type": "object",
+      "properties": {
+        "delimiter": {"enum": [",", ";", "\t", "|"]},
+        "encoding": {"const": "utf-8"},
+        "header": {"const": true}
+      },
+      "required": ["delimiter", "encoding", "header"],
+      "additionalProperties": false
+    },
+    "columns": {
+      "type": "object",
+      "properties": {
+        "sample_id": {
+          "type": "object",
+          "properties": {
+            "mode": {"enum": ["row_number", "column"]},
+            "name": {"$ref": "common.schema.json#/$defs/identifier"}
+          },
+          "required": ["mode"],
+          "allOf": [{"if": {"properties": {"mode": {"const": "column"}}}, "then": {"required": ["name"]}}],
+          "additionalProperties": false
+        },
+        "group_id": {
+          "description": "Rows sharing a group never cross a hash split, for example several rows per patient.",
+          "type": "object",
+          "properties": {
+            "mode": {"enum": ["none", "column"]},
+            "name": {"$ref": "common.schema.json#/$defs/identifier"}
+          },
+          "required": ["mode"],
+          "allOf": [{"if": {"properties": {"mode": {"const": "column"}}}, "then": {"required": ["name"]}}],
+          "additionalProperties": false
+        },
+        "label": {
+          "type": "object",
+          "properties": {
+            "name": {"$ref": "common.schema.json#/$defs/identifier"},
+            "positive": {"$ref": "common.schema.json#/$defs/class_value"},
+            "negative": {"$ref": "common.schema.json#/$defs/class_value"}
+          },
+          "required": ["name", "positive", "negative"],
+          "additionalProperties": false
+        },
+        "features": {
+          "type": "object",
+          "properties": {
+            "order": {
+              "type": "array", "items": {"$ref": "common.schema.json#/$defs/identifier"},
+              "minItems": 1, "maxItems": 256, "uniqueItems": true
+            },
+            "numeric": {
+              "type": "array", "items": {"$ref": "common.schema.json#/$defs/identifier"},
+              "maxItems": 256, "uniqueItems": true
+            },
+            "categorical": {
+              "type": "array", "items": {"$ref": "common.schema.json#/$defs/identifier"},
+              "maxItems": 256, "uniqueItems": true
+            }
+          },
+          "required": ["order", "numeric", "categorical"],
+          "additionalProperties": false
+        },
+        "ignore": {
+          "description": "Columns present in the file that must never reach Predict, for example post-outcome leakage.",
+          "type": "array", "items": {"$ref": "common.schema.json#/$defs/identifier"},
+          "maxItems": 256, "uniqueItems": true
+        },
+        "event_time": {
+          "description": "Simulation event clock source. row_order uses file order, never a wall clock.",
+          "type": "object",
+          "properties": {
+            "mode": {"enum": ["row_order", "ordinal_column", "timestamp_column"]},
+            "name": {"$ref": "common.schema.json#/$defs/identifier"}
+          },
+          "required": ["mode"],
+          "allOf": [{"if": {"properties": {"mode": {"enum": ["ordinal_column", "timestamp_column"]}}},
+                     "then": {"required": ["name"]}}],
+          "additionalProperties": false
+        },
+        "label_time": {
+          "description": "Simulation label-arrival clock source. none lets the scenario choose a delay rule.",
+          "type": "object",
+          "properties": {
+            "mode": {"enum": ["none", "ordinal_column", "timestamp_column"]},
+            "name": {"$ref": "common.schema.json#/$defs/identifier"}
+          },
+          "required": ["mode"],
+          "allOf": [{"if": {"properties": {"mode": {"enum": ["ordinal_column", "timestamp_column"]}}},
+                     "then": {"required": ["name"]}}],
+          "additionalProperties": false
+        }
+      },
+      "required": ["sample_id", "group_id", "label", "features", "ignore", "event_time", "label_time"],
+      "additionalProperties": false
+    },
+    "splits": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "enum": ["initial_train", "validation", "calibration", "reference", "historical_holdout", "replay"]
+          },
+          "rule": {
+            "type": "object",
+            "properties": {
+              "type": {"enum": ["all", "row_range", "ordinal_range", "time_range"]},
+              "start": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+              "end": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+              "from": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+              "to": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+              "from_at": {"$ref": "common.schema.json#/$defs/timestamp"},
+              "to_at": {"$ref": "common.schema.json#/$defs/timestamp"},
+              "hash_split": {
+                "description": "Deterministic sub-selection: ct_statistics.stable_hash(seed, \"split\", key) mod 100 in [percent_from, percent_to), applied after the range.",
+                "type": "object",
+                "properties": {
+                  "seed": {"$ref": "common.schema.json#/$defs/seed"},
+                  "key": {"enum": ["sample_id", "group_id"]},
+                  "percent_from": {"type": "integer", "minimum": 0, "maximum": 99},
+                  "percent_to": {"type": "integer", "minimum": 1, "maximum": 100}
+                },
+                "required": ["seed", "key", "percent_from", "percent_to"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["type"],
+            "allOf": [
+              {"if": {"properties": {"type": {"const": "row_range"}}}, "then": {"required": ["start", "end"]}},
+              {"if": {"properties": {"type": {"const": "ordinal_range"}}}, "then": {"required": ["from", "to"]}},
+              {"if": {"properties": {"type": {"const": "time_range"}}}, "then": {"required": ["from_at", "to_at"]}}
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": ["purpose", "rule"],
+        "additionalProperties": false
+      }
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "max_rows": {"type": "integer", "minimum": 1, "maximum": 5000000},
+        "max_bytes": {"type": "integer", "minimum": 1, "maximum": 536870912}
+      },
+      "required": ["max_rows", "max_bytes"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["kind", "schema_version", "title", "source", "format", "columns", "splits", "limits"],
+  "additionalProperties": false
+}

@@ -1,0 +1,61 @@
+{
+  "kind": "training.recipe",
+  "schema_version": 1,
+  "workspace": {
+    "snapshot_id": "00000014-0000-4000-8000-000000000014",
+    "entrypoint": "train.py",
+    "config_file": "config.json",
+    "requirements_file": "requirements.txt",
+    "feature_schema_file": "feature_schema.json"
+  },
+  "inputs": [
+    {
+      "role": "retrain",
+      "file_name": "retrain.csv",
+      "config_key": "retrain_csv"
+    },
+    {
+      "role": "validation",
+      "file_name": "validation.csv",
+      "config_key": "validation_csv"
+    },
+    {
+      "role": "calibration",
+      "file_name": "calibration.csv",
+      "config_key": "calibration_csv"
+    },
+    {
+      "role": "reference",
+      "file_name": "reference.csv",
+      "config_key": "report_csv"
+    }
+  ],
+  "title": "BAF MLP retrain",
+  "flavor": "pytorch",
+  "algorithm": "mlp",
+  "outputs": {
+    "model": "model.pt",
+    "input_schema": "input_schema.json",
+    "label_mapping": "label_mapping.json",
+    "calibration": "calibration.json",
+    "metrics": "metrics.json",
+    "transformer": "preprocessor.skops"
+  },
+  "calibration": {
+    "method": "temperature",
+    "score_source": "raw_logit"
+  },
+  "hyperparameters": {
+    "max_epochs": 30,
+    "learning_rate": 0.001,
+    "batch_size": 2048,
+    "hidden_dim_1": 128,
+    "hidden_dim_2": 64,
+    "dropout": 0.2,
+    "threshold_strategy": "f1"
+  },
+  "resources": {
+    "cpu_profile": "large",
+    "max_runtime_seconds": 3600
+  }
+}
