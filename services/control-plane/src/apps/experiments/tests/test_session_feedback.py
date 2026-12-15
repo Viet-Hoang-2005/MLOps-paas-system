@@ -123,6 +123,37 @@ def test_delivery_signer_presigns_snapshot_and_only_includes_reserved_pairs(deli
     case.storage.presigned_get.assert_called_once_with(f"s3://test/{case.pin.labels_key}", expires_in=60)
 
 
+@pytest.mark.parametrize(("seconds_left", "ttl"), [(0.5, 0), (1, 1), (59.5, 59), (60, 60), (61, 60)])
+def test_storage_grant_cannot_outlive_request_deadline(delivery_case, monkeypatch, seconds_left, ttl):
+    case = delivery_case
+    now = timezone.now()
+    monkeypatch.setattr(timezone, "now", lambda: now)
+    case.request.expires_at = now + timedelta(seconds=seconds_left)
+    case.request.save(update_fields=["expires_at"])
+
+    _, payload = session_feedback.build_request(case.session, case.pin, case.request.public_id)
+
+    if ttl == 0:
+        assert payload is None
+        case.storage.presigned_get.assert_not_called()
+    else:
+        assert payload["grant_expires_at"] == (now + timedelta(seconds=ttl)).isoformat()
+        case.storage.presigned_get.assert_called_once_with(f"s3://test/{case.pin.labels_key}", expires_in=ttl)
+
+
+def test_slow_signing_discards_a_grant_that_would_outlive_the_deadline(delivery_case, monkeypatch):
+    case = delivery_case
+    now = timezone.now().replace(microsecond=0)
+    case.request.expires_at = now + timedelta(seconds=2)
+    case.request.save(update_fields=["expires_at"])
+    monkeypatch.setattr(timezone, "now", Mock(side_effect=[now, now, now + timedelta(seconds=1)]))
+
+    _, payload = session_feedback.build_request(case.session, case.pin, case.request.public_id)
+
+    assert payload is None
+    case.storage.presigned_get.assert_called_once()
+
+
 @pytest.fixture
 def evaluator(monkeypatch, settings):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[6]))

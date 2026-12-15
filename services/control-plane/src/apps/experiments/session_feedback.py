@@ -90,15 +90,21 @@ def build_request(session, pin, request_id, *, label_cutoff=None, eligible_sampl
 
     try:
         storage = S3Storage()
-        url = storage.presigned_get(f"s3://{storage.bucket}/{key}", expires_in=60)
+        signed_at = timezone.now()
+        ttl = min(60, int((request.expires_at - signed_at).total_seconds()))
+        if ttl < 1:
+            return request, None
+        url = storage.presigned_get(f"s3://{storage.bucket}/{key}", expires_in=ttl)
     except (BotoCoreError, ClientError) as exc:
         raise OSError("Could not authorize reading sealed labels.") from exc
+    if timezone.now().replace(microsecond=0) + timedelta(seconds=ttl) > request.expires_at:
+        return request, None  # SigV4 timestamps use whole seconds. Signing may have refreshed credentials.
     return request, {
         "mode": "session-v1",
         "project_id": str(pin.project_id), "session_id": str(pin.session_id), "revision_id": str(pin.revision_id),
         "snapshot_id": str(pin.snapshot_id), "labels_sha256": pin.labels_sha256, "labels_url": url,
         "request": str(request.public_id), "deadline": request.expires_at.isoformat(),
-        "grant_expires_at": (now + timedelta(seconds=60)).isoformat(), "label_cutoff": label_cutoff,
+        "grant_expires_at": (signed_at + timedelta(seconds=ttl)).isoformat(), "label_cutoff": label_cutoff,
         "items": selected,
     }
 
