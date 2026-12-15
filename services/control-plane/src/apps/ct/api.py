@@ -91,6 +91,8 @@ class EvidenceListEndpoint(OwnerEndpoint):
         windows = ordered_windows(project)
         if episode := request.query_params.get("episode_key"):
             windows = windows.filter(budget__project=project, budget__episode_key=episode)
+        else:
+            windows = windows.exclude(replay_sessions__scenario_input__isnull=False)
         return paginate(self, request, project, windows, evidence_result)
 
 
@@ -114,6 +116,8 @@ class LabelRequestListEndpoint(OwnerEndpoint):
         rows = LabelRequest.objects.filter(window__project=project).select_related("window")
         if episode := request.query_params.get("episode_key"):
             rows = rows.filter(budget__project=project, budget__episode_key=episode)
+        else:
+            rows = rows.exclude(window__replay_sessions__scenario_input__isnull=False)
         status = request.query_params.get("status")
         if status:
             rows = rows.filter(status=status)

@@ -44,22 +44,40 @@ def actions(session):
 
 
 def snapshot(session):
-    return {
-        **{field: getattr(session, field) for field in SELECTION},
+    data = {
         "id": str(session.public_id),
         "project_id": str(session.project.public_id),
-        "project_name": session.project.name,
-        "bundle_id": session.bundle_id,
         "mode": session.mode,
         "state": session.state,
         "version": session.version,
         "cursor": session.cursor,
+        "total_windows": session.total_windows,
         "allowed_actions": actions(session),
         "wait_reason": session.wait_reason or None,
         "error": session.error or None,
         "deadline_at": session.deadline_at.astimezone(UTC).isoformat() if session.deadline_at else None,
         "window_id": str(session.latest_window_id) if session.latest_window_id else None,
         "run_id": str(session.run_id) if session.run_id else None,
+    }
+    if session.scenario_input_id:
+        document = session.scenario_input.manifest["document"]
+        return {
+            **data,
+            "deadline_at": data["deadline_at"].replace("+00:00", "Z") if data["deadline_at"] else None,
+            "scenario_id": str(session.scenario_input.public_id),
+            "policy_revision_id": document["bindings"]["policy_revision_id"],
+            "dataset_id": document["bindings"]["dataset_id"],
+            "version_id": document["bindings"]["champion_version_id"],
+            "report_id": None,
+            "execution_mode": document["execution_mode"],
+            "execution": {"policy_id": str(session.policy.public_id), "episode_key": session.episode_key,
+                          "budget_id": str(session.budget.public_id), "sample_id_scope": "session"},
+            "run_number": session.run_number,
+            "rerun_of_session_id": str(session.rerun_of_session_id) if session.rerun_of_session_id else None,
+        }
+    return {
+        **data, **{field: getattr(session, field) for field in SELECTION},
+        "project_name": session.project.name, "bundle_id": session.bundle_id,
     }
 
 
@@ -180,6 +198,12 @@ def create(user, data, key):
 
 
 def check_selection(session, *, verify_catalog=True):
+    if session.scenario_input_id:
+        from .dataset_replay import unavailable
+
+        if reason := unavailable(session):
+            raise ValueError(reason)
+        return
     selection = {field: getattr(session, field) for field in SELECTION}
     issue = configuration_issue(session.project, session.policy, session.budget, selection)
     if (
@@ -218,10 +242,16 @@ def cancel_requests(session):
 
 @transaction.atomic
 def command(user, session_id, action, expected_version, key):
+    from .scenarios import allowed
     from .tasks import reconcile_replay, stop_pending
 
     project = get_object_or_404(projects(user).select_for_update(of=("self",)), replay_sessions__public_id=session_id)
     session = project.replay_sessions.get(public_id=session_id)
+    if session.scenario_input_id:
+        if not allowed(project):
+            raise NotFound()
+    elif not user.has_perm("experiments.control_replay"):
+        raise NotFound()
 
     def apply():
         if expected_version != session.version or action not in actions(session):

@@ -215,7 +215,7 @@ def test_baseline_fake_scoring_and_replay_binding_require_current_champion(world
     assert execution.materialize(world.project, row["id"], session_id, scenario, pool_capacity=capacity) == first
     next_policy, next_budget = execution.materialize(world.project, row["id"], uuid4(), scenario, pool_capacity=capacity)
     assert first[0].pk != next_policy.pk and first[1].pk != next_budget.pk
-    assert world.project.maintenance_policies.get(is_active=True) == next_policy
+    assert not world.project.maintenance_policies.filter(is_active=True).exists()
     assert not world.project.maintenance_runs.exists()
 
     original = world.project.active_deployment

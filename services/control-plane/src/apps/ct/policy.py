@@ -172,7 +172,11 @@ def evaluate(event, window):
     config = window.policy.config
     if not decision_enabled(config) or window.verification.get("terminal"):
         return True
-    if not window.policy.is_active or not project.active_deployment_id or (
+    if config.get("origin") == "self_service" and config["mode"] == "replay":
+        active = window.replay_sessions.filter(state__in=("running", "pausing", "paused")).exists()
+    else:
+        active = window.policy.is_active
+    if not active or not project.active_deployment_id or (
         project.active_deployment.version_id != window.champion_id
         or project.maintenance_runs.filter(state="verifying_cutover").exists()
     ):
