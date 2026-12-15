@@ -89,6 +89,7 @@ EXTERNAL_SECRET_OWNERS = {
         ("mlops-paas-core", "mlops-paas-control-plane-secret"),
         ("mlops-paas-core", "mlops-paas-celery-worker-secret"),
         ("mlops-paas-core", "mlops-training-secret-key"),
+        ("mlops-paas-core", "rq1-replay-hmac"),
     },
     "k8s/workloads/overlays/production/consumer": {("mlops-paas-core", "mlops-paas-consumer-secret")},
     "k8s/workloads/overlays/production/model-server": {

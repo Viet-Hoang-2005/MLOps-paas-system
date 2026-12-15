@@ -22,6 +22,19 @@ Sau khi preflight hoàn tất và hai thành viên xác nhận manifest, thêm `
 
 Xác nhận health, readiness và phản hồi HTTP 403 khi gửi chữ ký không hợp lệ từ workload được phép. Khởi động lại Evaluator trong một phiên smoke khi feedback còn hiệu lực và kiểm tra CT gửi lại capability sau HTTP 428. Kiểm tra worker mới do KEDA tạo đọc đúng checksum. Nếu cần rollback, kết thúc phiên đang chạy rồi khôi phục revision workload và catalog đã xác minh, giữ các bản ghi ngân sách và Evidence trong PostgreSQL.
 
+## Bổ sung Pilot BAF S3/age
+
+Overlay dùng `configMapGenerator` để gắn hai SHA-256 vào tên phiên bản của `rq1-bundle-source`. Ba init container dùng `--baf-s3`. Trước khi merge, kiểm tra hai reader tải được đúng archive public mới, chỉ reader của API tải được provision và reader public nhận 403 khi thử provision. Giữ quyền đọc cặp cũ cho đến khi hoàn tất chuyển đổi và xác nhận phương án quay lui.
+
+Người giữ nhãn tạo PVC một lần từ [pvc.yaml](../../k8s/operations/rq1-baf/pvc.yaml) trong namespace `mlops-paas-core`. Kiểm tra StorageClass `ebs-gp3` đã mã hóa. Thay `RQ1_RUNTIME_IMAGE` trong [loader.yaml](../../k8s/operations/rq1-baf/loader.yaml) bằng image Replay đã ký theo digest rồi tạo Pod. Chờ Pod Ready, chạy lệnh dưới đây trong shell có pipeline nhị phân với `PRIVATE` trỏ đến `pilot-private/baf-mlp/1701/S3/age` trên máy giữ nhãn.
+
+```sh
+tar -C "$PRIVATE" -cf - manifest.json labels.csv | kubectl -n mlops-paas-core attach -i rq1-baf-s3-loader
+kubectl -n mlops-paas-core wait --for=jsonpath='{.status.phase}'=Succeeded pod/rq1-baf-s3-loader --timeout=120s
+```
+
+Kiểm tra hai dòng SHA-256 đều báo `OK` rồi xóa Pod loader. Nếu thất bại, xóa Pod và dừng rollout để kiểm tra nguồn. Giữ nguyên PVC. Chỉ Evaluator mount thư mục `age` đã xác minh ở chế độ chỉ đọc. Trước khi chạy CT, đối chiếu checksum catalog trên mọi replica, cả ba kỳ S0, kỳ `pilot-baf-s3-1701-age`, hai endpoint health và chữ ký sai. Gate PASS tự động dẫn tới bước cập nhật sau khi kiểm tra baseline và readiness. Cần có phê duyệt cho việc đổi Champion trước khi chạy.
+
 ## Kiểm thử Web
 
 Dùng chủ Project Diabetes và quyền `experiments.control_replay`. Provision tuần tự ba kỳ B4 Replay. Mỗi kỳ dùng seed 1701, cửa sổ 900 giây, deadline sau 6 giờ, profile CPU nhỏ nhất hợp lệ. Xác minh quota 896/220/330 bằng membership của bundle trước khi provision. Chỉ kỳ có policy đang hoạt động đủ điều kiện bắt đầu.
