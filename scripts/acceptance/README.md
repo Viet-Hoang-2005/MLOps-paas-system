@@ -16,7 +16,10 @@ Start the local stack with `SELF_SERVICE_AUTO_ENROLL=true` (the Compose default
 `SELF_SERVICE_AUTO_ENROLL_EMAIL_PATTERN=.*` enrolls every local account; an empty
 pattern enrolls nobody), `CT_SELF_SERVICE_ENABLED=true`, `SCORING_ENABLED=true`, and
 `CT_CANDIDATE_ENABLED=true`. Set a local
-`SCORING_SERVICE_TOKEN` shared by Control Plane and Model Server. Replay
+`SCORING_SERVICE_TOKEN` shared by Control Plane and Model Server. Set
+`EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend` on the Control
+Plane and Celery worker through an ignored Compose override. The runner refuses
+the SMTP backend, so a run never sends real registration email. Replay
 also needs the local Evaluator with session delivery enabled. Use
 `--revision <commit>` to verify a combined local revision before merge.
 
