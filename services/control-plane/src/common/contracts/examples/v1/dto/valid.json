@@ -219,6 +219,7 @@
     "parent_revision_id": "00000101-0000-4000-8000-000000000101",
     "checksum": "0000000000000000000000000000000000000000000000000000000000000009",
     "baseline": "ready",
+    "immutable": true,
     "document": {
       "kind": "ct.policy",
       "schema_version": 1,
@@ -298,6 +299,7 @@
         "parent_revision_id": "00000101-0000-4000-8000-000000000101",
         "checksum": "0000000000000000000000000000000000000000000000000000000000000009",
         "baseline": "ready",
+        "immutable": true,
         "document": {
           "kind": "ct.policy",
           "schema_version": 1,
@@ -635,7 +637,7 @@
         "max_wall_seconds": 86400
       },
       "isolation": "isolated",
-      "cutover": "record_only"
+      "execution_mode": "record_only"
     }
   },
   "ReplayScenarioPreviewResponse": {
@@ -682,6 +684,11 @@
     },
     "checksum": "000000000000000000000000000000000000000000000000000000000000000b"
   },
+  "ReplaySessionCreateRequest": {
+    "scenario_id": "00000401-0000-4000-8000-000000000401",
+    "mode": "step",
+    "rerun_of_session_id": "00000405-0000-4000-8000-000000000405"
+  },
   "ReplaySessionView": {
     "id": "00000400-0000-4000-8000-000000000400",
     "project_id": "00000200-0000-4000-8000-000000000200",
@@ -690,6 +697,15 @@
     "dataset_id": "00000300-0000-4000-8000-000000000300",
     "version_id": "00000031-0000-4000-8000-000000000031",
     "report_id": null,
+    "execution_mode": "record_only",
+    "execution": {
+      "policy_id": "00000403-0000-4000-8000-000000000403",
+      "episode_key": "replay-00000400-0000-4000-8000-000000000400",
+      "budget_id": "00000404-0000-4000-8000-000000000404",
+      "sample_id_scope": "session"
+    },
+    "run_number": 2,
+    "rerun_of_session_id": "00000405-0000-4000-8000-000000000405",
     "mode": "step",
     "state": "paused",
     "version": 4,
@@ -704,5 +720,10 @@
     "deadline_at": "2026-12-17T09:00:00Z",
     "window_id": "00000402-0000-4000-8000-000000000402",
     "run_id": null
+  },
+  "ErrorResponse": {
+    "code": "revision_immutable",
+    "message": "A published revision cannot change. Copy it to a new draft.",
+    "errors": []
   }
 }

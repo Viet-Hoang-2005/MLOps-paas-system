@@ -77,11 +77,14 @@
       "additionalProperties": false
     },
     "isolation": {"enum": ["isolated"]},
-    "cutover": {"enum": ["record_only", "stop_at_candidate"]}
+    "execution_mode": {
+      "description": "record_only creates zero Training Jobs, Builds, Deployments and cutovers: decisions are only recorded. candidate_only may train a Candidate and run the Gate in the scenario scope but never switches traffic. Replay has no mode that switches traffic.",
+      "enum": ["record_only", "candidate_only"]
+    }
   },
   "required": [
     "kind", "schema_version", "title", "seed", "bindings", "scoring", "event_clock", "label_clock", "pace", "limits",
-    "isolation", "cutover"
+    "isolation", "execution_mode"
   ],
   "additionalProperties": false
 }

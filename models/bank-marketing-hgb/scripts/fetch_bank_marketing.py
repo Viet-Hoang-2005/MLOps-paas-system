@@ -3,8 +3,8 @@
 Standard library only. Reads exactly one named member of the nested archives, never extracts to disk.
 The raw data stays out of Git: the default destination is under data/, which .gitignore covers.
 
-    python models/bank-marketing-rf/scripts/fetch_bank_marketing.py
-    python models/bank-marketing-rf/scripts/fetch_bank_marketing.py --zip path/to/bank.zip
+    python models/bank-marketing-hgb/scripts/fetch_bank_marketing.py
+    python models/bank-marketing-hgb/scripts/fetch_bank_marketing.py --zip path/to/bank.zip
 """
 
 import argparse

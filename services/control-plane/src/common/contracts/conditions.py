@@ -42,8 +42,20 @@ RULES = {
 }
 
 
-def blocked(available):
-    """Return {feature: [missing input codes]}. A feature blocked by another lists blocked_by_<feature>."""
+# What each scenario execution_mode asks for. record_only never trains, so retrain, gate and cutover are not
+# requested and are not reported as blocked. Replay never switches traffic.
+REQUESTED = {
+    "record_only": ("replay", "quality", "decision"),
+    "candidate_only": ("replay", "quality", "decision", "retrain", "gate"),
+    "live": FEATURES,
+}
+
+
+def blocked(available, requested=FEATURES):
+    """Return {feature: [missing input codes]} for the requested features.
+
+    A feature blocked by another lists blocked_by_<feature>.
+    """
     available = set(available)
     result = {}
     for feature in FEATURES:
@@ -56,4 +68,4 @@ def blocked(available):
                 missing.append(name)
         if missing:
             result[feature] = missing
-    return result
+    return {feature: missing for feature, missing in result.items() if feature in requested}

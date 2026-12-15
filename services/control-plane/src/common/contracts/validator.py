@@ -30,6 +30,8 @@ MAX_JSON_BYTES = 256 * 1024
 MAX_DEPTH = 12
 # Score sources the packager and the serving images accept today. Anything else validates but warns.
 SERVING_SCORE_SOURCES = ("decision_function", "raw_logit")
+# A published revision never changes. An edit starts a new draft that points at it as parent.
+IMMUTABLE_STATES = ("published", "superseded")
 
 
 class ContractError(ValueError):
@@ -353,6 +355,11 @@ def _report(doc):
     for name, pool in doc["ledger"].items():
         if pool["used"] > pool["quota"]:
             issues.append(_at("ledger_overdrawn", f"/ledger/{name}/used", "Used labels exceed the quota."))
+    cost = doc["cost"]
+    if doc["execution_mode"] == "record_only":
+        for name in ("training_jobs", "vcpu_seconds"):
+            if cost[name]:
+                issues.append(_at("record_only_violation", f"/cost/{name}", "A record-only run creates no jobs."))
     recovery = doc["recovery"]
     if (recovery["status"] == "measured") != (recovery["windows_to_recover"] is not None):
         issues.append(_at("recovery_inconsistent", "/recovery/windows_to_recover", "Only a measured recovery has a count."))
@@ -396,6 +403,10 @@ def validate(document, *, kind=None, now=None):
     return Result(sorted(errors, key=lambda i: (i.path, i.code)), warnings)
 
 
+def editable(state):
+    return state not in IMMUTABLE_STATES
+
+
 def unbound(document):
     """Binding slots still null. An export has them all null. Publish needs none."""
     if document.get("kind") == "training.recipe":
@@ -415,6 +426,10 @@ def validate_dto(name, payload, *, now=None):
     errors = _schema_issues(f"api.schema.json#/$defs/{name}", payload)
     if name.endswith("Request"):
         errors = _merge(errors, forbidden(payload))
+    if not errors and name == "ConfigRevision" and payload["immutable"] == editable(payload["state"]):
+        errors = [Issue("immutable_mismatch", "/immutable", "immutable must equal state in (published, superseded).")]
+    if not errors and name == "ReplaySessionView" and (payload["run_number"] > 1) != bool(payload["rerun_of_session_id"]):
+        errors = [Issue("rerun_inconsistent", "/rerun_of_session_id", "Only a re-run has run_number above 1 and a source session.")]
     if not errors and isinstance(payload, dict) and isinstance(payload.get("document"), dict):
         nested = validate(payload["document"], now=now)
         errors = [Issue(i.code, "/document" + i.path, i.message) for i in nested.errors]

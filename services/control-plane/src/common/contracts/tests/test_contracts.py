@@ -18,7 +18,7 @@ from ct_statistics import canonical_json, pool_and_rank
 ROOT = Path(__file__).resolve().parents[2] / "contracts"
 EXAMPLES = ROOT / "examples" / "v1"
 REPO = Path(__file__).resolve().parents[6]
-MODELS = ("baf-mlp", "diabetes-logreg", "bank-marketing-rf")
+MODELS = ("baf-mlp", "diabetes-logreg", "bank-marketing-hgb")
 FILES = {
     "dataset": "dataset", "ct.policy": "policy", "training.recipe": "recipe",
     "replay.scenario": "scenario", "replay.report": "report",
@@ -98,7 +98,7 @@ def test_json_entry_rejects_ambiguous_documents(text, bad):
 
 
 def test_form_and_json_input_share_one_result():
-    document = valid_example("ct.policy", "bank-marketing-rf")
+    document = valid_example("ct.policy", "bank-marketing-hgb")
     from_json = validator.load_json(json.dumps(document, indent=2))
     assert validator.validate(from_json) == validator.validate(document)
     assert validator.checksum(from_json) == validator.checksum(document)
@@ -153,14 +153,14 @@ def test_safe_values_pass_the_scan():
 
 
 def test_schema_version_is_checked_per_kind():
-    document = valid_example("dataset", "bank-marketing-rf")
+    document = valid_example("dataset", "bank-marketing-hgb")
     assert [i.code for i in validator.validate({**document, "schema_version": 2}).errors] == ["unsupported_version"]
     assert [i.code for i in validator.validate({"kind": "other", "schema_version": 1}).errors] == ["unknown_kind"]
     assert [i.code for i in validator.validate({"schema_version": 1}).errors] == ["unknown_kind"]
 
 
 def test_scenario_event_time_must_end_before_now():
-    document = valid_example("replay.scenario", "bank-marketing-rf")
+    document = valid_example("replay.scenario", "bank-marketing-hgb")
     assert validator.validate(document, now=datetime(2026, 12, 15, tzinfo=UTC)).valid
     future = {**document, "event_clock": {**document["event_clock"], "start_at": "2030-01-01T00:00:00Z"}}
     result = validator.validate(future, now=datetime(2026, 12, 15, tzinfo=UTC))
@@ -197,23 +197,62 @@ def test_recipe_outputs_follow_the_flavor_contract(model):
     assert len(set(outputs.values())) == len(outputs)
 
 
-def test_random_forest_needs_the_proposed_score_source():
-    result = validator.validate(valid_example("training.recipe", "bank-marketing-rf"))
+def test_every_example_recipe_uses_a_score_source_serving_supports():
+    for model in MODELS:
+        recipe = valid_example("training.recipe", model)
+        assert recipe["calibration"]["score_source"] in validator.SERVING_SCORE_SOURCES
+        assert validator.validate(recipe).warnings == []
+    assert valid_example("training.recipe", "bank-marketing-hgb")["algorithm"] == "hist_gradient_boosting"
+
+
+def test_predict_proba_only_models_warn_until_serving_supports_them():
+    # Random Forest has no decision_function. Supporting it is a later item, so the schema allows the value
+    # and the validator says it cannot be served yet.
+    recipe = valid_example("training.recipe", "bank-marketing-hgb")
+    recipe = {**recipe, "algorithm": "random_forest", "calibration": {"method": "platt", "score_source": "predict_proba_logit"}}
+    result = validator.validate(recipe)
+    assert result.valid
     assert [w.code for w in result.warnings] == ["serving_score_source_unsupported"]
-    for model in ("diabetes-logreg", "baf-mlp"):
-        assert validator.validate(valid_example("training.recipe", model)).warnings == []
-    recipe = valid_example("training.recipe", "bank-marketing-rf")
-    assert recipe["flavor"] == "sklearn" and recipe["algorithm"] == "random_forest"
-    assert recipe["calibration"]["score_source"] == "predict_proba_logit"
-    assert recipe["calibration"]["score_source"] not in validator.SERVING_SCORE_SOURCES
-    for model in ("diabetes-logreg", "baf-mlp"):
-        assert valid_example("training.recipe", model)["calibration"]["score_source"] in validator.SERVING_SCORE_SOURCES
 
 
 @pytest.mark.parametrize("model", MODELS)
 def test_dataset_splits_cover_the_replay_conditions(model):
     purposes = {split["purpose"] for split in valid_example("dataset", model)["splits"]}
     assert {"initial_train", "validation", "calibration", "reference", "historical_holdout", "replay"} <= purposes
+
+
+def test_published_revisions_are_immutable():
+    assert [validator.editable(s) for s in ("draft", "validated", "published", "superseded")] == [True, True, False, False]
+    revision = load(EXAMPLES / "dto" / "valid.json")["ConfigRevision"]
+    assert revision["state"] == "published" and revision["immutable"] is True
+    error = load(EXAMPLES / "dto" / "valid.json")["ErrorResponse"]
+    assert error["code"] == "revision_immutable"
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_record_only_scenarios_create_no_jobs(model):
+    scenario, report = valid_example("replay.scenario", model), valid_example("replay.report", model)
+    assert scenario["execution_mode"] == report["execution_mode"] == "record_only"
+    assert report["cost"]["training_jobs"] == 0 and report["cost"]["vcpu_seconds"] == 0
+    asked = conditions.REQUESTED["record_only"]
+    assert set(conditions.blocked(set(), requested=asked)) == set(asked) == {"replay", "quality", "decision"}
+    no_training = set(conditions.INPUTS) - {"recipe_published", "compute_budget", "dataset_train"}
+    assert conditions.blocked(no_training, requested=asked) == {}
+    assert set(conditions.blocked(no_training)) == {"retrain", "gate", "cutover"}
+
+
+def test_candidate_only_never_requests_a_cutover():
+    assert "cutover" not in conditions.REQUESTED["candidate_only"]
+    assert set(conditions.REQUESTED["live"]) == set(conditions.FEATURES)
+
+
+def test_run_again_gets_a_fresh_execution():
+    session = load(EXAMPLES / "dto" / "valid.json")["ReplaySessionView"]
+    assert session["execution"]["sample_id_scope"] == "session"
+    assert session["execution"]["episode_key"] == f"replay-{session['id']}"
+    assert session["run_number"] > 1 and session["rerun_of_session_id"] != session["id"]
+    create = load(EXAMPLES / "dto" / "valid.json")["ReplaySessionCreateRequest"]
+    assert set(create) == {"scenario_id", "mode", "rerun_of_session_id"}
 
 
 @pytest.mark.parametrize("model", MODELS)
@@ -383,8 +422,8 @@ def test_rq1_dataset_examples_match_the_training_schema(model):
 
 @needs_repo
 def test_third_model_dataset_matches_its_source_manifest():
-    source = load(REPO / "models" / "bank-marketing-rf" / "data-source.json")
-    dataset = valid_example("dataset", "bank-marketing-rf")
+    source = load(REPO / "models" / "bank-marketing-hgb" / "data-source.json")
+    dataset = valid_example("dataset", "bank-marketing-hgb")
     columns = dataset["columns"]
     assert source["license"] == "CC-BY-4.0" and len(source["sha256"]) == 64
     assert dataset["format"]["delimiter"] == source["delimiter"]
@@ -392,7 +431,7 @@ def test_third_model_dataset_matches_its_source_manifest():
     assert source["ignore"] == columns["ignore"] and source["label"]["column"] == columns["label"]["name"]
     assert dataset["source"]["type"] == "upload"
     assert source["rows"] == dataset["limits"]["max_rows"]
-    schema = load(REPO / "models" / "bank-marketing-rf" / "feature_schema.json")
+    schema = load(REPO / "models" / "bank-marketing-hgb" / "feature_schema.json")
     assert schema == {
         "feature_order": columns["features"]["order"], "numeric_features": columns["features"]["numeric"],
         "categorical_features": columns["features"]["categorical"],

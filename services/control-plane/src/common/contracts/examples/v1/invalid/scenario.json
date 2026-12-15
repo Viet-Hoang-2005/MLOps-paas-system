@@ -43,7 +43,7 @@
         "max_wall_seconds": 86400
       },
       "isolation": "isolated",
-      "cutover": "record_only"
+      "execution_mode": "record_only"
     }
   },
   {
@@ -91,7 +91,7 @@
         "max_wall_seconds": 86400
       },
       "isolation": "isolated",
-      "cutover": "record_only"
+      "execution_mode": "record_only"
     }
   },
   {
@@ -138,7 +138,7 @@
         "max_wall_seconds": 86400
       },
       "isolation": "isolated",
-      "cutover": "record_only"
+      "execution_mode": "record_only"
     }
   },
   {
@@ -185,7 +185,7 @@
         "max_wall_seconds": 86400
       },
       "isolation": "isolated",
-      "cutover": "record_only"
+      "execution_mode": "record_only"
     }
   },
   {
@@ -232,7 +232,7 @@
         "max_wall_seconds": 86400
       },
       "isolation": "isolated",
-      "cutover": "record_only"
+      "execution_mode": "record_only"
     }
   },
   {
@@ -279,7 +279,7 @@
         "max_wall_seconds": 86400
       },
       "isolation": "isolated",
-      "cutover": "record_only"
+      "execution_mode": "record_only"
     }
   },
   {
@@ -326,7 +326,54 @@
         "max_wall_seconds": 86400
       },
       "isolation": "shared",
-      "cutover": "record_only"
+      "execution_mode": "record_only"
+    }
+  },
+  {
+    "case": "execution-may-switch-traffic",
+    "expect": [
+      {
+        "code": "invalid_value",
+        "path": "/execution_mode"
+      }
+    ],
+    "document": {
+      "kind": "replay.scenario",
+      "schema_version": 1,
+      "title": "Bank Marketing replay",
+      "seed": 445,
+      "bindings": {
+        "policy_revision_id": "00000035-0000-4000-8000-000000000035",
+        "dataset_id": "00000032-0000-4000-8000-000000000032",
+        "champion_version_id": "00000031-0000-4000-8000-000000000031"
+      },
+      "scoring": {
+        "source": "live_version",
+        "batch_size": 100,
+        "max_concurrency": 2
+      },
+      "event_clock": {
+        "start_at": "2020-01-01T00:00:00Z",
+        "seconds_per_sample": 1
+      },
+      "label_clock": {
+        "mode": "fixed_delay",
+        "delay_windows_min": 0,
+        "delay_windows_max": 0.25
+      },
+      "pace": {
+        "mode": "step",
+        "window_wall_seconds": 600
+      },
+      "limits": {
+        "max_rows": 8120,
+        "max_windows": 17,
+        "max_predictions": 8120,
+        "deadline_at": null,
+        "max_wall_seconds": 86400
+      },
+      "isolation": "isolated",
+      "execution_mode": "automatic_cutover"
     }
   },
   {
@@ -373,7 +420,7 @@
         "max_wall_seconds": 86400
       },
       "isolation": "isolated",
-      "cutover": "record_only"
+      "execution_mode": "record_only"
     }
   },
   {
@@ -418,7 +465,7 @@
         "max_wall_seconds": 86400
       },
       "isolation": "isolated",
-      "cutover": "record_only"
+      "execution_mode": "record_only"
     }
   }
 ]

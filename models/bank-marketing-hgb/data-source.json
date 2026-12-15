@@ -1,5 +1,6 @@
 {
-  "name": "bank-marketing-rf",
+  "name": "bank-marketing-hgb",
+  "model": "sklearn.ensemble.HistGradientBoostingClassifier",
   "dataset": "Bank Marketing (bank-additional-full)",
   "page_url": "https://archive.ics.uci.edu/dataset/222/bank+marketing",
   "download_url": "https://archive.ics.uci.edu/static/public/222/bank+marketing.zip",
