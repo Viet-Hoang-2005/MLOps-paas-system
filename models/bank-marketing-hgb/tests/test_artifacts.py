@@ -57,7 +57,7 @@ def test_the_fixture_is_a_raw_csv_sample_that_contains_the_scored_rows():
     assert lines[0].replace('"', "").split(";") == SOURCE["columns"]
     frame = pd.read_csv(io.StringIO("\n".join(lines)), sep=";")
     assert len(frame) > 50 and set(frame["y"]) == {"yes", "no"}
-    for row in EXPECTED["rows"]:
+    for row in (row for row in EXPECTED["rows"] if row["row_id"] is not None):
         assert any(frame["age"].eq(row["features"]["age"]) & frame["euribor3m"].eq(row["features"]["euribor3m"]))
 
 
@@ -80,7 +80,7 @@ def test_expected_scores_follow_the_platform_calibration_contract():
         assert metadata["positive_class_probability"] == pytest.approx(row["positive_class_probability"], abs=1e-12)
         assert label == row["label"]
         probabilities.append(row["positive_class_probability"])
-    assert min(probabilities) < 0.01 and max(probabilities) > 0.5
+    assert min(probabilities) < 0.001 and max(probabilities) > 0.9
     assert {row["label"] for row in EXPECTED["rows"]} == set(mapping.values())
 
 

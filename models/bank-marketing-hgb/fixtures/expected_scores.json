@@ -194,6 +194,60 @@
       "decision_score": 3.928589450126436,
       "positive_class_probability": 0.8881939759392853,
       "label": "Subscribed"
+    },
+    {
+      "row_id": null,
+      "features": {
+        "age": 76,
+        "job": "admin.",
+        "marital": "single",
+        "education": "university.degree",
+        "default": "yes",
+        "housing": "no",
+        "loan": "no",
+        "contact": "cellular",
+        "month": "may",
+        "day_of_week": "wed",
+        "campaign": 3,
+        "pdays": 3,
+        "previous": 5,
+        "poutcome": "success",
+        "emp.var.rate": -1.8,
+        "cons.price.idx": 93.876,
+        "cons.conf.idx": -41.8,
+        "euribor3m": 0.682,
+        "nr.employed": 5008.7
+      },
+      "decision_score": 4.313279622742149,
+      "positive_class_probability": 0.9215537147411652,
+      "label": "Subscribed"
+    },
+    {
+      "row_id": null,
+      "features": {
+        "age": 59,
+        "job": "housemaid",
+        "marital": "unknown",
+        "education": "basic.6y",
+        "default": "no",
+        "housing": "no",
+        "loan": "no",
+        "contact": "telephone",
+        "month": "nov",
+        "day_of_week": "mon",
+        "campaign": 21,
+        "pdays": 999,
+        "previous": 0,
+        "poutcome": "nonexistent",
+        "emp.var.rate": 1.4,
+        "cons.price.idx": 93.918,
+        "cons.conf.idx": -42.7,
+        "euribor3m": 4.965,
+        "nr.employed": 5228.1
+      },
+      "decision_score": -6.458686952344794,
+      "positive_class_probability": 0.0002052189453695202,
+      "label": "Not subscribed"
     }
   ]
 }
