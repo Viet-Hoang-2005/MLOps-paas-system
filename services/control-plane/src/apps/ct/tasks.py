@@ -10,7 +10,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.ct.evidence import event_is_current, materialize_period, seal_window
+from apps.ct.evidence import decision_enabled, event_is_current, materialize_period, seal_window
 from apps.ct.labeling import enqueue, project_lock, release
 from apps.ct.models import CTOutboxEvent, CTServingPeriod, EvidenceWindow, LabelRequest
 from infrastructure.storage import S3Storage
@@ -130,7 +130,7 @@ def analyze_window(event, window):
             "reason": run.status if run.status != "completed" else None,
         }
     window.save(update_fields=["drift", "updated_at"])
-    if window.policy.config.get("automation_recipe"):
+    if decision_enabled(window.policy.config):
         enqueue(project.pk, "evaluate-window", window.public_id)
     return True
 

@@ -1,4 +1,5 @@
 from datetime import timedelta
+from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -7,7 +8,7 @@ from django.utils import timezone
 
 from apps.ct import argo_gate, gate, pipeline, policy, publication
 from apps.ct.labeling import enqueue, submit_feedback
-from apps.ct.models import DatasetSnapshot, EvaluationGate, MaintenanceRun
+from apps.ct.models import DatasetSnapshot, EvaluationGate, Feedback, MaintenanceRun
 from apps.ct.tasks import claim
 from apps.deployment.models import Build, Deployment, Endpoint
 from apps.deployment.serving.rollout_tasks import _mark_deployment_succeeded
@@ -172,6 +173,18 @@ def test_policy_reserves_feedback_and_holds_when_train_gate_support_is_missing(c
     assert policy.evaluate(event, case.window) is False
     assert case.window.decisions.last().action in {"hold", "request_labels"}
     assert case.project.maintenance_runs.count() == 0
+
+
+@pytest.mark.django_db
+def test_record_only_records_retrain_without_queuing_maintenance(case):
+    setup(case)
+    case.window.policy.config["execution_mode"] = "record_only"
+    labels = [SimpleNamespace(true_label=value) for value in ("0", "1")]
+    with patch("apps.ct.policy.label_rows", side_effect=[labels, labels, Feedback.objects.none()]):
+        assert policy.collect(case.project, case.window, case.now)
+    assert case.window.decisions.get().action == "retrain"
+    assert not case.project.maintenance_runs.exists()
+    assert not case.project.ct_outbox_events.filter(kind="maintenance").exists()
 
 
 @pytest.mark.django_db

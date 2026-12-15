@@ -25,6 +25,10 @@ def _sync_ct_champion(project):
         from apps.ct.evidence import sync_champion
         from apps.registry.models import RegistryAlias
 
+        if settings.CT_SELF_SERVICE_ENABLED:
+            from apps.ctconfig.baseline import invalidate_champion
+
+            invalidate_champion(project)
         if project.maintenance_policies.filter(is_active=True).exists():
             if project.active_deployment_id:
                 RegistryAlias.objects.update_or_create(

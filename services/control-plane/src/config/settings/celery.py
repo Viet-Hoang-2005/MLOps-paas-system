@@ -8,6 +8,7 @@ from .execution import (
     ACCOUNT_DELETION_PURGE_INTERVAL_SECONDS,
     ARGO_RECONCILE_WEBHOOK_URL,
     CT_ENABLED,
+    CT_SELF_SERVICE_ENABLED,
     SCORING_ENABLED,
     DELETION_RECONCILE_INTERVAL_SECONDS,
     DRIFT_EXECUTION_WATCH_ENABLED,
@@ -119,6 +120,13 @@ if SCORING_ENABLED:
         "task": "apps.scoring.tasks.scan_scoring",
         "schedule": 30,
         "options": {"expires": 30},
+    }
+
+if SCORING_ENABLED and CT_SELF_SERVICE_ENABLED:
+    CELERY_BEAT_SCHEDULE["ct-baseline-scan"] = {
+        "task": "apps.ctconfig.tasks.scan_baselines",
+        "schedule": 60,
+        "options": {"expires": 60},
     }
 
 if LOCAL_DEPLOYMENT_WATCH_ENABLED:

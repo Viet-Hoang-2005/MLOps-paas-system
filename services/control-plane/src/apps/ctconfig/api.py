@@ -1,0 +1,299 @@
+from base64 import urlsafe_b64decode, urlsafe_b64encode
+from binascii import Error as Base64Error
+from dataclasses import asdict
+from uuid import UUID
+
+from django.core.exceptions import ObjectDoesNotExist
+from django.db import transaction
+from django.http import Http404
+from django.shortcuts import get_object_or_404
+from rest_framework.exceptions import NotFound
+from rest_framework.parsers import BaseParser, FormParser, MultiPartParser
+from rest_framework.response import Response
+
+from apps.ct.api import OwnerEndpoint
+from apps.ct.bootstrap import active_champion
+from apps.ct.labeling import project_lock, receipt
+from common.api.exceptions import Conflict
+from common.contracts import validator
+
+from . import baseline, bindings, revisions
+from .revisions import RevisionError
+from .template import B4
+
+
+class InvalidRequest(RevisionError):
+    def __init__(self, issues):
+        self.issues = issues
+        super().__init__("validation_failed", "Check the configuration fields.", 400)
+
+
+def json_object(value):
+    try:
+        return validator.load_json(value)
+    except (validator.ContractError, UnicodeError):
+        raise InvalidRequest([validator.Issue("invalid_value", "", "Provide a valid JSON object.")]) from None
+
+
+class ContractJSONParser(BaseParser):
+    media_type = "application/json"
+
+    def parse(self, stream, media_type=None, parser_context=None):
+        return json_object(stream.read(validator.MAX_JSON_BYTES + 1))
+
+
+def form_data(data):
+    if not hasattr(data, "getlist"):
+        return data
+    if any(len(data.getlist(key)) != 1 for key in data):
+        raise InvalidRequest([validator.Issue("duplicate_item", "", "Each form field must occur once.")])
+    payload = data.dict()
+    for field in ("document", "remap"):
+        if field in payload and isinstance(payload[field], str):
+            payload[field] = json_object(payload[field])
+    version = payload.get("expected_version")
+    if isinstance(version, str) and len(version) <= 10 and version.isascii() and version.isdecimal():
+        payload["expected_version"] = int(version)
+    if payload.get("base_revision_id") == "":
+        payload["base_revision_id"] = None
+    return payload
+
+
+def dto(request, name):
+    data = form_data(request.data)
+    result = validator.validate_dto(name, data)
+    if result.errors:
+        raise InvalidRequest(result.errors)
+    return data
+
+
+def render_issues(issues):
+    return [asdict(issue) for issue in issues[:100]]
+
+
+def command(request, project, scope, data, apply, *, required=False):
+    header = request.headers.get("Idempotency-Key")
+    if header is None and not required:
+        return apply()
+    key = (header or "").strip()
+    if not 0 < len(key) <= 120:
+        raise InvalidRequest([validator.Issue("invalid_value", "", "Provide an Idempotency-Key of 1 to 120 characters.")])
+    try:
+        return receipt(project.pk, f"ctconfig.{scope}", key, data, apply)
+    except Conflict:
+        raise RevisionError("idempotency_conflict", "This key was already used for a different request.") from None
+
+
+def revision(project, revision_id):
+    try:
+        identifier = UUID(str(revision_id))
+    except ValueError:
+        raise NotFound() from None
+    return get_object_or_404(project.config_revisions.select_related("parent", "project"), public_id=identifier)
+
+
+class ConfigEndpoint(OwnerEndpoint):
+    parser_classes = (ContractJSONParser, FormParser, MultiPartParser)
+
+    def project(self, request, project_id, *, lock=False):
+        project = super().project(request, project_id)
+        if lock:
+            try:
+                project = project_lock(project.pk)
+            except ObjectDoesNotExist:
+                raise NotFound() from None
+        if project.owner_id != request.user.pk or not revisions.enabled(project):
+            raise NotFound()
+        return project
+
+    def handle_exception(self, exc):
+        if isinstance(exc, RevisionError):
+            return Response({"code": exc.code, "message": exc.message,
+                             "errors": render_issues(getattr(exc, "issues", []))}, status=exc.status)
+        if isinstance(exc, (Http404, NotFound)):
+            return Response({"code": "not_found", "message": "Resource not found.", "errors": []}, status=404)
+        return super().handle_exception(exc)
+
+
+class TemplateEndpoint(ConfigEndpoint):
+    def get(self, request, project_id):
+        self.project(request, project_id)
+        return Response(B4)
+
+
+class DraftEndpoint(ConfigEndpoint):
+    @transaction.atomic
+    def post(self, request, project_id):
+        project = self.project(request, project_id, lock=True)
+        data = dto(request, "ConfigDraftCreateRequest")
+
+        def apply():
+            parent = revision(project, data["base_revision_id"]) if data["base_revision_id"] else None
+            bindings.check_references(project, data["document"])
+            row = revisions.draft(project, data["document"], parent)
+            return revisions.render(row, active_champion(project))
+
+        return Response(command(request, project, "create", data, apply), status=201)
+
+
+class RevisionEndpoint(ConfigEndpoint):
+    def get(self, request, project_id, revision_id):
+        project = self.project(request, project_id)
+        return Response(revisions.render(revision(project, revision_id), active_champion(project)))
+
+    @transaction.atomic
+    def put(self, request, project_id, revision_id):
+        project = self.project(request, project_id, lock=True)
+
+        def apply():
+            row = revision(project, revision_id)
+            row = revisions.update(row, data["expected_version"], data["document"])
+            bindings.check_references(project, row.document)
+            return revisions.render(row, active_champion(project))
+
+        data = dto(request, "ConfigDraftUpdateRequest")
+        return Response(command(request, project, f"update.{revision_id}", data, apply))
+
+
+class ValidateEndpoint(ConfigEndpoint):
+    def post(self, request, project_id):
+        project = self.project(request, project_id)
+        data = form_data(request.data)
+        errors = validator.validate_dto("ConfigValidateRequest", data).errors
+        if errors:
+            return Response({"valid": False, "errors": render_issues(errors), "warnings": [],
+                             "blocked": [], "unbound": [], "checksum": None})
+        document = data["document"]
+        current = revisions.current(project)
+        is_current = bool(current and current.checksum == validator.checksum(document))
+        ready = is_current and revisions.baseline_state(current, active_champion(project)) == "ready"
+        result, _, _, _ = bindings.assess(project, document, published=is_current, baseline_ready=ready)
+        return Response(result)
+
+
+class ValidateRevisionEndpoint(ConfigEndpoint):
+    @transaction.atomic
+    def post(self, request, project_id, revision_id):
+        project = self.project(request, project_id, lock=True)
+        data = dto(request, "ConfigPublishRequest")
+        row = revision(project, revision_id)
+        revisions.check_publish(row, data["expected_version"])
+        bindings.require_publishable(project, row.document)
+        if row.state != "validated":
+            row.state = "validated"
+            row.version += 1
+            row.save(update_fields=["state", "version", "updated_at"])
+        return Response(revisions.render(row, active_champion(project)))
+
+
+class PublishEndpoint(ConfigEndpoint):
+    @transaction.atomic
+    def post(self, request, project_id, revision_id):
+        project = self.project(request, project_id, lock=True)
+        data = dto(request, "ConfigPublishRequest")
+
+        def apply():
+            row = revision(project, revision_id)
+            revisions.check_publish(row, data["expected_version"])
+            bindings.require_publishable(project, row.document)
+            bindings.protect_snapshot(project, row.document["bindings"]["dataset_id"], "revision", row.public_id)
+            return revisions.render(revisions.publish(row), active_champion(project))
+
+        return Response(command(request, project, "publish", {**data, "revision_id": str(revision_id)}, apply, required=True))
+
+
+class CurrentEndpoint(ConfigEndpoint):
+    def get(self, request, project_id):
+        project = self.project(request, project_id)
+        return Response(revisions.render_current(project))
+
+
+class BaselineEndpoint(ConfigEndpoint):
+    def get(self, request, project_id, revision_id):
+        project = self.project(request, project_id)
+        row = revision(project, revision_id)
+        champion = active_champion(project)
+        state = revisions.baseline_state(row, champion)
+        job = row.baselines.filter(version=champion).first() if champion else None
+        result = job.result if state == "ready" and job else {}
+        fields = ("calibration_source", "calibration_version", "threshold", "class_mapping", "artifact_checksums",
+                  "dataset_sha256", "revision_sha256", "split_digests", "reference_errors", "atc_threshold", "sha256")
+        return Response({"state": state, "provenance": row.provenance, "pilot_lock_sha256": row.pilot_lock_sha256 or None,
+                         "reason": job.reason if job else "", "result": {key: result[key] for key in fields if key in result}})
+
+    @transaction.atomic
+    def post(self, request, project_id, revision_id):
+        project = self.project(request, project_id, lock=True)
+        row = revision(project, revision_id)
+
+        def apply():
+            run = baseline.begin(project, row)
+            return {"id": str(run.public_id), "state": run.state}
+
+        return Response(command(request, project, f"baseline.{revision_id}", {}, apply), status=202)
+
+
+class ListEndpoint(ConfigEndpoint):
+    def get(self, request, project_id):
+        project = self.project(request, project_id)
+        rows = project.config_revisions.select_related("project", "parent").prefetch_related("baselines").order_by("-revision")
+        if cursor := request.query_params.get("cursor"):
+            try:
+                if len(cursor) > 14:
+                    raise ValueError
+                number = int(urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)))
+                if not 0 < number <= 2147483647 or self.encode_cursor(number) != cursor:
+                    raise ValueError
+            except (ValueError, Base64Error):
+                raise InvalidRequest([validator.Issue("invalid_value", "/cursor", "Invalid revision cursor.")]) from None
+            rows = rows.filter(revision__lt=number)
+        page = list(rows[:101])
+        champion = active_champion(project)
+        return Response({"items": [revisions.render(row, champion) for row in page[:100]],
+                         "next_cursor": self.encode_cursor(page[99].revision) if len(page) > 100 else None})
+
+    @staticmethod
+    def encode_cursor(number):
+        return urlsafe_b64encode(str(number).encode()).decode().rstrip("=")
+
+
+class DiffEndpoint(ConfigEndpoint):
+    def get(self, request, project_id):
+        project = self.project(request, project_id)
+        before = revision(project, request.query_params.get("from"))
+        after = revision(project, request.query_params.get("to"))
+        return Response({"from_revision": before.revision, "to_revision": after.revision,
+                         "changes": list(revisions.changes(before.document, after.document))})
+
+
+class ExportEndpoint(ConfigEndpoint):
+    def get(self, request, project_id, revision_id):
+        row = revision(self.project(request, project_id), revision_id)
+        return Response(revisions.portable(row.document), headers={"Content-Disposition": "attachment; filename=ct-policy.json"})
+
+
+class ImportEndpoint(ConfigEndpoint):
+    @transaction.atomic
+    def post(self, request, project_id):
+        project = self.project(request, project_id, lock=True)
+        data = form_data(request.data)
+        if not isinstance(data, dict) or set(data) != {"document", "remap"} or not isinstance(data["remap"], dict):
+            raise InvalidRequest([validator.Issue("invalid_value", "", "Provide an exported document and explicit bindings.")])
+        result = validator.validate(data["document"], kind="ct.policy")
+        if result.errors:
+            raise InvalidRequest(result.errors)
+        slots = data["document"]["bindings"]
+        if any(slots.values()) or data["remap"].keys() != slots.keys():
+            raise InvalidRequest([validator.Issue("invalid_value", "/remap", "Remap each slot in a portable export.")])
+        document = {**data["document"], "bindings": data["remap"]}
+        result = validator.validate(document, kind="ct.policy")
+        if result.errors:
+            raise InvalidRequest(result.errors)
+        if any(document["bindings"][field] is None for field in ("champion_version_id", "dataset_id")):
+            raise InvalidRequest([validator.Issue("missing_field", "/remap", "Select the destination Version and dataset.")])
+
+        def apply():
+            bindings.check_references(project, document)
+            return revisions.render(revisions.draft(project, document), active_champion(project))
+
+        return Response(command(request, project, "import", data, apply), status=201)
