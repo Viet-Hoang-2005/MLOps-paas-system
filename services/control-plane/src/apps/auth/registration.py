@@ -1,11 +1,13 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from rest_framework import permissions, serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.auth.account.avatars import update_profile, validate_avatar
+from apps.auth.account.enrollment import enroll_self_service
 from apps.auth.otp.challenges import read_token, send_otp, verify_otp
 from apps.auth.otp.serializers import EmailSerializer, OTPSerializer
 from apps.auth.sessions.cookies import verify_auth_security_headers
@@ -77,11 +79,13 @@ class CompleteRegistrationEndpoint(APIView):
         except TypeError:
             pass
 
-        user = user_model.objects.create_user(
-            email=payload["email"],
-            password=password,
-            full_name=full_name,
-        )
+        with transaction.atomic():
+            user = user_model.objects.create_user(
+                email=payload["email"],
+                password=password,
+                full_name=full_name,
+            )
+            enroll_self_service(user)
         if avatar is not None:
             user = update_profile(user, avatar=avatar)
         return create_auth_response(

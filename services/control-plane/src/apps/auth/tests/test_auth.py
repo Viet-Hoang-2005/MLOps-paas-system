@@ -218,6 +218,44 @@ def test_logout_invalid_refresh_cookie_is_idempotent_and_cleared():
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("enabled", [False, True])
+def test_signup_enrolls_only_new_self_service_accounts(settings, monkeypatch, enabled):
+    settings.SELF_SERVICE_AUTO_ENROLL = enabled
+    monkeypatch.setattr(
+        "apps.auth.registration.read_token",
+        lambda *args, **kwargs: {"email": "self-service-new@example.test"},
+    )
+    users = get_user_model().objects
+    existing = users.create_user("self-service-existing@example.test")
+    response = APIClient().post(
+        "/api/auth/register/complete/",
+        {"registration_token": "verify", "full_name": "New Owner", "password": "ValidStrongPass#2026"},
+        format="json",
+        **browser_auth_headers(),
+    )
+    assert response.status_code == 201
+    account = users.get(email="self-service-new@example.test")
+    assert account.get_all_permissions() == ({
+        "catalog.add_dataset", "ctconfig.use_self_service", "scoring.run_scoring",
+    } if enabled else set())
+    assert not existing.groups.exists()
+
+
+@pytest.mark.django_db
+def test_oauth_auto_enrollment_does_not_enroll_existing_accounts(settings):
+    from apps.auth.oauth.providers import _oauth_user
+
+    settings.SELF_SERVICE_AUTO_ENROLL = False
+    existing, created = _oauth_user("old@example.test", "Old", "google")
+    assert created and not existing.groups.exists()
+    settings.SELF_SERVICE_AUTO_ENROLL = True
+    same, created = _oauth_user(existing.email, "Old", "google")
+    assert not created and not same.groups.exists()
+    new, created = _oauth_user("new@example.test", "New", "google")
+    assert created and new.groups.filter(name="self-service").exists()
+
+
+@pytest.mark.django_db
 def test_legacy_profile_me_route_is_not_available():
     response = APIClient().get("/api/auth/profile/me/")
 
