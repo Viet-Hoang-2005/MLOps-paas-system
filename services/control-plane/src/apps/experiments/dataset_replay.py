@@ -213,6 +213,7 @@ def register_window(claim):
         if reason:
             session.state, session.error = "stopping", reason
             session.wait_reason = "Reconciling outstanding Replay work."
+        session.feedback_until = None
         session.version += 1
         session.save()
 

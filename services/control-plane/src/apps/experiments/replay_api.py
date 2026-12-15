@@ -1,5 +1,7 @@
 """Owner-only controls for explicitly provisioned demo projects."""
 
+from collections.abc import Mapping
+
 from django.conf import settings
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
@@ -85,7 +87,7 @@ class ReplayList(ReplayEndpoint):
         )
 
     def post(self, request):
-        if "bundle_id" not in request.data:
+        if not isinstance(request.data, Mapping) or "bundle_id" not in request.data:
             data = dto(request, "ReplaySessionCreateRequest")
             return Response(dataset_replay.create(request.user, data, idempotency_key(request)), status=201)
         if not request.user.has_perm("experiments.control_replay"):
