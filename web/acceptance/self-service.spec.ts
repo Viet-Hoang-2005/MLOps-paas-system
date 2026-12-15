@@ -11,8 +11,15 @@ import {
   createProjectThroughWeb,
   expectedScores,
 } from "./support/model";
-import { uploadDataset } from "./support/dataset";
-import { createReplay, REPLAYS, runReplay } from "./support/replay";
+import {
+  computeBaselineThroughWeb,
+  createReplayThroughWeb,
+  openTab,
+  publishThroughWeb,
+  REPLAYS,
+  runReplayThroughWeb,
+  uploadThroughWeb,
+} from "./support/selfService";
 
 interface Project {
   label: "A" | "B";
@@ -24,8 +31,11 @@ interface Project {
   versionId?: string;
   deploymentId?: string;
   datasetId?: string;
+  datasetTitle?: string;
   revisionId?: string;
   sessionId?: string;
+  windowId?: string;
+  baselineReady?: boolean;
   deleted?: boolean;
 }
 
@@ -156,176 +166,114 @@ test("two self-registered accounts can run independent private Projects", async 
       }
     });
 
-    await test.step("2. Check dataset enrollment and upload when available", async () => {
-      for (const project of projects) {
-        project.datasetId = await uploadDataset(
-          project.api,
-          project.id,
-          project.versionId!,
-          run,
-          project.label,
-        );
-      }
-      if (!a.datasetId || !b.datasetId) {
-        info.annotations.push({
-          type: "pending",
-          description:
-            "2 — L1 datasets / FE1. Fresh signup has no dataset entitlement; FE1 uses fixture-only state.",
-        });
-        return;
-      }
+    await test.step("2. Upload independent datasets through Web", async () => {
       for (const [owner, other] of [
         [a, b],
         [b, a],
       ]) {
-        const path = `/api/projects/${owner.id}/datasets/${owner.datasetId}/`;
-        for (const [method, suffix] of [
-          ["GET", ""],
-          ["GET", "errors/"],
-          ["DELETE", ""],
-        ]) {
-          expect((await other.api.call(method, path + suffix)).status).toBe(
-            404,
-          );
-        }
-        expect(
-          (
-            await other.api.call(
-              "GET",
-              `/api/projects/${other.id}/datasets/${owner.datasetId}/`,
-            )
-          ).status,
-        ).toBe(404);
-        expect((await owner.api.call("GET", path)).status).toBe(200);
-      }
-      info.annotations.push({
-        type: "pending",
-        description:
-          "2 — FE1 needs to wire the Web upload to the snapshot API.",
-      });
-    });
-
-    await test.step("3. Check CT enrollment and publish when available", async () => {
-      let blocked = false;
-      for (const [owner, other] of [
-        [a, b],
-        [b, a],
-      ]) {
-        const path = `/api/projects/${owner.id}/ct/configurations/`;
-        const template = await owner.api.call("GET", `${path}templates/b4/`);
-        expect(
-          (await other.api.call("GET", `${path}templates/b4/`)).status,
-        ).toBe(404);
-        if (
-          template.status === 404 &&
-          (template.json as { code?: string })?.code === "not_found"
-        ) {
-          blocked = true;
-          continue;
-        }
-        expect(template.status).toBe(200);
-        if (!owner.datasetId) {
+        const access = await openTab(owner.page, owner.id, "datasets");
+        if (!access.datasets) {
           info.annotations.push({
             type: "pending",
-            description:
-              "3 — L1 datasets. Publishing requires a ready dataset.",
+            description: `2 — L1 enrollment. The Web blocks fresh account ${owner.label} from Datasets.`,
           });
-          return;
+          expect(
+            (await owner.api.call("GET", `/api/projects/${owner.id}/datasets/`))
+              .status,
+          ).toBe(403);
+          continue;
         }
-        const { document } = template.json as {
-          document: { bindings: Record<string, string | null> };
-        };
-        document.bindings.champion_version_id = owner.versionId!;
-        document.bindings.dataset_id = owner.datasetId;
-        const made = await owner.api.call("POST", `${path}drafts/`, {
-          document,
-          base_revision_id: null,
-        });
-        expect(made.status).toBe(201);
-        const revision = made.json as { id: string; version: number };
-        owner.revisionId = revision.id;
-        const detail = `${path}${revision.id}/`;
-        const validated = await owner.api.call("POST", `${detail}validate/`, {
-          expected_version: revision.version,
-        });
-        expect(validated.status).toBe(200);
-        const valid = validated.json as { state: string; version: number };
-        expect(valid.state).toBe("validated");
-        const body = { expected_version: valid.version };
-        const headers = { "Idempotency-Key": randomUUID() };
-        const published = await owner.api.call(
-          "POST",
-          `${detail}publish/`,
-          body,
-          headers,
+        const dataset = await uploadThroughWeb(
+          owner.page,
+          owner.id,
+          owner.label,
         );
-        expect(published.status).toBe(200);
-        expect(published.json).toMatchObject({
-          id: revision.id,
-          state: "published",
-        });
+        owner.datasetId = dataset.id;
+        owner.datasetTitle = dataset.title;
+        const detail = `/api/projects/${owner.id}/datasets/${dataset.id}/`;
+        expect((await owner.api.call("GET", detail)).status).toBe(200);
+        expect((await other.api.call("GET", detail)).status).toBe(404);
+        expect((await other.api.call("GET", `${detail}errors/`)).status).toBe(
+          404,
+        );
         expect(
-          (await owner.api.call("POST", `${detail}publish/`, body, headers))
-            .json,
-        ).toEqual(published.json);
+          (
+            await other.api.call("DELETE", detail, undefined, {
+              "Idempotency-Key": randomUUID(),
+            })
+          ).status,
+        ).toBe(404);
+      }
+    });
+
+    await test.step("3. Validate and publish CT through Web", async () => {
+      for (const [owner, other] of [
+        [a, b],
+        [b, a],
+      ]) {
+        const access = await openTab(owner.page, owner.id, "revisions");
+        if (!access.revisions || !owner.datasetTitle) {
+          info.annotations.push({
+            type: "pending",
+            description: `3 — L2 enrollment. Account ${owner.label} needs CT access and a ready dataset.`,
+          });
+          continue;
+        }
+        const revision = await publishThroughWeb(
+          owner.page,
+          owner.id,
+          owner.datasetTitle,
+        );
+        owner.revisionId = revision;
+        const detail = `/api/projects/${owner.id}/ct/configurations/${revision}/`;
+        expect((await owner.api.call("GET", detail)).status).toBe(200);
         expect((await owner.api.call("GET", `${detail}export/`)).status).toBe(
           200,
         );
+        expect((await other.api.call("GET", detail)).status).toBe(404);
         expect((await other.api.call("GET", `${detail}export/`)).status).toBe(
           404,
         );
         expect(
-          (await other.api.call("POST", `${detail}publish/`, body, headers))
-            .status,
-        ).toBe(404);
-        expect(
           (
             await other.api.call(
-              "GET",
-              `/api/projects/${other.id}/ct/configurations/${revision.id}/`,
+              "POST",
+              `${detail}publish/`,
+              { expected_version: 1 },
+              { "Idempotency-Key": randomUUID() },
             )
           ).status,
         ).toBe(404);
+        if (access.baseline) {
+          await computeBaselineThroughWeb(owner.page, owner.id, revision);
+          owner.baselineReady = true;
+        }
       }
-      info.annotations.push({
-        type: "pending",
-        description: blocked
-          ? "3 — L2 configuration / FE1. The CT cohort hides the API from fresh accounts."
-          : "3 — FE1 needs to wire the Web draft and publish actions to the revision API.",
-      });
     });
-    await test.step("4. Check Replay enrollment and run a record-only session when available", async () => {
-      let pending =
-        "FE Replay needs to expose the scenario and session workflow.";
-      const sessions = [];
-      for (const project of projects) {
-        const list = await project.api.call("GET", REPLAYS);
-        if (list.status === 403) {
-          pending =
-            "L9 Replay requires a scoped entitlement that fresh signup does not receive.";
+
+    await test.step("4. Create and run a Replay through Web", async () => {
+      for (const [owner, other] of [
+        [a, b],
+        [b, a],
+      ]) {
+        const access = await openTab(owner.page, owner.id, "replay");
+        if (!access.replay || !owner.datasetTitle || !owner.baselineReady) {
+          info.annotations.push({
+            type: "pending",
+            description: `4 — L9 enrollment. Account ${owner.label} needs Replay access and a ready baseline.`,
+          });
           continue;
         }
-        expect(list.status).toBe(200);
-        if (!project.datasetId || !project.revisionId) {
-          pending =
-            "L1/L2 prerequisites are pending. Replay needs a ready dataset and a published revision.";
-          continue;
-        }
-        const session = await createReplay(
-          project.api,
-          project.id,
-          project.revisionId,
-          project.datasetId,
-          project.versionId!,
+        const session = await createReplayThroughWeb(
+          owner.page,
+          owner.id,
+          owner.datasetTitle,
         );
-        project.sessionId = session.id;
-        sessions.push({ project, session });
-      }
-      for (const { project, session } of sessions) {
-        const other = project.id === a.id ? b : a;
+        owner.sessionId = session.id;
         const path = `${REPLAYS}${session.id}/`;
-        expect((await project.api.call("GET", path)).status).toBe(200);
+        expect((await owner.api.call("GET", path)).status).toBe(200);
         const otherList = await other.api.call("GET", REPLAYS);
+        expect([200, 403]).toContain(otherList.status);
         const denied = otherList.status === 403 ? 403 : 404;
         expect((await other.api.call("GET", path)).status).toBe(denied);
         expect(
@@ -339,9 +287,46 @@ test("two self-registered accounts can run independent private Projects", async 
           ).status,
         ).toBe(denied);
         expect(otherList.text).not.toContain(session.id);
-        await runReplay(project.api, session);
+        await runReplayThroughWeb(owner.page, session.id);
+        const finished = await owner.api.call("GET", path);
+        expect(finished.json).toMatchObject({
+          state: "completed",
+          cursor: 1,
+          run_id: null,
+        });
+        owner.windowId = (finished.json as { window_id: string }).window_id;
       }
-      info.annotations.push({ type: "pending", description: `4 — ${pending}` });
+    });
+
+    await test.step("5. View the recorded HOLD or RETRAIN decision through Web", async () => {
+      for (const { api, id, label, page, windowId } of projects) {
+        if (!windowId) {
+          info.annotations.push({
+            type: "pending",
+            description: `5 — L9/L10. Account ${label} needs a completed labelled Replay.`,
+          });
+          continue;
+        }
+        const evidence = await api.call(
+          "GET",
+          `/api/projects/${id}/ct/evidence-windows/${windowId}/`,
+        );
+        expect(evidence.status).toBe(200);
+        const action = (
+          evidence.json as { decisions: { action: string }[] }
+        ).decisions
+          .at(-1)
+          ?.action.toLowerCase();
+        expect(["hold", "retrain"]).toContain(action);
+        await page.goto(
+          `/dashboard/projects/${id}/ct?tab=windows&id=${windowId}`,
+        );
+        await expect(
+          page.getByText(action === "hold" ? "On hold" : "Retrain", {
+            exact: true,
+          }),
+        ).toBeVisible();
+      }
     });
   } finally {
     try {
@@ -472,11 +457,6 @@ test("two self-registered accounts can run independent private Projects", async 
 });
 
 const pending = [
-  [
-    "5. Observe HOLD or RETRAIN",
-    "L10 feedback / FE Replay",
-    "A labelled scenario with a deterministic decision and a browser view",
-  ],
   [
     "6. Train Candidate and run Gate",
     "P4 training and Gate",

@@ -24,11 +24,13 @@ substitute. Account credentials stay in memory. The positive browser path uses
 the shipped Bank Marketing HGB fixture. The API checks use each account's
 ordinary credentials and test with the owner's resources present.
 
-Dataset upload, CT configuration, and record-only Replay exercise their real
-APIs if fresh accounts are eligible. FE1 currently uses fixture state.
-The Replay API case uses one window and no label delivery. A labelled decision,
-Candidate and Gate, replacement deployment, and reports have explicit pending
-entries. Replace each pending case when its lane exposes the browser flow.
+Dataset upload, CT configuration, and record-only Replay use the real Web
+controls when the self-registered account is eligible. The harness checks
+the Web's access gate and records an owner-lane pending entry when the
+account lacks access. The Replay uses one window and private labels. It
+checks the recorded decision and verifies that record-only did not create
+a maintenance run. Candidate and Gate, replacement deployment, and reports
+have explicit pending entries.
 
 Run the read-only cascade audit separately with
 `python scripts/acceptance/cascade_check.py --project <uuid> --tenant <T-uuid> --id <child-uuid>`.
