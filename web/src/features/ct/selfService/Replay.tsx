@@ -12,6 +12,7 @@ import {
   useMaintenanceRuns,
 } from "@/features/ct/hooks/useCtQueries";
 import { activeRun } from "@/features/ct/status";
+import { useModelProject } from "@/features/projects/hooks/useModelProject";
 import { windowStatuses } from "@/features/ct/types";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { getApiErrorMessage } from "@/shared/api/errors";
@@ -34,20 +35,34 @@ import {
   type ScenarioDocument,
 } from "./replayApi";
 import type { ConfigRevision, DatasetView } from "./types";
+import { automationApi } from "./automationApi";
+import { Candidate } from "./Candidate";
+import { ReplayReport } from "./ReplayReport";
 
 export function Replay({
   projectId,
   snapshots,
   revisions,
+  candidateEnabled,
 }: {
   projectId: string;
   snapshots: DatasetView[];
   revisions: ConfigRevision[];
+  candidateEnabled: boolean;
 }) {
   const { t, number } = useCtFormatters();
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
   const selected = params.get("session");
+  const trial = candidateEnabled
+    ? revisions.find(
+        (row) =>
+          row.id === params.get("trial_revision") &&
+          row.state === "published" &&
+          row.baseline === "ready" &&
+          row.document.bindings.recipe_id,
+      )
+    : undefined;
   const scenarios = useQuery({
     queryKey: ctQueryKeys.replayScenarios(projectId),
     queryFn: ({ signal }) => replayApi.scenarios(projectId, signal),
@@ -64,7 +79,19 @@ export function Replay({
   const session = selected
     ? sessions.data?.find((row) => row.id === selected)
     : (active ?? sessions.data?.[0]);
-  const [editing, setEditing] = useState(false);
+  const executionMode =
+    session?.execution_mode ??
+    scenarios.data?.find((item) => item.id === session?.scenario_id)?.document
+      .execution_mode;
+  const launchable = (scenarios.data ?? []).filter(
+    ({ document }) =>
+      document.execution_mode !== "candidate_only" || candidateEnabled,
+  );
+  const readingReport =
+    !!session && replayFinished(session) && params.get("view") === "report";
+  const [editOverride, setEditing] = useState<boolean>();
+  const editing = editOverride ?? Boolean(trial);
+  const [scenarioId, setScenarioId] = useState("");
   const [mode, setMode] = useState<ReplayMode>("step");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -73,8 +100,18 @@ export function Replay({
   function choose(id: string) {
     const next = new URLSearchParams(params);
     next.set("session", id);
+    next.delete("view");
+    next.delete("trial_revision");
     setParams(next);
     setEditing(false);
+  }
+
+  function showReport(id: string, open: boolean) {
+    const next = new URLSearchParams(params);
+    next.set("session", id);
+    if (open) next.set("view", "report");
+    else next.delete("view");
+    setParams(next);
   }
 
   async function execute(action: () => Promise<void>) {
@@ -128,21 +165,31 @@ export function Replay({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-style-section-title">{t("tabs.replay")}</h2>
-        <Button
-          variant={editing ? "secondary" : "primary"}
-          onClick={() => setEditing(!editing)}
-        >
-          {t(editing ? "self.cancel" : "self.replayConsole.newScenario")}
-        </Button>
+        {!readingReport && (
+          <Button
+            variant={editing ? "secondary" : "primary"}
+            onClick={() => setEditing(!editing)}
+          >
+            {t(editing ? "self.cancel" : "self.replayConsole.newScenario")}
+          </Button>
+        )}
       </div>
-      {editing && (
+      {editing && !readingReport && (
         <ScenarioForm
           projectId={projectId}
           snapshots={snapshots}
           revisions={revisions}
-          onSave={async () => {
+          candidateEnabled={candidateEnabled}
+          trial={trial}
+          onSave={async (id) => {
             await scenarios.refetch();
+            setScenarioId(id);
             setEditing(false);
+            if (trial) {
+              const next = new URLSearchParams(params);
+              next.delete("trial_revision");
+              setParams(next, { replace: true });
+            }
           }}
         />
       )}
@@ -151,9 +198,11 @@ export function Replay({
           <CtContent query={sessions}>
             {(rows) => (
               <>
-                {items.length > 0 && (
+                {!readingReport && launchable.length > 0 && (
                   <LaunchReplay
-                    scenarios={items}
+                    scenarios={launchable}
+                    scenario={scenarioId}
+                    select={setScenarioId}
                     mode={mode}
                     setMode={setMode}
                     disabled={busy || !!active}
@@ -180,7 +229,17 @@ export function Replay({
                     onChange={choose}
                   />
                 )}
-                {session ? (
+                {session && readingReport ? (
+                  <Card as="section" padding="md" className="min-w-0 space-y-5">
+                    <Button
+                      variant="secondary"
+                      onClick={() => showReport(session.id, false)}
+                    >
+                      {t("p4.report.back")}
+                    </Button>
+                    <SessionReport key={session.id} session={session} />
+                  </Card>
+                ) : session ? (
                   <Card as="section" padding="md" className="min-w-0 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <h3 className="text-style-heading">
@@ -238,20 +297,39 @@ export function Replay({
                         </Button>
                       ))}
                       {replayFinished(session) && (
-                        <Button
-                          disabled={busy || !!active}
-                          onClick={() =>
-                            void start(
-                              session.scenario_id,
-                              session.id,
-                              session.mode,
-                            )
-                          }
-                        >
-                          {t("self.replayConsole.runAgain")}
-                        </Button>
+                        <>
+                          <Button
+                            disabled={
+                              busy ||
+                              !!active ||
+                              (executionMode === "candidate_only" &&
+                                !candidateEnabled)
+                            }
+                            onClick={() =>
+                              void start(
+                                session.scenario_id,
+                                session.id,
+                                session.mode,
+                              )
+                            }
+                          >
+                            {t("self.replayConsole.runAgain")}
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            onClick={() => showReport(session.id, true)}
+                          >
+                            {t("p4.report.show")}
+                          </Button>
+                        </>
                       )}
                     </div>
+                    {candidateEnabled && executionMode === "candidate_only" && (
+                      <SessionCandidate
+                        key={`candidate-${session.id}`}
+                        session={session}
+                      />
+                    )}
                     <ReplayActivity
                       key={session.id}
                       projectId={projectId}
@@ -272,24 +350,160 @@ export function Replay({
   );
 }
 
+function SessionCandidate({ session }: { session: ReplaySession }) {
+  const { t } = useCtFormatters();
+  const client = useQueryClient();
+  const queryKey = ctQueryKeys.candidate(session.project_id, session.id);
+  const finished = replayFinished(session);
+  const query = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => automationApi.candidate(session.id, signal),
+    retry: false,
+    refetchInterval: ({ state }) =>
+      !state.error && (!finished || (state.data && activeRun(state.data)))
+        ? 2000
+        : false,
+  });
+  const { refetch } = query;
+  const previous = useRef(finished);
+  useEffect(() => {
+    if (!previous.current && finished) void refetch();
+    previous.current = finished;
+  }, [finished, refetch]);
+  const mayDecide = !!(query.data?.can_approve || query.data?.can_reject);
+  const project = useModelProject(mayDecide ? session.project_id : undefined);
+  const endpoint = project.isError ? undefined : project.data?.active_endpoint;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  return (
+    <CtContent query={query}>
+      {(run) =>
+        run ? (
+          <>
+            <Candidate
+              key={run.id}
+              run={run}
+              champion={
+                endpoint
+                  ? {
+                      id: endpoint.version_id,
+                      name: t("p4.championVersion", {
+                        project: project.data?.name,
+                        version: endpoint.version_number || endpoint.version_id,
+                      }),
+                    }
+                  : undefined
+              }
+              busy={busy || query.isError}
+              submit={(action) => {
+                setError("");
+                setBusy(true);
+                void (async () => {
+                  try {
+                    await client.cancelQueries({ queryKey });
+                    const result = await automationApi.command(
+                      session.id,
+                      action,
+                      run.id,
+                    );
+                    client.setQueryData(queryKey, result);
+                  } catch (failure) {
+                    setError(getApiErrorMessage(failure, t("self.error")));
+                  } finally {
+                    void refetch();
+                    void client.invalidateQueries({
+                      queryKey: ctQueryKeys.replaySessions(session.project_id),
+                    });
+                    void client.invalidateQueries({
+                      queryKey: ctQueryKeys.replayReport(
+                        session.project_id,
+                        session.id,
+                      ),
+                    });
+                    setBusy(false);
+                  }
+                })();
+              }}
+            />
+            {mayDecide && !endpoint && (
+              <Callout title={t("p4.championUnavailable")} variant="warning" />
+            )}
+            {error && <Callout role="alert" variant="danger" title={error} />}
+          </>
+        ) : (
+          <p className="border-t border-border pt-4 text-style-body text-color-muted-foreground">
+            {t("p4.noCandidate")}
+          </p>
+        )
+      }
+    </CtContent>
+  );
+}
+
+function SessionReport({ session }: { session: ReplaySession }) {
+  const { t } = useCtFormatters();
+  const [exporting, setExporting] = useState(false);
+  const [error, setError] = useState("");
+  const query = useQuery({
+    queryKey: ctQueryKeys.replayReport(session.project_id, session.id),
+    queryFn: ({ signal }) => automationApi.report(session.id, signal),
+    retry: false,
+  });
+  async function download(format: "json" | "csv") {
+    setExporting(true);
+    setError("");
+    try {
+      const blob = await automationApi.download(session.id, format);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `replay-${session.id}.${format}`;
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (failure) {
+      setError(getApiErrorMessage(failure, t("p4.report.exportFailed")));
+    } finally {
+      setExporting(false);
+    }
+  }
+  return (
+    <>
+      {error && <Callout role="alert" variant="danger" title={error} />}
+      <CtContent query={query}>
+        {(payload) => (
+          <ReplayReport
+            payload={payload}
+            exporting={exporting}
+            exportReport={(format) => void download(format)}
+          />
+        )}
+      </CtContent>
+    </>
+  );
+}
+
 function LaunchReplay({
   scenarios,
+  scenario,
+  select,
   mode,
   setMode,
   start,
   disabled,
 }: {
   scenarios: { id: string; document: ScenarioDocument }[];
+  scenario: string;
+  select: (id: string) => void;
   mode: ReplayMode;
   setMode: (mode: ReplayMode) => void;
   start: (id: string) => void;
   disabled: boolean;
 }) {
   const { t } = useCtFormatters();
-  const [scenario, select] = useState("");
-  const id = scenarios.some((item) => item.id === scenario)
-    ? scenario
-    : scenarios[0].id;
+  const chosen = scenarios.find((item) => item.id === scenario) ?? scenarios[0];
+  const id = chosen.id;
+  const isTrial = chosen.document.execution_mode === "candidate_only";
   return (
     <div className="flex flex-wrap items-end gap-3">
       <Select
@@ -312,8 +526,12 @@ function LaunchReplay({
           value,
         }))}
       />
-      <Button disabled={disabled} onClick={() => start(id)}>
-        {t("self.replayConsole.createRun")}
+      <Button
+        disabled={disabled}
+        onClick={() => start(id)}
+        data-testid={isTrial ? "automation-trial" : undefined}
+      >
+        {t(isTrial ? "p4.trial" : "self.replayConsole.createRun")}
       </Button>
       {disabled && (
         <p className="text-style-caption text-color-muted-foreground">
@@ -328,19 +546,28 @@ function ScenarioForm({
   projectId,
   snapshots,
   revisions,
+  candidateEnabled,
+  trial,
   onSave,
 }: {
   projectId: string;
   snapshots: DatasetView[];
   revisions: ConfigRevision[];
-  onSave: () => Promise<void>;
+  candidateEnabled: boolean;
+  trial?: ConfigRevision;
+  onSave: (id: string) => Promise<void>;
 }) {
   const { t, number, date } = useCtFormatters();
-  const [snapshot, setSnapshot] = useState("");
-  const [revisionId, setRevision] = useState("");
-  const [title, setTitle] = useState("");
-  const [executionMode, setExecutionMode] =
-    useState<ExecutionMode>("record_only");
+  const [snapshot, setSnapshot] = useState(
+    trial?.document.bindings.dataset_id ?? "",
+  );
+  const [revisionId, setRevision] = useState(trial?.id ?? "");
+  const [title, setTitle] = useState(
+    trial ? t("p4.trialName", { title: trial.document.title }) : "",
+  );
+  const [executionMode, setExecutionMode] = useState<ExecutionMode>(
+    trial ? "candidate_only" : "record_only",
+  );
   const [labelClock, setLabelClock] =
     useState<ScenarioDocument["label_clock"]["mode"]>("fixed_delay");
   const [limit, setLimit] = useState(128);
@@ -375,8 +602,8 @@ function ScenarioForm({
     setError("");
     try {
       if (save && result) {
-        await replayApi.save(projectId, result.document);
-        await onSave();
+        const row = await replayApi.save(projectId, result.document);
+        await onSave(row.id);
         return;
       }
       const { document } = revision;
@@ -487,7 +714,10 @@ function ScenarioForm({
           label={t("self.replayConsole.execution")}
           value={executionMode}
           disabled={busy}
-          options={["record_only", "candidate_only"].map((value) => ({
+          options={(candidateEnabled
+            ? ["record_only", "candidate_only"]
+            : ["record_only"]
+          ).map((value) => ({
             label: t("self.replayConsole." + value),
             value,
           }))}

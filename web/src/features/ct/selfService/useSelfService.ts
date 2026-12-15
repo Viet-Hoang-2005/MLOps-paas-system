@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { selfServiceApi } from "./api";
+import { automationApi } from "./automationApi";
 
 export function useSelfService(projectId: string) {
   return useQuery({
@@ -31,5 +32,14 @@ export function useRevisions(projectId: string, enabled: boolean) {
     queryKey: ctQueryKeys.revisions(projectId),
     queryFn: ({ signal }) => selfServiceApi.revisions(projectId, signal),
     enabled,
+  });
+}
+
+export function useRecipes(projectId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ctQueryKeys.recipes(projectId),
+    queryFn: ({ signal }) => automationApi.recipes(projectId, signal),
+    enabled,
+    retry: false,
   });
 }

@@ -20,6 +20,7 @@ import ContinuousTrainingPage from "./ContinuousTrainingPage";
 
 vi.mock("@/features/ct/selfService/useSelfService", () => ({
   useSelfService: () => ({ data: {} }),
+  useRecipes: () => ({}),
 }));
 vi.mock("@/features/projects/components/ProjectPageSelect", () => ({
   ProjectPageSelect: () => (
