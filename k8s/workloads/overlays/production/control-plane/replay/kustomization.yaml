@@ -3,7 +3,7 @@ kind: Component
 images:
   - name: mlops-paas-rq1-replay
     newName: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-rq1-replay
-    digest: sha256:2ec378bd61252bf3b2244b3dad4a09baaafa8e1d59a7a276a622be29cd2bbaea
+    digest: sha256:9f7f4a56ecd360d8d4d83f81a7856d899d0be7f8de0ec4742b57f2415fe65ee0
 resources:
   - evaluator.yaml
   - network-policy.yaml
