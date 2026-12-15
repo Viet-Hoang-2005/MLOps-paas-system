@@ -368,8 +368,9 @@ function ScenarioForm({
     (row) => row.document.bindings.dataset_id === snapshot,
   );
   const revision = compatible.find((row) => row.id === revisionId);
+  const dataset = ready.find((row) => row.id === snapshot);
   async function act(save: boolean) {
-    if (!revision || !title.trim() || busy) return;
+    if (!revision || !dataset || !title.trim() || busy) return;
     setBusy(true);
     setError("");
     try {
@@ -379,6 +380,11 @@ function ScenarioForm({
         return;
       }
       const { document } = revision;
+      const maxRows = Math.min(
+        dataset.rows ?? 0,
+        document.window.size_rows * limit,
+        2_560_000,
+      );
       const scenario: ScenarioDocument = {
         kind: "replay.scenario",
         schema_version: 1,
@@ -395,7 +401,9 @@ function ScenarioForm({
           max_concurrency: 2,
         },
         event_clock: {
-          start_at: new Date().toISOString(),
+          start_at: new Date(
+            Date.parse(dataset.created_at) - maxRows * 1000,
+          ).toISOString(),
           seconds_per_sample: 1,
         },
         label_clock:
@@ -408,8 +416,8 @@ function ScenarioForm({
               },
         pace: { mode: "step", window_wall_seconds: 60 },
         limits: {
-          max_rows: 2560000,
-          max_predictions: 2560000,
+          max_rows: maxRows,
+          max_predictions: maxRows,
           max_windows: limit,
           deadline_at: document.run_limits.deadline_at,
           max_wall_seconds: document.run_limits.max_wall_seconds,
