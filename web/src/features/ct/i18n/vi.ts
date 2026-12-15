@@ -104,6 +104,8 @@ export const ctVi = {
       blocked: "Điều kiện phát lại",
       saveScenario: "Lưu kịch bản",
       noWindows: "Chưa ghi nhận cửa sổ bằng chứng",
+      unknownWindowStatus: "Trạng thái chưa xác định ({{status}})",
+      missingWindowStatus: "không có giá trị trả về",
       windowNumber: "Cửa sổ",
       state: "Trạng thái",
       issue: "Vấn đề",

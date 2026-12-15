@@ -109,14 +109,18 @@ function DatasetUpload({
   const [error, setError] = useState("");
   const [issues, setIssues] = useState<Issue[]>([]);
   const [uploadKey, setUploadKey] = useState(() => crypto.randomUUID());
+  const [labelUploadKey, setLabelUploadKey] = useState(() =>
+    crypto.randomUUID(),
+  );
   const mappingIntent = useRef<{ body: string; key: string }>(null);
   async function read(file: File | null, separate: boolean) {
     setError("");
     setIssues([]);
     setPreview(false);
-    setUploadKey(crypto.randomUUID());
+    setLabelUploadKey(crypto.randomUUID());
     if (separate) setLabels(undefined);
     else {
+      setUploadKey(crypto.randomUUID());
       setData(undefined);
       setLabels(undefined);
       setSampleId("");
@@ -168,7 +172,7 @@ function DatasetUpload({
             projectId,
             version,
             labels.file,
-            uploadKey + "-labels",
+            labelUploadKey,
           ));
         if (privateLabels && privateLabels.state !== "validating") {
           setError(privateLabels.error_summary[0]?.hint ?? t("self.csvError"));
@@ -291,6 +295,7 @@ function DatasetUpload({
             setVersion(value);
             setPreview(false);
             setUploadKey(crypto.randomUUID());
+            setLabelUploadKey(crypto.randomUUID());
           }}
         />
         {versions.isError || schema.isError ? (
