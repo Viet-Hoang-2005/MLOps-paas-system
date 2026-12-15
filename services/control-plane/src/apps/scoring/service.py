@@ -7,6 +7,7 @@ cannot commit, and one sample owns exactly one row.
 """
 
 from collections import namedtuple
+from contextlib import ExitStack
 from datetime import timedelta
 from uuid import uuid4, uuid5
 
@@ -25,7 +26,7 @@ __all__ = ["Retryable", "Stop", "score_batch", "Sample", "register_scope", "crea
 
 Sample = namedtuple("Sample", "key features")
 Claim = namedtuple("Claim", "session lease offset samples")
-# source_factory(session) -> object with read(offset, limit) -> [Sample], deterministic and ordered.
+# source_factory(session) -> deterministic read(offset, limit) -> [Sample], with optional task-local close().
 # validate(session) -> stop reason or None; L2 and L9 recheck their own revision or Replay state here.
 Scope = namedtuple("Scope", "source_factory validate")
 SCOPES: dict[str, Scope] = {}
@@ -74,7 +75,7 @@ def _unusable(session):
     return "scope_unavailable" if scope is None else scope.validate(session)
 
 
-def claim(session_id):
+def claim(session_id, *, read=None):
     """Lease the next batch, or None when there is nothing to do. Takes no Project lock."""
     with transaction.atomic():
         session = (
@@ -101,8 +102,25 @@ def claim(session_id):
         session.lease_expires_at = now + timedelta(seconds=settings.SCORING_LEASE_SECONDS)
         session.save(update_fields=["state", "lease_token", "lease_expires_at", "updated_at"])
     limit = min(session.batch_size, session.total - session.cursor)
-    samples = SCOPES[session.scope].source_factory(session).read(session.cursor, limit)
-    return Claim(session, session.lease_token, session.cursor, samples)
+    current = Claim(session, session.lease_token, session.cursor, [])
+    try:
+        if read:
+            samples = read(session, limit)
+        else:
+            source = SCOPES[session.scope].source_factory(session)
+            try:
+                samples = source.read(session.cursor, limit)
+            finally:
+                if close := getattr(source, "close", None):
+                    close()
+    except Stop as stop:
+        stop_session(current, stop.reason)
+        return None
+    except Retryable:
+        if release(current):
+            raise
+        return None
+    return current._replace(samples=samples)
 
 
 def release(claim):
@@ -194,13 +212,32 @@ def request_stop(session_id):
 
 def run(session_id):
     """Score until done. Returns "done", or "retry" after a transient failure (lease released)."""
-    while current := claim(session_id):
-        try:
-            results = score_batch(current.session, [(sample.key, sample.features) for sample in current.samples])
-        except Retryable:
-            return "retry" if release(current) else "done"
-        except Stop as stop:
-            stop_session(current, stop.reason)
-            return "done"
-        commit(current, results)
+    with ExitStack() as resources:
+        source = None
+
+        def read(session, limit):
+            nonlocal source
+            if source is not None:
+                return source.read(session.cursor, limit)
+            candidate = SCOPES[session.scope].source_factory(session)
+            if close := getattr(candidate, "close", None):
+                source = candidate
+                resources.callback(close)
+            return candidate.read(session.cursor, limit)
+
+        while True:
+            try:
+                current = claim(session_id, read=read)
+            except Retryable:
+                return "retry"
+            if current is None:
+                break
+            try:
+                results = score_batch(current.session, [(sample.key, sample.features) for sample in current.samples])
+            except Retryable:
+                return "retry" if release(current) else "done"
+            except Stop as stop:
+                stop_session(current, stop.reason)
+                return "done"
+            commit(current, results)
     return "done"
