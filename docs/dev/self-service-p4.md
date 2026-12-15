@@ -4,7 +4,7 @@ These project routes require an authenticated owner enrolled in self-service. Ca
 
 ## Recipes
 
-`GET /api/projects/{project_id}/ct/configurations/recipes/` returns:
+`GET /api/projects/{project_id}/ct/configurations/recipes/` returns this object.
 
 ```json
 {"candidate_enabled": true, "recipes": [{"id": "<uuid>", "document": {}, "checksum": "<sha256>"}]}
@@ -18,7 +18,7 @@ Use `candidate_enabled` to show Candidate creation and controls. The existing se
 
 Bind the recipe UUID to `bindings.recipe_id` on the CT policy draft before publishing. Set `cutover.mode` to `manual_approval` to allow manual deployment, or `stop_at_candidate` to evaluate only. Compute budget and the required dataset purposes must be present. Use the existing scenarios preview, save and Replay create routes with `execution_mode: "candidate_only"`. The session's pins and public view retain the P0 Replay DTO.
 
-`GET /api/experiments/replays/{session_id}/candidate/` returns the session's Candidate object or JSON `null` before a maintenance run exists. The object includes:
+`GET /api/experiments/replays/{session_id}/candidate/` returns the session's Candidate object or JSON `null` before a maintenance run exists. The object has the following fields.
 
 - `id`, `state`, `reason`, `candidate_version_id`, `deployment_id`, `cutover_at` and `approval`.
 - `steps`, keyed by step with status values. Expect `training`, `build`, `staging`, `gate` and `verify_runtime` as those steps begin.

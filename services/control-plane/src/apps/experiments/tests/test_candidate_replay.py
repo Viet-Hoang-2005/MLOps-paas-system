@@ -109,6 +109,7 @@ def stage(case):
 @pytest.mark.parametrize(("score", "decision", "end_state"), [
     (0.4, None, "failed"),
     (0.7, "reject", "held"),
+    (0.7, "approve", "applied"),
     (0.7, "approve", "rolled_back"),
 ])
 def test_gate_and_manual_decision(candidate_world, monkeypatch, score, decision, end_state):
@@ -152,13 +153,21 @@ def test_gate_and_manual_decision(candidate_world, monkeypatch, score, decision,
         case.project.refresh_from_db()
         assert run.state == "verifying_cutover"
         assert case.project.active_deployment_id == run.deployment_id
-        run.unhealthy_since = timezone.now() - timedelta(minutes=3)
-        run.save(update_fields=["unhealthy_since"])
-        assert publication.apply_observation(event, run, False, True)
+        if end_state == "rolled_back":
+            run.unhealthy_since = timezone.now() - timedelta(minutes=3)
+            run.save(update_fields=["unhealthy_since"])
+            assert publication.apply_observation(event, run, False, True)
+        else:
+            assert not publication.apply_observation(event, run, True, False)
+            run.step_attempts.filter(step="verify_runtime").update(started_at=timezone.now() - timedelta(minutes=3))
+            assert publication.apply_observation(event, run, True, False)
+            assert case.project.config_revisions.get().state == "published"
+            assert case.project.maintenance_policies.count() == 1
     run.refresh_from_db()
     case.project.refresh_from_db()
     assert run.state == end_state
-    assert case.project.active_deployment_id == run.expected_deployment_id
+    expected_deployment = run.deployment_id if end_state == "applied" else run.expected_deployment_id
+    assert case.project.active_deployment_id == expected_deployment
 
 
 def test_candidate_exclusion_and_stop(candidate_world, django_user_model):
