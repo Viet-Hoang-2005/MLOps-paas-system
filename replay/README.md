@@ -167,3 +167,27 @@ python -m replay.rq1 run /public/<index>.json /results --episode <episode> --pol
 Chạy bộ regression bằng `python -m pytest replay/tests`. Ma trận fixture
 bao phủ cả sáu policy chính, đối chứng ATC, bốn cấu hình ablation BAF và cả
 ba seed Pilot.
+
+### Báo cáo benchmark chính thức
+
+Cài thêm `python -m pip install -r replay/rq1/requirements.txt` trong môi trường
+Replay cho Evaluator Diabetes và các test subgroup. Fairlearn 0.12.0 chạy
+với Python 3.12 và bộ pin của trainer (NumPy 1.26.4, pandas 2.2.1,
+scikit-learn 1.7.2). Test bundle S3 cần thêm boto3 của Control Plane.
+
+Sau khi chạy, chỉ tổng hợp từ các index đã niêm phong. Không mở lại nhãn hay
+chạy lại ô đã hoàn tất. Dùng thư mục đầu ra mới cho mỗi schema.
+
+```powershell
+$root = 'data/rq1-official'
+$runs = @("$root/baf-mlp/run-index.json", "$root/diabetes-logreg/run-index.json")
+python -m replay.rq1 summarize --official "$root/summary" @runs
+python -m replay.rq1 summarize "$root/v1" @runs
+Get-FileHash "$root/summary/summary.json","$root/v1/summary.json" -Algorithm SHA256
+```
+
+Bản v2 thêm bảng subgroup Champion từ B0 và ablation BAF. Dùng
+`inventory.csv` để kiểm tra đủ 630 ô, `means.csv` cho trung bình và SD mẫu,
+`differences.csv` cho chênh lệch ghép cặp B4 trừ từng đối chứng.
+Xem [hợp đồng Experiments](../docs/dev/rq1-web-experiments-api.md) về mẫu số,
+giá trị thiếu và tương thích v1.
