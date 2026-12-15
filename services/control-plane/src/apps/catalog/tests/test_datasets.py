@@ -112,6 +112,15 @@ def test_list_and_schema_require_the_entitled_project_owner(a, storage):
     assert a.client.get(a.url).status_code == 403
 
 
+def test_schema_rejects_malformed_version_feature_order(a, storage):
+    invalid = schema(mapping())
+    invalid["x-feature-order"] = "age"
+    storage.objects[f"s3://test/{a.prefix}/input_schema.json"] = json.dumps(invalid).encode()
+    response = a.client.get(f"{a.url}schema/{a.version.public_id}/")
+    assert response.status_code == 400
+    assert response.json()["code"] == "validation_failed"
+
+
 def test_freeze_and_retry(a, storage, django_capture_on_commit_callbacks):
     first = a.create(key="create").json()
     assert first["id"] == a.create(key="create").json()["id"]

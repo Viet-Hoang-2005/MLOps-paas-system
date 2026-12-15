@@ -1,5 +1,11 @@
-export type WindowStatus =
-  "collecting" | "sealed" | "awaiting_labels" | "decided" | "invalid";
+export const windowStatuses = [
+  "collecting",
+  "sealed",
+  "awaiting_labels",
+  "decided",
+  "invalid",
+] as const;
+export type WindowStatus = (typeof windowStatuses)[number];
 export type DriftStatus = "completed" | "failed" | "skipped" | "cancelled";
 export type LabelRequestStatus =
   "pending" | "fulfilled" | "rejected" | "cancelled" | "expired";
