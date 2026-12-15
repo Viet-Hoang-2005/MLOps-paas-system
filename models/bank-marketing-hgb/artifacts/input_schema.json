@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "age": {
+      "type": "number"
+    },
+    "job": {
+      "type": "string"
+    },
+    "marital": {
+      "type": "string"
+    },
+    "education": {
+      "type": "string"
+    },
+    "default": {
+      "type": "string"
+    },
+    "housing": {
+      "type": "string"
+    },
+    "loan": {
+      "type": "string"
+    },
+    "contact": {
+      "type": "string"
+    },
+    "month": {
+      "type": "string"
+    },
+    "day_of_week": {
+      "type": "string"
+    },
+    "campaign": {
+      "type": "number"
+    },
+    "pdays": {
+      "type": "number"
+    },
+    "previous": {
+      "type": "number"
+    },
+    "poutcome": {
+      "type": "string"
+    },
+    "emp.var.rate": {
+      "type": "number"
+    },
+    "cons.price.idx": {
+      "type": "number"
+    },
+    "cons.conf.idx": {
+      "type": "number"
+    },
+    "euribor3m": {
+      "type": "number"
+    },
+    "nr.employed": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "age",
+    "job",
+    "marital",
+    "education",
+    "default",
+    "housing",
+    "loan",
+    "contact",
+    "month",
+    "day_of_week",
+    "campaign",
+    "pdays",
+    "previous",
+    "poutcome",
+    "emp.var.rate",
+    "cons.price.idx",
+    "cons.conf.idx",
+    "euribor3m",
+    "nr.employed"
+  ],
+  "additionalProperties": false,
+  "x-feature-order": [
+    "age",
+    "job",
+    "marital",
+    "education",
+    "default",
+    "housing",
+    "loan",
+    "contact",
+    "month",
+    "day_of_week",
+    "campaign",
+    "pdays",
+    "previous",
+    "poutcome",
+    "emp.var.rate",
+    "cons.price.idx",
+    "cons.conf.idx",
+    "euribor3m",
+    "nr.employed"
+  ]
+}
