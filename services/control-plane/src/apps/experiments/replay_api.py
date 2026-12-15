@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 
 from django.conf import settings
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
@@ -10,15 +11,16 @@ from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.ct import candidate
 from apps.ct.api import idempotency_key
 from apps.ctconfig.api import ContractJSONParser, InvalidRequest, dto, render_issues
 from apps.ctconfig.revisions import RevisionError
 from apps.scoring.service import Stop
 from common.contracts.validator import Issue
 
-from . import dataset_replay, scenarios
+from . import dataset_replay, replay_report, scenarios
 from . import replay_sessions as sessions
-from .models import ReplaySession
+from .models import REPLAY_TERMINAL, ReplaySession
 
 SELF_SERVICE_PERMISSIONS = ("ctconfig.use_self_service", "scoring.run_scoring", "catalog.add_dataset")
 
@@ -113,6 +115,41 @@ class ReplayAction(ReplayEndpoint):
                 request.user, session_id, action, body.validated_data["expected_version"], idempotency_key(request)
             )
         )
+
+
+class CandidateEndpoint(ReplayEndpoint):
+    def get(self, request, session_id):
+        session = get_object_or_404(self.rows(), public_id=session_id, scenario_input__isnull=False)
+        run = candidate.runs(session).first()
+        return Response(candidate.view(run) if run else None)
+
+
+class CandidateDecision(ReplayEndpoint):
+    class Decision(serializers.Serializer):
+        run_id = serializers.UUIDField()
+
+    def post(self, request, session_id, approved):
+        session = get_object_or_404(self.rows(), public_id=session_id, scenario_input__isnull=False)
+        body = self.Decision(data=request.data)
+        body.is_valid(raise_exception=True)
+        return Response(candidate.decide(session, body.validated_data["run_id"], request.user, approved=approved))
+
+
+class ReplayReport(ReplayEndpoint):
+    def get(self, request, session_id):
+        session = get_object_or_404(self.rows(), public_id=session_id, scenario_input__isnull=False)
+        if session.state not in REPLAY_TERMINAL:
+            raise RevisionError("feature_blocked", "Finish or stop the Replay to export its report.")
+        payload = replay_report.render(session)
+        download = request.query_params.get("download")
+        filename = f"replay-{session.public_id}"
+        if download == "csv":
+            return HttpResponse(replay_report.as_csv(payload), content_type="text/csv",
+                                headers={"Content-Disposition": f'attachment; filename="{filename}.csv"'})
+        response = Response(payload)
+        if download == "json":
+            response["Content-Disposition"] = f'attachment; filename="{filename}.json"'
+        return response
 
 
 class ReplayScenarios(ReplayEndpoint):

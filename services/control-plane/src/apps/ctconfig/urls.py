@@ -6,6 +6,7 @@ urlpatterns = [
     path("", api.ListEndpoint.as_view()),
     path("current/", api.CurrentEndpoint.as_view()),
     path("templates/b4/", api.TemplateEndpoint.as_view()),
+    path("recipes/", api.RecipeEndpoint.as_view()),
     path("drafts/", api.DraftEndpoint.as_view()),
     path("validate/", api.ValidateEndpoint.as_view()),
     path("diff/", api.DiffEndpoint.as_view()),

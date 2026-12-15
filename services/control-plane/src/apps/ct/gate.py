@@ -52,7 +52,9 @@ def descriptor(deployment, storage):
 def specification(run, attempt, storage):
     policy = run.decision.policy.config
     model = policy["pilot_model"]
-    schema = json.loads(read(storage, run.recipe["files"]["feature_schema.json"], max_bytes=1024**2))
+    document = run.recipe.get("document")
+    schema_file = document["workspace"]["feature_schema_file"] if document else "feature_schema.json"
+    schema = json.loads(read(storage, run.recipe["files"][schema_file], max_bytes=1024**2))
     spec = {
         "operation": attempt.step, "attempt": str(attempt.public_id), "project_id": str(run.project.public_id),
         "features": policy["features"], "numeric_features": schema["numeric_features"],
@@ -63,7 +65,8 @@ def specification(run, attempt, storage):
     if attempt.step == "gate":
         spec.update(champion=descriptor(run.expected_deployment, storage), metric=model["gate"]["metric"],
                     min_rows=model["gate"]["rows"], min_positives=model["gate"]["positives"])
-        inputs = {"gate": run.recipe["prepared"]["gate"], "historical_holdout": run.recipe["inputs"]["historical_holdout"]}
+        historical = run.recipe["prepared" if document else "inputs"]["historical_holdout"]
+        inputs = {"gate": run.recipe["prepared"]["gate"], "historical_holdout": historical}
     else:
         inputs = {role: run.recipe["inputs"][role] for role in ("reference", "calibration")}
     for role, ref in inputs.items():
