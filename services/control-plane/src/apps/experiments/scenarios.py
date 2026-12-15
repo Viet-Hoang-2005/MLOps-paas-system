@@ -12,6 +12,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
+from apps.ct import recipes
 from apps.ct.bootstrap import active_champion, timestamp
 from apps.ct.labeling import project_lock
 from apps.ctconfig import baseline, snapshots
@@ -104,6 +105,11 @@ def preview(project, document):
         available.add("dataset_labels")
 
     policy = revision.document
+    compute_seconds = 0
+    if mode == "candidate_only":
+        available.update(recipes.available(project, policy, source))
+        if "recipe_published" in available:
+            compute_seconds = recipes.required_seconds(recipes.bound(project, policy).document)
     size = policy["window"]["size_rows"]
     limits = document["limits"]
     total = min(source.split_counts.get("replay", 0), limits["max_rows"], limits["max_predictions"],
@@ -143,7 +149,7 @@ def preview(project, document):
                      "end_at": end.isoformat().replace("+00:00", "Z")} if total else None,
         windows={"count": count, "full": total // size, "partial_rows": total % size},
         predictions=total, label_quota=quotas,
-        estimate={"wall_seconds": count * document["pace"]["window_wall_seconds"], "vcpu_seconds": 0},
+        estimate={"wall_seconds": count * document["pace"]["window_wall_seconds"], "vcpu_seconds": compute_seconds},
     )
     if response["blocked"]:
         return response, None

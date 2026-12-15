@@ -24,6 +24,10 @@ def request_deployment(build, backend, *, staging=False):
             raise ValidationError({"build": "Only a ready build can be deployed."})
         if build.version.deletion_requested:
             raise Conflict("This model version is being deleted.")
+        if not staging and build.source_job_reference and project.maintenance_runs.filter(
+            training_job__public_id=build.source_job_reference, decision__policy__config__execution_mode="candidate_only",
+        ).exclude(state="applied", candidate=build.version).exists():
+            raise Conflict("A Replay Candidate must be deployed through manual approval.")
         if staging and backend != "docker":
             raise ValidationError({"backend": "CT staging requires Docker."})
         deployment = Deployment.objects.create(

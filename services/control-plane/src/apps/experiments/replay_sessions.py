@@ -60,6 +60,8 @@ def snapshot(session):
         "run_id": str(session.run_id) if session.run_id else None,
     }
     if session.scenario_input_id:
+        from .replay_report import identifier
+
         document = session.scenario_input.manifest["document"]
         return {
             **data,
@@ -68,7 +70,7 @@ def snapshot(session):
             "policy_revision_id": document["bindings"]["policy_revision_id"],
             "dataset_id": document["bindings"]["dataset_id"],
             "version_id": document["bindings"]["champion_version_id"],
-            "report_id": None,
+            "report_id": str(identifier(session)) if session.state in REPLAY_TERMINAL else None,
             "execution_mode": document["execution_mode"],
             "execution": {"policy_id": str(session.policy.public_id), "episode_key": session.episode_key,
                           "budget_id": str(session.budget.public_id), "sample_id_scope": "session"},

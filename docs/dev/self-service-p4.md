@@ -32,3 +32,7 @@ Poll Candidate status for `awaiting_update`, `verifying_cutover`, `applied`, `ro
 ## Report
 
 On a finished or stopped dataset Replay, `GET /api/experiments/replays/{session_id}/report/` returns `{report, details}`. The `report` object follows the P0 `replay.report` v1 schema. `details` includes per-window decisions and label delays, Candidate/Gate/deployment status, and a recovery note when recovery was unmeasured. A report requested before the session ends returns 409. The owner can download the same report and details as JSON or CSV using `?download=json` or `?download=csv`.
+
+## Local enablement
+
+Apply the Control Plane migrations and start the local API and worker with `CT_CANDIDATE_ENABLED=true` in addition to the existing CT, self-service and scoring flags. The Candidate enablement requires Docker for training, building, staging and Gate. The default setting is off. The built-in runner files are a frozen copy of M0 in the Control Plane build context. An isolated test checks their parity against the original recipe.
