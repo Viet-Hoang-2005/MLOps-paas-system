@@ -28,3 +28,14 @@ def test_candidate_inputs_write_label_indexes_for_named_classes(monkeypatch):
 
     assert list(csv.reader(io.StringIO(sources["retrain.csv"].decode()))) == [["age", "y"], ["30", "0"], ["50", "1"]]
     assert count == 2
+
+
+def test_gate_holdout_csv_uses_class_names_like_the_gate_scorer(monkeypatch):
+    # The Gate runner maps the Label column through the policy's class names.
+    snapshot = SimpleNamespace(features=["age"])
+    rows = [("a", {"age": 30}, 0), ("b", {"age": 50}, 1)]
+    monkeypatch.setattr(snapshots, "iter_rows", lambda snap, purpose: iter(rows))
+
+    value = datasets.snapshot_csv(snapshot, "historical_holdout", ["age", "Label"], {"0": "no", "1": "yes"})
+
+    assert list(csv.reader(io.StringIO(value.decode()))) == [["age", "Label"], ["30", "no"], ["50", "yes"]]
