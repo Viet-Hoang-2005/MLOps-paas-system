@@ -11,7 +11,9 @@ from django.utils.dateparse import parse_datetime
 from apps.catalog.models import ModelProject
 from apps.ct.labeling import release
 from apps.ct.models import MaintenanceRun
+from apps.scoring.tasks import score_session
 
+from . import dataset_replay
 from .models import REPLAY_TERMINAL, ReplaySession
 from .replay_sessions import cancel_requests, check_selection, pending_requests, snapshot
 
@@ -74,6 +76,13 @@ def maintenance_pending(session):
     if not run:
         return False
     session.run_id = run.public_id
+    if (
+        run.state == "awaiting_update" and session.policy.config.get("execution_mode") == "candidate_only"
+        and not run.recipe.get("approval")
+    ):
+        session.wait_reason = "Waiting for Candidate approval."
+        session.deadline_at = run.deadline_at
+        return True
     if run.state in MaintenanceRun.ACTIVE_STATES:
         session.wait_reason = f"Waiting for CT maintenance ({run.state})."
         session.deadline_at = cutover_deadline(run) if run.state == "verifying_cutover" else run.deadline_at
@@ -110,12 +119,18 @@ def window_pending(session):
 
 def stop_pending(session, now):
     # B4 may reserve more items on earlier windows between Stop and its terminal decision.
+    from apps.ct import candidate
+
+    candidate.cancel(session)
     cancel_requests(session)
     session.wait_reason = ""
     session.deadline_at = session.budget.deadline_at
+    if session.scenario_input_id and dataset_replay.stop_scoring(session, now):
+        return True
     waiting = maintenance_pending(session) or window_pending(session)
     if session.feedback_until and session.feedback_until > now:
-        session.wait_reason = (session.wait_reason + " Waiting for Evaluator delivery.").strip()
+        in_flight = "Waiting for in-flight Replay work." if session.scenario_input_id else "Waiting for Evaluator delivery."
+        session.wait_reason = (session.wait_reason + " " + in_flight).strip()
         session.deadline_at = session.feedback_until
         return True
     if not waiting:
@@ -124,7 +139,7 @@ def stop_pending(session, now):
 
 
 def progress(session):
-    """Return True only when Evaluator work is due outside the project lock."""
+    """Return the work to perform after releasing the Project lock."""
     window = session.current_window
     now = timezone.now()
     session.wait_reason = ""
@@ -138,25 +153,40 @@ def progress(session):
             return False
         pending = requests.first()
         feeding = not window and session.state == "running" and not pending
-        try:
-            if not session.project.owner.has_perm("experiments.control_replay"):
-                raise ValueError
-            if pending or not window:
-                check_selection(session, verify_catalog=feeding or bool(pending))
-            if feeding:
-                if session.project.maintenance_runs.filter(state__in=MaintenanceRun.ACTIVE_STATES).exists():
-                    session.wait_reason = "Waiting for project maintenance."
-                else:
-                    register(session)
-                return False
-        except OSError:
-            session.wait_reason = "Replay input unavailable. Retrying."
-            if pending:
-                session.deadline_at = pending.expires_at
-            return False
-        except ValueError:
-            session.error = INVALID_INPUT
-            session.state = "stopping"
+        if session.scenario_input_id:
+            if (
+                session.policy.config.get("execution_mode") == "candidate_only"
+                and session.project.maintenance_runs.filter(public_id=session.run_id, state="applied").exists()
+            ):
+                if not dataset_replay.stop_scoring(session, now):
+                    session.state = "stopping"
+                    settle(session, window, now)
+                    session.state = "completed"
+                return None
+            if reason := dataset_replay.unavailable(session):
+                session.state, session.error = "stopping", reason
+            elif feeding:
+                return prepare_scoring(session, now)
+        else:
+            try:
+                if not session.project.owner.has_perm("experiments.control_replay"):
+                    raise ValueError
+                if pending or not window:
+                    check_selection(session, verify_catalog=feeding or bool(pending))
+                if feeding:
+                    if session.project.maintenance_runs.filter(state__in=MaintenanceRun.ACTIVE_STATES).exists():
+                        session.wait_reason = "Waiting for project maintenance."
+                    else:
+                        register(session)
+                    return None
+            except OSError:
+                session.wait_reason = "Replay input unavailable. Retrying."
+                if pending:
+                    session.deadline_at = pending.expires_at
+                return None
+            except ValueError:
+                session.error = INVALID_INPUT
+                session.state = "stopping"
 
     if session.state == "stopping":
         if not stop_pending(session, now):
@@ -164,14 +194,41 @@ def progress(session):
     elif pending:
         session.wait_reason = "Waiting for requested feedback."
         session.deadline_at = pending.expires_at
+        if (session.scenario_input_id
+            and session.scenario_input.manifest["document"]["label_clock"]["mode"] == "never"):
+            return None
         if session.feedback_until and session.feedback_until > now:
-            return False
+            return None
         # Cover the task time limit so duplicate deliveries cannot rotate each other's Evaluator token.
         session.feedback_until = now + timedelta(seconds=120)
-        return True
+        return "feedback"
     elif not window_pending(session):
         settle(session, window, now)
-    return False
+    return None
+
+
+def prepare_scoring(session, now):
+    scoring = dataset_replay.scoring_for(session)
+    if not scoring or scoring.state in ("failed", "stopped"):
+        session.state, session.error = "stopping", dataset_replay.stop_reason(scoring)
+        session.wait_reason = "Reconciling outstanding Replay work."
+        return None
+    if session.next_window_at and session.next_window_at > now:
+        session.wait_reason = "Waiting for the Replay window interval."
+        return None
+    start, end = dataset_replay.window_offsets(session)
+    if not start <= scoring.cursor <= end:
+        session.state, session.error = "stopping", "The scoring checkpoint is outside the current Replay window."
+        return None
+    if scoring.cursor == end:
+        session.wait_reason = "Registering the scored Replay window."
+        if not session.feedback_until or session.feedback_until <= now:
+            session.feedback_until = now + timedelta(seconds=120)
+            return "register"
+        return None
+    session.wait_reason = "Scoring the Replay window."
+    if not scoring.lease_expires_at or scoring.lease_expires_at <= now:
+        return scoring.public_id
 
 
 def settle(session, window, now):
@@ -188,7 +245,8 @@ def settle(session, window, now):
     elif session.cursor == session.total_windows:
         session.state = "completed"
     elif window and (
-        not session.policy.is_active or not session.budget.deadline_at or session.budget.deadline_at <= now
+        (not session.scenario_input_id and not session.policy.is_active)
+        or not session.budget.deadline_at or session.budget.deadline_at <= now
     ):
         session.state = "failed"
         session.error = INVALID_INPUT
@@ -196,12 +254,15 @@ def settle(session, window, now):
         session.state = "paused"
     if session.state in REPLAY_TERMINAL:
         session.deadline_at = None
+        if session.scenario_input_id:
+            session.budget.status = "closed"
+            session.budget.save(update_fields=["status", "updated_at"])
 
 
 @transaction.atomic
 def reconcile(session_id):
     project = (
-        ModelProject.objects.select_for_update(of=("self",))
+        ModelProject.objects.select_for_update(no_key=True, of=("self",))
         .filter(
             replay_sessions__public_id=session_id,
             is_active=True,
@@ -212,38 +273,48 @@ def reconcile(session_id):
     if not project:
         return None
     session = (
-        project.replay_sessions.select_related("policy", "budget", "current_window")
+        project.replay_sessions.select_related("policy", "budget", "current_window", "scenario_input")
         .defer("current_window__replay_keys")
         .get(public_id=session_id)
     )
     if session.state in REPLAY_TERMINAL:
         return None
     before = snapshot(session)
-    deliver = progress(session)
+    work = progress(session)
     if snapshot(session) != before:
         session.version += 1
         session.save()
     else:
         session.save(update_fields=["checked_at", "feedback_until"])
-    return session if deliver else None
+    return (session, work) if work else None
 
 
 @shared_task(ignore_result=True, soft_time_limit=90, time_limit=110)
 def reconcile_replay(session_id):
-    if not settings.CT_ENABLED or not (session := reconcile(session_id)):
+    if not settings.CT_ENABLED or not (claim := reconcile(session_id)):
         return
-    from .replay_input import deliver_feedback
+    session, work = claim
+    if work not in ("feedback", "register"):
+        score_session.delay(str(work))
+        return
 
     updates = {}
     try:
-        deliver_feedback(session)
+        if work == "register":
+            dataset_replay.register_window(session)
+        elif session.scenario_input_id:
+            dataset_replay.deliver_feedback(session, pending_requests(session).filter(expires_at__gt=timezone.now()))
+        else:
+            from .replay_input import deliver_feedback
+
+            deliver_feedback(session)
     except (ValueError, OSError) as exc:
         updates = {"wait_reason": "Evaluator unavailable. Retrying."}
         if isinstance(exc, ValueError):
             updates = {"state": "stopping", "error": INVALID_INPUT, "wait_reason": "Reconciling outstanding CT work."}
     with transaction.atomic():
         # A late delivery error must never overwrite a stop or a newer window.
-        ModelProject.objects.select_for_update().filter(pk=session.project_id).first()
+        ModelProject.objects.select_for_update(no_key=True).filter(pk=session.project_id).first()
         claimed = ReplaySession.objects.filter(pk=session.pk, feedback_until=session.feedback_until)
         if updates:
             claimed.filter(version=session.version).update(**updates, version=session.version + 1)

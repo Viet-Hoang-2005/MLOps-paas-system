@@ -65,6 +65,12 @@ spec:
                   name: mlops-training-secret-key
                   key: TRAINING_SECRET_ENCRYPTION_KEY
                   optional: true
+            - name: SCORING_SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: mlops-scoring-service-token
+                  key: SCORING_SERVICE_TOKEN
+                  optional: true
             - name: DB_USER
               valueFrom:
                 secretKeyRef:

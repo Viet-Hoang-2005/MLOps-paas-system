@@ -5,9 +5,11 @@ from urllib.parse import urlparse
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
+from django.db import transaction
 from rest_framework.exceptions import AuthenticationFailed, ValidationError
 
 from apps.auth.account.avatars import update_profile
+from apps.auth.account.enrollment import enroll_self_service
 from infrastructure.http import HttpClient
 
 logger = logging.getLogger(__name__)
@@ -155,10 +157,13 @@ def _oauth_user(email, full_name, provider, avatar_url="", http=None):
     clean_email = str(email).strip().lower()
     user_model = get_user_model()
     try:
-        user, created = user_model.objects.get_or_create(
-            email__iexact=clean_email,
-            defaults={"email": clean_email, "full_name": full_name, "auth_provider": provider},
-        )
+        with transaction.atomic():
+            user, created = user_model.objects.get_or_create(
+                email__iexact=clean_email,
+                defaults={"email": clean_email, "full_name": full_name, "auth_provider": provider},
+            )
+            if created:
+                enroll_self_service(user)
     except user_model.MultipleObjectsReturned:
         user = user_model.objects.filter(email__iexact=clean_email).order_by("-is_active", "-date_joined").first()
         created = False

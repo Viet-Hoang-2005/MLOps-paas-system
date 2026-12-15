@@ -6,6 +6,26 @@ const project = (projectId: string) => [...all, projectId] as const;
 export const ctQueryKeys = {
   all,
   project,
+  configurationAccess: (id: string) =>
+    [...project(id), "configuration-access"] as const,
+  datasets: (id: string) => [...project(id), "datasets"] as const,
+  datasetErrors: (id: string, snapshot: string) =>
+    [...project(id), "dataset-errors", snapshot] as const,
+  datasetSchema: (id: string, version: string) =>
+    [...project(id), "dataset-schema", version] as const,
+  revisions: (id: string) => [...project(id), "revisions"] as const,
+  revisionDiff: (id: string, from: string, to: string) =>
+    [...project(id), "revision-diff", from, to] as const,
+  baseline: (id: string, revision: string) =>
+    [...project(id), "baseline", revision] as const,
+  replayScenarios: (id: string) =>
+    [...project(id), "replay-scenarios"] as const,
+  replaySessions: (id: string) => [...project(id), "replay-sessions"] as const,
+  recipes: (id: string) => [...project(id), "recipes"] as const,
+  candidate: (id: string, session: string) =>
+    [...project(id), "candidate", session] as const,
+  replayReport: (id: string, session: string) =>
+    [...project(id), "replay-report", session] as const,
   configuration: (id: string) => [...project(id), "configuration"] as const,
   overview: (id: string, episode?: string) =>
     [...project(id), "overview", episode] as const,

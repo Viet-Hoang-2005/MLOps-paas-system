@@ -6,14 +6,18 @@ from datetime import timedelta
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 
-from apps.ct import datasets, gate, publication
+from common.api.exceptions import Conflict
+
+from apps.ct import datasets, gate, publication, recipes
+from apps.ct.candidate import training_reserved
 from apps.ct.evidence import event_is_current
 from apps.ct.labeling import project_lock
 from apps.ct.models import DatasetSnapshot, EvaluationGate, MaintenanceRun
 from apps.deployment.builds.registration import request_registration
 from apps.deployment.builds.submission import request_cancel, request_training_build
+from apps.deployment.builds.tasks import cancel_build
 from apps.deployment.models import Deployment
 from apps.deployment.serving.rollout import request_deployment
 from apps.deployment.serving.rollout_tasks import claim_deployment_stop
@@ -68,21 +72,24 @@ def valid(project, run, event):
 
 def setup_training(run):
     policy = run.decision.policy.config
-    flavor = "pytorch" if policy["model"] == "baf-mlp" else "sklearn"
+    document = run.recipe.get("document")
+    flavor = document["flavor"] if document else ("pytorch" if policy["model"] == "baf-mlp" else "sklearn")
+    entrypoint = document["workspace"]["entrypoint"] if document else "train.py"
+    max_seconds = document["resources"]["max_runtime_seconds"] if document else 3600
     resources = policy.get("training_resources", {"vcpu": 4, "memory_mb": 8192} if flavor == "pytorch"
                            else {"vcpu": 2, "memory_mb": 4096})
     key = uuid.uuid5(run.public_id, "training/1")
     workspace, _ = TrainingWorkspace.objects.get_or_create(
         public_id=uuid.uuid5(run.public_id, "workspace"),
-        defaults={"owner": run.project.owner, "entry_point": "train.py", "model_flavor": flavor},
+        defaults={"owner": run.project.owner, "entry_point": entrypoint, "model_flavor": flavor},
     )
     job, _ = TrainingJob.objects.get_or_create(
         run_key=key,
         defaults={
             "project": run.project, "owner": run.project.owner, "workspace": workspace, "backend": settings.TRAINING_BACKEND,
-            "storage_layout": "tenant", "entry_point": "train.py", "input_revision": workspace.revision,
+            "storage_layout": "tenant", "entry_point": entrypoint, "input_revision": workspace.revision,
             "model_flavor": flavor, **resources,
-            "max_runtime_seconds": min(3600, settings.TRAINING_MAX_RUNTIME_SECONDS),
+            "max_runtime_seconds": min(max_seconds, settings.TRAINING_MAX_RUNTIME_SECONDS),
             "submission_token": uuid.uuid5(run.public_id, "input/1"),
         },
     )
@@ -103,7 +110,13 @@ def prepare_training(event, run, storage):
         preferred = "large" if job.model_flavor == "pytorch" else "medium"
         profile = next((row for row in capacity["cpu_profiles"] if row["id"] == preferred), capacity["cpu_profiles"][-1])
     else:
-        profile = {"vcpu": job.vcpu, "memory_mb": job.memory_mb}
+        # Argo has fixed CPU profiles; (2 vCPU, 4 GiB) is the medium profile.
+        profile = {"id": "medium" if (job.vcpu, job.memory_mb) == (2, 4096) else "", "vcpu": job.vcpu, "memory_mb": job.memory_mb}
+    if publication.manual(run):
+        if profile["id"] != "medium":
+            return fail(event, run, "candidate_cpu_profile_unavailable")
+        if job.max_runtime_seconds * profile["vcpu"] > run.decision.policy.config["compute_budget"]["max_vcpu_seconds"]:
+            return fail(event, run, "compute_quota_exceeded")
     prepared = datasets.prepare_run(run, job, storage)
     with transaction.atomic():
         if job.backend == "argo":
@@ -118,14 +131,16 @@ def prepare_training(event, run, storage):
             return publication.finish(run, "superseded", "expected_champion_changed")
         current = TrainingJob.objects.select_for_update().get(pk=job.pk)
         if not current.submitted_at:
+            document = run.recipe.get("document")
+            entry = run.recipe["files"][current.entry_point]
             dataset = DatasetSnapshot.objects.create(
                 project=project, role="retrain", source_window=run.decision.window,
                 manifest_uri=prepared["code"]["uri"], manifest_checksum=prepared["code"]["sha256"],
                 schema_checksum=run.decision.policy.config["pilot_model"]["champion"]["feature_schema_sha256"],
-                code_checksum=run.recipe["files"]["train.py"]["sha256"],
-                code_snapshot_uri=run.recipe["files"]["train.py"]["uri"], recipe_version="ct-b4-v1",
+                code_checksum=entry["sha256"], code_snapshot_uri=entry["uri"],
+                recipe_version=run.recipe["sha256"] if document else "ct-b4-v1",
                 row_count=prepared["retrain_rows"], sealed_at=timezone.now(),
-                metadata={"new_train_labels": prepared["new_labels"], "source_snapshot_id": run.recipe["source_snapshot_id"]},
+                metadata={"new_train_labels": prepared["new_labels"], "source_snapshot_id": (document["workspace"]["snapshot_id"] or run.recipe["id"]) if document else run.recipe["source_snapshot_id"]},
             )
             current.code_snapshot_uri = prepared["code"]["uri"]
             current.output_uri = prepared["output_uri"]
@@ -136,17 +151,45 @@ def prepare_training(event, run, storage):
             _submit_job_atomic(current, verified_gpu_id="", local_capacity=capacity)
             run.dataset_snapshot = dataset
             # Requirements belong to the Training Job. The run stores only immutable references.
-            run.recipe = {**run.recipe, "prepared": {key: prepared[key] for key in ("code", "gate")}}
+            run.recipe = {**run.recipe, "prepared": {key: prepared[key] for key in ("code", "gate") if key in prepared}}
             run.save(update_fields=["recipe", "dataset_snapshot", "updated_at"])
             complete_step(run, "snapshot")
             start_step(run, "training")
     return False
 
 
+def declared_outputs(job, declared):
+    from pathlib import PurePosixPath
+
+    found = {}
+    roles = {name: role for role, name in declared.items()}
+    if len(roles) != len(declared):
+        raise ValueError("Declared CT output roles must have distinct filenames.")
+    for asset in public_outputs(job):
+        role = roles.get(PurePosixPath(asset.relative_path).name)
+        if not role:
+            continue
+        if role in found:
+            raise ValueError("Training produced more than one artifact for a declared role.")
+        if role == "model":
+            if asset.metadata.get("group") != "model":
+                raise ValueError("Declared CT model output is not a supported model.")
+        elif asset.metadata.get("group") != "metadata" or not asset.relative_path.endswith(".json"):
+            raise ValueError("Declared CT metadata output is not JSON.")
+        found[role] = str(asset.public_id)
+    if found.keys() != declared.keys():
+        raise ValueError("Training did not produce the required CT artifacts.")
+    return found
+
+
 def select_training_outputs(run):
     from pathlib import PurePosixPath
 
     job = run.training_job
+    document = run.recipe.get("document")
+    if document:
+        selection = declared_outputs(job, document["outputs"])
+        return assign_outputs(run, selection.pop("model"), selection)
     baf = job.model_flavor == "pytorch"
     names = {"input_schema": "input_schema.json", "label_mapping": "label_mapping.json", "calibration": "calibration.json",
              "metrics": "metrics.json"}
@@ -165,6 +208,11 @@ def select_training_outputs(run):
         raise ValueError("Training did not produce the required CT artifacts.")
     selection = {slot: outputs[name] for slot, name in names.items()}
     model = outputs["model.pt" if baf else "model.joblib"]
+    return assign_outputs(run, model, selection)
+
+
+def assign_outputs(run, model, selection):
+    job = run.training_job
     if (
         job.artifact_selection.get("model_id") == model and job.artifact_selection.get("artifacts") == selection
         and job.project_id == run.project_id
@@ -178,7 +226,10 @@ def select_training_outputs(run):
 
 def build_candidate(event, run, storage):
     job = select_training_outputs(run)
-    build, _ = request_training_build(job=job, backend=settings.BUILD_BACKEND, output_revision=job.output_revision, storage=storage)
+    options = {"maintenance_run_id": run.pk} if publication.manual(run) else {}
+    build, _ = request_training_build(
+        job=job, backend=settings.BUILD_BACKEND, output_revision=job.output_revision, storage=storage, **options,
+    )
     with transaction.atomic():
         project = project_lock(run.project_id)
         run = MaintenanceRun.objects.select_for_update().get(pk=run.pk)
@@ -202,8 +253,12 @@ def stage_candidate(project, run):
     start_step(run, "staging")
 
 
-def start_gate(run):
-    ref = run.recipe["prepared"]["gate"]
+def start_gate(run, ref=None, historical=None):
+    if ref is None:
+        ref = run.recipe["prepared"]["gate"]
+    else:
+        run.recipe = {**run.recipe, "prepared": {**run.recipe["prepared"], "gate": ref, "historical_holdout": historical}}
+        run.save(update_fields=["recipe", "updated_at"])
     snapshot = DatasetSnapshot.objects.create(
         project=run.project, source_window=run.decision.window, role="gate",
         manifest_uri=ref["uri"], manifest_checksum=ref["sha256"],
@@ -262,6 +317,12 @@ def observe_gate(event, run, storage):
             review.historical_result = result["historical_holdout"]
         review.save()
         if review.status == "pass":
+            if publication.manual(run):
+                if run.decision.policy.config["cutover_mode"] != "manual_approval":
+                    return publication.finish(run, "held", "gate_passed_candidate_only")
+                run.state = "awaiting_update"
+                run.save(update_fields=["state", "updated_at"])
+                return False
             start_step(run, "baseline")
             return False
         return publication.finish(run, "held" if review.status == "hold" else "failed", review.reason)
@@ -286,6 +347,10 @@ def advance(event):
         return True
     try:
         return advance_run(event, observed)
+    except (NotFound, Conflict) as exc:
+        if not publication.manual(observed):
+            raise
+        return fail(event, observed, str(exc.get_codes())[:80])
     except (ValueError, ValidationError, KeyError) as exc:
         # Validation failures are terminal. Storage/dispatch outages remain retryable through the outbox.
         return fail(event, observed, type(exc).__name__)
@@ -297,6 +362,8 @@ def advance_run(event, run):
         current = MaintenanceRun.objects.select_for_update().get(pk=run.pk)
         if not valid(project, current, event):
             return True
+        if publication.manual(current) and current.state != "verifying_cutover" and not recipes.enabled(project):
+            return publication.finish(current, "held", "candidate_execution_disabled")
         if current.state != "verifying_cutover":
             if not publication.expected(project, current):
                 return publication.finish(current, "superseded", "expected_champion_changed")
@@ -309,11 +376,14 @@ def advance_run(event, run):
             stage_candidate(project, current)
             return False
         if current.state == "awaiting_gate" and current.deployment.status == "succeeded" and not EvaluationGate.objects.filter(run=current).exists():
-            start_gate(current)
-            return False
+            if not publication.manual(current):
+                start_gate(current)
+                return False
     if run.state == "verifying_cutover":
         return publication.probe(event, run)
     if run.state == "awaiting_update":
+        if publication.manual(run) and not run.recipe.get("approval"):
+            return False
         if not publication.runtime_healthy(run.deployment):
             return fail(event, run, "candidate_readiness_lost")
         if not publication.runtime_healthy(run.expected_deployment):
@@ -343,6 +413,15 @@ def advance_run(event, run):
     if run.deployment.status in {"failed", "stopped", "unconfirmed"}:
         return fail(event, run, "candidate_readiness_failed")
     if run.deployment.status == "succeeded":
+        if publication.manual(run) and not EvaluationGate.objects.filter(run=run).exists():
+            ref, historical = datasets.prepare_candidate_gate(run, storage)
+            with transaction.atomic():
+                project = project_lock(run.project_id)
+                current = MaintenanceRun.objects.select_for_update().get(pk=run.pk)
+                if valid(project, current, event) and publication.expected(project, current):
+                    if not EvaluationGate.objects.filter(run=current).exists():
+                        start_gate(current, ref, historical)
+            return False
         return observe_gate(event, run, storage)
     return False
 
@@ -351,6 +430,10 @@ def cleanup(event):
     run = run_query().filter(project_id=event.project_id, public_id=event.aggregate_id).first()
     if not run or run.state in MaintenanceRun.ACTIVE_STATES:
         return True
+    if publication.manual(run) and run.project.ct_outbox_events.filter(
+        kind="maintenance", aggregate_id=run.public_id, lease_until__gt=timezone.now(),
+    ).exists():
+        return False
     for attempt in run.step_attempts.filter(step__in=("gate", "baseline")):
         if gate.remove(run, attempt) is False:
             return False
@@ -372,11 +455,19 @@ def cleanup(event):
                 TrainingJob.objects.filter(pk=run.training_job_id, submitted_at__isnull=True).update(
                     status="cancelled", completed_at=timezone.now(),
                 )
+        stopped = True
         if run.training_job_id:
-            for build in run.training_job.builds.exclude(status__in=("ready", "failed", "cancelled")):
+            builds = run.training_job.builds
+            if publication.manual(run):
+                for build_id in builds.filter(status="cancelled", completed_at__isnull=True).values_list("public_id", flat=True):
+                    transaction.on_commit(lambda public_id=build_id: cancel_build.delay(str(public_id)))
+            for build in builds.exclude(status__in=("ready", "failed", "cancelled")):
                 request_cancel(build)
+            if publication.manual(run):
+                stopped = not builds.filter(status="cancelled", completed_at__isnull=True).exists()
+                stopped = stopped and not training_reserved(run.training_job.public_id)
         run.step_attempts.filter(status="running").update(status="cancelled", completed_at=timezone.now())
-    return True
+    return stopped
 
 
 def invalidate(event):

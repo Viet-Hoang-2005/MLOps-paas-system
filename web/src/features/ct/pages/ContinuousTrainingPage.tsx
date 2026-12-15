@@ -1,3 +1,9 @@
+import { lazy, Suspense } from "react";
+import { accessStatus } from "@/features/ct/selfService/api";
+import {
+  useRecipes,
+  useSelfService,
+} from "@/features/ct/selfService/useSelfService";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { routes } from "@/app/router/paths";
@@ -27,8 +33,13 @@ import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Button } from "@/shared/components/ui/Button";
 
+const Workspace = lazy(() => import("@/features/ct/selfService/Workspace"));
 const tabs = [
   "overview",
+  "datasets",
+  "revisions",
+  "automation",
+  "replay",
   "windows",
   "labels",
   "runs",
@@ -74,6 +85,14 @@ function SelectProject() {
 
 function CtProject({ projectId }: { projectId: string }) {
   const { t } = useTranslation("ct");
+  const query = useSelfService(projectId);
+  const access = query.isError ? undefined : query.data;
+  const canCheckAutomation = !!access?.replay && !!access.revisions;
+  const recipes = useRecipes(projectId, canCheckAutomation);
+  const candidateEnabled =
+    !recipes.isError && recipes.data?.candidate_enabled === true;
+  const denied = accessStatus(query.error) === 403;
+  const unavailable = accessStatus(query.error) === 404;
   const [params, setParams] = useSearchParams();
   const tabValue = params.get("tab");
   const id = params.get("id");
@@ -82,6 +101,16 @@ function CtProject({ projectId }: { projectId: string }) {
     (id || params.has("page") ? "windows" : "overview");
   const episode = params.get("episode_key") || undefined;
   const overview = useCtOverview(projectId, episode, tab === "overview");
+  const isSelfService =
+    tab === "datasets" ||
+    tab === "revisions" ||
+    tab === "replay" ||
+    tab === "automation";
+  const configurationTab = access?.revisions
+    ? "revisions"
+    : access?.research
+      ? "configuration"
+      : null;
   const selected =
     episode ??
     (tab === "overview" && overview.data?.configured
@@ -97,7 +126,15 @@ function CtProject({ projectId }: { projectId: string }) {
 
   function tabParams(item: typeof tab, key = selected) {
     const next = new URLSearchParams({ tab: item });
-    if (key && item !== "configuration") next.set("episode_key", key);
+    if (
+      key &&
+      item !== "configuration" &&
+      item !== "datasets" &&
+      item !== "revisions" &&
+      item !== "automation" &&
+      item !== "replay"
+    )
+      next.set("episode_key", key);
     return next;
   }
 
@@ -142,16 +179,66 @@ function CtProject({ projectId }: { projectId: string }) {
       <PageTabs
         bordered
         tabClassName="max-sm:px-1"
-        tabs={tabs.map((item) => ({
-          label: t(`tabs.${item}`),
-          isActive: tab === item,
-          onClick: () => {
-            if (item !== tab) setParams(tabParams(item));
-            else if (id) setParams(listParams());
-          },
-        }))}
+        tabs={tabs
+          .filter((item) => {
+            if (item === "configuration") return access?.research;
+            if (item === "automation") return candidateEnabled;
+            if (
+              item === "datasets" ||
+              item === "revisions" ||
+              item === "replay"
+            )
+              return access?.[item];
+            return true;
+          })
+          .map((item) => ({
+            label: t(`tabs.${item}`),
+            isActive: tab === item,
+            onClick: () => {
+              if (item !== tab) setParams(tabParams(item));
+              else if (id) setParams(listParams());
+            },
+          }))}
       />
-      {tab === "configuration" && <Configuration projectId={projectId} />}
+      {isSelfService &&
+        (access && (tab === "automation" ? candidateEnabled : access[tab]) ? (
+          <Suspense fallback={<Loading />}>
+            <Workspace
+              key={tab}
+              projectId={projectId}
+              access={access}
+              tab={tab}
+              candidateEnabled={candidateEnabled}
+            />
+          </Suspense>
+        ) : query.isPending ||
+          (tab === "automation" && canCheckAutomation && recipes.isPending) ? (
+          <Loading />
+        ) : query.isError && !unavailable ? (
+          denied ? (
+            <Placeholder variant="error" title={t("self.denied")} />
+          ) : (
+            <Placeholder
+              variant="error"
+              title={t("self.error")}
+              action={
+                <Button onClick={() => void query.refetch()}>
+                  {t("self.retry")}
+                </Button>
+              }
+            />
+          )
+        ) : (
+          <Placeholder title={t("self.disabled")} />
+        ))}
+      {tab === "configuration" &&
+        (query.isPending ? (
+          <Loading />
+        ) : access?.research ? (
+          <Configuration projectId={projectId} />
+        ) : (
+          <Placeholder title={t("self.disabled")} />
+        ))}
       {tab === "overview" && (
         <CtContent query={overview}>
           {(data) =>
@@ -166,9 +253,13 @@ function CtProject({ projectId }: { projectId: string }) {
                 title={t("overview.notConfigured")}
                 description={t("overview.configure")}
                 action={
-                  <Button onClick={() => setParams(tabParams("configuration"))}>
-                    {t("configuration.open")}
-                  </Button>
+                  configurationTab && (
+                    <Button
+                      onClick={() => setParams(tabParams(configurationTab))}
+                    >
+                      {t("configuration.open")}
+                    </Button>
+                  )
                 }
               />
             )

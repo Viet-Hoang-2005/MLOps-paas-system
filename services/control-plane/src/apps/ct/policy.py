@@ -8,7 +8,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from apps.ct.evidence import event_is_current
+from apps.ct.evidence import decision_enabled, event_is_current
 from apps.ct.labeling import enqueue, project_lock, release, reserve
 from apps.ct.models import EvidenceWindowSample, Feedback, LabelRequest, MaintenanceDecision, MaintenanceRun
 from ct_statistics import POOLS, decide_b4, stable_hash, verify_error
@@ -109,11 +109,22 @@ def collect(project, window, now):
     labels = {pool: list(label_rows(windows, pool)) for pool in ("train", "gate")}
     counts = {pool: len(rows) for pool, rows in labels.items()}
     counts["verify"] = label_rows([window], "verify").count()
-    if project.maintenance_runs.filter(state__in=MaintenanceRun.ACTIVE_STATES).exists():
+    record_only = config.get("execution_mode") == "record_only"
+    if not record_only and project.maintenance_runs.filter(state__in=MaintenanceRun.ACTIVE_STATES).exists():
         record(window, "hold", "maintenance_in_progress", counts=counts)
         return terminal(window)
+    candidate_only = config.get("execution_mode") == "candidate_only"
     if all(support(labels[pool], policy[key]) for pool, key in (("train", "retrain"), ("gate", "gate"))):
+        if candidate_only:
+            from apps.ct import candidate
+
+            reason = candidate.admission_reason(project, window.policy)
+            if reason:
+                record(window, "hold", reason, counts=counts)
+                return terminal(window)
         decision = record(window, "retrain", "label_requirements_met", counts=counts)
+        if record_only:
+            return terminal(window)
         run, _ = MaintenanceRun.objects.get_or_create(
             decision=decision,
             defaults={
@@ -122,6 +133,8 @@ def collect(project, window, now):
                 "recipe": {
                     **config["automation_recipe"],
                     "feedback": {pool: [str(row.public_id) for row in rows] for pool, rows in labels.items()},
+                    **({"session_id": str(window.replay_sessions.get(policy=window.policy).public_id)}
+                       if candidate_only else {}),
                 },
             },
         )
@@ -167,9 +180,13 @@ def evaluate(event, window):
         return True
     window.refresh_from_db()
     config = window.policy.config
-    if not config.get("automation_recipe") or window.verification.get("terminal"):
+    if not decision_enabled(config) or window.verification.get("terminal"):
         return True
-    if not window.policy.is_active or not project.active_deployment_id or (
+    if config.get("origin") == "self_service" and config["mode"] == "replay":
+        active = window.replay_sessions.filter(state__in=("running", "pausing", "paused")).exists()
+    else:
+        active = window.policy.is_active
+    if not active or not project.active_deployment_id or (
         project.active_deployment.version_id != window.champion_id
         or project.maintenance_runs.filter(state="verifying_cutover").exists()
     ):

@@ -106,6 +106,18 @@ def verified_pilot(options):
     return lock, checksum, model
 
 
+def deactivate(current):
+    if current is None:
+        return
+    now = timezone.now()
+    for period in current.serving_periods.select_related("budget").filter(ends_at__isnull=True):
+        period.ends_at = min(now, period.budget.deadline_at)
+        period.next_scan_at = now
+        period.save(update_fields=["ends_at", "next_scan_at"])
+    current.is_active = False
+    current.save(update_fields=["is_active", "updated_at"])
+
+
 @transaction.atomic
 def provision(options, *, storage=None):
     lock, checksum, model = verified_pilot(options)
@@ -197,14 +209,7 @@ def provision(options, *, storage=None):
         )
         config[f"{role}_pk"] = snapshot.pk
         config[f"{role}_id"] = str(snapshot.public_id)
-    if current:
-        now = timezone.now()
-        for period in current.serving_periods.select_related("budget").filter(ends_at__isnull=True):
-            period.ends_at = min(now, period.budget.deadline_at)
-            period.next_scan_at = now
-            period.save(update_fields=["ends_at", "next_scan_at"])
-        current.is_active = False
-        current.save(update_fields=["is_active", "updated_at"])
+    deactivate(current)
     version = project.maintenance_policies.order_by("-version").values_list("version", flat=True).first() or 0
     checksum = sha256(canonical_json({k: v for k, v in config.items() if k not in {
         "reference_pk", "reference_id", "calibration_pk", "calibration_id",

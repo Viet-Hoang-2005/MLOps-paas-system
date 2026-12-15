@@ -1,5 +1,9 @@
 import hashlib
+from io import BytesIO
 from unittest.mock import MagicMock
+
+import pytest
+from botocore.exceptions import ClientError
 
 from infrastructure.storage.s3 import S3Storage
 
@@ -122,3 +126,18 @@ def test_s3storage_copy_requires_verified_source_etag():
     )
 
     assert client.copy_object.call_args.kwargs["CopySourceIfMatch"] == "verified-etag"
+
+
+def test_s3storage_create_only_accepts_identical_retry():
+    client = MagicMock()
+    content = b"label file"
+    digest = hashlib.sha256(content).hexdigest()
+    storage = S3Storage(client=client, bucket="test-bucket")
+    client.put_object.side_effect = ClientError({"Error": {"Code": "PreconditionFailed"}}, "PutObject")
+    client.head_object.return_value = {"Metadata": {"sha256": digest}, "ContentLength": len(content)}
+    obj = storage.upload_fileobj(BytesIO(content), "private/labels.csv", "text/csv", digest, len(content), create_only=True)
+    assert client.put_object.call_args.kwargs["IfNoneMatch"] == "*"
+    assert obj.checksum == digest
+    client.head_object.return_value["Metadata"]["sha256"] = "other bytes"
+    with pytest.raises(ClientError):
+        storage.upload_fileobj(BytesIO(content), "private/labels.csv", "text/csv", digest, len(content), create_only=True)

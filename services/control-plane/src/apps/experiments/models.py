@@ -105,6 +105,19 @@ class PairedRow(models.Model):
 REPLAY_TERMINAL = ("stopped", "completed", "failed")
 
 
+class ReplayScenario(models.Model):
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    project = models.ForeignKey("catalog.ModelProject", on_delete=models.CASCADE, related_name="replay_scenarios")
+    checksum = models.CharField(max_length=64)
+    manifest = models.JSONField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["project", "checksum"], name="replay_scenario_project_checksum")]
+
+    def __str__(self):
+        return str(self.public_id)
+
+
 class ReplaySession(models.Model):
     STATES = ("ready", "running", "pausing", "paused", "stopping", *REPLAY_TERMINAL)
     MODES = ("step", "continuous")
@@ -137,6 +150,11 @@ class ReplaySession(models.Model):
     error = models.CharField(max_length=160, blank=True)
     deadline_at = models.DateTimeField(null=True)
     feedback_until = models.DateTimeField(null=True)
+    scenario_input = models.ForeignKey(ReplayScenario, on_delete=models.CASCADE, null=True)
+    label_pin = models.JSONField(null=True)
+    rerun_of_session_id = models.UUIDField(null=True)
+    run_number = models.PositiveIntegerField(default=1)
+    next_window_at = models.DateTimeField(null=True)
     checked_at = models.DateTimeField(auto_now=True)
 
     class Meta:

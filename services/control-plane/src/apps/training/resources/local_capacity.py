@@ -21,6 +21,7 @@ IMAGE = "mlops-paas-training-runner:latest"
 CACHE_KEY = "training:local-resources:capacity:v1"
 LOCK_KEY = "training:local-resources:dispatch:v1"
 MIB = 1024 * 1024
+MAX_POOL_VCPU = 8
 
 
 class LocalTrainingCapacityExceeded(Conflict):
@@ -31,7 +32,7 @@ def profiles(cpus, memory_mib):
     """Compute the advertised limits without exceeding the reserved host budget."""
     if cpus < 1 or memory_mib < 1:
         return []
-    cpu = max(1, min(8, cpus * 3 // 4))
+    cpu = max(1, min(MAX_POOL_VCPU, cpus * 3 // 4))
     memory = min(memory_mib * 3 // 4, memory_mib - 1536) // 512 * 512
     if memory < 1024:
         return []
@@ -182,8 +183,18 @@ def public_capacity(snapshot):
 
 def reserve(job, snapshot):
     """Called in the submit transaction. The pool row serializes all tenants."""
+    from apps.ct.candidate import lock_heavy_admission, reserved_runs
+
+    lock_heavy_admission()
     pool, _ = LocalTrainingPool.objects.get_or_create(daemon_id=snapshot["daemon_id"])
     pool = LocalTrainingPool.objects.select_for_update().get(pk=pool.pk)
+    candidate_jobs = reserved_runs()
+    if candidate_jobs.exclude(training_job=job, state="running").exists() or (
+        candidate_jobs.filter(training_job=job).exists() and LocalTrainingReservation.objects.filter(
+            pool=pool, active=True,
+        ).exists()
+    ):
+        raise LocalTrainingCapacityExceeded("A Replay Candidate has exclusive training capacity.")
     large = next(p for p in snapshot["cpu_profiles"] if p["id"] == "large")
     cpu, memory = totals(pool.daemon_id)
     if cpu + job.vcpu > large["vcpu"] or memory + job.memory_mb > large["memory_mb"]:

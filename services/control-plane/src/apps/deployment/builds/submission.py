@@ -90,7 +90,7 @@ def _stage_source(storage, tenant_id, project_public_id, build_public_id, source
     return _Staged(source, storage.copy(source.uri, f"{prefix}{source.name}"))
 
 
-def request_training_build(*, job, backend, output_revision=None, storage=None):
+def request_training_build(*, job, backend, output_revision=None, storage=None, maintenance_run_id=None):
     """Create or reuse the image build backed by immutable training outputs."""
 
     storage = storage or S3Storage()
@@ -106,7 +106,7 @@ def request_training_build(*, job, backend, output_revision=None, storage=None):
         job = (
             type(job).objects.select_for_update(of=("self",)).select_related("project", "project__owner").get(pk=job.pk)
         )
-        _check_training_job(job, expected_revision)
+        _check_training_job(job, expected_revision, maintenance_run_id)
         existing = _existing_training_build(job)
         if existing:
             return existing, False
@@ -183,7 +183,7 @@ def request_training_build(*, job, backend, output_revision=None, storage=None):
                 .select_related("project", "project__owner")
                 .get(pk=job.pk)
             )
-            _check_training_job(job, expected_revision)
+            _check_training_job(job, expected_revision, maintenance_run_id)
             if job.output_revision != revision:
                 raise Conflict("Training output changed while the build was being prepared. Try again.")
             existing = _existing_training_build(job)
@@ -212,7 +212,14 @@ def request_training_build(*, job, backend, output_revision=None, storage=None):
         raise
 
 
-def _check_training_job(job, expected_revision):
+def _check_training_job(job, expected_revision, maintenance_run_id):
+    from apps.ct.models import MaintenanceRun
+
+    run = MaintenanceRun.objects.filter(
+        training_job=job, decision__policy__config__execution_mode="candidate_only",
+    ).first()
+    if run and (run.pk != maintenance_run_id or run.state != "running"):
+        raise Conflict("A Replay Candidate build must be requested by its active maintenance run.")
     if job.deletion_requested_at:
         raise Conflict("This training job is being deleted.")
     if job.status != "completed":

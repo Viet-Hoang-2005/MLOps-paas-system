@@ -8,6 +8,8 @@ from .execution import (
     ACCOUNT_DELETION_PURGE_INTERVAL_SECONDS,
     ARGO_RECONCILE_WEBHOOK_URL,
     CT_ENABLED,
+    CT_SELF_SERVICE_ENABLED,
+    SCORING_ENABLED,
     DELETION_RECONCILE_INTERVAL_SECONDS,
     DRIFT_EXECUTION_WATCH_ENABLED,
     LOCAL_DEPLOYMENT_WATCH_ENABLED,
@@ -75,6 +77,11 @@ CELERY_TASK_ROUTES = {
 }
 
 CELERY_BEAT_SCHEDULE = {
+    "dataset-reconcile": {
+        "task": "apps.catalog.datasets.tasks.reconcile_datasets",
+        "schedule": 60,
+        "options": {"queue": "celery", "expires": 60},
+    },
     "runtime-health-scan": {
         "task": "apps.deployment.health_tasks.scan_runtime_health",
         "schedule": RUNTIME_HEALTH_INTERVAL_SECONDS,
@@ -106,6 +113,20 @@ if CT_ENABLED:
         "task": "apps.ct.tasks.scan_ct",
         "schedule": 10,
         "options": {"expires": 10},
+    }
+
+if SCORING_ENABLED:
+    CELERY_BEAT_SCHEDULE["scoring-scan"] = {
+        "task": "apps.scoring.tasks.scan_scoring",
+        "schedule": 30,
+        "options": {"expires": 30},
+    }
+
+if SCORING_ENABLED and CT_SELF_SERVICE_ENABLED:
+    CELERY_BEAT_SCHEDULE["ct-baseline-scan"] = {
+        "task": "apps.ctconfig.tasks.scan_baselines",
+        "schedule": 60,
+        "options": {"expires": 60},
     }
 
 if LOCAL_DEPLOYMENT_WATCH_ENABLED:

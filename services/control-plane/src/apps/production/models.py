@@ -3,6 +3,11 @@ import uuid
 from django.db import models
 
 
+class LivePredictions(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(replay_session_id__isnull=True)
+
+
 class PredictionRecord(models.Model):
     """A validated, replay-safe inference result retained for monitoring and CT."""
 
@@ -22,9 +27,15 @@ class PredictionRecord(models.Model):
     calibration_version = models.CharField(max_length=80, blank=True)
     latency_ms = models.FloatField(null=True, blank=True)
     request_id = models.CharField(max_length=255, blank=True)
+    replay_session_id = models.UUIDField(null=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    all_objects = models.Manager()
+    objects = LivePredictions()
+
     class Meta:
+        base_manager_name = "all_objects"
+        default_manager_name = "objects"
         ordering = ["-observed_at", "-id"]
         constraints = [
             models.CheckConstraint(

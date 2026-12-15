@@ -67,10 +67,31 @@ def finish(run, state, reason=""):
     return True
 
 
-def point(project, deployment):
+def point(project, deployment, *, invalidate_baselines=True):
     project.active_deployment = deployment
     project.save(update_fields=["active_deployment", "updated_at"])
-    _sync_ct_champion(project)
+    _sync_ct_champion(project, invalidate_baselines=invalidate_baselines)
+
+
+def manual(run):
+    return run.decision.policy.config.get("execution_mode") == "candidate_only"
+
+
+def revision_current(project, run):
+    config = run.decision.policy.config
+    return project.config_revisions.filter(
+        public_id=config["revision_id"], state="published", checksum=config["pilot_lock_sha256"],
+    ).exists()
+
+
+def passed_staging(run, deployment):
+    gate = getattr(run, "evaluation_gate", None)
+    return (
+        gate is not None and gate.status == "pass" and gate.candidate_id == run.candidate_id
+        and gate.champion_id == run.expected_champion_id and deployment is not None
+        and deployment.version_id == run.candidate_id and deployment.status == "succeeded"
+        and deployment.is_staging and not deployment.version.deletion_requested
+    )
 
 
 def expected(project, run):
@@ -78,7 +99,9 @@ def expected(project, run):
         project.active_deployment_id is not None and project.active_deployment_id == run.expected_deployment_id
         and project.active_deployment.status == "succeeded"
         and project.active_deployment.version_id == run.expected_champion_id
-        and run.decision.policy.is_active
+        and (run.decision.policy.is_active or (manual(run) and project.replay_sessions.filter(
+            policy_id=run.decision.policy_id, public_id=run.recipe["session_id"],
+        ).exclude(state__in=("stopping", "stopped", "failed")).exists()))
     )
 
 
@@ -92,13 +115,19 @@ def cutover(event, run):
         return True
     if not expected(project, run):
         return finish(run, "superseded", "expected_champion_changed")
+    if manual(run):
+        from apps.ct import recipes
+
+        approval = run.recipe.get("approval", {})
+        if (
+            not recipes.enabled(project) or approval.get("owner_id") != str(project.owner.public_id)
+            or not revision_current(project, run)
+        ):
+            return finish(run, "superseded", "approval_or_revision_changed")
+        if run.deadline_at and run.deadline_at <= timezone.now():
+            return finish(run, "expired", "episode_deadline_exceeded")
     deployment = Deployment.objects.select_for_update(of=("self",)).select_related("version", "endpoint").get(pk=run.deployment_id)
-    gate = run.evaluation_gate
-    if (
-        gate.status != "pass" or not run.candidate_baseline or gate.candidate_id != run.candidate_id
-        or gate.champion_id != run.expected_champion_id or deployment.version_id != run.candidate_id
-        or deployment.status != "succeeded" or not deployment.is_staging or deployment.version.deletion_requested
-    ):
+    if not passed_staging(run, deployment) or (not manual(run) and not run.candidate_baseline):
         return finish(run, "failed", "cutover_requirements_changed")
     run.previous_deployment_id = project.active_deployment_id
     run.cutover_at = timezone.now()
@@ -108,7 +137,7 @@ def cutover(event, run):
     deployment.save(update_fields=["is_staging", "updated_at"])
     deployment.endpoint.public_url = f"{settings.MODEL_SERVER_PUBLIC_URL}/model-versions/{deployment.version.public_id}"
     deployment.endpoint.save(update_fields=["public_url", "updated_at"])
-    point(project, deployment)
+    point(project, deployment, invalidate_baselines=not manual(run))
     run.step_attempts.get_or_create(
         step="update", attempt_number=1, defaults={"backend": "control-plane", "idempotency_key": f"{run.public_id}/update/1",
                                                  "status": "succeeded", "completed_at": run.cutover_at},
@@ -206,6 +235,8 @@ def apply_observation(event, observed, healthy, previous_ok):
         step.completed_at = now
         step.save(update_fields=["status", "completed_at"])
         if not previous_ok or run.previous_deployment.status != "succeeded":
+            if manual(run):
+                _sync_ct_champion(project)
             return finish(run, "failed", "rollback_target_unavailable")
         point(project, run.previous_deployment)
         claim_deployment_stop(project, run.deployment)
@@ -218,9 +249,10 @@ def apply_observation(event, observed, healthy, previous_ok):
         step.save(update_fields=["started_at"])
     if now < step.started_at + timedelta(seconds=limits["previous_deployment_retention_seconds"]):
         return False
-    if not run.decision.policy.is_active:
-        return finish(run, "superseded", "active_policy_changed")
-    activate_baseline(project, run)
+    if not manual(run):
+        if not run.decision.policy.is_active:
+            return finish(run, "superseded", "active_policy_changed")
+        activate_baseline(project, run)
     _sync_ct_champion(project)
     from apps.drift.models import DriftMonitor
 

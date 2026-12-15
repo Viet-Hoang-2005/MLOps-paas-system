@@ -19,6 +19,10 @@ MAX_ROWS = 20000
 MAX_SNAPSHOT_BYTES = 64 * 1024**2
 
 
+def decision_enabled(config):
+    return bool(config.get("automation_recipe")) or config.get("execution_mode") == "record_only"
+
+
 def sync_champion(project):
     """Called with the project locked when its serving pointer changes."""
     policy = project.maintenance_policies.filter(is_active=True).first()
@@ -88,7 +92,13 @@ def materialize_period(period_id, now):
 
 
 def predictions(window):
-    return PredictionRecord.objects.filter(
+    records = PredictionRecord.objects.all()
+    if window.policy.config.get("origin") == "self_service" and window.replay_keys is not None:
+        session_id = window.replay_sessions.values_list("public_id", flat=True).first()
+        records = (
+            PredictionRecord.all_objects.filter(replay_session_id=session_id) if session_id else records.none()
+        )
+    return records.filter(
         project_id=window.project_id, model_version_id=window.champion_id,
         observed_at__gte=window.starts_at, observed_at__lt=window.ends_at,
     )
@@ -167,7 +177,7 @@ def invalidate_snapshot(event, window, reason):
         window.status = "invalid"
         window.evidence_issue = reason
         window.save(update_fields=["status", "evidence_issue", "updated_at"])
-        if window.policy.config.get("automation_recipe"):
+        if decision_enabled(window.policy.config):
             enqueue(project.pk, "evaluate-window", window.public_id)
 
 
@@ -223,7 +233,7 @@ def seal_window(event, window, storage, now):
                 atc_error=atc_error(probabilities, config["atc_threshold"]),
             )
             enqueue(project.pk, "analyze-window", window.public_id)
-        elif config.get("automation_recipe"):
+        elif decision_enabled(config):
             enqueue(project.pk, "evaluate-window", window.public_id)
         window.save(update_fields=[
             "prediction_manifest_uri", "prediction_manifest_checksum", "sealed_at", "status", "estimator", "updated_at",
