@@ -35,7 +35,7 @@ from sklearn.metrics import (
     roc_curve,
 )
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OrdinalEncoder
+from sklearn.preprocessing import OneHotEncoder
 
 DEFAULTS = {
     "train_csv": "train.csv",
@@ -135,7 +135,9 @@ def load_data(path, features, numeric, label_column):
 
 
 def build_pipeline(numeric, categorical, config):
-    encode = OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=np.nan, encoded_missing_value=np.nan)
+    # One-hot, not HistGradientBoosting's native categorical_features: that option pickles a functools.partial,
+    # which the packager's pickle allowlist (model-packager/src/security.py) rejects.
+    encode = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
     columns = ColumnTransformer([("num", "passthrough", numeric), ("cat", encode, categorical)])
     classifier = HistGradientBoostingClassifier(
         learning_rate=config["learning_rate"],
@@ -144,7 +146,6 @@ def build_pipeline(numeric, categorical, config):
         min_samples_leaf=config["min_samples_leaf"],
         class_weight=config["class_weight"],
         early_stopping=config["early_stopping"],
-        categorical_features=list(range(len(numeric), len(numeric) + len(categorical))),
         random_state=config["random_state"],
     )
     return Pipeline([("columns", columns), ("classifier", classifier)])

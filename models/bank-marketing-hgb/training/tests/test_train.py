@@ -17,6 +17,9 @@ PACKAGER = FOLDER.parents[2] / "services" / "model-packager"
 SPEC = importlib.util.spec_from_file_location("bank_marketing_trainer", FOLDER / "train.py")
 trainer = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(trainer)
+SECURITY = importlib.util.spec_from_file_location("packager_security", PACKAGER / "src" / "security.py")
+security = importlib.util.module_from_spec(SECURITY)
+SECURITY.loader.exec_module(security)
 CALIBRATION = importlib.util.spec_from_file_location("mlops_calibration", PACKAGER / "src" / "mlops_calibration.py")
 calibration = importlib.util.module_from_spec(CALIBRATION)
 CALIBRATION.loader.exec_module(calibration)
@@ -119,6 +122,8 @@ def test_training_exports_a_valid_calibrated_binary_model(workspace, tmp_path):
     parameters = calibration.read_calibration(out / "calibration.json", "sklearn")
     calibration.check_calibration_version(tmp_path / "model" / "model.joblib", mapping, parameters)
     calibration.check_binary_estimator(model)
+    if hasattr(joblib.numpy_pickle, "_read_fileobject"):  # the scanner needs the pinned joblib 1.3.2
+        security.validate_pickle_file(tmp_path / "model" / "model.joblib")
     schema = json.loads((out / "input_schema.json").read_text())
     assert schema["x-feature-order"] == list(model.feature_names_in_)
     frame = pd.read_csv(root / "reference.csv")[list(model.feature_names_in_)]
