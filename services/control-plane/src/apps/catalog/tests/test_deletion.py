@@ -22,6 +22,28 @@ class FakeStorage:
 
 
 @pytest.mark.django_db
+def test_project_cleanup_removes_project_notifications_and_rejects_late_reports(monkeypatch):
+    from apps.notifications.delivery import create_notification
+    from apps.notifications.models import Notification
+
+    owner = get_user_model().objects.create_user("notifications-owner@example.test")
+    recipient = get_user_model().objects.create_user("notifications-recipient@example.test")
+    project = ModelProject.objects.create(owner=owner, name="Delete", deletion_state="deleting", is_active=False)
+    other = ModelProject.objects.create(owner=owner, name="Keep")
+    deleted_id = str(project.public_id)
+    for user in (owner, recipient):
+        assert create_notification(user, title="Delete", message="Project", metadata={"project_id": deleted_id})
+    keep = create_notification(owner, title="Keep", message="Other Project", metadata={"project_id": str(other.public_id)})
+    system = create_notification(owner, title="Keep", message="System")
+    monkeypatch.setattr("infrastructure.redis.redis_client", lambda: SimpleNamespace(delete=lambda *keys: None))
+
+    finalize_project_deletion(project, storage=FakeStorage())
+
+    assert create_notification(owner, title="Late", message="Project", metadata={"project_id": deleted_id}) is None
+    assert set(Notification.objects.values_list("pk", flat=True)) == {keep.pk, system.pk}
+
+
+@pytest.mark.django_db
 def test_project_deletion_preserves_existing_training_jobs(monkeypatch):
     from rest_framework.exceptions import ValidationError
 
