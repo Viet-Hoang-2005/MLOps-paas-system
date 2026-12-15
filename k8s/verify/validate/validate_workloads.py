@@ -17,6 +17,41 @@ from ..utils import (
 
 
 @pytest.mark.validate
+def validate_replay_bundle_isolation(context: ValidationContext) -> None:
+    resources = context.render("k8s/workloads/overlays/production/control-plane")
+    sources = [
+        r for r in resources
+        if r["kind"] == "ConfigMap" and r["metadata"]["name"].startswith("rq1-bundle-source-")
+    ]
+    assert len(sources) == 1
+    for component in ("control-plane", "celery-worker", "rq1-evaluator"):
+        deployment = find_resource(resources, "Deployment", f"mlops-paas-{component}")
+        pod = deployment["spec"]["template"]["spec"]
+        api = component == "control-plane"
+        evaluator = component == "rq1-evaluator"
+        init = next(c for c in pod["initContainers"] if c["name"] in ("rq1-bundles", "public-bundle"))
+        assert init["envFrom"] == [{"configMapRef": {"name": sources[0]["metadata"]["name"]}}]
+        command = init["args"][0]
+        assert "fetch public /rq1/public --baf-s3" in command
+        assert ("fetch provision" in command) == api
+        if api:
+            assert "fetch provision /rq1/provision --baf-s3" in command
+            assert init["resources"]["limits"]["ephemeral-storage"] == "512Mi"
+            assert next(v for v in pod["volumes"] if v["name"] == "rq1")["emptyDir"]["sizeLimit"] == "384Mi"
+        claims = [v["persistentVolumeClaim"] for v in pod["volumes"] if "persistentVolumeClaim" in v]
+        if evaluator:
+            assert claims == [{"claimName": "rq1-baf-s3-restricted", "readOnly": True}]
+            mount = next(v for v in pod["containers"][0]["volumeMounts"] if v["name"] == "labels-baf")
+            assert mount["mountPath"] == "/rq1/restricted-baf" and mount["subPath"] == "age" and mount["readOnly"]
+            assert pod["containers"][0]["args"] == [
+                "--bundle", "/rq1/public/diabetes-logreg/1701/S0/base", "/rq1/restricted",
+                "--bundle", "/rq1/public/baf-mlp/1701/S3/age", "/rq1/restricted-baf",
+            ]
+        else:
+            assert not claims
+
+
+@pytest.mark.validate
 def validate_production_kafka_config(context: ValidationContext) -> None:
     kafka_keys = ("REDPANDA_BROKERS", "KAFKA_TOPIC")
     settings = {}

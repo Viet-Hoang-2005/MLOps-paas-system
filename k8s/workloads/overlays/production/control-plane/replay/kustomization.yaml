@@ -1,5 +1,15 @@
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
+configMapGenerator:
+  - name: rq1-bundle-source
+    options:
+      annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    literals:
+      - AWS_DEFAULT_REGION=ap-southeast-1
+      - RQ1_BUCKET=mlops-paas-artifacts-prod-8d4f21
+      - RQ1_PUBLIC_SHA256=6de646f9e67629bf0864acd1e0ce333dbe4138a52e245a1b1bdbb6281a53292e
+      - RQ1_PROVISION_SHA256=ee0fa6d60214e50ec95011a544cd0cef9663a8703894759ebd717c358ee91e8c
 images:
   - name: mlops-paas-rq1-replay
     newName: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-rq1-replay

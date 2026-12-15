@@ -10,4 +10,10 @@ spec:
   target: {name: rq1-replay-hmac, creationPolicy: Owner}
   data:
   - secretKey: RQ1_REPLAY_EVALUATOR_KEY
-    remoteRef: {key: mlops/production-secrets, property: RQ1_REPLAY_EVALUATOR_KEY}
+    remoteRef:
+      key: mlops/production-secrets
+      property: RQ1_REPLAY_EVALUATOR_KEY
+      conversionStrategy: Default
+      decodingStrategy: None
+      metadataPolicy: None
+      nullBytePolicy: Ignore
