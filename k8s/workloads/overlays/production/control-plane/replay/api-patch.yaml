@@ -9,7 +9,11 @@ spec:
       - name: rq1-bundles
         image: mlops-paas-rq1-replay
         command: [sh, -ec]
-        args: ["mkdir -p /rq1/tmp; python -m replay.production_bundle fetch public /rq1/public && python -m replay.production_bundle fetch provision /rq1/provision"]
+        args:
+        - |
+          mkdir -p /rq1/tmp
+          python -m replay.production_bundle fetch public /rq1/public --baf-s3
+          python -m replay.production_bundle fetch provision /rq1/provision --baf-s3
         env:
         - name: PYTHONPATH
           value: /app/src:/opt/rq1
@@ -17,14 +21,13 @@ spec:
           value: /rq1/tmp
         envFrom:
         - configMapRef: {name: rq1-bundle-source}
-        - secretRef: {name: rq1-control-plane-reader}
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
           capabilities: {drop: [ALL]}
         resources:
-          requests: {cpu: 50m, memory: 96Mi, ephemeral-storage: 32Mi}
-          limits: {cpu: 250m, memory: 192Mi, ephemeral-storage: 320Mi}
+          requests: {cpu: 50m, memory: 96Mi, ephemeral-storage: 384Mi}
+          limits: {cpu: 250m, memory: 192Mi, ephemeral-storage: 512Mi}
         volumeMounts:
         - {name: rq1, mountPath: /rq1}
       containers:
@@ -37,4 +40,4 @@ spec:
         - {name: rq1, mountPath: /rq1, readOnly: true}
       volumes:
       - name: rq1
-        emptyDir: {sizeLimit: 256Mi}
+        emptyDir: {sizeLimit: 384Mi}

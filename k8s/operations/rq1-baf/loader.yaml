@@ -1,0 +1,53 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: rq1-baf-s3-loader
+  namespace: mlops-paas-core
+spec:
+  restartPolicy: Never
+  activeDeadlineSeconds: 300
+  automountServiceAccountToken: false
+  nodeSelector: {workload-type: worker}
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001
+    seccompProfile: {type: RuntimeDefault}
+  containers:
+  - name: loader
+    image: RQ1_RUNTIME_IMAGE
+    stdin: true
+    stdinOnce: true
+    command: [sh, -ec]
+    args:
+    - |
+      umask 077
+      cd /sealed
+      test ! -e age
+      stage=$(mktemp -d /sealed/load.XXXXXXXX)
+      cd "$stage"
+      trap 'rm -f "$stage/manifest.json" "$stage/labels.csv"; rmdir "$stage"' EXIT
+      tar -xf - --no-same-owner --no-same-permissions manifest.json labels.csv
+      for file in manifest.json labels.csv; do
+        test -f "$file"
+        test ! -L "$file"
+      done
+      printf '%s\n' \
+        'ad4e414c6070f7dc0638f5641148bb4ef46f7cefa7e99c2885e9bb47a0d224b4  manifest.json' \
+        'c893fc260bfe84f8d796dcbb03f1fb5a2f438108fb5e3a22d331c9d61752283c  labels.csv' | sha256sum -c -
+      chmod 400 manifest.json labels.csv
+      mv -T "$stage" /sealed/age
+      trap - EXIT
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities: {drop: [ALL]}
+    resources:
+      requests: {cpu: 50m, memory: 32Mi}
+      limits: {cpu: 250m, memory: 96Mi}
+    volumeMounts:
+    - {name: labels-baf, mountPath: /sealed}
+  volumes:
+  - name: labels-baf
+    persistentVolumeClaim: {claimName: rq1-baf-s3-restricted}

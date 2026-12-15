@@ -9,7 +9,7 @@ spec:
       - name: rq1-bundles
         image: mlops-paas-rq1-replay
         command: [sh, -ec]
-        args: ["mkdir -p /rq1/tmp; python -m replay.production_bundle fetch public /rq1/public"]
+        args: ["mkdir -p /rq1/tmp; python -m replay.production_bundle fetch public /rq1/public --baf-s3"]
         env:
         - name: PYTHONPATH
           value: /app/src:/opt/rq1
@@ -17,7 +17,6 @@ spec:
           value: /rq1/tmp
         envFrom:
         - configMapRef: {name: rq1-bundle-source}
-        - secretRef: {name: rq1-public-reader}
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true

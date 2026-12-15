@@ -30,7 +30,7 @@ spec:
         args:
         - |
           mkdir -p /rq1/tmp /rq1/restricted
-          python -m replay.production_bundle fetch public /rq1/public
+          python -m replay.production_bundle fetch public /rq1/public --baf-s3
           cp /run/rq1-labels/manifest.json /run/rq1-labels/labels.csv /rq1/restricted/
         env:
         - name: PYTHONPATH
@@ -39,7 +39,6 @@ spec:
           value: /rq1/tmp
         envFrom:
         - configMapRef: {name: rq1-bundle-source}
-        - secretRef: {name: rq1-public-reader}
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
@@ -58,6 +57,9 @@ spec:
         - --bundle
         - /rq1/public/diabetes-logreg/1701/S0/base
         - /rq1/restricted
+        - --bundle
+        - /rq1/public/baf-mlp/1701/S3/age
+        - /rq1/restricted-baf
         env:
         - name: RQ1_REPLAY_EVALUATOR_KEY
           valueFrom:
@@ -81,11 +83,14 @@ spec:
           limits: {cpu: 500m, memory: 512Mi, ephemeral-storage: 320Mi}
         volumeMounts:
         - {name: rq1, mountPath: /rq1, readOnly: true}
+        - {name: labels-baf, mountPath: /rq1/restricted-baf, subPath: age, readOnly: true}
       volumes:
       - name: rq1
         emptyDir: {sizeLimit: 256Mi}
       - name: labels
         secret: {secretName: rq1-diabetes-s0-labels}
+      - name: labels-baf
+        persistentVolumeClaim: {claimName: rq1-baf-s3-restricted, readOnly: true}
 ---
 apiVersion: v1
 kind: Service
