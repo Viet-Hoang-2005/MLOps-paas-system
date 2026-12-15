@@ -1,0 +1,57 @@
+{
+  "kind": "training.recipe",
+  "schema_version": 1,
+  "workspace": {
+    "snapshot_id": "00000024-0000-4000-8000-000000000024",
+    "entrypoint": "train.py",
+    "config_file": "config.json",
+    "requirements_file": "requirements.txt",
+    "feature_schema_file": "feature_schema.json"
+  },
+  "inputs": [
+    {
+      "role": "retrain",
+      "file_name": "retrain.csv",
+      "config_key": "retrain_csv"
+    },
+    {
+      "role": "validation",
+      "file_name": "validation.csv",
+      "config_key": "validation_csv"
+    },
+    {
+      "role": "calibration",
+      "file_name": "calibration.csv",
+      "config_key": "calibration_csv"
+    },
+    {
+      "role": "reference",
+      "file_name": "reference.csv",
+      "config_key": "report_csv"
+    }
+  ],
+  "title": "Diabetes logistic regression retrain",
+  "flavor": "sklearn",
+  "algorithm": "logreg",
+  "outputs": {
+    "model": "model.joblib",
+    "input_schema": "input_schema.json",
+    "label_mapping": "label_mapping.json",
+    "calibration": "calibration.json",
+    "metrics": "metrics.json"
+  },
+  "calibration": {
+    "method": "platt",
+    "score_source": "decision_function"
+  },
+  "hyperparameters": {
+    "C": 1.0,
+    "solver": "lbfgs",
+    "class_weight": "balanced",
+    "max_iter": 2000
+  },
+  "resources": {
+    "cpu_profile": "medium",
+    "max_runtime_seconds": 1800
+  }
+}

@@ -1,0 +1,424 @@
+[
+  {
+    "case": "recorded-scoring-without-column",
+    "expect": [
+      {
+        "code": "missing_field",
+        "path": "/scoring/probability_column"
+      }
+    ],
+    "document": {
+      "kind": "replay.scenario",
+      "schema_version": 1,
+      "title": "Bank Marketing replay",
+      "seed": 445,
+      "bindings": {
+        "policy_revision_id": "00000035-0000-4000-8000-000000000035",
+        "dataset_id": "00000032-0000-4000-8000-000000000032",
+        "champion_version_id": "00000031-0000-4000-8000-000000000031"
+      },
+      "scoring": {
+        "source": "recorded_probability",
+        "batch_size": 100,
+        "max_concurrency": 2
+      },
+      "event_clock": {
+        "start_at": "2020-01-01T00:00:00Z",
+        "seconds_per_sample": 1
+      },
+      "label_clock": {
+        "mode": "fixed_delay",
+        "delay_windows_min": 0,
+        "delay_windows_max": 0.25
+      },
+      "pace": {
+        "mode": "step",
+        "window_wall_seconds": 600
+      },
+      "limits": {
+        "max_rows": 8120,
+        "max_windows": 17,
+        "max_predictions": 8120,
+        "deadline_at": null,
+        "max_wall_seconds": 86400
+      },
+      "isolation": "isolated",
+      "cutover": "record_only"
+    }
+  },
+  {
+    "case": "live-scoring-with-column",
+    "expect": [
+      {
+        "code": "conflicting_field",
+        "path": "/scoring/probability_column"
+      }
+    ],
+    "document": {
+      "kind": "replay.scenario",
+      "schema_version": 1,
+      "title": "Bank Marketing replay",
+      "seed": 445,
+      "bindings": {
+        "policy_revision_id": "00000035-0000-4000-8000-000000000035",
+        "dataset_id": "00000032-0000-4000-8000-000000000032",
+        "champion_version_id": "00000031-0000-4000-8000-000000000031"
+      },
+      "scoring": {
+        "source": "live_version",
+        "batch_size": 100,
+        "max_concurrency": 2,
+        "probability_column": "probability"
+      },
+      "event_clock": {
+        "start_at": "2020-01-01T00:00:00Z",
+        "seconds_per_sample": 1
+      },
+      "label_clock": {
+        "mode": "fixed_delay",
+        "delay_windows_min": 0,
+        "delay_windows_max": 0.25
+      },
+      "pace": {
+        "mode": "step",
+        "window_wall_seconds": 600
+      },
+      "limits": {
+        "max_rows": 8120,
+        "max_windows": 17,
+        "max_predictions": 8120,
+        "deadline_at": null,
+        "max_wall_seconds": 86400
+      },
+      "isolation": "isolated",
+      "cutover": "record_only"
+    }
+  },
+  {
+    "case": "zero-seconds-per-sample",
+    "expect": [
+      {
+        "code": "out_of_range",
+        "path": "/event_clock/seconds_per_sample"
+      }
+    ],
+    "document": {
+      "kind": "replay.scenario",
+      "schema_version": 1,
+      "title": "Bank Marketing replay",
+      "seed": 445,
+      "bindings": {
+        "policy_revision_id": "00000035-0000-4000-8000-000000000035",
+        "dataset_id": "00000032-0000-4000-8000-000000000032",
+        "champion_version_id": "00000031-0000-4000-8000-000000000031"
+      },
+      "scoring": {
+        "source": "live_version",
+        "batch_size": 100,
+        "max_concurrency": 2
+      },
+      "event_clock": {
+        "start_at": "2020-01-01T00:00:00Z",
+        "seconds_per_sample": 0
+      },
+      "label_clock": {
+        "mode": "fixed_delay",
+        "delay_windows_min": 0,
+        "delay_windows_max": 0.25
+      },
+      "pace": {
+        "mode": "step",
+        "window_wall_seconds": 600
+      },
+      "limits": {
+        "max_rows": 8120,
+        "max_windows": 17,
+        "max_predictions": 8120,
+        "deadline_at": null,
+        "max_wall_seconds": 86400
+      },
+      "isolation": "isolated",
+      "cutover": "record_only"
+    }
+  },
+  {
+    "case": "too-many-windows",
+    "expect": [
+      {
+        "code": "out_of_range",
+        "path": "/limits/max_windows"
+      }
+    ],
+    "document": {
+      "kind": "replay.scenario",
+      "schema_version": 1,
+      "title": "Bank Marketing replay",
+      "seed": 445,
+      "bindings": {
+        "policy_revision_id": "00000035-0000-4000-8000-000000000035",
+        "dataset_id": "00000032-0000-4000-8000-000000000032",
+        "champion_version_id": "00000031-0000-4000-8000-000000000031"
+      },
+      "scoring": {
+        "source": "live_version",
+        "batch_size": 100,
+        "max_concurrency": 2
+      },
+      "event_clock": {
+        "start_at": "2020-01-01T00:00:00Z",
+        "seconds_per_sample": 1
+      },
+      "label_clock": {
+        "mode": "fixed_delay",
+        "delay_windows_min": 0,
+        "delay_windows_max": 0.25
+      },
+      "pace": {
+        "mode": "step",
+        "window_wall_seconds": 600
+      },
+      "limits": {
+        "max_rows": 8120,
+        "max_windows": 500,
+        "max_predictions": 8120,
+        "deadline_at": null,
+        "max_wall_seconds": 86400
+      },
+      "isolation": "isolated",
+      "cutover": "record_only"
+    }
+  },
+  {
+    "case": "empty-delay-range",
+    "expect": [
+      {
+        "code": "empty_range",
+        "path": "/label_clock/delay_windows_min"
+      }
+    ],
+    "document": {
+      "kind": "replay.scenario",
+      "schema_version": 1,
+      "title": "Bank Marketing replay",
+      "seed": 445,
+      "bindings": {
+        "policy_revision_id": "00000035-0000-4000-8000-000000000035",
+        "dataset_id": "00000032-0000-4000-8000-000000000032",
+        "champion_version_id": "00000031-0000-4000-8000-000000000031"
+      },
+      "scoring": {
+        "source": "live_version",
+        "batch_size": 100,
+        "max_concurrency": 2
+      },
+      "event_clock": {
+        "start_at": "2020-01-01T00:00:00Z",
+        "seconds_per_sample": 1
+      },
+      "label_clock": {
+        "mode": "fixed_delay",
+        "delay_windows_min": 2,
+        "delay_windows_max": 0.25
+      },
+      "pace": {
+        "mode": "step",
+        "window_wall_seconds": 600
+      },
+      "limits": {
+        "max_rows": 8120,
+        "max_windows": 17,
+        "max_predictions": 8120,
+        "deadline_at": null,
+        "max_wall_seconds": 86400
+      },
+      "isolation": "isolated",
+      "cutover": "record_only"
+    }
+  },
+  {
+    "case": "start-without-timezone",
+    "expect": [
+      {
+        "code": "invalid_format",
+        "path": "/event_clock/start_at"
+      }
+    ],
+    "document": {
+      "kind": "replay.scenario",
+      "schema_version": 1,
+      "title": "Bank Marketing replay",
+      "seed": 445,
+      "bindings": {
+        "policy_revision_id": "00000035-0000-4000-8000-000000000035",
+        "dataset_id": "00000032-0000-4000-8000-000000000032",
+        "champion_version_id": "00000031-0000-4000-8000-000000000031"
+      },
+      "scoring": {
+        "source": "live_version",
+        "batch_size": 100,
+        "max_concurrency": 2
+      },
+      "event_clock": {
+        "start_at": "2020-01-01 00:00:00",
+        "seconds_per_sample": 1
+      },
+      "label_clock": {
+        "mode": "fixed_delay",
+        "delay_windows_min": 0,
+        "delay_windows_max": 0.25
+      },
+      "pace": {
+        "mode": "step",
+        "window_wall_seconds": 600
+      },
+      "limits": {
+        "max_rows": 8120,
+        "max_windows": 17,
+        "max_predictions": 8120,
+        "deadline_at": null,
+        "max_wall_seconds": 86400
+      },
+      "isolation": "isolated",
+      "cutover": "record_only"
+    }
+  },
+  {
+    "case": "not-isolated",
+    "expect": [
+      {
+        "code": "invalid_value",
+        "path": "/isolation"
+      }
+    ],
+    "document": {
+      "kind": "replay.scenario",
+      "schema_version": 1,
+      "title": "Bank Marketing replay",
+      "seed": 445,
+      "bindings": {
+        "policy_revision_id": "00000035-0000-4000-8000-000000000035",
+        "dataset_id": "00000032-0000-4000-8000-000000000032",
+        "champion_version_id": "00000031-0000-4000-8000-000000000031"
+      },
+      "scoring": {
+        "source": "live_version",
+        "batch_size": 100,
+        "max_concurrency": 2
+      },
+      "event_clock": {
+        "start_at": "2020-01-01T00:00:00Z",
+        "seconds_per_sample": 1
+      },
+      "label_clock": {
+        "mode": "fixed_delay",
+        "delay_windows_min": 0,
+        "delay_windows_max": 0.25
+      },
+      "pace": {
+        "mode": "step",
+        "window_wall_seconds": 600
+      },
+      "limits": {
+        "max_rows": 8120,
+        "max_windows": 17,
+        "max_predictions": 8120,
+        "deadline_at": null,
+        "max_wall_seconds": 86400
+      },
+      "isolation": "shared",
+      "cutover": "record_only"
+    }
+  },
+  {
+    "case": "dataset-is-a-uri",
+    "expect": [
+      {
+        "code": "forbidden_uri",
+        "path": "/bindings/dataset_id"
+      }
+    ],
+    "document": {
+      "kind": "replay.scenario",
+      "schema_version": 1,
+      "title": "Bank Marketing replay",
+      "seed": 445,
+      "bindings": {
+        "policy_revision_id": "00000035-0000-4000-8000-000000000035",
+        "dataset_id": "https://example.com/bank.csv",
+        "champion_version_id": "00000031-0000-4000-8000-000000000031"
+      },
+      "scoring": {
+        "source": "live_version",
+        "batch_size": 100,
+        "max_concurrency": 2
+      },
+      "event_clock": {
+        "start_at": "2020-01-01T00:00:00Z",
+        "seconds_per_sample": 1
+      },
+      "label_clock": {
+        "mode": "fixed_delay",
+        "delay_windows_min": 0,
+        "delay_windows_max": 0.25
+      },
+      "pace": {
+        "mode": "step",
+        "window_wall_seconds": 600
+      },
+      "limits": {
+        "max_rows": 8120,
+        "max_windows": 17,
+        "max_predictions": 8120,
+        "deadline_at": null,
+        "max_wall_seconds": 86400
+      },
+      "isolation": "isolated",
+      "cutover": "record_only"
+    }
+  },
+  {
+    "case": "fixed-delay-incomplete",
+    "expect": [
+      {
+        "code": "missing_field",
+        "path": "/label_clock/delay_windows_min"
+      }
+    ],
+    "document": {
+      "kind": "replay.scenario",
+      "schema_version": 1,
+      "title": "Bank Marketing replay",
+      "seed": 445,
+      "bindings": {
+        "policy_revision_id": "00000035-0000-4000-8000-000000000035",
+        "dataset_id": "00000032-0000-4000-8000-000000000032",
+        "champion_version_id": "00000031-0000-4000-8000-000000000031"
+      },
+      "scoring": {
+        "source": "live_version",
+        "batch_size": 100,
+        "max_concurrency": 2
+      },
+      "event_clock": {
+        "start_at": "2020-01-01T00:00:00Z",
+        "seconds_per_sample": 1
+      },
+      "label_clock": {
+        "mode": "fixed_delay"
+      },
+      "pace": {
+        "mode": "step",
+        "window_wall_seconds": 600
+      },
+      "limits": {
+        "max_rows": 8120,
+        "max_windows": 17,
+        "max_predictions": 8120,
+        "deadline_at": null,
+        "max_wall_seconds": 86400
+      },
+      "isolation": "isolated",
+      "cutover": "record_only"
+    }
+  }
+]
