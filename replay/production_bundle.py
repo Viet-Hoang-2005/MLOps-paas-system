@@ -14,6 +14,7 @@ from replay.pilot_import_bundle import regular_file
 
 EPISODE = "diabetes-logreg/1701/S0/base"
 S3 = "diabetes-logreg/1701/S3/age"
+BAF_S3 = "baf-mlp/1701/S3/age"
 EPISODE_FILES = ("manifest.json", "samples.csv", "reference.csv")
 KEYS = ("pilot-s0-1701-step", "pilot-s0-1701-auto", "pilot-s0-1701-demo")
 RECIPE = ("train.py", "config.json", "feature_schema.json", "requirements.txt")
@@ -38,62 +39,86 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def members(kind, include_s3):
-    if kind == "public" and include_s3:
-        return (*PUBLIC, *(f"{S3}/{name}" for name in EPISODE_FILES))
-    return MEMBERS[kind]
+def members(kind, include_s3, baf_s3):
+    if kind == "provision":
+        if baf_s3:
+            # The sealed BAF initial_train.csv alone exceeds 96 MiB.
+            return (*PROVISION, *(f"baf-mlp/{name}" for name in PROVISION)), 208 * 1024**2
+        return PROVISION, MAX_BYTES
+    names = list(PUBLIC)
+    if include_s3:
+        names.extend(f"{S3}/{name}" for name in EPISODE_FILES)
+    if baf_s3:
+        names.append("baf-mlp/feature_schema.json")
+        names.extend(f"{BAF_S3}/{name}" for name in EPISODE_FILES)
+    return names, MAX_BYTES
 
 
-def package(output, pilot, provision, project, champion, *, include_s3=False):
+def configuration(model, champion, provision, mount):
+    recipe = {name: digest(regular_file(provision, provision / "recipe" / name)) for name in RECIPE}
+    return [{
+        "champion_id": champion, "model": model, "lock": "/rq1/public/pilot-config.lock.json",
+        "baseline": f"{mount}/baseline/manifest.json", "automation_snapshot": f"{mount}/snapshot",
+        "automation_recipe": f"{mount}/recipe",
+        "recipe_id": hashlib.sha256(json.dumps(recipe, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+    }]
+
+
+def package(output, pilot, provision, project, champion, *, include_s3=False, baf_s3=None):
     from replay.ct_evaluator import Delivery
 
-    periods = {EPISODE: KEYS}
+    periods = {EPISODE: (project, KEYS)}
     if include_s3:
-        periods[S3] = ("pilot-s3-1701-age",)
-    catalog_entries = {}
-    for episode, keys in periods.items():
+        periods[S3] = (project, ("pilot-s3-1701-age",))
+    catalogs = {
+        "public": {project: {}},
+        "provision": {project: configuration("diabetes-logreg", champion, provision, "/rq1/provision")},
+    }
+    if baf_s3:
+        source, baf_project, baf_champion = baf_s3
+        if baf_project == project or baf_champion == champion:
+            raise ValueError("BAF requires its own project and Champion.")
+        baf = Path(source)
+        periods[BAF_S3] = (baf_project, ("pilot-baf-s3-1701-age",))
+        catalogs["public"][baf_project] = {}
+        catalogs["provision"][baf_project] = configuration("baf-mlp", baf_champion, baf, "/rq1/provision/baf-mlp")
+    for episode, (owner, keys) in periods.items():
         manifest = Delivery(pilot / "pilot-public" / episode, pilot / "pilot-private" / episode).source.manifest
         if manifest["episode"] != episode or manifest["scope"] != "pilot":
             raise ValueError("Unexpected Pilot episode.")
         for key in keys:
-            catalog_entries[key] = {"episode": episode, "checksum": manifest["sha256"]}
-    recipe = {name: digest(regular_file(provision, provision / "recipe" / name)) for name in RECIPE}
-    catalogs = {
-        "public": {project: catalog_entries},
-        "provision": {project: [{
-            "champion_id": champion, "model": "diabetes-logreg", "lock": "/rq1/public/pilot-config.lock.json",
-            "baseline": "/rq1/provision/baseline/manifest.json", "automation_snapshot": "/rq1/provision/snapshot",
-            "automation_recipe": "/rq1/provision/recipe",
-            "recipe_id": hashlib.sha256(json.dumps(recipe, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
-        }]},
-    }
+            catalogs["public"][owner][key] = {"episode": episode, "checksum": manifest["sha256"]}
     output.mkdir(parents=True, exist_ok=False)
     repo_replay = Path(__file__).parent
     for kind in MEMBERS:
         files = {}
-        for name in members(kind, include_s3):
+        names, limit = members(kind, include_s3, baf_s3)
+        for name in names:
+            source = baf if name.startswith("baf-mlp/") else provision
             if kind == "provision":
-                root, relative = provision, name
+                root, relative = source, name.removeprefix("baf-mlp/")
             elif name.rpartition("/")[0] in periods:
                 root, relative = pilot / "pilot-public", name
             elif name.endswith("/feature_schema.json"):
-                root, relative = provision, "recipe/feature_schema.json"
+                root, relative = source, "recipe/feature_schema.json"
             else:
                 root, relative = repo_replay, name
             files[name] = regular_file(root, root / relative)
         catalog = output / f"{kind}-catalog.json"
         catalog.write_text(json.dumps(catalogs[kind], sort_keys=True), encoding="utf-8")
         files["catalog.json"] = catalog
-        if sum(path.stat().st_size for path in files.values()) > MAX_BYTES:
+        if sum(path.stat().st_size for path in files.values()) > limit:
             raise ValueError("Replay archive exceeds size limit.")
         bundle = output / f"{kind}.tar.gz"
         with tarfile.open(bundle, "x:gz") as archive:
             for name, path in files.items():
                 archive.add(path, arcname=name, recursive=False)
+        if bundle.stat().st_size > MAX_BYTES:
+            raise ValueError("Compressed Replay archive exceeds size limit.")
         print(f"{kind}={digest(bundle)}")
 
 
-def fetch(kind, destination, *, include_s3=False):
+def fetch(kind, destination, *, include_s3=False, baf_s3=False):
     import boto3
     from botocore.config import Config
 
@@ -115,11 +140,12 @@ def fetch(kind, destination, *, include_s3=False):
             raise ValueError("Replay archive checksum mismatch.")
         payload.seek(0)
         with tarfile.open(fileobj=payload, mode="r:gz") as archive:
-            missing = {*members(kind, include_s3), "catalog.json"}
+            names, limit = members(kind, include_s3, baf_s3)
+            missing = {*names, "catalog.json"}
             size = 0
             for member in archive:
                 size += member.size
-                if member.name not in missing or size > MAX_BYTES or not member.isfile():
+                if member.name not in missing or size > limit or not member.isfile():
                     raise ValueError("Invalid Replay archive member.")
                 archive.extract(member, destination, filter="data")
                 missing.remove(member.name)
@@ -135,16 +161,19 @@ def main():
         pack.add_argument(name, type=Path)
     pack.add_argument("project")
     pack.add_argument("champion")
+    pack.add_argument("--baf-s3", nargs=3, metavar=("PROVISION", "PROJECT", "CHAMPION"))
     download = commands.add_parser("fetch")
     download.add_argument("kind", choices=MEMBERS)
     download.add_argument("destination", type=Path)
+    download.add_argument("--baf-s3", action="store_true", help="Require Pilot BAF S3/age alongside Diabetes S0.")
     for command in (pack, download):
         command.add_argument("--include-s3", action="store_true", help="Require Pilot Diabetes S3/age alongside S0.")
     args = parser.parse_args()
     if args.command == "package":
-        package(args.output, args.pilot, args.provision, args.project, args.champion, include_s3=args.include_s3)
+        package(args.output, args.pilot, args.provision, args.project, args.champion,
+                include_s3=args.include_s3, baf_s3=args.baf_s3)
     else:
-        fetch(args.kind, args.destination, include_s3=args.include_s3)
+        fetch(args.kind, args.destination, include_s3=args.include_s3, baf_s3=args.baf_s3)
 
 
 if __name__ == "__main__":

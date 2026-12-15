@@ -39,17 +39,20 @@ def test_fetch_only_expected_members(monkeypatch, tmp_path):
     }
 
 
-def test_package_and_fetch_s3_preserves_s0(monkeypatch, tmp_path):
+@pytest.mark.parametrize("baf", [False, True])
+def test_package_and_fetch_s3_preserves_s0(monkeypatch, tmp_path, baf):
     s3 = "diabetes-logreg/1701/S3/age"
-    for episode in (EPISODE, s3):
+    baf_s3 = "baf-mlp/1701/S3/age"
+    for episode in (EPISODE, s3, baf_s3):
         folder = tmp_path / "pilot-public" / episode
         folder.mkdir(parents=True)
         for name in ("manifest.json", "samples.csv", "reference.csv"):
             (folder / name).write_text("{}")
-    for name in PROVISION:
-        path = tmp_path / "provision" / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("{}")
+    for root in ("provision", "baf"):
+        for name in PROVISION:
+            path = tmp_path / root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(root)
 
     def delivery(public, restricted):
         episode = public.relative_to(tmp_path / "pilot-public").as_posix()
@@ -60,27 +63,49 @@ def test_package_and_fetch_s3_preserves_s0(monkeypatch, tmp_path):
 
     monkeypatch.setattr("replay.ct_evaluator.Delivery", delivery)
     output = tmp_path / "out"
-    package(output, tmp_path, tmp_path / "provision", "project", "champion", include_s3=True)
-    catalog = json.loads((output / "public-catalog.json").read_bytes())["project"]
-    assert set(catalog) == {*KEYS, "pilot-s3-1701-age"}
+    options = {"baf_s3": (tmp_path / "baf", "baf-project", "baf-version")} if baf else {"include_s3": True}
+    package(output, tmp_path, tmp_path / "provision", "project", "champion", **options)
+    entries = json.loads((output / "public-catalog.json").read_bytes())
+    catalog = entries["project"]
     assert all(catalog[key]["episode"] == EPISODE for key in KEYS)
-    assert catalog["pilot-s3-1701-age"] == {"episode": s3, "checksum": hashlib.sha256(s3.encode()).hexdigest()}
+    if baf:
+        with pytest.raises(ValueError, match="own project"):
+            package(tmp_path / "invalid-project", tmp_path, tmp_path / "provision", "project", "champion",
+                    baf_s3=(tmp_path / "baf", "project", "baf-version"))
+        assert set(catalog) == set(KEYS)
+        assert entries["baf-project"]["pilot-baf-s3-1701-age"]["episode"] == baf_s3
+        config = json.loads((output / "provision-catalog.json").read_bytes())["baf-project"][0]
+        assert config["champion_id"] == "baf-version"
+        assert config["automation_recipe"] == "/rq1/provision/baf-mlp/recipe"
+        with tarfile.open(output / "provision.tar.gz") as archive:
+            assert archive.extractfile("baf-mlp/recipe/train.py").read() == b"baf"
+            assert archive.extractfile("recipe/train.py").read() == b"provision"
+        with tarfile.open(output / "public.tar.gz") as archive:
+            assert archive.extractfile("baf-mlp/feature_schema.json").read() == b"baf"
+            assert archive.extractfile("diabetes-logreg/feature_schema.json").read() == b"provision"
+        s3 = baf_s3
+    else:
+        assert catalog["pilot-s3-1701-age"] == {"episode": s3, "checksum": hashlib.sha256(s3.encode()).hexdigest()}
     with tarfile.open(output / "public.tar.gz") as archive:
         members = archive.getnames()
-    assert set(members) == {
+    expected = {
         *PUBLIC, "catalog.json", *(f"{s3}/{n}" for n in ("manifest.json", "samples.csv", "reference.csv")),
     }
+    if baf:
+        expected.add("baf-mlp/feature_schema.json")
+    assert set(members) == expected
+    selection = {"baf_s3": True} if baf else {"include_s3": True}
     transfer(monkeypatch, members)
-    fetch("public", tmp_path / "public", include_s3=True)
+    fetch("public", tmp_path / "public", **selection)
     transfer(monkeypatch, members)
     with pytest.raises(ValueError, match="Invalid Replay archive member"):
         fetch("public", tmp_path / "default")
     transfer(monkeypatch, [*members, f"{s3}/labels.csv"])
     with pytest.raises(ValueError, match="Invalid Replay archive member"):
-        fetch("public", tmp_path / "invalid", include_s3=True)
+        fetch("public", tmp_path / "invalid", **selection)
     transfer(monkeypatch, (*PUBLIC, "catalog.json"))
     with pytest.raises(ValueError, match="Incomplete Replay archive"):
-        fetch("public", tmp_path / "incomplete", include_s3=True)
+        fetch("public", tmp_path / "incomplete", **selection)
 
 
 @pytest.mark.parametrize("extra", ["../labels.csv", "catalog.json", "labels.csv"])
