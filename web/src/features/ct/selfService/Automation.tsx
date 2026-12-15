@@ -1,0 +1,350 @@
+import { useRef, useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useSearchParams } from "react-router-dom";
+import { useBuildTrainingSources } from "@/features/training/hooks/useBuildTrainingSources";
+import { CtContent } from "@/features/ct/components/CtContent";
+import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
+import { ctQueryKeys } from "@/features/ct/queryKeys";
+import { getApiErrorMessage } from "@/shared/api/errors";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Button } from "@/shared/components/ui/Button";
+import { Card } from "@/shared/components/ui/Card";
+import { Select } from "@/shared/components/ui/Select";
+import { requestIssues, selfServiceApi } from "./api";
+import { automationApi } from "./automationApi";
+import { GateFields, RecipeFields } from "./RecipeFields";
+import type {
+  ConfigRevision,
+  DatasetView,
+  Issue,
+  RecipeDocument,
+} from "./types";
+
+const snapshotRecipe: RecipeDocument = {
+  kind: "training.recipe",
+  schema_version: 1,
+  title: "",
+  flavor: "sklearn",
+  algorithm: "hist_gradient_boosting",
+  workspace: {
+    snapshot_id: null,
+    entrypoint: "train.py",
+    config_file: "config.json",
+    requirements_file: "requirements.txt",
+    feature_schema_file: "feature_schema.json",
+  },
+  inputs: [
+    { role: "retrain", file_name: "retrain.csv", config_key: "retrain_csv" },
+    {
+      role: "validation",
+      file_name: "validation.csv",
+      config_key: "validation_csv",
+    },
+    {
+      role: "calibration",
+      file_name: "calibration.csv",
+      config_key: "calibration_csv",
+    },
+    { role: "reference", file_name: "reference.csv", config_key: "report_csv" },
+  ],
+  outputs: {
+    model: "model.joblib",
+    input_schema: "input_schema.json",
+    label_mapping: "label_mapping.json",
+    calibration: "calibration.json",
+    metrics: "metrics.json",
+  },
+  calibration: { method: "platt", score_source: "decision_function" },
+  hyperparameters: {},
+  resources: { cpu_profile: "medium", max_runtime_seconds: 1800 },
+};
+
+export function Automation({
+  projectId,
+  revisions,
+  snapshots,
+}: {
+  projectId: string;
+  revisions: ConfigRevision[];
+  snapshots: DatasetView[];
+}) {
+  const { t, number } = useCtFormatters();
+  const [baseId, setBase] = useState("");
+  const options = revisions.filter(
+    ({ state, document }) =>
+      state === "published" &&
+      document.mode === "replay" &&
+      document.bindings.champion_version_id &&
+      snapshots.some(
+        ({ id, state }) =>
+          id === document.bindings.dataset_id && state === "ready",
+      ),
+  );
+  const base = options.find(({ id }) => id === baseId) ?? options[0];
+  const canTrial =
+    base?.baseline === "ready" && Boolean(base.document.bindings.recipe_id);
+  return (
+    <section className="min-w-0 space-y-4">
+      <div>
+        <h2 className="text-style-section-title">{t("p4.automation")}</h2>
+        <p className="max-w-prose text-style-body text-color-muted-foreground">
+          {t("p4.intro")}
+        </p>
+      </div>
+      {base ? (
+        <>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="w-full max-w-lg">
+              <Select
+                label={t("p4.baseRevision")}
+                value={base.id}
+                onChange={setBase}
+                options={options.map(({ id, revision, document }) => ({
+                  value: id,
+                  label: `#${number(revision)} · ${document.title}`,
+                }))}
+              />
+            </div>
+            {canTrial && (
+              <Button asChild>
+                <Link
+                  to={`?tab=replay&trial_revision=${encodeURIComponent(base.id)}`}
+                >
+                  {t("p4.prepareTrial")}
+                </Link>
+              </Button>
+            )}
+          </div>
+          {base.document.bindings.recipe_id && !canTrial && (
+            <Callout
+              title={t("p4.baselineNeeded")}
+              action={
+                <Button asChild variant="secondary">
+                  <Link
+                    to={`?tab=revisions&revision=${encodeURIComponent(base.id)}`}
+                  >
+                    {t("tabs.revisions")}
+                  </Link>
+                </Button>
+              }
+            />
+          )}
+          <AutomationDraft key={base.id} projectId={projectId} base={base} />
+        </>
+      ) : (
+        <Placeholder
+          title={t("p4.noRevision")}
+          action={
+            <Button asChild variant="secondary">
+              <Link to="?tab=revisions">{t("tabs.revisions")}</Link>
+            </Button>
+          }
+        />
+      )}
+    </section>
+  );
+}
+
+function AutomationDraft({
+  projectId,
+  base,
+}: {
+  projectId: string;
+  base: ConfigRevision;
+}) {
+  const { t } = useCtFormatters();
+  const client = useQueryClient();
+  const [, navigate] = useSearchParams();
+  const [source, setSource] = useState("builtin");
+  const [recipe, setRecipe] = useState(() => ({
+    ...snapshotRecipe,
+    title: t("p4.snapshotTitle"),
+  }));
+  const [gate, setGate] = useState(base.document.gate);
+  const [cutover, setCutover] = useState<
+    "manual_approval" | "stop_at_candidate"
+  >(
+    base.document.cutover.mode === "manual_approval"
+      ? "manual_approval"
+      : "stop_at_candidate",
+  );
+  const [busy, setBusy] = useState(false);
+  const [errors, setErrors] = useState<Issue[]>([]);
+  const [error, setError] = useState("");
+  const intent = useRef<{ body: string; key: string }>(null);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || (source === "snapshot" && !recipe.workspace.snapshot_id))
+      return;
+    setBusy(true);
+    setError("");
+    setErrors([]);
+    try {
+      const frozen = await automationApi.freeze(
+        projectId,
+        source === "snapshot" ? recipe : undefined,
+      );
+      const document = {
+        ...base.document,
+        gate,
+        bindings: { ...base.document.bindings, recipe_id: frozen.id },
+        cutover: { mode: cutover },
+      };
+      const body = JSON.stringify(document);
+      if (intent.current?.body !== body)
+        intent.current = { body, key: crypto.randomUUID() };
+      const draft = await selfServiceApi.draft(
+        projectId,
+        document,
+        base.id,
+        intent.current.key,
+      );
+      await client.invalidateQueries({
+        queryKey: ctQueryKeys.revisions(projectId),
+      });
+      navigate({ tab: "revisions", revision: draft.id });
+    } catch (failure) {
+      setErrors(requestIssues(failure));
+      setError(getApiErrorMessage(failure, t("self.error")));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card padding="md">
+      <form className="space-y-5" onSubmit={(event) => void save(event)}>
+        <fieldset className="min-w-0 space-y-5" disabled={busy}>
+          <div className="grid items-end gap-4 sm:grid-cols-2">
+            <Select
+              label={t("p4.source")}
+              value={source}
+              disabled={busy}
+              onChange={(value) => {
+                setSource(value);
+                setErrors([]);
+                setError("");
+              }}
+              options={[
+                { value: "builtin", label: t("p4.hgb") },
+                { value: "snapshot", label: t("p4.snapshot") },
+              ]}
+            />
+            <Select
+              label={t("p4.deploymentMode")}
+              value={cutover}
+              disabled={busy}
+              onChange={(value) => setCutover(value as typeof cutover)}
+              options={["stop_at_candidate", "manual_approval"].map(
+                (value) => ({
+                  value,
+                  label: t(`self.options.${value}`),
+                }),
+              )}
+            />
+          </div>
+          {source === "snapshot" ? (
+            <>
+              <Snapshots
+                projectId={projectId}
+                value={recipe.workspace.snapshot_id ?? ""}
+                disabled={busy}
+                choose={(id, entrypoint) =>
+                  setRecipe({
+                    ...recipe,
+                    workspace: {
+                      ...recipe.workspace,
+                      snapshot_id: id,
+                      entrypoint,
+                    },
+                  })
+                }
+              />
+              {recipe.workspace.snapshot_id && (
+                <RecipeFields
+                  recipe={recipe}
+                  errors={errors}
+                  changeRecipe={setRecipe}
+                />
+              )}
+            </>
+          ) : (
+            <p className="text-style-body text-color-muted-foreground">
+              {t("p4.builtInHint")}
+            </p>
+          )}
+          <GateFields gate={gate} changeGate={setGate} disabled={busy} />
+        </fieldset>
+        {error && (
+          <Callout
+            role="alert"
+            variant="danger"
+            title={error}
+            description={errors.map(({ path, message }, index) => (
+              <span className="block wrap-anywhere" key={index}>
+                {path} · {message}
+              </span>
+            ))}
+          />
+        )}
+        <Button
+          type="submit"
+          loading={busy}
+          disabled={source === "snapshot" && !recipe.workspace.snapshot_id}
+        >
+          {t("p4.saveDraft")}
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+function Snapshots({
+  projectId,
+  value,
+  choose,
+  disabled,
+}: {
+  projectId: string;
+  value: string;
+  choose: (id: string, entrypoint: string) => void;
+  disabled: boolean;
+}) {
+  const { t, date } = useCtFormatters();
+  const jobs = useBuildTrainingSources();
+  return (
+    <CtContent query={jobs}>
+      {({ training_jobs }) => {
+        const options = training_jobs.filter(
+          (job) =>
+            job.status === "completed" &&
+            job.model_flavor === "sklearn" &&
+            (!job.project_id || job.project_id === projectId) &&
+            Boolean(job.code_snapshot_uri),
+        );
+        return options.length ? (
+          <Select
+            label={t("p4.snapshot")}
+            value={value}
+            placeholder={t("self.choose")}
+            disabled={disabled}
+            options={options.map((job) => ({
+              value: job.id,
+              label: `${job.model_version} · ${date(job.completed_at)}`,
+            }))}
+            onChange={(id) => {
+              const job = options.find((row) => row.id === id);
+              if (job) choose(job.id, job.entry_point);
+            }}
+          />
+        ) : (
+          <p className="text-style-body text-color-muted-foreground">
+            {t("p4.noSnapshots")}
+          </p>
+        );
+      }}
+    </CtContent>
+  );
+}
