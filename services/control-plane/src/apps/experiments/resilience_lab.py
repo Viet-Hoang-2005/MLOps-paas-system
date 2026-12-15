@@ -318,7 +318,7 @@ def worker_before_callback(a, env):
 
 
 def deliver(attempt, status, uid, digest="a" * 64):
-    response = Client().post(
+    response = Client(HTTP_HOST="localhost").post(
         f"/internal/executions/ct-gate/{attempt.public_id}/observations/",
         {"status": status, "workflow_uid": uid, "sha256": digest}, content_type="application/json",
         HTTP_AUTHORIZATION=f"Bearer {argo_gate._token(attempt, 'observe')}",
