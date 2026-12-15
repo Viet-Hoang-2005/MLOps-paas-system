@@ -15,7 +15,6 @@ const stages: Record<string, StepName[]> = {
   training: ["snapshot", "training"],
   build: ["build", "staging"],
   gate: ["gate"],
-  deployment: ["update", "verify_runtime"],
 };
 
 export function Candidate({
@@ -60,11 +59,7 @@ export function Candidate({
                 .map((step) => run.steps[step])
                 .findLast(Boolean);
               const status =
-                stage === "deployment" && run.state === "rolled_back"
-                  ? run.state
-                  : stage === "gate" && run.gate
-                    ? run.gate.status
-                    : attempt;
+                stage === "gate" && run.gate ? run.gate.status : attempt;
               return [
                 t(`p4.stages.${stage}`),
                 status ? <CtStatusBadge status={status} /> : "—",
@@ -83,10 +78,18 @@ export function Candidate({
         </p>
       )}
       <GateResults gate={run.gate} />
-      {(run.deployment_id || run.cutover_at) && (
+      {(run.deployment_id || run.cutover_at || run.steps.update) && (
         <CtMetadata
           fields={[
-            [t("p4.stages.deployment"), <CtId value={run.deployment_id} />],
+            [
+              t("p4.stages.deployment"),
+              <span className="flex min-w-0 flex-wrap items-center gap-2">
+                <CtId value={run.deployment_id} />
+                {run.steps.update && (
+                  <CtStatusBadge status={run.steps.update} />
+                )}
+              </span>,
+            ],
             [
               t("p4.readiness"),
               run.steps.verify_runtime ? (

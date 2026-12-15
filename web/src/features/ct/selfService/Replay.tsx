@@ -562,9 +562,11 @@ function ScenarioForm({
     trial?.document.bindings.dataset_id ?? "",
   );
   const [revisionId, setRevision] = useState(trial?.id ?? "");
-  const [title, setTitle] = useState(
-    trial ? t("p4.trialName", { title: trial.document.title }) : "",
-  );
+  const [title, setTitle] = useState(() => {
+    if (!trial) return "";
+    const name = t("p4.trialName", { title: trial.document.title });
+    return Array.from(name).length <= 80 ? name : trial.document.title;
+  });
   const [executionMode, setExecutionMode] = useState<ExecutionMode>(
     trial ? "candidate_only" : "record_only",
   );
