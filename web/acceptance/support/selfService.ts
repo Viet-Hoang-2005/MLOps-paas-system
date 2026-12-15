@@ -1,6 +1,7 @@
-import { expect, type Page } from "@playwright/test";
+import { createHash } from "node:crypto";
+import { expect, type Page, type Locator } from "@playwright/test";
 import Papa from "papaparse";
-import { bankSample, expectedScores } from "./model";
+import { expectedScores } from "./model";
 
 export const REPLAYS = "/api/experiments/replays/";
 export type Tab = "datasets" | "revisions" | "replay";
@@ -25,14 +26,18 @@ export async function openTab(page: Page, id: string, tab: Tab) {
   return access;
 }
 
-async function choose(page: Page, field: string, option: string | RegExp) {
+export async function choose(
+  page: Page,
+  field: string,
+  option: string | RegExp,
+) {
   await page.getByRole("combobox", { name: field, exact: true }).click();
   await page.getByRole("option", { name: option, exact: true }).click();
 }
 
 async function clickAndRead(
   page: Page,
-  button: string,
+  button: string | Locator,
   method: string,
   path: string | RegExp,
   status: number,
@@ -45,7 +50,10 @@ async function clickAndRead(
         (typeof path === "string" ? pathname === path : path.test(pathname))
       );
     }),
-    page.getByRole("button", { name: button, exact: true }).click(),
+    (typeof button === "string"
+      ? page.getByRole("button", { name: button, exact: true })
+      : button
+    ).click(),
   ]);
   expect(response.status(), `${method} ${path}`).toBe(status);
   return response.json();
@@ -57,28 +65,35 @@ export async function uploadThroughWeb(
   account: "A" | "B",
 ) {
   const title = `acceptance-${account}.csv`;
-  const {
-    data: [headers, ...samples],
-  } = Papa.parse<string[]>(bankSample(account, ";"), { delimiter: ";" });
-  const labelIndex = headers.indexOf("y");
-  // Give each account a full 16-row Replay window while preserving its own sample data.
-  const rows = [...samples, ...samples];
-  const features = [
-    ["sample", ...headers.filter((_, i) => i !== labelIndex)],
-    ...rows.map((row, index) => [
-      String(index),
-      ...row.filter((_, i) => i !== labelIndex),
-    ]),
-  ];
-  const { class_mapping } = expectedScores();
+  const { class_mapping, rows, decision_threshold } = expectedScores();
   const classes = class_mapping as Record<"0" | "1", string>;
-  const labels = [
-    ["sample", "y"],
-    ...rows.map((row, index) => [
-      String(index),
-      classes[row[labelIndex] === "yes" ? "1" : "0"],
-    ]),
-  ];
+  const sorted = [...rows].sort(
+    (a, b) => a.positive_class_probability - b.positive_class_probability,
+  );
+  const prototypes =
+    account === "A" ? [sorted[0], sorted.at(-1)!] : [sorted[1], sorted.at(-2)!];
+  const headers = Object.keys(prototypes[0].features);
+  const features: (string | number)[][] = [["sample", ...headers]];
+  const labels = [["sample", "y"]];
+  for (let index = 0; index < 1800; index++) {
+    const id = `${account}-${index}`;
+    const row = prototypes[index % prototypes.length];
+    const bucket = Number(
+      createHash("sha256")
+        .update(JSON.stringify([1701, "split", id]))
+        .digest()
+        .readBigUInt64BE() % 100n,
+    );
+    // Keep the Champion correct on reference data and reverse the labels elsewhere to exercise B4 and Gate.
+    const positive =
+      row.positive_class_probability >= decision_threshold ===
+      (bucket >= 60 && bucket < 70);
+    features.push([
+      id,
+      ...headers.map((header) => String(row.features[header])),
+    ]);
+    labels.push([id, classes[positive ? "1" : "0"]]);
+  }
   await page.getByRole("button", { name: "Upload CSV", exact: true }).click();
   await choose(page, "Champion Version", "1");
   for (const [name, file, values] of [
@@ -171,15 +186,59 @@ export async function computeBaselineThroughWeb(
   });
 }
 
+export async function publishCandidateThroughWeb(page: Page, project: string) {
+  await page.goto(`/dashboard/projects/${project}/ct?tab=automation`);
+  await choose(page, "After the Candidate passes", "Manual approval");
+  await page
+    .getByRole("button", { name: "Freeze recipe and save policy draft" })
+    .click();
+  await expect(page).toHaveURL(/tab=revisions.*revision=/);
+  await page.getByLabel("Rows per window").fill("256");
+  await page.getByLabel("Positive labels", { exact: true }).fill("1");
+  await page.getByLabel("Second round").fill("0");
+  await page.getByRole("button", { name: "JSON", exact: true }).click();
+  const policy = page.getByLabel("Policy JSON");
+  const doc = JSON.parse(await policy.inputValue());
+  Object.assign(doc.retrain, { min_rows: 16, min_positives: 2 });
+  Object.assign(doc.gate, {
+    min_rows: 16,
+    min_positives: 2,
+    metric: "roc_auc",
+  });
+  await policy.fill(JSON.stringify(doc));
+  const root = `/api/projects/${project}/ct/configurations/`;
+  const validated = await clickAndRead(
+    page,
+    "Validate",
+    "POST",
+    new RegExp(`^${root}[a-f0-9-]+/validate/$`),
+    200,
+  );
+  expect(validated.state).toBe("validated");
+  const published = await clickAndRead(
+    page,
+    "Publish",
+    "POST",
+    new RegExp(`^${root}[a-f0-9-]+/publish/$`),
+    200,
+  );
+  expect(published.state).toBe("published");
+  await computeBaselineThroughWeb(page, project, published.id);
+  return published.id as string;
+}
+
 export async function createReplayThroughWeb(
   page: Page,
   project: string,
   dataset: string,
+  trial = false,
 ) {
-  await page.getByRole("button", { name: "New scenario" }).click();
+  if (!trial) await page.getByRole("button", { name: "New scenario" }).click();
   await page.getByLabel("Scenario name").fill("Acceptance replay");
-  await choose(page, "Dataset snapshots", dataset);
-  await choose(page, "Revision history", /B4 policy/);
+  if (!trial) {
+    await choose(page, "Dataset snapshots", dataset);
+    await choose(page, "Revision history", /B4 policy/);
+  }
   await page.getByLabel("Maximum windows").fill("1");
   await page.getByLabel("Label delay (windows)").fill("0");
   const path = `/api/projects/${project}/replay/scenarios/`;
@@ -196,14 +255,24 @@ export async function createReplayThroughWeb(
     windows: { count: 1 },
   });
   await clickAndRead(page, "Save scenario", "POST", path, 201);
-  return (await clickAndRead(page, "Create run", "POST", REPLAYS, 201)) as {
+  return (await clickAndRead(
+    page,
+    trial ? page.getByTestId("automation-trial") : "Create run",
+    "POST",
+    REPLAYS,
+    201,
+  )) as {
     id: string;
     version: number;
   };
 }
 
-export async function runReplayThroughWeb(page: Page, id: string) {
+export async function stepReplayThroughWeb(page: Page, id: string) {
   await clickAndRead(page, "Step", "POST", `${REPLAYS}${id}/advance/`, 200);
+}
+
+export async function runReplayThroughWeb(page: Page, id: string) {
+  await stepReplayThroughWeb(page, id);
   await expect(page.getByText("1 of 1 windows processed")).toBeVisible({
     timeout: 180_000,
   });

@@ -50,16 +50,25 @@ export async function apiFor(account: Account): Promise<Api> {
     throw new Error(
       `API sign-in failed for account ${account.label}: ${login.status()}`,
     );
-  const token = ((await login.json()) as { access: string }).access;
+  let token = ((await login.json()) as { access: string }).access;
   return {
     async call(method, path, body, headers = {}) {
-      const response = await context.fetch(path, {
-        method,
-        data: body,
-        headers: { Authorization: `Bearer ${token}`, ...headers },
-        failOnStatusCode: false,
+      const send = () =>
+        context.fetch(path, {
+          method,
+          data: body,
+          headers: { Authorization: `Bearer ${token}`, ...headers },
+          failOnStatusCode: false,
+        });
+      const response = await send();
+      if (response.status() !== 401) return reply(response);
+      const refreshed = await context.post("/api/auth/token/refresh/", {
+        data: {},
+        headers: { "X-Requested-With": "XMLHttpRequest", Origin: WEB },
       });
-      return reply(response);
+      if (!refreshed.ok()) return reply(response);
+      token = ((await refreshed.json()) as { access: string }).access;
+      return reply(await send());
     },
     dispose: () => context.dispose(),
   };
