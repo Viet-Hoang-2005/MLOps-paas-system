@@ -2,13 +2,7 @@ import type { PolicyDocument } from "./types";
 
 export const choices = {
   mode: ["live", "replay"],
-  "gate.metric": [
-    "balanced_accuracy",
-    "average_precision",
-    "roc_auc",
-    "f1",
-    "error_rate",
-  ],
+  "gate.metric": ["balanced_accuracy", "average_precision"],
   "cutover.mode": ["stop_at_candidate", "manual_approval", "automatic"],
   "label_budget.quota.mode": ["auto", "manual"],
 } as const;
