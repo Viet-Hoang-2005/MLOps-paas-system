@@ -221,6 +221,7 @@ def test_logout_invalid_refresh_cookie_is_idempotent_and_cleared():
 @pytest.mark.parametrize("enabled", [False, True])
 def test_signup_enrolls_only_new_self_service_accounts(settings, monkeypatch, enabled):
     settings.SELF_SERVICE_AUTO_ENROLL = enabled
+    settings.SELF_SERVICE_AUTO_ENROLL_EMAIL_PATTERN = r".*@example\.test"
     monkeypatch.setattr(
         "apps.auth.registration.read_token",
         lambda *args, **kwargs: {"email": "self-service-new@example.test"},
@@ -245,6 +246,7 @@ def test_signup_enrolls_only_new_self_service_accounts(settings, monkeypatch, en
 def test_oauth_auto_enrollment_does_not_enroll_existing_accounts(settings):
     from apps.auth.oauth.providers import _oauth_user
 
+    settings.SELF_SERVICE_AUTO_ENROLL_EMAIL_PATTERN = r".*@example\.test"
     settings.SELF_SERVICE_AUTO_ENROLL = False
     existing, created = _oauth_user("old@example.test", "Old", "google")
     assert created and not existing.groups.exists()
@@ -253,6 +255,27 @@ def test_oauth_auto_enrollment_does_not_enroll_existing_accounts(settings):
     assert not created and not same.groups.exists()
     new, created = _oauth_user("new@example.test", "New", "google")
     assert created and new.groups.filter(name="self-service").exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("pattern", "email", "enrolled"),
+    [
+        (r".*@cohort\.test", "Tester@Cohort.test", True),
+        (r".*@cohort\.test", "someone@other.test", False),
+        (r".*@cohort\.test", "someone@cohort.test.evil.test", False),
+        ("", "tester@cohort.test", False),
+        ("(unclosed", "tester@cohort.test", False),
+    ],
+)
+def test_auto_enrollment_is_limited_to_the_email_cohort(settings, pattern, email, enrolled):
+    from apps.auth.account.enrollment import enroll_self_service
+
+    settings.SELF_SERVICE_AUTO_ENROLL = True
+    settings.SELF_SERVICE_AUTO_ENROLL_EMAIL_PATTERN = pattern
+    user = get_user_model().objects.create_user(email)
+    enroll_self_service(user)
+    assert user.groups.filter(name="self-service").exists() is enrolled
 
 
 @pytest.mark.django_db
