@@ -4,7 +4,7 @@ import json
 
 from replay.pilot_data import check_ids, json_digest, read_csv
 from replay.rq1.contracts import entries, quota_for, read_manifest
-from replay.rq1.quality import quality
+from replay.rq1.quality import quality, subgroup_scores
 
 
 class Evaluator:
@@ -165,12 +165,25 @@ class Evaluator:
                 else None,
             }
         overall = self.window_quality({"start": 0, "end": len(self.frame)})
-        return {
+        report = {
             "windows": windows,
             "overall": overall,
             "feedback_bias": totals,
             "qualification": self.qualification,
         }
+        # All policies replay the same Champion predictions. B0 carries the shared scores.
+        if (
+            self.manifest["scope"] == "benchmark"
+            and self.manifest["model"] == "diabetes-logreg"
+            and self.policy == "B0"
+        ):
+            report["subgroups"] = subgroup_scores(
+                self.frame,
+                self.labels["label"].to_numpy(),
+                self.frame["probability"].astype(float).to_numpy()
+                >= self.manifest["threshold"],
+            )
+        return report
 
 
 class Ledger:
