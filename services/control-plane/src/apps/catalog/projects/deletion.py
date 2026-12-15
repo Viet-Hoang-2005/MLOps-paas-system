@@ -3,7 +3,7 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from apps.catalog.models import ModelProject
+from apps.catalog.models import DatasetReference, ModelProject
 from apps.deployment.models import Deployment
 from apps.deployment.serving.model_server_cache import invalidate_model_server_cache
 from apps.observability.execution.argo_stops import unconfirmed_argo_deployment_stops
@@ -219,6 +219,9 @@ def finalize_project_deletion(project, *, storage=None):
         ct.DatasetSnapshot.objects.filter(project=project).delete()
         ct.LabelBudget.objects.filter(project=project).delete()
         ct.MaintenancePolicy.objects.filter(project=project).delete()
+        # Frozen inputs, label uploads and staging share project_prefix. Late PUTs have their own cleanup receipt.
+        DatasetReference.objects.filter(dataset__project=project).delete()
+        project.datasets.all().delete()
         DriftMonitor.objects.filter(version__project=project).delete()
         RegistryAlias.objects.filter(project=project).delete()
         Deployment.objects.filter(version__project=project).delete()

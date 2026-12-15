@@ -9,6 +9,10 @@ def project_prefix(tenant_id, project_id):
     return f"users/{_clean(tenant_id)}/models/{_clean(project_id)}"
 
 
+def dataset_prefix(tenant_id, project_id, dataset_id):
+    return f"{project_prefix(tenant_id, project_id)}/datasets/{_clean(dataset_id)}/"
+
+
 def preview_staging_prefix(tenant_id, project_id, upload_batch_id=None):
     base = f"staging/{project_prefix(tenant_id, project_id)}/preview"
     return f"{base}/{_clean(upload_batch_id)}/" if upload_batch_id else f"{base}/"
