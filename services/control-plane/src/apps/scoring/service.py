@@ -28,12 +28,18 @@ Sample = namedtuple("Sample", "key features")
 Claim = namedtuple("Claim", "session lease offset samples")
 # source_factory(session) -> deterministic read(offset, limit) -> [Sample], with optional task-local close().
 # validate(session) -> stop reason or None; L2 and L9 recheck their own revision or Replay state here.
-Scope = namedtuple("Scope", "source_factory validate")
+Scope = namedtuple("Scope", "source_factory validate batch_limit prediction_namespace", defaults=(None, None))
 SCOPES: dict[str, Scope] = {}
 
 
-def register_scope(scope, source_factory, validate=lambda session: None):
-    SCOPES[scope] = Scope(source_factory, validate)
+def register_scope(scope, source_factory, validate=lambda session: None, *, batch_limit=None, prediction_namespace=None):
+    SCOPES[scope] = Scope(source_factory, validate, batch_limit, prediction_namespace)
+
+
+def _batch_limit(session):
+    limit = min(session.batch_size, session.total - session.cursor)
+    gate = SCOPES[session.scope].batch_limit
+    return min(limit, gate(session)) if gate else limit
 
 
 def _enabled(project):
@@ -98,10 +104,11 @@ def claim(session_id, *, read=None):
         if session.cursor >= session.total:
             _finish(session, "completed", "completed")
             return None
+        if not (limit := _batch_limit(session)):
+            return None
         session.state, session.lease_token = "running", uuid4()
         session.lease_expires_at = now + timedelta(seconds=settings.SCORING_LEASE_SECONDS)
         session.save(update_fields=["state", "lease_token", "lease_expires_at", "updated_at"])
-    limit = min(session.batch_size, session.total - session.cursor)
     current = Claim(session, session.lease_token, session.cursor, [])
     try:
         if read:
@@ -126,8 +133,8 @@ def claim(session_id, *, read=None):
 def release(claim):
     """Give the lease back after a transient failure. False when the run ended instead (stop or too many attempts)."""
     with transaction.atomic():
-        session = ScoringSession.objects.select_for_update(of=("self",)).get(pk=claim.session.pk)
-        if session.lease_token != claim.lease or session.state in TERMINAL_STATES:
+        session = ScoringSession.objects.select_for_update(of=("self",)).filter(pk=claim.session.pk).first()
+        if not session or session.lease_token != claim.lease or session.state in TERMINAL_STATES:
             return False
         if session.state == "stopping":
             _finish(session, "stopped", session.stop_reason or "stopped")
@@ -144,8 +151,8 @@ def release(claim):
 def stop_session(claim, reason):
     """End the run for a reason retrying cannot fix. A pending user stop wins over the failure reason."""
     with transaction.atomic():
-        session = ScoringSession.objects.select_for_update(of=("self",)).get(pk=claim.session.pk)
-        if session.lease_token == claim.lease and session.state not in TERMINAL_STATES:
+        session = ScoringSession.objects.select_for_update(of=("self",)).filter(pk=claim.session.pk).first()
+        if session and session.lease_token == claim.lease and session.state not in TERMINAL_STATES:
             stopping = session.state == "stopping"
             _finish(session, "stopped" if stopping else "failed", session.stop_reason if stopping else reason)
 
@@ -159,9 +166,10 @@ def commit(claim, results):
         session = (
             ScoringSession.objects.select_for_update(of=("self",))
             .select_related("project__owner", "version")
-            .get(pk=claim.session.pk)
+            .filter(pk=claim.session.pk)
+            .first()
         )
-        if session.state in TERMINAL_STATES:
+        if not session or session.state in TERMINAL_STATES:
             return False
         if session.lease_token != claim.lease or session.lease_expires_at <= timezone.now():
             return False
@@ -173,15 +181,22 @@ def commit(claim, results):
         if reason := _unusable(session):
             _finish(session, "failed", reason)
             return False
-        if len(keys) != min(session.batch_size, session.total - claim.offset) or len(set(keys)) != len(keys):
+        limit = _batch_limit(session)
+        if not limit:
+            session.lease_token = session.lease_expires_at = None
+            session.save(update_fields=["lease_token", "lease_expires_at", "updated_at"])
+            return False
+        if len(keys) != limit or len(set(keys)) != len(keys):
             _finish(session, "failed", "source_changed")
             return False
         rows = []
+        namespace_for = SCOPES[session.scope].prediction_namespace
+        namespace = namespace_for(session) if namespace_for else session.public_id
         for ordinal, key in enumerate(keys, start=claim.offset):
             result = results[key]
             ok = bool(result.get("ok"))
             rows.append(ScoredSample(
-                session=session, sample_key=key, ordinal=ordinal, prediction_id=uuid5(session.public_id, key), ok=ok,
+                session=session, sample_key=key, ordinal=ordinal, prediction_id=uuid5(namespace, key), ok=ok,
                 prediction=result.get("prediction") if ok else None,
                 confidence=result.get("confidence") if ok else None,
                 positive_class_probability=result.get("positive_class_probability") if ok else None,
@@ -193,7 +208,10 @@ def commit(claim, results):
         ScoredSample.objects.bulk_create(rows, ignore_conflicts=True)
         session.cursor, session.attempts = claim.offset + len(rows), 0
         session.lease_token = session.lease_expires_at = None
-        session.save(update_fields=["cursor", "attempts", "lease_token", "lease_expires_at", "updated_at"])
+        if session.cursor == session.total:
+            session.state, session.stop_reason = "completed", "completed"
+        session.save(update_fields=["cursor", "attempts", "lease_token", "lease_expires_at",
+                                    "state", "stop_reason", "updated_at"])
         return True
 
 
