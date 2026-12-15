@@ -5,9 +5,7 @@ const resilience = ["experiments", "resilience"] as const;
 export const experimentsQueryKeys = {
   resilience: (filters: Record<string, string>) =>
     [...resilience, filters] as const,
-  resilienceDeployment: (id: string) =>
-    [...resilience, "deployment", id] as const,
-  resilienceRun: (id: string) => [...resilience, id] as const,
+  resilienceRun: (id: string) => [...resilience, "run", id] as const,
   all,
   replays,
   replay: (id: string) => [...replays, id] as const,
