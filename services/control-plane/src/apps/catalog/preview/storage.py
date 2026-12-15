@@ -29,6 +29,12 @@ from infrastructure.storage import S3Storage
 from infrastructure.storage.paths import project_prefix
 
 
+def presign_upload(storage, uri, *, expires_in=900, content_type=None, size_bytes):
+    return storage.presigned_put(
+        uri, expires_in=expires_in, content_type=content_type, size_bytes=size_bytes, public=True
+    )
+
+
 def generate_preview_upload_urls(
     *, tenant_id, project_id, files_data, storage=None, flavor=None, artifact_format="raw"
 ):
@@ -96,9 +102,7 @@ def generate_preview_upload_urls(
         key = f"staging/{project_prefix(tenant_id, project_id)}/preview/{upload_batch_id}/{kind}/{filename}"
         s3_uri = f"s3://{storage.bucket}/{key}"
         content_type = item.get("content_type") or "application/octet-stream"
-        upload_url = storage.presigned_put(
-            s3_uri, expires_in=900, content_type=content_type, size_bytes=size_bytes, public=True
-        )
+        upload_url = presign_upload(storage, s3_uri, content_type=content_type, size_bytes=size_bytes)
         result.append(
             {
                 "kind": kind,

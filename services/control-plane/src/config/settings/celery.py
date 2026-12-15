@@ -76,6 +76,11 @@ CELERY_TASK_ROUTES = {
 }
 
 CELERY_BEAT_SCHEDULE = {
+    "dataset-reconcile": {
+        "task": "apps.catalog.datasets.tasks.reconcile_datasets",
+        "schedule": 60,
+        "options": {"queue": "celery", "expires": 60},
+    },
     "runtime-health-scan": {
         "task": "apps.deployment.health_tasks.scan_runtime_health",
         "schedule": RUNTIME_HEALTH_INTERVAL_SECONDS,

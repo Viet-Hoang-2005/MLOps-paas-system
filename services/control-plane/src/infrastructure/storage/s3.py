@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 import boto3
 from botocore.config import Config
+from botocore.exceptions import ClientError
 from django.conf import settings
 from django.utils.http import content_disposition_header
 
@@ -75,19 +76,29 @@ class S3Storage:
         content_type: str = "application/octet-stream",
         checksum: str = "",
         size_bytes: int = 0,
+        *,
+        create_only: bool = False,
     ) -> StoredObject:
         extra_args = {"ContentType": content_type}
         if checksum:
             extra_args["Metadata"] = {"sha256": checksum}
-        self.client.upload_fileobj(
-            Fileobj=fileobj,
-            Bucket=self.bucket,
-            Key=key,
-            ExtraArgs=extra_args,
-        )
+        uri = f"s3://{self.bucket}/{key}"
+        if create_only:
+            try:
+                self.client.put_object(
+                    Body=fileobj, Bucket=self.bucket, Key=key, IfNoneMatch="*", ContentLength=size_bytes, **extra_args
+                )
+            except ClientError as exc:
+                if exc.response["Error"]["Code"] not in {"PreconditionFailed", "412"}:
+                    raise
+                existing = self.head(uri)
+                if existing.checksum != checksum or existing.size_bytes != size_bytes:
+                    raise
+        else:
+            self.client.upload_fileobj(Fileobj=fileobj, Bucket=self.bucket, Key=key, ExtraArgs=extra_args)
         return StoredObject(
             key=key,
-            uri=f"s3://{self.bucket}/{key}",
+            uri=uri,
             checksum=checksum,
             size_bytes=size_bytes,
             content_type=content_type,
