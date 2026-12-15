@@ -38,6 +38,22 @@ checks the recorded decision and verifies that record-only did not create
 a maintenance run. Candidate and Gate, replacement deployment, and reports
 have explicit pending entries.
 
+Enable steps 6–8 after the L12 backend and L13 Web flows merge. Use an
+automation fixture that reaches a passing Gate and a separate run for
+rejection. The record-only fixture used for steps 4–5 leaves the Champion
+in place.
+
+- **6. Candidate and Gate** — Start with `automation-trial`. Wait for
+  the Candidate Version and Gate verdict, then verify the Champion route
+  still resolves to the original Version.
+- **7. Deploy** — Confirm `candidate-reject` on one run and verify the
+  Champion is still unchanged. Confirm `candidate-approve` on the
+  Gate-passing run and verify the Champion route serves the approved Version.
+- **8. Report** — Open the owning session's `replay-report` and capture the
+  downloads from `report-export-json` and `report-export-csv`. Verify
+  the contents match that session and the other account cannot read or export
+  the report by UUID.
+
 Run the read-only cascade audit separately with
 `python scripts/acceptance/cascade_check.py --project <uuid> --tenant <T-uuid> --id <child-uuid>`.
 Pass every known child UUID with a separate `--id`. The audit reports matching

@@ -460,18 +460,18 @@ test("two self-registered accounts can run independent private Projects", async 
 const pending = [
   [
     "6. Train Candidate and run Gate",
-    "P4 training and Gate",
-    "Candidate training and gate result",
+    "L12/L13",
+    "automation-trial starts training and Gate while Champion stays pinned",
   ],
   [
     "7. Deploy new Version",
-    "P4 cutover",
-    "Approved replacement serving Version",
+    "L12/L13",
+    "candidate-reject preserves Champion and candidate-approve deploys the Gate-passing Version",
   ],
   [
     "8. View and export report",
-    "P3/P5 reporting",
-    "Report, export and cross-tenant access checks",
+    "L12/L13",
+    "replay-report and report-export-json/report-export-csv verify owner access and tenant isolation",
   ],
 ];
 
