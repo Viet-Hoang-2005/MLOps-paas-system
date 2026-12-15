@@ -143,6 +143,8 @@ def main():
             leftover = sum(len(items) for items in details["stores"].values())
             lines.append(f"- [{audit.stem}]({stamp}/{audit.name}) — {leftover} matching records or groups, "
                          f"{len(details['unreadable'])} unreadable stores")
+            for retained in details.get("retained", []):
+                lines.append(f"  - {retained}")
     except (OSError, RuntimeError, subprocess.SubprocessError, ValueError, StopIteration) as exc:
         code = 2
         lines.append(f"- Blocked — {exc}")

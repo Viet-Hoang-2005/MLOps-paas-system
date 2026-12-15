@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import Papa from "papaparse";
-import { bankSample } from "./model";
+import { bankSample, expectedScores } from "./model";
 
 export const REPLAYS = "/api/experiments/replays/";
 export type Tab = "datasets" | "revisions" | "replay";
@@ -58,9 +58,11 @@ export async function uploadThroughWeb(
 ) {
   const title = `acceptance-${account}.csv`;
   const {
-    data: [headers, ...rows],
+    data: [headers, ...samples],
   } = Papa.parse<string[]>(bankSample(account, ";"), { delimiter: ";" });
   const labelIndex = headers.indexOf("y");
+  // Give each account a full 16-row Replay window while preserving its own sample data.
+  const rows = [...samples, ...samples];
   const features = [
     ["sample", ...headers.filter((_, i) => i !== labelIndex)],
     ...rows.map((row, index) => [
@@ -68,9 +70,14 @@ export async function uploadThroughWeb(
       ...row.filter((_, i) => i !== labelIndex),
     ]),
   ];
+  const { class_mapping } = expectedScores();
+  const classes = class_mapping as Record<"0" | "1", string>;
   const labels = [
     ["sample", "y"],
-    ...rows.map((row, index) => [String(index), row[labelIndex]]),
+    ...rows.map((row, index) => [
+      String(index),
+      classes[row[labelIndex] === "yes" ? "1" : "0"],
+    ]),
   ];
   await page.getByRole("button", { name: "Upload CSV", exact: true }).click();
   await choose(page, "Champion Version", "1");
@@ -89,8 +96,8 @@ export async function uploadThroughWeb(
   }
   await choose(page, "Sample ID", "sample");
   await choose(page, "Label column", "y");
-  await page.getByLabel("Positive label value").fill("yes");
-  await page.getByLabel("Negative label value").fill("no");
+  await page.getByLabel("Positive label value").fill(classes["1"]);
+  await page.getByLabel("Negative label value").fill(classes["0"]);
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   const pattern = new RegExp(
     `^/api/projects/${project}/datasets/[a-f0-9-]+/mapping/$`,
@@ -122,7 +129,17 @@ export async function publishThroughWeb(
   );
   await page.getByLabel("Rows per window").fill("16");
   await page.getByLabel("Audit interval").fill("1");
-  await page.getByRole("button", { name: "Validate", exact: true }).click();
+  await page.getByLabel("Positive labels", { exact: true }).fill("16");
+  const validated = (await clickAndRead(
+    page,
+    "Validate",
+    "POST",
+    new RegExp(
+      `^/api/projects/${project}/ct/configurations/[a-f0-9-]+/validate/$`,
+    ),
+    200,
+  )) as { state: string };
+  expect(validated.state).toBe("validated");
   const pattern = new RegExp(
     `^/api/projects/${project}/ct/configurations/[a-f0-9-]+/publish/$`,
   );
