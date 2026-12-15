@@ -30,11 +30,7 @@ def validate_replay_bundle_isolation(context: ValidationContext) -> None:
         api = component == "control-plane"
         evaluator = component == "rq1-evaluator"
         init = next(c for c in pod["initContainers"] if c["name"] in ("rq1-bundles", "public-bundle"))
-        reader = "rq1-control-plane-reader" if api else "rq1-public-reader"
-        assert init["envFrom"] == [
-            {"configMapRef": {"name": sources[0]["metadata"]["name"]}},
-            {"secretRef": {"name": reader}},
-        ]
+        assert init["envFrom"] == [{"configMapRef": {"name": sources[0]["metadata"]["name"]}}]
         command = init["args"][0]
         assert "fetch public /rq1/public --baf-s3" in command
         assert ("fetch provision" in command) == api

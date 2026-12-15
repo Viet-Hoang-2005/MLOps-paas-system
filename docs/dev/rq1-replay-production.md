@@ -24,7 +24,7 @@ Xác nhận health, readiness và phản hồi HTTP 403 khi gửi chữ ký khô
 
 ## Bổ sung Pilot BAF S3/age
 
-Overlay dùng `configMapGenerator` để gắn hai SHA-256 vào tên phiên bản của `rq1-bundle-source`. Ba init container dùng `--baf-s3`. Trước khi merge, kiểm tra hai reader tải được đúng archive public mới, chỉ reader của API tải được provision và reader public nhận 403 khi thử provision. Giữ quyền đọc cặp cũ cho đến khi hoàn tất chuyển đổi và xác nhận phương án quay lui.
+Overlay dùng `configMapGenerator` để gắn hai SHA-256 vào tên phiên bản của `rq1-bundle-source`. Ba init container dùng `--baf-s3`. Giai đoạn phát triển dùng IAM role của worker node, nên overlay không còn tham chiếu Secret `rq1-public-reader` và `rq1-control-plane-reader` (Secret và IAM user vẫn được giữ, chỉ không dùng). Cách này cho phép mọi Pod trên các worker đọc cả bucket, kể cả nhãn chỉ dành cho Evaluator; IAM theo từng Pod là bước siết quyền sau này. Trước khi merge, kiểm tra Pod trên worker đọc được archive public và provision mới. Giữ quyền đọc cặp cũ cho đến khi hoàn tất chuyển đổi và xác nhận phương án quay lui.
 
 Người giữ nhãn tạo PVC một lần từ [pvc.yaml](../../k8s/operations/rq1-baf/pvc.yaml) trong namespace `mlops-paas-core`. Kiểm tra StorageClass `ebs-gp3` đã mã hóa. Thay `RQ1_RUNTIME_IMAGE` trong [loader.yaml](../../k8s/operations/rq1-baf/loader.yaml) bằng image Replay đã ký theo digest rồi tạo Pod. Chờ Pod Ready, chạy lệnh dưới đây trong shell có pipeline nhị phân với `PRIVATE` trỏ đến `pilot-private/baf-mlp/1701/S3/age` trên máy giữ nhãn.
 
