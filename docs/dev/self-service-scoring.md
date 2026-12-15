@@ -126,6 +126,6 @@ Sự cố tạm thời (`Retryable`): trả lease, tăng `attempts`, task đặt
 
 ## Triển khai
 
-- Thêm `SCORING_SERVICE_TOKEN` cùng giá trị vào Secret của model-server và control-plane (API, worker, beat). Chưa cấu hình trong manifest k8s của nhánh này.
+- `SCORING_SERVICE_TOKEN` cùng giá trị cho model-server và worker Celery (chỉ worker gọi route; API và beat không cần). Overlay Production lấy từ `mlops/production-secrets` qua hai ExternalSecret `scoring-service-token.yaml`. Xem [self-service-production-rollout.md](self-service-production-rollout.md).
 - Migration `scoring.0001_initial` chỉ thêm bảng và quyền. Bật `SCORING_ENABLED` và cấp quyền cho từng tài khoản thử.
 - Việc chấm điểm tranh khóa với CT chỉ ở bước `commit`. Giữ `batch_size <= 1000` và `max_concurrency <= 8` đúng schema scenario.
