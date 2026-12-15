@@ -1,6 +1,7 @@
 """Admission and owner approval for a Replay Candidate."""
 
 from django.db import connection, transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
@@ -12,6 +13,19 @@ from apps.training.jobs.lifecycle import ACTIVE_STATUSES
 from apps.training.resources.models import LocalTrainingReservation
 
 HEAVY_STATES = ("awaiting_execution", "running", "awaiting_gate")
+
+
+def lock_heavy_admission():
+    if connection.vendor == "postgresql":
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [76049231])
+
+
+def reserved_runs():
+    cleanup = CTOutboxEvent.objects.filter(kind="cleanup-maintenance", completed_at__isnull=True).values("aggregate_id")
+    return MaintenanceRun.objects.filter(decision__policy__config__execution_mode="candidate_only").filter(
+        Q(state__in=HEAVY_STATES) | Q(public_id__in=cleanup)
+    )
 
 
 def admission_reason(project, policy):
@@ -26,19 +40,12 @@ def admission_reason(project, policy):
     ):
         return "compute_quota_exceeded"
     # The transaction publishes the reservation as the new MaintenanceRun.
-    if connection.vendor == "postgresql":
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [76049231])
+    lock_heavy_admission()
     if MaintenanceRun.objects.filter(state__in=HEAVY_STATES).exists() or LocalTrainingReservation.objects.filter(
         active=True,
     ).exists() or project.training_jobs.filter(status__in=ACTIVE_STATUSES).exists():
         return "heavy_job_quota_exceeded"
-    if MaintenanceRun.objects.filter(
-        decision__policy__config__execution_mode="candidate_only",
-        public_id__in=CTOutboxEvent.objects.filter(
-            kind="cleanup-maintenance", completed_at__isnull=True,
-        ).values("aggregate_id"),
-    ).exists():
+    if reserved_runs().exists():
         return "heavy_job_quota_exceeded"
     return ""
 

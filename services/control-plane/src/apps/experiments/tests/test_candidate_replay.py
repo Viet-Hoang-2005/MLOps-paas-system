@@ -153,6 +153,7 @@ def test_gate_and_manual_decision(candidate_world, monkeypatch, score, decision,
         case.project.refresh_from_db()
         assert run.state == "verifying_cutover"
         assert case.project.active_deployment_id == run.deployment_id
+        assert case.project.baseline_runs.get().invalidated_at is None
         if end_state == "rolled_back":
             run.unhealthy_since = timezone.now() - timedelta(minutes=3)
             run.save(update_fields=["unhealthy_since"])
@@ -168,6 +169,8 @@ def test_gate_and_manual_decision(candidate_world, monkeypatch, score, decision,
     assert run.state == end_state
     expected_deployment = run.deployment_id if end_state == "applied" else run.expected_deployment_id
     assert case.project.active_deployment_id == expected_deployment
+    if decision == "approve":
+        assert (case.project.baseline_runs.get().invalidated_at is not None) == (end_state == "applied")
 
 
 def test_candidate_exclusion_and_stop(candidate_world, django_user_model):
@@ -287,3 +290,32 @@ def test_frozen_hgb_files_match_m0():
                     if (folder / "models/bank-marketing-hgb/training").is_dir())
     for name in ("train.py", "config.json", "requirements.txt", "feature_schema.json"):
         assert (BUILTIN_FILES / name).read_text(encoding="utf-8") == (original / name).read_text(encoding="utf-8")
+
+
+def test_candidate_without_a_run_returns_json_null(candidate_world):
+    response = candidate_world.client.get(f"{REPLAYS}{candidate_world.session.public_id}/candidate/")
+    assert response.status_code == 200
+    assert response.json() is None
+
+
+def test_cancelled_candidate_keeps_slot_until_build_stops(candidate_world, monkeypatch):
+    from apps.ct import pipeline
+    from apps.ct.tasks import claim
+    from apps.experiments.tests.test_dataset_replay import action
+
+    case = candidate_world
+    run = stage(case)
+    run.build.source_job = run.training_job
+    run.build.status = "building"
+    run.build.save(update_fields=["source_job", "status"])
+    action(case, case.session, "stop")
+    event = claim(case.project.ct_outbox_events.get(kind="cleanup-maintenance", aggregate_id=run.public_id).pk)
+    monkeypatch.setattr(pipeline.gate, "remove", lambda *_: True)
+    assert pipeline.cleanup(event) is False
+    run.build.refresh_from_db()
+    assert run.build.status == "cancelled"
+    assert run.build.completed_at is None
+    assert pipeline.cleanup(event) is False
+    run.build.completed_at = timezone.now()
+    run.build.save(update_fields=["completed_at"])
+    assert pipeline.cleanup(event) is True
