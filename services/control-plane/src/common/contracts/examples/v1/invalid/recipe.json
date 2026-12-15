@@ -39,10 +39,10 @@
           "config_key": "report_csv"
         }
       ],
-      "title": "Bank Marketing random forest retrain",
+      "title": "Bank Marketing gradient boosting retrain",
       "flavor": "sklearn",
-      "algorithm": "random_forest",
-      "description": "Random Forest has no decision_function. Needs the predict_proba_logit score source.",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
       "outputs": {
         "model": "model.joblib",
         "input_schema": "input_schema.json",
@@ -52,15 +52,16 @@
       },
       "calibration": {
         "method": "platt",
-        "score_source": "predict_proba_logit"
+        "score_source": "decision_function"
       },
       "hyperparameters": {
-        "n_estimators": 200,
-        "max_depth": 10,
-        "min_samples_leaf": 3,
-        "class_weight": "balanced_subsample",
-        "random_state": 445,
-        "n_jobs": 2
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
+        "random_state": 445
       },
       "resources": {
         "cpu_profile": "medium",
@@ -108,10 +109,10 @@
           "config_key": "report_csv"
         }
       ],
-      "title": "Bank Marketing random forest retrain",
+      "title": "Bank Marketing gradient boosting retrain",
       "flavor": "sklearn",
-      "algorithm": "random_forest",
-      "description": "Random Forest has no decision_function. Needs the predict_proba_logit score source.",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
       "outputs": {
         "model": "model.joblib",
         "input_schema": "input_schema.json",
@@ -121,15 +122,16 @@
       },
       "calibration": {
         "method": "platt",
-        "score_source": "predict_proba_logit"
+        "score_source": "decision_function"
       },
       "hyperparameters": {
-        "n_estimators": 200,
-        "max_depth": 10,
-        "min_samples_leaf": 3,
-        "class_weight": "balanced_subsample",
-        "random_state": 445,
-        "n_jobs": 2
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
+        "random_state": 445
       },
       "resources": {
         "cpu_profile": "medium",
@@ -177,10 +179,10 @@
           "config_key": "report_csv"
         }
       ],
-      "title": "Bank Marketing random forest retrain",
+      "title": "Bank Marketing gradient boosting retrain",
       "flavor": "sklearn",
-      "algorithm": "random_forest",
-      "description": "Random Forest has no decision_function. Needs the predict_proba_logit score source.",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
       "outputs": {
         "model": "model.joblib",
         "input_schema": "input_schema.json",
@@ -190,15 +192,16 @@
       },
       "calibration": {
         "method": "platt",
-        "score_source": "predict_proba_logit"
+        "score_source": "decision_function"
       },
       "hyperparameters": {
-        "n_estimators": 200,
-        "max_depth": 10,
-        "min_samples_leaf": 3,
-        "class_weight": "balanced_subsample",
-        "random_state": 445,
-        "n_jobs": 2
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
+        "random_state": 445
       },
       "resources": {
         "cpu_profile": "medium",
@@ -254,10 +257,10 @@
           "config_key": "report_csv"
         }
       ],
-      "title": "Bank Marketing random forest retrain",
+      "title": "Bank Marketing gradient boosting retrain",
       "flavor": "pytorch",
-      "algorithm": "random_forest",
-      "description": "Random Forest has no decision_function. Needs the predict_proba_logit score source.",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
       "outputs": {
         "model": "model.joblib",
         "input_schema": "input_schema.json",
@@ -267,15 +270,16 @@
       },
       "calibration": {
         "method": "platt",
-        "score_source": "predict_proba_logit"
+        "score_source": "decision_function"
       },
       "hyperparameters": {
-        "n_estimators": 200,
-        "max_depth": 10,
-        "min_samples_leaf": 3,
-        "class_weight": "balanced_subsample",
-        "random_state": 445,
-        "n_jobs": 2
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
+        "random_state": 445
       },
       "resources": {
         "cpu_profile": "medium",
@@ -323,10 +327,10 @@
           "config_key": "report_csv"
         }
       ],
-      "title": "Bank Marketing random forest retrain",
+      "title": "Bank Marketing gradient boosting retrain",
       "flavor": "sklearn",
-      "algorithm": "random_forest",
-      "description": "Random Forest has no decision_function. Needs the predict_proba_logit score source.",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
       "outputs": {
         "model": "model.joblib",
         "input_schema": "input_schema.json",
@@ -336,15 +340,16 @@
       },
       "calibration": {
         "method": "platt",
-        "score_source": "predict_proba_logit"
+        "score_source": "decision_function"
       },
       "hyperparameters": {
-        "n_estimators": 200,
-        "max_depth": 10,
-        "min_samples_leaf": 3,
-        "class_weight": "balanced_subsample",
-        "random_state": 445,
-        "n_jobs": 2
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
+        "random_state": 445
       },
       "resources": {
         "cpu_profile": "medium",
@@ -392,10 +397,10 @@
           "config_key": "report_csv"
         }
       ],
-      "title": "Bank Marketing random forest retrain",
+      "title": "Bank Marketing gradient boosting retrain",
       "flavor": "sklearn",
-      "algorithm": "random_forest",
-      "description": "Random Forest has no decision_function. Needs the predict_proba_logit score source.",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
       "outputs": {
         "model": "model.joblib",
         "input_schema": "input_schema.json",
@@ -405,15 +410,16 @@
       },
       "calibration": {
         "method": "platt",
-        "score_source": "predict_proba_logit"
+        "score_source": "decision_function"
       },
       "hyperparameters": {
-        "n_estimators": 200,
-        "max_depth": 10,
-        "min_samples_leaf": 3,
-        "class_weight": "balanced_subsample",
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
         "random_state": 445,
-        "n_jobs": 2,
         "pretrained": "https://example.com/weights.bin"
       },
       "resources": {
@@ -462,10 +468,10 @@
           "config_key": "report_csv"
         }
       ],
-      "title": "Bank Marketing random forest retrain",
+      "title": "Bank Marketing gradient boosting retrain",
       "flavor": "sklearn",
-      "algorithm": "random_forest",
-      "description": "Random Forest has no decision_function. Needs the predict_proba_logit score source.",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
       "outputs": {
         "model": "model.joblib",
         "input_schema": "input_schema.json",
@@ -475,15 +481,16 @@
       },
       "calibration": {
         "method": "platt",
-        "score_source": "predict_proba_logit"
+        "score_source": "decision_function"
       },
       "hyperparameters": {
-        "n_estimators": 200,
-        "max_depth": 10,
-        "min_samples_leaf": 3,
-        "class_weight": "balanced_subsample",
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
         "random_state": 445,
-        "n_jobs": 2,
         "aws_secret": 1
       },
       "resources": {
@@ -532,10 +539,10 @@
           "config_key": "report_csv"
         }
       ],
-      "title": "Bank Marketing random forest retrain",
+      "title": "Bank Marketing gradient boosting retrain",
       "flavor": "sklearn",
-      "algorithm": "random_forest",
-      "description": "Random Forest has no decision_function. Needs the predict_proba_logit score source.",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
       "outputs": {
         "model": "model.joblib",
         "input_schema": "input_schema.json",
@@ -545,15 +552,16 @@
       },
       "calibration": {
         "method": "platt",
-        "score_source": "predict_proba_logit"
+        "score_source": "decision_function"
       },
       "hyperparameters": {
-        "n_estimators": 200,
-        "max_depth": 10,
-        "min_samples_leaf": 3,
-        "class_weight": "balanced_subsample",
-        "random_state": 445,
-        "n_jobs": 2
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
+        "random_state": 445
       },
       "resources": {
         "cpu_profile": "medium",
@@ -596,10 +604,10 @@
           "config_key": "calibration_csv"
         }
       ],
-      "title": "Bank Marketing random forest retrain",
+      "title": "Bank Marketing gradient boosting retrain",
       "flavor": "sklearn",
-      "algorithm": "random_forest",
-      "description": "Random Forest has no decision_function. Needs the predict_proba_logit score source.",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
       "outputs": {
         "model": "model.joblib",
         "input_schema": "input_schema.json",
@@ -609,15 +617,16 @@
       },
       "calibration": {
         "method": "platt",
-        "score_source": "predict_proba_logit"
+        "score_source": "decision_function"
       },
       "hyperparameters": {
-        "n_estimators": 200,
-        "max_depth": 10,
-        "min_samples_leaf": 3,
-        "class_weight": "balanced_subsample",
-        "random_state": 445,
-        "n_jobs": 2
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
+        "random_state": 445
       },
       "resources": {
         "cpu_profile": "medium",
@@ -665,10 +674,10 @@
           "config_key": "report_csv"
         }
       ],
-      "title": "Bank Marketing random forest retrain",
+      "title": "Bank Marketing gradient boosting retrain",
       "flavor": "sklearn",
-      "algorithm": "random_forest",
-      "description": "Random Forest has no decision_function. Needs the predict_proba_logit score source.",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
       "outputs": {
         "model": "model.joblib",
         "input_schema": "input_schema.json",
@@ -678,15 +687,16 @@
       },
       "calibration": {
         "method": "platt",
-        "score_source": "predict_proba_logit"
+        "score_source": "decision_function"
       },
       "hyperparameters": {
-        "n_estimators": 200,
-        "max_depth": 10,
-        "min_samples_leaf": 3,
-        "class_weight": "balanced_subsample",
-        "random_state": 445,
-        "n_jobs": 2
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
+        "random_state": 445
       },
       "resources": {
         "cpu_profile": "medium",
@@ -734,10 +744,10 @@
           "config_key": "report_csv"
         }
       ],
-      "title": "Bank Marketing random forest retrain",
+      "title": "Bank Marketing gradient boosting retrain",
       "flavor": "sklearn",
-      "algorithm": "random_forest",
-      "description": "Random Forest has no decision_function. Needs the predict_proba_logit score source.",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
       "outputs": {
         "model": "model.joblib",
         "input_schema": "input_schema.json",
@@ -750,12 +760,13 @@
         "score_source": "softmax"
       },
       "hyperparameters": {
-        "n_estimators": 200,
-        "max_depth": 10,
-        "min_samples_leaf": 3,
-        "class_weight": "balanced_subsample",
-        "random_state": 445,
-        "n_jobs": 2
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
+        "random_state": 445
       },
       "resources": {
         "cpu_profile": "medium",

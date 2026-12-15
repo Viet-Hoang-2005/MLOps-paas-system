@@ -11,6 +11,7 @@
     "session_id": {"$ref": "common.schema.json#/$defs/uuid"},
     "generated_at": {"$ref": "common.schema.json#/$defs/timestamp"},
     "origin": {"enum": ["simulation", "live"]},
+    "execution_mode": {"enum": ["record_only", "candidate_only"]},
     "score_source": {"enum": ["live_version", "recorded_probability"]},
     "label_source": {"enum": ["user_supplied", "sealed_evaluator"]},
     "pins": {
@@ -103,7 +104,7 @@
     }
   },
   "required": [
-    "kind", "schema_version", "report_id", "session_id", "generated_at", "origin", "score_source", "label_source",
+    "kind", "schema_version", "report_id", "session_id", "generated_at", "origin", "execution_mode", "score_source", "label_source",
     "pins", "windows", "ledger", "cost", "recovery", "missing"
   ],
   "additionalProperties": false,

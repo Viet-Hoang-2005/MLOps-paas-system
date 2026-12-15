@@ -5,6 +5,7 @@
   "session_id": "00000027-0000-4000-8000-000000000027",
   "generated_at": "2026-12-16T09:00:00Z",
   "origin": "simulation",
+  "execution_mode": "record_only",
   "score_source": "live_version",
   "label_source": "user_supplied",
   "pins": {

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.mlops-paas.internal/v1/policy.schema.json",
   "title": "CT policy configuration v1",
-  "description": "One revision of the B4 policy for a Project. Field names map 1:1 to the Pilot-locked policy block that CT consumes today.",
+  "description": "One revision of the B4 policy for a Project. A published revision never changes: an edit makes a new draft. Field names map 1:1 to the Pilot-locked policy block that CT consumes today.",
   "type": "object",
   "properties": {
     "kind": {"const": "ct.policy"},
@@ -122,6 +122,7 @@
       "additionalProperties": false
     },
     "cutover": {
+      "description": "Live CT only. A Replay session never switches traffic whatever this says.",
       "type": "object",
       "properties": {
         "mode": {"enum": ["stop_at_candidate", "manual_approval", "automatic"]}

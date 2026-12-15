@@ -34,5 +34,5 @@
     "max_wall_seconds": 86400
   },
   "isolation": "isolated",
-  "cutover": "record_only"
+  "execution_mode": "record_only"
 }

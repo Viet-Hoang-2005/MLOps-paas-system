@@ -58,13 +58,14 @@
         "parent_revision_id": {"$ref": "common.schema.json#/$defs/nullable_uuid"},
         "checksum": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
         "baseline": {"enum": ["not_started", "computing", "ready", "stale", "failed"]},
+        "immutable": {"description": "True once published or superseded. Equals state in (published, superseded).", "type": "boolean"},
         "document": {"$ref": "policy.schema.json"},
         "created_at": {"$ref": "common.schema.json#/$defs/timestamp"},
         "updated_at": {"$ref": "common.schema.json#/$defs/timestamp"},
         "published_at": {"$ref": "common.schema.json#/$defs/nullable_timestamp"}
       },
       "required": [
-        "id", "project_id", "revision", "version", "state", "parent_revision_id", "checksum", "baseline", "document",
+        "id", "project_id", "revision", "version", "state", "parent_revision_id", "checksum", "baseline", "immutable", "document",
         "created_at", "updated_at", "published_at"
       ],
       "additionalProperties": false
@@ -248,6 +249,30 @@
       ],
       "additionalProperties": false
     },
+    "ReplaySessionCreateRequest": {
+      "description": "Retrying with the same Idempotency-Key and body returns the same session. A different body under the same key is a 409.",
+      "type": "object",
+      "properties": {
+        "scenario_id": {"$ref": "common.schema.json#/$defs/uuid"},
+        "mode": {"enum": ["step", "continuous"]},
+        "rerun_of_session_id": {"$ref": "common.schema.json#/$defs/nullable_uuid"}
+      },
+      "required": ["scenario_id", "mode", "rerun_of_session_id"],
+      "additionalProperties": false
+    },
+    "ErrorResponse": {
+      "type": "object",
+      "properties": {
+        "code": {"enum": [
+          "validation_failed", "version_conflict", "revision_immutable", "idempotency_conflict", "not_found",
+          "feature_blocked", "quota_exceeded"
+        ]},
+        "message": {"$ref": "common.schema.json#/$defs/text"},
+        "errors": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/issue"}, "maxItems": 100}
+      },
+      "required": ["code", "message", "errors"],
+      "additionalProperties": false
+    },
     "ReplaySessionView": {
       "description": "Generic form of the live session snapshot. Field names and states match ReplaySession today.",
       "type": "object",
@@ -259,6 +284,21 @@
         "dataset_id": {"$ref": "common.schema.json#/$defs/uuid"},
         "version_id": {"$ref": "common.schema.json#/$defs/uuid"},
         "report_id": {"$ref": "common.schema.json#/$defs/nullable_uuid"},
+        "execution_mode": {"enum": ["record_only", "candidate_only"]},
+        "execution": {
+          "description": "Created fresh for every session, including Run again. Nothing here is shared with another session.",
+          "type": "object",
+          "properties": {
+            "policy_id": {"$ref": "common.schema.json#/$defs/uuid"},
+            "episode_key": {"$ref": "common.schema.json#/$defs/identifier"},
+            "budget_id": {"$ref": "common.schema.json#/$defs/uuid"},
+            "sample_id_scope": {"enum": ["session"]}
+          },
+          "required": ["policy_id", "episode_key", "budget_id", "sample_id_scope"],
+          "additionalProperties": false
+        },
+        "run_number": {"type": "integer", "minimum": 1, "maximum": 10000},
+        "rerun_of_session_id": {"$ref": "common.schema.json#/$defs/nullable_uuid"},
         "mode": {"enum": ["step", "continuous"]},
         "state": {"enum": ["ready", "running", "pausing", "paused", "stopping", "stopped", "completed", "failed"]},
         "version": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
@@ -277,7 +317,8 @@
         "run_id": {"$ref": "common.schema.json#/$defs/nullable_uuid"}
       },
       "required": [
-        "id", "project_id", "scenario_id", "policy_revision_id", "dataset_id", "version_id", "report_id", "mode",
+        "id", "project_id", "scenario_id", "policy_revision_id", "dataset_id", "version_id", "report_id",
+        "execution_mode", "execution", "run_number", "rerun_of_session_id", "mode",
         "state", "version", "cursor", "total_windows", "allowed_actions", "wait_reason", "error", "deadline_at",
         "window_id", "run_id"
       ],
