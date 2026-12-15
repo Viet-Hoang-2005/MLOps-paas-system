@@ -17,7 +17,12 @@ import { PolicyTable } from "@/features/experiments/components/PolicyTable";
 import { useResults } from "@/features/experiments/hooks/useBenchmarks";
 import { metrics } from "@/features/experiments/types";
 
-const tabs = ["matrix", "policies", "cost", "paired"];
+import { measured } from "@/features/experiments/metrics";
+import {
+  Updates,
+  GroupTable,
+  AblationTable,
+} from "@/features/experiments/components/BenchmarkEvidence";
 
 export default function BenchmarkPage() {
   const { t } = useTranslation("experiments");
@@ -49,6 +54,9 @@ export default function BenchmarkPage() {
       </div>
     );
   }
+  const tabs = ["matrix", "policies", "cost", "paired"];
+  if (benchmark.schema_version === 2)
+    tabs.push("updates", "subgroups", "ablations");
   const tab = tabs.find((value) => value === params.get("tab")) ?? "matrix";
   const metric =
     metrics.find((value) => value === params.get("metric")) ?? "detection_rate";
@@ -64,7 +72,12 @@ export default function BenchmarkPage() {
     policy: benchmark.policies,
   };
   const models = benchmark.models.filter(
-    (model) => !filters.model || filters.model === model,
+    (model) =>
+      (!filters.model || filters.model === model) &&
+      (tab !== "ablations" || model === "baf-mlp") &&
+      (tab !== "subgroups" || model === "diabetes-logreg") &&
+      (cells.some((c) => c.model === model) ||
+        blocked.some((c) => c.model === model)),
   );
   return (
     <div className="min-w-0 space-y-5 tabular-nums">
@@ -74,7 +87,7 @@ export default function BenchmarkPage() {
       />
       <ReportMeta report={benchmark} />
       <p className="text-style-body text-color-muted-foreground">
-        {t("oracle")} {t("recovery")}.
+        {t("oracle")} {!cells.some(measured) && t("recovery")}
       </p>
       <PageTabs
         bordered
@@ -100,7 +113,7 @@ export default function BenchmarkPage() {
             ]}
           />
         ))}
-        {(tab === "matrix" || tab === "paired") && (
+        {(tab === "matrix" || tab === "paired" || tab === "ablations") && (
           <Select
             label={t("metric")}
             className="h-10 px-3"
@@ -118,19 +131,33 @@ export default function BenchmarkPage() {
           {t("matrixHint")}
         </p>
       )}
-      {!cells.length && !blocked.length ? (
+      {!models.length ? (
         <Placeholder title={t("noResults")} />
       ) : (
         models.map((model) => {
           const completed = cells.filter((cell) => cell.model === model);
           const unavailable = blocked.filter((cell) => cell.model === model);
-          if (!completed.length && !unavailable.length) return null;
           return (
             <section key={model} className="space-y-3">
               <h2 className="text-style-section-title">
                 {t("models." + model, { defaultValue: model })}
               </h2>
-              {tab === "matrix" ? (
+              {tab === "updates" ? (
+                <Updates
+                  cells={completed}
+                  rates={(query.data.gate_rates ?? []).filter(
+                    (r) => r.model === model,
+                  )}
+                />
+              ) : tab === "subgroups" ? (
+                <GroupTable cells={completed} />
+              ) : tab === "ablations" ? (
+                <AblationTable
+                  rows={(query.data.ablations ?? []).filter(
+                    (r) => r.model === model && r.metric === metric,
+                  )}
+                />
+              ) : tab === "matrix" ? (
                 <Matrix
                   cells={completed}
                   blocked={unavailable}

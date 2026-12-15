@@ -3,8 +3,13 @@ import { Link } from "react-router-dom";
 import { routes } from "@/app/router/paths";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Table } from "@/shared/components/data-display/Table";
-import { numberText, policyName } from "@/features/experiments/metrics";
+import {
+  measured,
+  numberText,
+  policyName,
+} from "@/features/experiments/metrics";
 import { useCell } from "@/features/experiments/hooks/useBenchmarks";
+import { CandidateDetail } from "./BenchmarkEvidence";
 import { ReportError } from "./ReportMeta";
 
 export function CellDetails({ id, cellId }: { id: string; cellId: string }) {
@@ -19,6 +24,7 @@ export function CellDetails({ id, cellId }: { id: string; cellId: string }) {
   );
   const format = (value: number | null) =>
     numberText(value, i18n.language, t("undefined"));
+  const candidate = measured(cell);
   const fields = {
     episode: cell.episode,
     seed: cell.seed,
@@ -35,6 +41,16 @@ export function CellDetails({ id, cellId }: { id: string; cellId: string }) {
             <dd className="break-all text-style-code-sm">{value}</dd>
           </div>
         ))}
+        {candidate && (
+          <>
+            <dt className="text-color-muted-foreground">
+              {t("evidence.candidate")}
+            </dt>
+            <dd className="break-all text-style-code-sm">
+              {candidate.version}
+            </dd>
+          </>
+        )}
       </dl>
       {run && (
         <Link
@@ -44,6 +60,7 @@ export function CellDetails({ id, cellId }: { id: string; cellId: string }) {
           {t("run")}
         </Link>
       )}
+      {candidate && <CandidateDetail cell={cell} />}
       <h2 className="text-style-section-title">{t("timeline")}</h2>
       <p className="text-style-body text-color-muted-foreground">
         {(["cbpe", "atc"] as const).map((key) => (
@@ -56,12 +73,25 @@ export function CellDetails({ id, cellId }: { id: string; cellId: string }) {
             })}
           </span>
         ))}
-        {t("recovery")}
+        {!candidate && t("recovery")}
       </p>
       <Table
         data={timeline}
         columns={[
           { header: t("ordinal"), accessorKey: "ordinal" },
+          ...(candidate?.future.length
+            ? [
+                {
+                  header: t("evidence.updatedError"),
+                  accessorFn: (row: (typeof timeline)[number]) =>
+                    format(
+                      candidate.future.find((w) => w.ordinal === row.ordinal)
+                        ?.error ?? null,
+                    ),
+                  enableSorting: false,
+                },
+              ]
+            : []),
           { header: t("rows"), accessorKey: "rows" },
           { header: t("positives"), accessorKey: "positives" },
           { header: t("stressed_rows"), accessorKey: "stressed_rows" },
