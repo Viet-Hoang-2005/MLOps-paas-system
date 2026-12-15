@@ -16,10 +16,19 @@ import {
   createReplayThroughWeb,
   openTab,
   publishThroughWeb,
+  publishCandidateThroughWeb,
   REPLAYS,
   runReplayThroughWeb,
+  stepReplayThroughWeb,
   uploadThroughWeb,
 } from "./support/selfService";
+import {
+  candidateStatus,
+  expectChampion,
+  stopCandidateRuntime,
+  verifyReport,
+  waitForCandidate,
+} from "./support/candidate";
 
 interface Project {
   label: "A" | "B";
@@ -37,6 +46,8 @@ interface Project {
   windowId?: string;
   baselineReady?: boolean;
   deleted?: boolean;
+  candidateIds?: string[];
+  trialId?: string;
 }
 
 test("two self-registered accounts can run independent private Projects", async ({
@@ -329,6 +340,109 @@ test("two self-registered accounts can run independent private Projects", async 
         ).toBeVisible();
       }
     });
+    for (const [owner, other] of [
+      [a, b],
+      [b, a],
+    ]) {
+      const { api, id, page } = owner;
+      const trial =
+        await test.step(`6. Train Candidate and run Gate for ${owner.label}`, async () => {
+          expect(owner.baselineReady).toBe(true);
+          const revision = await publishCandidateThroughWeb(page, id);
+          owner.candidateIds = [revision];
+          await page.goto(`/dashboard/projects/${id}/ct?tab=automation`);
+          await page
+            .getByRole("link", { name: "Set up Candidate trial" })
+            .click();
+          const session = await createReplayThroughWeb(
+            page,
+            id,
+            owner.datasetTitle!,
+            true,
+          );
+          owner.trialId = session.id;
+          owner.candidateIds.push(session.id);
+          await stepReplayThroughWeb(page, session.id);
+          const trial = await waitForCandidate(api, session.id);
+          owner.candidateIds.push(trial.id);
+          if (trial.candidate_version_id)
+            owner.candidateIds.push(trial.candidate_version_id);
+          if (trial.deployment_id) owner.candidateIds.push(trial.deployment_id);
+          const detail = await api.call(
+            "GET",
+            `/api/projects/${id}/ct/maintenance-runs/${trial.id}/`,
+          );
+          expect(detail.status).toBe(200);
+          const { build_id, training_job_id, gate } = detail.json as {
+            build_id: string | null;
+            training_job_id: string | null;
+            gate: { id: string; checksum: string } | null;
+          };
+          if (build_id) owner.candidateIds.push(build_id);
+          if (training_job_id) owner.candidateIds.push(training_job_id);
+          if (gate?.id) owner.candidateIds.push(gate.id);
+          expect(gate?.checksum).toMatch(/^[0-9a-f]{64}$/);
+          expect(trial.steps).toMatchObject({
+            training: "succeeded",
+            build: "succeeded",
+            staging: "succeeded",
+          });
+          expect(trial.gate?.status, trial.reason).toBe("pass");
+          expect(trial.can_approve).toBe(true);
+          await expectChampion(api, id, owner.versionId!);
+          for (const action of ["approve", "reject"]) {
+            expect(
+              (
+                await other.api.call(
+                  "POST",
+                  `${REPLAYS}${session.id}/${action}/`,
+                  { run_id: trial.id },
+                )
+              ).status,
+            ).toBe(404);
+          }
+          return trial;
+        });
+      await test.step(`7. Approve and verify ${owner.label === "A" ? "cutover" : "rollback"} for ${owner.label}`, async () => {
+        await expect(page.getByTestId("candidate-reject")).toBeEnabled();
+        await page.getByTestId("candidate-approve").click();
+        await page
+          .getByRole("alertdialog")
+          .getByRole("button", { name: "Approve and deploy" })
+          .click();
+        await expectChampion(api, id, trial.candidate_version_id!);
+        if (owner.label === "B") {
+          expect((await candidateStatus(api, owner.trialId!))?.state).toBe(
+            "verifying_cutover",
+          );
+          stopCandidateRuntime(trial.deployment_id!);
+        }
+        const state = owner.label === "A" ? "applied" : "rolled_back";
+        await expect
+          .poll(
+            async () => (await candidateStatus(api, owner.trialId!))?.state,
+            { timeout: 260_000, intervals: [3000, 5000] },
+          )
+          .toBe(state);
+        await expectChampion(
+          api,
+          id,
+          owner.label === "A" ? trial.candidate_version_id! : owner.versionId!,
+        );
+        const completed = await candidateStatus(api, owner.trialId!);
+        expect(completed?.approval).toBeTruthy();
+        if (owner.label === "B")
+          expect(completed?.reason).toBe("candidate_health_timeout");
+      });
+      await test.step(`8. Verify and export Replay report for ${owner.label}`, async () => {
+        await expect(
+          page.getByRole("button", { name: "View report" }),
+        ).toBeVisible({ timeout: 90_000 });
+        owner.candidateIds!.push(
+          await verifyReport(page, api, other.api, owner.trialId!),
+        );
+      });
+    }
   } finally {
     try {
       if (projects.length)
@@ -397,6 +511,7 @@ test("two self-registered accounts can run independent private Projects", async 
               project.datasetId,
               project.revisionId,
               project.sessionId,
+              ...(project.candidateIds ?? []),
             ]) {
               if (id) args.push("--id", id);
             }
@@ -456,25 +571,3 @@ test("two self-registered accounts can run independent private Projects", async 
     }
   }
 });
-
-const pending = [
-  [
-    "6. Train Candidate and run Gate",
-    "P4 training and Gate",
-    "Candidate training and gate result",
-  ],
-  [
-    "7. Deploy new Version",
-    "P4 cutover",
-    "Approved replacement serving Version",
-  ],
-  [
-    "8. View and export report",
-    "P3/P5 reporting",
-    "Report, export and cross-tenant access checks",
-  ],
-];
-
-for (const [step, lane, missing] of pending) {
-  test.skip(`${step} — pending ${lane} (${missing})`, () => {});
-}

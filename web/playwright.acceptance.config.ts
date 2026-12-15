@@ -8,7 +8,7 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  timeout: 25 * 60_000,
+  timeout: 45 * 60_000,
   expect: { timeout: 20_000 },
   reporter: [
     ["list"],
