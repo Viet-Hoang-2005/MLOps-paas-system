@@ -67,10 +67,10 @@ def finish(run, state, reason=""):
     return True
 
 
-def point(project, deployment):
+def point(project, deployment, *, invalidate_baselines=True):
     project.active_deployment = deployment
     project.save(update_fields=["active_deployment", "updated_at"])
-    _sync_ct_champion(project)
+    _sync_ct_champion(project, invalidate_baselines=invalidate_baselines)
 
 
 def manual(run):
@@ -137,7 +137,7 @@ def cutover(event, run):
     deployment.save(update_fields=["is_staging", "updated_at"])
     deployment.endpoint.public_url = f"{settings.MODEL_SERVER_PUBLIC_URL}/model-versions/{deployment.version.public_id}"
     deployment.endpoint.save(update_fields=["public_url", "updated_at"])
-    point(project, deployment)
+    point(project, deployment, invalidate_baselines=not manual(run))
     run.step_attempts.get_or_create(
         step="update", attempt_number=1, defaults={"backend": "control-plane", "idempotency_key": f"{run.public_id}/update/1",
                                                  "status": "succeeded", "completed_at": run.cutover_at},
@@ -235,6 +235,8 @@ def apply_observation(event, observed, healthy, previous_ok):
         step.completed_at = now
         step.save(update_fields=["status", "completed_at"])
         if not previous_ok or run.previous_deployment.status != "succeeded":
+            if manual(run):
+                _sync_ct_champion(project)
             return finish(run, "failed", "rollback_target_unavailable")
         point(project, run.previous_deployment)
         claim_deployment_stop(project, run.deployment)
@@ -251,7 +253,7 @@ def apply_observation(event, observed, healthy, previous_ok):
         if not run.decision.policy.is_active:
             return finish(run, "superseded", "active_policy_changed")
         activate_baseline(project, run)
-        _sync_ct_champion(project)
+    _sync_ct_champion(project)
     from apps.drift.models import DriftMonitor
 
     DriftMonitor.objects.filter(version__project=project).exclude(version_id=run.candidate_id).update(is_active=False)

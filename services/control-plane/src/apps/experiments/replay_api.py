@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 
 from django.conf import settings
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
@@ -121,7 +121,7 @@ class CandidateEndpoint(ReplayEndpoint):
     def get(self, request, session_id):
         session = get_object_or_404(self.rows(), public_id=session_id, scenario_input__isnull=False)
         run = candidate.runs(session).first()
-        return Response(candidate.view(run) if run else None)
+        return Response(candidate.view(run)) if run else JsonResponse(None, safe=False)
 
 
 class CandidateDecision(ReplayEndpoint):
