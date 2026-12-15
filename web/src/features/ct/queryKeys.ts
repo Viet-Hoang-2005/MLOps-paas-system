@@ -21,6 +21,11 @@ export const ctQueryKeys = {
   replayScenarios: (id: string) =>
     [...project(id), "replay-scenarios"] as const,
   replaySessions: (id: string) => [...project(id), "replay-sessions"] as const,
+  recipes: (id: string) => [...project(id), "recipes"] as const,
+  candidate: (id: string, session: string) =>
+    [...project(id), "candidate", session] as const,
+  replayReport: (id: string, session: string) =>
+    [...project(id), "replay-report", session] as const,
   configuration: (id: string) => [...project(id), "configuration"] as const,
   overview: (id: string, episode?: string) =>
     [...project(id), "overview", episode] as const,

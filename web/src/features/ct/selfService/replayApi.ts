@@ -1,6 +1,6 @@
 import { apiClient } from "@/shared/api/client";
 import { controlPlaneURL } from "@/shared/api/config";
-import type { BlockedFeature, Issue } from "./types";
+import type { BlockedFeature, Issue, ReplayLabelClock } from "./types";
 
 export type ReplayMode = "step" | "continuous";
 export type ReplayAction = "start" | "advance" | "pause" | "resume" | "stop";
@@ -22,13 +22,7 @@ export interface ScenarioDocument {
     max_concurrency: number;
   };
   event_clock: { start_at: string; seconds_per_sample: number };
-  label_clock:
-    | {
-        mode: "fixed_delay";
-        delay_windows_min: number;
-        delay_windows_max: number;
-      }
-    | { mode: "dataset_column" };
+  label_clock: ReplayLabelClock;
   pace: { mode: ReplayMode; window_wall_seconds: number };
   limits: {
     max_rows: number;
@@ -57,6 +51,7 @@ export interface ReplaySession {
   id: string;
   project_id: string;
   scenario_id: string;
+  execution_mode?: ExecutionMode;
   run_number: number;
   state:
     | "ready"

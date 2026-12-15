@@ -1,0 +1,43 @@
+import { apiClient } from "@/shared/api/client";
+import { controlPlaneURL } from "@/shared/api/config";
+import type {
+  CandidateAction,
+  CandidateView,
+  FrozenRecipe,
+  RecipeCatalog,
+  RecipeDocument,
+  ReplayReportView,
+} from "./types";
+
+const recipes = (id: string) =>
+  controlPlaneURL(`/projects/${id}/ct/configurations/recipes/`);
+const replay = (id: string) => controlPlaneURL(`/experiments/replays/${id}/`);
+
+export const automationApi = {
+  recipes: async (id: string, signal: AbortSignal) =>
+    (await apiClient.get<RecipeCatalog>(recipes(id), { signal })).data,
+  freeze: async (id: string, recipe?: RecipeDocument) =>
+    (await apiClient.post<FrozenRecipe>(recipes(id), recipe ?? {})).data,
+  candidate: async (id: string, signal: AbortSignal) =>
+    (
+      await apiClient.get<CandidateView | null>(`${replay(id)}candidate/`, {
+        signal,
+      })
+    ).data,
+  command: async (id: string, action: CandidateAction, runId: string) =>
+    (
+      await apiClient.post<CandidateView>(`${replay(id)}${action}/`, {
+        run_id: runId,
+      })
+    ).data,
+  report: async (id: string, signal: AbortSignal) =>
+    (await apiClient.get<ReplayReportView>(`${replay(id)}report/`, { signal }))
+      .data,
+  download: async (id: string, format: "json" | "csv") =>
+    (
+      await apiClient.get<Blob>(`${replay(id)}report/`, {
+        params: { download: format },
+        responseType: "blob",
+      })
+    ).data,
+};

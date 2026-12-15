@@ -2,6 +2,7 @@ import { CtContent } from "@/features/ct/components/CtContent";
 import { Datasets } from "./Datasets";
 import { Revisions } from "./Revisions";
 import { Replay } from "./Replay";
+import { Automation } from "./Automation";
 import { useDatasetSnapshots, useRevisions } from "./useSelfService";
 import type { ConfigurationAccess } from "./api";
 
@@ -9,10 +10,12 @@ export default function Workspace({
   projectId,
   access,
   tab,
+  candidateEnabled,
 }: {
   projectId: string;
   access: ConfigurationAccess;
-  tab: "datasets" | "revisions" | "replay";
+  tab: "datasets" | "revisions" | "replay" | "automation";
+  candidateEnabled: boolean;
 }) {
   const datasets = useDatasetSnapshots(
     projectId,
@@ -25,17 +28,26 @@ export default function Workspace({
         <CtContent query={datasets}>
           {(data) => <Datasets projectId={projectId} snapshots={data} />}
         </CtContent>
-      ) : tab === "replay" ? (
+      ) : tab === "replay" || tab === "automation" ? (
         <CtContent query={datasets}>
           {(snapshots) => (
             <CtContent query={revisions}>
-              {(rows) => (
-                <Replay
-                  projectId={projectId}
-                  snapshots={snapshots}
-                  revisions={rows}
-                />
-              )}
+              {(rows) =>
+                tab === "automation" ? (
+                  <Automation
+                    projectId={projectId}
+                    snapshots={snapshots}
+                    revisions={rows}
+                  />
+                ) : (
+                  <Replay
+                    projectId={projectId}
+                    snapshots={snapshots}
+                    revisions={rows}
+                    candidateEnabled={candidateEnabled}
+                  />
+                )
+              }
             </CtContent>
           )}
         </CtContent>
