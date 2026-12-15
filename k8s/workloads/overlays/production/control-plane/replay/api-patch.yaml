@@ -21,7 +21,6 @@ spec:
           value: /rq1/tmp
         envFrom:
         - configMapRef: {name: rq1-bundle-source}
-        - secretRef: {name: rq1-control-plane-reader}
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
