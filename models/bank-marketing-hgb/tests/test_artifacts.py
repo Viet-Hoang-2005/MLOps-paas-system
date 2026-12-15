@@ -23,6 +23,7 @@ def load(name, path):
 
 prepare = load("prepare_bank_marketing", BASE / "scripts" / "prepare_bank_marketing.py")
 calibration = load("mlops_calibration", PACKAGER / "mlops_calibration.py")
+security = load("packager_security", PACKAGER / "security.py")
 SOURCE = json.loads((BASE / "data-source.json").read_text())
 EXPECTED = json.loads((BASE / "fixtures" / "expected_scores.json").read_text())
 ARTIFACTS = BASE / "artifacts"
@@ -92,3 +93,10 @@ def test_the_model_reproduces_the_expected_scores():
     scores = model.decision_function(frame)
     for score, row in zip(scores, EXPECTED["rows"], strict=True):
         assert math.isclose(score, row["decision_score"], rel_tol=1e-6, abs_tol=1e-9)
+
+
+@pytest.mark.skipif(
+    not hasattr(joblib.numpy_pickle, "_read_fileobject"), reason="the packager scanner needs the pinned joblib 1.3.2"
+)
+def test_the_model_passes_the_packager_pickle_allowlist():
+    security.validate_pickle_file(ARTIFACTS / "model.joblib")
