@@ -1,6 +1,7 @@
 """Run the browser acceptance suite against the existing local encantado stack."""
 
 from datetime import datetime, timezone
+from http.client import RemoteDisconnected
 import json
 import os
 from pathlib import Path
@@ -84,7 +85,7 @@ def wait_for_control_plane():
             with urlopen("http://127.0.0.1:8000/health/ready", timeout=3) as response:
                 if response.status == 200:
                     return
-        except (URLError, TimeoutError):
+        except (URLError, TimeoutError, RemoteDisconnected):
             pass
         sleep(1)
     raise RuntimeError("The local Control Plane readiness endpoint did not return HTTP 200")
