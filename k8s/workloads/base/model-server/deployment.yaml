@@ -64,6 +64,12 @@ spec:
           env:
             - name: PROMETHEUS_MULTIPROC_DIR
               value: /var/run/model-server-metrics
+            - name: SCORING_SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: mlops-model-server-scoring-token
+                  key: SCORING_SERVICE_TOKEN
+                  optional: true
             - name: DB_USER
               valueFrom:
                 secretKeyRef:

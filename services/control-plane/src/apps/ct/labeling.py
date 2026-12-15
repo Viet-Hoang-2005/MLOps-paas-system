@@ -94,6 +94,7 @@ def reserve(window, data, key):
         if (
             project.deletion_state != "active" or not window.budget_id
             or window.status != "sealed" or window.evidence_issue
+            or window.replay_sessions.filter(scenario_input__isnull=False, state="stopping").exists()
         ):
             raise Conflict("This evidence window cannot accept label requests.")
         budget = LabelBudget.objects.select_for_update().get(pk=window.budget_id, project=project)

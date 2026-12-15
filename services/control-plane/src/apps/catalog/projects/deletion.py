@@ -3,7 +3,7 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from apps.catalog.models import ModelProject
+from apps.catalog.models import DatasetReference, ModelProject
 from apps.deployment.models import Deployment
 from apps.deployment.serving.model_server_cache import invalidate_model_server_cache
 from apps.observability.execution.argo_stops import unconfirmed_argo_deployment_stops
@@ -78,6 +78,10 @@ def _ct_writes_in_progress(project):
 
     now = timezone.now()
     return project.ct_outbox_events.filter(completed_at__isnull=True, lease_until__gt=now).exists() or (
+        project.scoring_sessions.filter(lease_expires_at__gt=now).exists()
+    ) or (
+        project.baseline_runs.filter(lease_until__gt=now).exists()
+    ) or (
         DriftRun.objects.filter(
             monitor__version__project=project, monitor__ct_managed=True,
             execution_check_lease_until__gt=now, status__in=("pending", "queued", "running"),
@@ -170,13 +174,25 @@ def finalize_project_deletion(project, *, storage=None):
         raise ValidationError({"project": "Project cleanup cannot delete legacy training job history."})
     if project.training_jobs.exclude(status__in=("completed", "failed", "cancelled")).exists():
         raise ValidationError({"project": "Training cancellation has not completed; retry project cleanup."})
+    from apps.training.jobs.logs import delete_training_logs
+    from apps.training.jobs.storage_scope import training_prefix_for
+    from apps.training.resources.local_capacity import release as release_local_training
+    from apps.training.workspace.models import TrainingWorkspace
+
     storage = storage or S3Storage()
+    candidate_jobs = list(project.training_jobs.filter(
+        maintenance_decisions__policy__config__execution_mode="candidate_only",
+    ).select_related("owner"))
+    for job in candidate_jobs:
+        storage.delete_prefix(f"{training_prefix_for(job)}/")
+        delete_training_logs(job.public_id)
     storage.delete_prefix(project_prefix(project.owner.tenant_id, project.public_id))
     storage.delete_prefix(preview_staging_prefix(project.owner.tenant_id, project.public_id))
     with transaction.atomic():
         project = ModelProject.objects.select_for_update().get(pk=project.pk)
         from apps.ct import models as ct
         from apps.drift.models import DriftMonitor, DriftRun
+        from apps.notifications.models import Notification
         from apps.observability.models import EventOutbox, LifecycleEvent
         from apps.registry.models import RegistryAlias
         from infrastructure.redis import redis_client
@@ -217,15 +233,26 @@ def finalize_project_deletion(project, *, storage=None):
         ct.DatasetSnapshot.objects.filter(project=project).delete()
         ct.LabelBudget.objects.filter(project=project).delete()
         ct.MaintenancePolicy.objects.filter(project=project).delete()
+        # Frozen inputs, label uploads and staging share project_prefix. Late PUTs have their own cleanup receipt.
+        DatasetReference.objects.filter(dataset__project=project).delete()
+        project.datasets.all().delete()
         DriftMonitor.objects.filter(version__project=project).delete()
         RegistryAlias.objects.filter(project=project).delete()
         Deployment.objects.filter(version__project=project).delete()
+        Notification.objects.filter(metadata__project_id=str(project.public_id)).delete()
         EventOutbox.objects.filter(aggregate_id__in=aggregates).delete()
         training_ids = project.training_jobs.values_list("public_id", flat=True)
         LifecycleEvent.objects.filter(
             project=project, aggregate_type="training_job", aggregate_id__in=training_ids
         ).update(project=None)
         LifecycleEvent.objects.filter(project=project).delete()
+        for job in candidate_jobs:
+            workspace_id = job.workspace_id
+            release_local_training(job)
+            job.delete()
+            TrainingWorkspace.objects.filter(
+                pk=workspace_id, jobs__isnull=True, entries__isnull=True, secrets__isnull=True,
+            ).delete()
         record_transition(project, "deleted")
         project.delete()
     return project

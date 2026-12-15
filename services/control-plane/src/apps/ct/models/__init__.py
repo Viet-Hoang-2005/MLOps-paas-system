@@ -16,3 +16,4 @@ from apps.ct.models.policy import MaintenancePolicy as MaintenancePolicy
 from apps.ct.models.work import CTCommandReceipt as CTCommandReceipt
 from apps.ct.models.work import CTOutboxEvent as CTOutboxEvent
 from apps.ct.models.work import CTServingPeriod as CTServingPeriod
+from apps.ct.models.recipe import TrainingRecipe as TrainingRecipe

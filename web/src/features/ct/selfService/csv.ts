@@ -1,0 +1,59 @@
+import Papa from "papaparse";
+import { splitPurposes, type DatasetDocument } from "./types";
+import type { VersionSchema } from "./api";
+
+export const maxDatasetBytes = 512 * 1024 ** 2;
+
+export function previewCsv(file: File): Promise<{
+  headers: string[];
+  rows: string[][];
+  delimiter: DatasetDocument["format"]["delimiter"];
+}> {
+  return new Promise((resolve, reject) => {
+    Papa.parse<string[]>(file, {
+      preview: 6,
+      delimitersToGuess: [",", ";", "\t", "|"],
+      error: reject,
+      complete: ({ data: [headers = [], ...rows], meta }) =>
+        resolve({
+          headers,
+          rows,
+          delimiter: meta.delimiter as DatasetDocument["format"]["delimiter"],
+        }),
+    });
+  });
+}
+
+export function featureColumns(
+  schema?: VersionSchema,
+): DatasetDocument["columns"]["features"] {
+  const properties = schema?.properties ?? {};
+  const order = schema?.["x-feature-order"] ?? Object.keys(properties);
+  const numeric = order.filter((name) => {
+    const kinds = [properties[name]?.type].flat();
+    return kinds.includes("number") || kinds.includes("integer");
+  });
+  return {
+    order,
+    numeric,
+    categorical: order.filter((name) => !numeric.includes(name)),
+  };
+}
+
+export const datasetSplits: DatasetDocument["splits"] = splitPurposes.map(
+  (purpose, index) => {
+    const edges = [0, 40, 50, 60, 70, 80, 100];
+    return {
+      purpose,
+      rule: {
+        type: "all",
+        hash_split: {
+          seed: 1701,
+          key: "sample_id",
+          percent_from: edges[index],
+          percent_to: edges[index + 1],
+        },
+      },
+    };
+  },
+);

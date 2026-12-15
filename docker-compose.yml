@@ -2,6 +2,10 @@ x-control-plane-execution: &control-plane-execution
   EXECUTION_BACKEND: ${EXECUTION_BACKEND:-docker}
   ARGO_EVENTS_BASE_URL: ${ARGO_EVENTS_BASE_URL:-}
   CT_ENABLED: ${CT_ENABLED:-true}
+  CT_CANDIDATE_ENABLED: ${CT_CANDIDATE_ENABLED:-false}
+  CT_SELF_SERVICE_ENABLED: ${CT_SELF_SERVICE_ENABLED:-false}
+  SCORING_ENABLED: ${SCORING_ENABLED:-false}
+  SCORING_SERVICE_TOKEN: ${SCORING_SERVICE_TOKEN:-}
 
 x-log-format: &log-format
   LOG_FORMAT: ${LOG_FORMAT:-console}
@@ -46,6 +50,8 @@ services:
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
       JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:-}
       DJANGO_SETTINGS_MODULE: config.settings.local
+      SELF_SERVICE_AUTO_ENROLL: ${SELF_SERVICE_AUTO_ENROLL:-true}
+      SELF_SERVICE_AUTO_ENROLL_EMAIL_PATTERN: ${SELF_SERVICE_AUTO_ENROLL_EMAIL_PATTERN:-.*}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-True}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,control-plane,api.mlops-nids-nt114.id.vn}
@@ -199,6 +205,7 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis-cache:6379/0
       CONTROL_PLANE_INTERNAL_URL: http://control-plane:8000
+      SCORING_SERVICE_TOKEN: ${SCORING_SERVICE_TOKEN:-}
       LOCAL_RUNTIME_METRICS_ENABLED: "true"
     labels:
       - "traefik.enable=true"

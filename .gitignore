@@ -40,6 +40,7 @@ kernel-metadata.json
 # Data
 data/
 *.csv
+!models/bank-marketing-hgb/fixtures/*.csv
 
 # Models
 models/*.pkl

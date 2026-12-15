@@ -1,0 +1,777 @@
+[
+  {
+    "case": "entrypoint-is-a-command",
+    "expect": [
+      {
+        "code": "forbidden_command",
+        "path": "/workspace/entrypoint"
+      }
+    ],
+    "document": {
+      "kind": "training.recipe",
+      "schema_version": 1,
+      "workspace": {
+        "snapshot_id": "00000034-0000-4000-8000-000000000034",
+        "entrypoint": "python train.py",
+        "config_file": "config.json",
+        "requirements_file": "requirements.txt",
+        "feature_schema_file": "feature_schema.json"
+      },
+      "inputs": [
+        {
+          "role": "retrain",
+          "file_name": "retrain.csv",
+          "config_key": "retrain_csv"
+        },
+        {
+          "role": "validation",
+          "file_name": "validation.csv",
+          "config_key": "validation_csv"
+        },
+        {
+          "role": "calibration",
+          "file_name": "calibration.csv",
+          "config_key": "calibration_csv"
+        },
+        {
+          "role": "reference",
+          "file_name": "reference.csv",
+          "config_key": "report_csv"
+        }
+      ],
+      "title": "Bank Marketing gradient boosting retrain",
+      "flavor": "sklearn",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
+      "outputs": {
+        "model": "model.joblib",
+        "input_schema": "input_schema.json",
+        "label_mapping": "label_mapping.json",
+        "calibration": "calibration.json",
+        "metrics": "metrics.json"
+      },
+      "calibration": {
+        "method": "platt",
+        "score_source": "decision_function"
+      },
+      "hyperparameters": {
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
+        "random_state": 445
+      },
+      "resources": {
+        "cpu_profile": "medium",
+        "max_runtime_seconds": 1800
+      }
+    }
+  },
+  {
+    "case": "entrypoint-is-a-path",
+    "expect": [
+      {
+        "code": "forbidden_path",
+        "path": "/workspace/entrypoint"
+      }
+    ],
+    "document": {
+      "kind": "training.recipe",
+      "schema_version": 1,
+      "workspace": {
+        "snapshot_id": "00000034-0000-4000-8000-000000000034",
+        "entrypoint": "../train.py",
+        "config_file": "config.json",
+        "requirements_file": "requirements.txt",
+        "feature_schema_file": "feature_schema.json"
+      },
+      "inputs": [
+        {
+          "role": "retrain",
+          "file_name": "retrain.csv",
+          "config_key": "retrain_csv"
+        },
+        {
+          "role": "validation",
+          "file_name": "validation.csv",
+          "config_key": "validation_csv"
+        },
+        {
+          "role": "calibration",
+          "file_name": "calibration.csv",
+          "config_key": "calibration_csv"
+        },
+        {
+          "role": "reference",
+          "file_name": "reference.csv",
+          "config_key": "report_csv"
+        }
+      ],
+      "title": "Bank Marketing gradient boosting retrain",
+      "flavor": "sklearn",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
+      "outputs": {
+        "model": "model.joblib",
+        "input_schema": "input_schema.json",
+        "label_mapping": "label_mapping.json",
+        "calibration": "calibration.json",
+        "metrics": "metrics.json"
+      },
+      "calibration": {
+        "method": "platt",
+        "score_source": "decision_function"
+      },
+      "hyperparameters": {
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
+        "random_state": 445
+      },
+      "resources": {
+        "cpu_profile": "medium",
+        "max_runtime_seconds": 1800
+      }
+    }
+  },
+  {
+    "case": "gate-data-offered-to-training",
+    "expect": [
+      {
+        "code": "invalid_value",
+        "path": "/inputs/3/role"
+      }
+    ],
+    "document": {
+      "kind": "training.recipe",
+      "schema_version": 1,
+      "workspace": {
+        "snapshot_id": "00000034-0000-4000-8000-000000000034",
+        "entrypoint": "train.py",
+        "config_file": "config.json",
+        "requirements_file": "requirements.txt",
+        "feature_schema_file": "feature_schema.json"
+      },
+      "inputs": [
+        {
+          "role": "retrain",
+          "file_name": "retrain.csv",
+          "config_key": "retrain_csv"
+        },
+        {
+          "role": "validation",
+          "file_name": "validation.csv",
+          "config_key": "validation_csv"
+        },
+        {
+          "role": "calibration",
+          "file_name": "calibration.csv",
+          "config_key": "calibration_csv"
+        },
+        {
+          "role": "gate",
+          "file_name": "reference.csv",
+          "config_key": "report_csv"
+        }
+      ],
+      "title": "Bank Marketing gradient boosting retrain",
+      "flavor": "sklearn",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
+      "outputs": {
+        "model": "model.joblib",
+        "input_schema": "input_schema.json",
+        "label_mapping": "label_mapping.json",
+        "calibration": "calibration.json",
+        "metrics": "metrics.json"
+      },
+      "calibration": {
+        "method": "platt",
+        "score_source": "decision_function"
+      },
+      "hyperparameters": {
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
+        "random_state": 445
+      },
+      "resources": {
+        "cpu_profile": "medium",
+        "max_runtime_seconds": 1800
+      }
+    }
+  },
+  {
+    "case": "pytorch-with-sklearn-outputs",
+    "expect": [
+      {
+        "code": "calibration_mismatch",
+        "path": "/calibration/method"
+      },
+      {
+        "code": "output_mismatch",
+        "path": "/outputs/model"
+      },
+      {
+        "code": "missing_field",
+        "path": "/outputs/transformer"
+      }
+    ],
+    "document": {
+      "kind": "training.recipe",
+      "schema_version": 1,
+      "workspace": {
+        "snapshot_id": "00000034-0000-4000-8000-000000000034",
+        "entrypoint": "train.py",
+        "config_file": "config.json",
+        "requirements_file": "requirements.txt",
+        "feature_schema_file": "feature_schema.json"
+      },
+      "inputs": [
+        {
+          "role": "retrain",
+          "file_name": "retrain.csv",
+          "config_key": "retrain_csv"
+        },
+        {
+          "role": "validation",
+          "file_name": "validation.csv",
+          "config_key": "validation_csv"
+        },
+        {
+          "role": "calibration",
+          "file_name": "calibration.csv",
+          "config_key": "calibration_csv"
+        },
+        {
+          "role": "reference",
+          "file_name": "reference.csv",
+          "config_key": "report_csv"
+        }
+      ],
+      "title": "Bank Marketing gradient boosting retrain",
+      "flavor": "pytorch",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
+      "outputs": {
+        "model": "model.joblib",
+        "input_schema": "input_schema.json",
+        "label_mapping": "label_mapping.json",
+        "calibration": "calibration.json",
+        "metrics": "metrics.json"
+      },
+      "calibration": {
+        "method": "platt",
+        "score_source": "decision_function"
+      },
+      "hyperparameters": {
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
+        "random_state": 445
+      },
+      "resources": {
+        "cpu_profile": "medium",
+        "max_runtime_seconds": 1800
+      }
+    }
+  },
+  {
+    "case": "two-roles-one-file",
+    "expect": [
+      {
+        "code": "duplicate_output",
+        "path": "/outputs"
+      }
+    ],
+    "document": {
+      "kind": "training.recipe",
+      "schema_version": 1,
+      "workspace": {
+        "snapshot_id": "00000034-0000-4000-8000-000000000034",
+        "entrypoint": "train.py",
+        "config_file": "config.json",
+        "requirements_file": "requirements.txt",
+        "feature_schema_file": "feature_schema.json"
+      },
+      "inputs": [
+        {
+          "role": "retrain",
+          "file_name": "retrain.csv",
+          "config_key": "retrain_csv"
+        },
+        {
+          "role": "validation",
+          "file_name": "validation.csv",
+          "config_key": "validation_csv"
+        },
+        {
+          "role": "calibration",
+          "file_name": "calibration.csv",
+          "config_key": "calibration_csv"
+        },
+        {
+          "role": "reference",
+          "file_name": "reference.csv",
+          "config_key": "report_csv"
+        }
+      ],
+      "title": "Bank Marketing gradient boosting retrain",
+      "flavor": "sklearn",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
+      "outputs": {
+        "model": "model.joblib",
+        "input_schema": "input_schema.json",
+        "label_mapping": "label_mapping.json",
+        "calibration": "calibration.json",
+        "metrics": "input_schema.json"
+      },
+      "calibration": {
+        "method": "platt",
+        "score_source": "decision_function"
+      },
+      "hyperparameters": {
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
+        "random_state": 445
+      },
+      "resources": {
+        "cpu_profile": "medium",
+        "max_runtime_seconds": 1800
+      }
+    }
+  },
+  {
+    "case": "hyperparameter-is-a-uri",
+    "expect": [
+      {
+        "code": "forbidden_uri",
+        "path": "/hyperparameters/pretrained"
+      }
+    ],
+    "document": {
+      "kind": "training.recipe",
+      "schema_version": 1,
+      "workspace": {
+        "snapshot_id": "00000034-0000-4000-8000-000000000034",
+        "entrypoint": "train.py",
+        "config_file": "config.json",
+        "requirements_file": "requirements.txt",
+        "feature_schema_file": "feature_schema.json"
+      },
+      "inputs": [
+        {
+          "role": "retrain",
+          "file_name": "retrain.csv",
+          "config_key": "retrain_csv"
+        },
+        {
+          "role": "validation",
+          "file_name": "validation.csv",
+          "config_key": "validation_csv"
+        },
+        {
+          "role": "calibration",
+          "file_name": "calibration.csv",
+          "config_key": "calibration_csv"
+        },
+        {
+          "role": "reference",
+          "file_name": "reference.csv",
+          "config_key": "report_csv"
+        }
+      ],
+      "title": "Bank Marketing gradient boosting retrain",
+      "flavor": "sklearn",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
+      "outputs": {
+        "model": "model.joblib",
+        "input_schema": "input_schema.json",
+        "label_mapping": "label_mapping.json",
+        "calibration": "calibration.json",
+        "metrics": "metrics.json"
+      },
+      "calibration": {
+        "method": "platt",
+        "score_source": "decision_function"
+      },
+      "hyperparameters": {
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
+        "random_state": 445,
+        "pretrained": "https://example.com/weights.bin"
+      },
+      "resources": {
+        "cpu_profile": "medium",
+        "max_runtime_seconds": 1800
+      }
+    }
+  },
+  {
+    "case": "hyperparameter-key-is-a-secret",
+    "expect": [
+      {
+        "code": "forbidden_secret",
+        "path": "/hyperparameters/aws_secret"
+      }
+    ],
+    "document": {
+      "kind": "training.recipe",
+      "schema_version": 1,
+      "workspace": {
+        "snapshot_id": "00000034-0000-4000-8000-000000000034",
+        "entrypoint": "train.py",
+        "config_file": "config.json",
+        "requirements_file": "requirements.txt",
+        "feature_schema_file": "feature_schema.json"
+      },
+      "inputs": [
+        {
+          "role": "retrain",
+          "file_name": "retrain.csv",
+          "config_key": "retrain_csv"
+        },
+        {
+          "role": "validation",
+          "file_name": "validation.csv",
+          "config_key": "validation_csv"
+        },
+        {
+          "role": "calibration",
+          "file_name": "calibration.csv",
+          "config_key": "calibration_csv"
+        },
+        {
+          "role": "reference",
+          "file_name": "reference.csv",
+          "config_key": "report_csv"
+        }
+      ],
+      "title": "Bank Marketing gradient boosting retrain",
+      "flavor": "sklearn",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
+      "outputs": {
+        "model": "model.joblib",
+        "input_schema": "input_schema.json",
+        "label_mapping": "label_mapping.json",
+        "calibration": "calibration.json",
+        "metrics": "metrics.json"
+      },
+      "calibration": {
+        "method": "platt",
+        "score_source": "decision_function"
+      },
+      "hyperparameters": {
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
+        "random_state": 445,
+        "aws_secret": 1
+      },
+      "resources": {
+        "cpu_profile": "medium",
+        "max_runtime_seconds": 1800
+      }
+    }
+  },
+  {
+    "case": "runtime-too-long",
+    "expect": [
+      {
+        "code": "out_of_range",
+        "path": "/resources/max_runtime_seconds"
+      }
+    ],
+    "document": {
+      "kind": "training.recipe",
+      "schema_version": 1,
+      "workspace": {
+        "snapshot_id": "00000034-0000-4000-8000-000000000034",
+        "entrypoint": "train.py",
+        "config_file": "config.json",
+        "requirements_file": "requirements.txt",
+        "feature_schema_file": "feature_schema.json"
+      },
+      "inputs": [
+        {
+          "role": "retrain",
+          "file_name": "retrain.csv",
+          "config_key": "retrain_csv"
+        },
+        {
+          "role": "validation",
+          "file_name": "validation.csv",
+          "config_key": "validation_csv"
+        },
+        {
+          "role": "calibration",
+          "file_name": "calibration.csv",
+          "config_key": "calibration_csv"
+        },
+        {
+          "role": "reference",
+          "file_name": "reference.csv",
+          "config_key": "report_csv"
+        }
+      ],
+      "title": "Bank Marketing gradient boosting retrain",
+      "flavor": "sklearn",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
+      "outputs": {
+        "model": "model.joblib",
+        "input_schema": "input_schema.json",
+        "label_mapping": "label_mapping.json",
+        "calibration": "calibration.json",
+        "metrics": "metrics.json"
+      },
+      "calibration": {
+        "method": "platt",
+        "score_source": "decision_function"
+      },
+      "hyperparameters": {
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
+        "random_state": 445
+      },
+      "resources": {
+        "cpu_profile": "medium",
+        "max_runtime_seconds": 99999
+      }
+    }
+  },
+  {
+    "case": "input-role-missing",
+    "expect": [
+      {
+        "code": "out_of_range",
+        "path": "/inputs"
+      }
+    ],
+    "document": {
+      "kind": "training.recipe",
+      "schema_version": 1,
+      "workspace": {
+        "snapshot_id": "00000034-0000-4000-8000-000000000034",
+        "entrypoint": "train.py",
+        "config_file": "config.json",
+        "requirements_file": "requirements.txt",
+        "feature_schema_file": "feature_schema.json"
+      },
+      "inputs": [
+        {
+          "role": "retrain",
+          "file_name": "retrain.csv",
+          "config_key": "retrain_csv"
+        },
+        {
+          "role": "validation",
+          "file_name": "validation.csv",
+          "config_key": "validation_csv"
+        },
+        {
+          "role": "calibration",
+          "file_name": "calibration.csv",
+          "config_key": "calibration_csv"
+        }
+      ],
+      "title": "Bank Marketing gradient boosting retrain",
+      "flavor": "sklearn",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
+      "outputs": {
+        "model": "model.joblib",
+        "input_schema": "input_schema.json",
+        "label_mapping": "label_mapping.json",
+        "calibration": "calibration.json",
+        "metrics": "metrics.json"
+      },
+      "calibration": {
+        "method": "platt",
+        "score_source": "decision_function"
+      },
+      "hyperparameters": {
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
+        "random_state": 445
+      },
+      "resources": {
+        "cpu_profile": "medium",
+        "max_runtime_seconds": 1800
+      }
+    }
+  },
+  {
+    "case": "snapshot-is-a-uri",
+    "expect": [
+      {
+        "code": "forbidden_uri",
+        "path": "/workspace/snapshot_id"
+      }
+    ],
+    "document": {
+      "kind": "training.recipe",
+      "schema_version": 1,
+      "workspace": {
+        "snapshot_id": "s3://bucket/code.zip",
+        "entrypoint": "train.py",
+        "config_file": "config.json",
+        "requirements_file": "requirements.txt",
+        "feature_schema_file": "feature_schema.json"
+      },
+      "inputs": [
+        {
+          "role": "retrain",
+          "file_name": "retrain.csv",
+          "config_key": "retrain_csv"
+        },
+        {
+          "role": "validation",
+          "file_name": "validation.csv",
+          "config_key": "validation_csv"
+        },
+        {
+          "role": "calibration",
+          "file_name": "calibration.csv",
+          "config_key": "calibration_csv"
+        },
+        {
+          "role": "reference",
+          "file_name": "reference.csv",
+          "config_key": "report_csv"
+        }
+      ],
+      "title": "Bank Marketing gradient boosting retrain",
+      "flavor": "sklearn",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
+      "outputs": {
+        "model": "model.joblib",
+        "input_schema": "input_schema.json",
+        "label_mapping": "label_mapping.json",
+        "calibration": "calibration.json",
+        "metrics": "metrics.json"
+      },
+      "calibration": {
+        "method": "platt",
+        "score_source": "decision_function"
+      },
+      "hyperparameters": {
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
+        "random_state": 445
+      },
+      "resources": {
+        "cpu_profile": "medium",
+        "max_runtime_seconds": 1800
+      }
+    }
+  },
+  {
+    "case": "unknown-calibration-source",
+    "expect": [
+      {
+        "code": "invalid_value",
+        "path": "/calibration/score_source"
+      }
+    ],
+    "document": {
+      "kind": "training.recipe",
+      "schema_version": 1,
+      "workspace": {
+        "snapshot_id": "00000034-0000-4000-8000-000000000034",
+        "entrypoint": "train.py",
+        "config_file": "config.json",
+        "requirements_file": "requirements.txt",
+        "feature_schema_file": "feature_schema.json"
+      },
+      "inputs": [
+        {
+          "role": "retrain",
+          "file_name": "retrain.csv",
+          "config_key": "retrain_csv"
+        },
+        {
+          "role": "validation",
+          "file_name": "validation.csv",
+          "config_key": "validation_csv"
+        },
+        {
+          "role": "calibration",
+          "file_name": "calibration.csv",
+          "config_key": "calibration_csv"
+        },
+        {
+          "role": "reference",
+          "file_name": "reference.csv",
+          "config_key": "report_csv"
+        }
+      ],
+      "title": "Bank Marketing gradient boosting retrain",
+      "flavor": "sklearn",
+      "algorithm": "hist_gradient_boosting",
+      "description": "HistGradientBoostingClassifier has decision_function, so today's Platt calibration applies.",
+      "outputs": {
+        "model": "model.joblib",
+        "input_schema": "input_schema.json",
+        "label_mapping": "label_mapping.json",
+        "calibration": "calibration.json",
+        "metrics": "metrics.json"
+      },
+      "calibration": {
+        "method": "platt",
+        "score_source": "softmax"
+      },
+      "hyperparameters": {
+        "max_iter": 200,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "class_weight": "balanced",
+        "early_stopping": false,
+        "random_state": 445
+      },
+      "resources": {
+        "cpu_profile": "medium",
+        "max_runtime_seconds": 1800
+      }
+    }
+  }
+]

@@ -8,6 +8,11 @@ from apps.ct.policy import verification_errors
 
 
 def episode_active(project, episode_key):
+    if episode_key and project.replay_sessions.filter(
+        episode_key=episode_key, scenario_input__isnull=False, state__in=("ready", "running", "pausing", "paused"),
+        budget__status="open", budget__deadline_at__gt=timezone.now(),
+    ).exists():
+        return True
     current = project.maintenance_policies.filter(is_active=True).values_list("config__episode", flat=True).first()
     if not current or (episode_key and current != episode_key):
         return False

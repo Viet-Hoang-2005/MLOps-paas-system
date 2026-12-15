@@ -1,0 +1,93 @@
+{
+  "kind": "replay.report",
+  "schema_version": 1,
+  "report_id": "00000016-0000-4000-8000-000000000016",
+  "session_id": "00000017-0000-4000-8000-000000000017",
+  "generated_at": "2026-12-16T09:00:00Z",
+  "origin": "simulation",
+  "execution_mode": "record_only",
+  "score_source": "live_version",
+  "label_source": "user_supplied",
+  "pins": {
+    "policy_revision_id": "00000015-0000-4000-8000-000000000015",
+    "policy_checksum": "0000000000000000000000000000000000000000000000000000000000000001",
+    "scenario_checksum": "0000000000000000000000000000000000000000000000000000000000000009",
+    "dataset_id": "00000012-0000-4000-8000-000000000012",
+    "dataset_digest": "0000000000000000000000000000000000000000000000000000000000000011",
+    "version_id": "00000011-0000-4000-8000-000000000011",
+    "image_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000019",
+    "seed": 1701,
+    "event_clock_start": "2020-01-01T00:00:00Z"
+  },
+  "windows": [
+    {
+      "ordinal": 1,
+      "starts_at": "2020-01-01T00:00:00Z",
+      "ends_at": "2020-01-01T02:16:32Z",
+      "samples": 8192,
+      "labels_observed": 0,
+      "quality": null,
+      "decision": "none",
+      "reason": "baseline_window"
+    },
+    {
+      "ordinal": 2,
+      "starts_at": "2020-01-01T02:16:32Z",
+      "ends_at": "2020-01-01T04:33:04Z",
+      "samples": 8192,
+      "labels_observed": 224,
+      "quality": {
+        "estimator": "cbpe",
+        "metric": "error_rate",
+        "value": 0.04,
+        "lower": 0.03,
+        "upper": 0.05
+      },
+      "decision": "pending",
+      "reason": "waiting_for_labels"
+    },
+    {
+      "ordinal": 3,
+      "starts_at": "2020-01-01T04:33:04Z",
+      "ends_at": "2020-01-01T06:49:36Z",
+      "samples": 8192,
+      "labels_observed": 224,
+      "quality": {
+        "estimator": "cbpe",
+        "metric": "error_rate",
+        "value": 0.09,
+        "lower": 0.06,
+        "upper": 0.12
+      },
+      "decision": "hold",
+      "reason": "label_requirements_not_met"
+    }
+  ],
+  "ledger": {
+    "verify": {
+      "quota": 3072,
+      "used": 448
+    },
+    "train": {
+      "quota": 550,
+      "used": 0
+    },
+    "gate": {
+      "quota": 990,
+      "used": 0
+    }
+  },
+  "cost": {
+    "wall_seconds": 1800,
+    "predict_calls": 245,
+    "training_jobs": 0,
+    "vcpu_seconds": 0
+  },
+  "recovery": {
+    "status": "not_enough_windows",
+    "windows_to_recover": null
+  },
+  "missing": [
+    "recovery_not_measured"
+  ]
+}

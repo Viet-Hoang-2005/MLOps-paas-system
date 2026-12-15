@@ -5,6 +5,9 @@ import ExperimentsPage from "./ExperimentsPage";
 import { benchmark } from "test/fixtures/experiments";
 
 const get = vi.hoisted(() => vi.fn());
+vi.mock("@/features/projects/hooks/useModelSelection", () => ({
+  useModelSelection: () => ({ selectedModel: { id: "project" } }),
+}));
 vi.mock("@/shared/api/client", () => ({
   apiClient: {
     get: (url: string) =>
@@ -20,6 +23,27 @@ vi.mock("@/shared/api/client", () => ({
 }));
 afterEach(() => {
   get.mockReset();
+});
+
+it("links the self-service cohort to project setup without research access", async () => {
+  get.mockImplementation((url: string) =>
+    url.endsWith("/configuration/access/")
+      ? Promise.resolve({ data: { datasets: true, revisions: true } })
+      : Promise.reject(
+          Object.assign(new Error(), {
+            isAxiosError: true,
+            response: { status: 403 },
+          }),
+        ),
+  );
+  renderWithProviders(<ExperimentsPage />);
+  expect(await screen.findByRole("link", { name: "Datasets" })).toHaveAttribute(
+    "href",
+    "/dashboard/projects/project/ct?tab=datasets",
+  );
+  expect(
+    screen.getByRole("link", { name: "Policy revisions" }),
+  ).toHaveAttribute("href", "/dashboard/projects/project/ct?tab=revisions");
 });
 
 it("distinguishes an authorized empty catalog from denied research access", async () => {
@@ -50,7 +74,12 @@ it("explains missing research access", async () => {
 });
 
 it("retries a failed request and links to the versioned, labeled report", async () => {
-  get
+  get.mockImplementation((url: string) =>
+    url.endsWith("/configuration/access/")
+      ? Promise.resolve({ data: {} })
+      : reports(),
+  );
+  const reports = vi.fn()
     .mockRejectedValueOnce(new Error("Offline"))
     .mockResolvedValue({ data: [benchmark] });
   const { user } = renderWithProviders(<ExperimentsPage />);

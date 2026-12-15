@@ -203,7 +203,8 @@ def _send(payload, token=None):
         with requests.Session() as client:
             client.trust_env = False
             response = client.post(
-                settings.RQ1_REPLAY_EVALUATOR_URL, headers=headers, data=data, timeout=(2, 15), allow_redirects=False,
+                settings.RQ1_REPLAY_EVALUATOR_URL, headers=headers, data=data,
+                timeout=(2, 22 if payload.get("mode") == "session-v1" else 15), allow_redirects=False,
                 stream=True,
             )
             with response:
@@ -214,6 +215,24 @@ def _send(payload, token=None):
     except requests.RequestException:
         pass
     raise OSError("Replay Evaluator unavailable.")
+
+
+def _deliver_request(project_id, request, payload):
+    if _send(payload) != 428:
+        return
+    # Only replace a lost capability if another worker hasn't already replaced it.
+    previous = request.evaluator_token_hash
+    with transaction.atomic():
+        project_lock(project_id)
+        request.refresh_from_db()
+        if previous != request.evaluator_token_hash:
+            return
+        try:
+            token = issue_evaluator_token(request)
+        except Conflict:
+            return
+    if _send(payload, token) == 428:
+        raise OSError("Evaluator could not retain request authorization.")
 
 
 def deliver_feedback(session):
@@ -255,17 +274,4 @@ def deliver_feedback(session):
             "window_seconds": session.policy.config["window_seconds"], "deadline": request.expires_at.isoformat(),
             "items": items,
         }
-        if _send(payload) == 428:
-            # Only replace a lost capability if another worker hasn't already replaced it.
-            with transaction.atomic():
-                project_lock(session.project.pk)
-                previous = request.evaluator_token_hash
-                request.refresh_from_db()
-                if previous != request.evaluator_token_hash:
-                    continue
-                try:
-                    token = issue_evaluator_token(request)
-                except Conflict:
-                    continue
-            if _send(payload, token) == 428:
-                raise OSError("Evaluator could not retain request authorization.")
+        _deliver_request(session.project.pk, request, payload)

@@ -1,5 +1,9 @@
 """Owner-only controls for explicitly provisioned demo projects."""
 
+from collections.abc import Mapping
+
+from django.conf import settings
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
@@ -7,15 +11,23 @@ from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.ct import candidate
 from apps.ct.api import idempotency_key
+from apps.ctconfig.api import ContractJSONParser, InvalidRequest, dto, render_issues
+from apps.ctconfig.revisions import RevisionError
+from apps.scoring.service import Stop
+from common.contracts.validator import Issue
 
+from . import dataset_replay, replay_report, scenarios
 from . import replay_sessions as sessions
-from .models import ReplaySession
+from .models import REPLAY_TERMINAL, ReplaySession
+
+SELF_SERVICE_PERMISSIONS = ("ctconfig.use_self_service", "scoring.run_scoring", "catalog.add_dataset")
 
 
 class ReplayAccess(BasePermission):
     def has_permission(self, request, view):
-        return request.user.has_perm("experiments.control_replay")
+        return request.user.has_perm("experiments.control_replay") or request.user.has_perms(SELF_SERVICE_PERMISSIONS)
 
 
 class Command(serializers.Serializer):
@@ -38,20 +50,50 @@ class Create(Command):
 class ReplayEndpoint(APIView):
     permission_classes = (IsAuthenticated, ReplayAccess)
 
+    def handle_exception(self, exc):
+        if isinstance(exc, RevisionError):
+            return Response(
+                {"code": exc.code, "message": exc.message, "errors": render_issues(getattr(exc, "issues", []))},
+                status=exc.status,
+            )
+        if isinstance(exc, Stop):
+            return Response({"code": "feature_blocked", "message": "Pinned Version scoring is unavailable.", "errors": []},
+                            status=409)
+        return super().handle_exception(exc)
+
     def rows(self):
-        return ReplaySession.objects.filter(project__in=sessions.projects(self.request.user)).select_related("project")
+        user = self.request.user
+        owned = sessions.projects(user)
+        self_service = ReplaySession.objects.none()
+        if settings.CT_ENABLED and settings.CT_SELF_SERVICE_ENABLED and settings.SCORING_ENABLED and user.has_perms(
+            SELF_SERVICE_PERMISSIONS
+        ):
+            self_service = ReplaySession.objects.filter(
+                project__in=owned.filter(access_mode="private"), scenario_input__isnull=False
+            )
+        if user.has_perm("experiments.control_replay"):
+            self_service |= ReplaySession.objects.filter(project__in=owned, scenario_input__isnull=True)
+        return self_service.select_related("project", "scenario_input", "policy", "budget")
 
 
 class ReplayList(ReplayEndpoint):
     def get(self, request):
         return Response(
             {
-                "bundles": [item for project in sessions.projects(request.user) for item in sessions.bundles(project)],
+                "bundles": (
+                    [item for project in sessions.projects(request.user) for item in sessions.bundles(project)]
+                    if request.user.has_perm("experiments.control_replay") else []
+                ),
                 "sessions": [sessions.snapshot(row) for row in self.rows().order_by("-pk")],
             }
         )
 
     def post(self, request):
+        if not isinstance(request.data, Mapping) or "bundle_id" not in request.data:
+            data = dto(request, "ReplaySessionCreateRequest")
+            return Response(dataset_replay.create(request.user, data, idempotency_key(request)), status=201)
+        if not request.user.has_perm("experiments.control_replay"):
+            raise NotFound()
         body = Create(data=request.data)
         body.is_valid(raise_exception=True)
         return Response(sessions.create(request.user, body.validated_data, idempotency_key(request)), status=201)
@@ -73,3 +115,73 @@ class ReplayAction(ReplayEndpoint):
                 request.user, session_id, action, body.validated_data["expected_version"], idempotency_key(request)
             )
         )
+
+
+class CandidateEndpoint(ReplayEndpoint):
+    def get(self, request, session_id):
+        session = get_object_or_404(self.rows(), public_id=session_id, scenario_input__isnull=False)
+        run = candidate.runs(session).first()
+        return Response(candidate.view(run)) if run else JsonResponse(None, safe=False)
+
+
+class CandidateDecision(ReplayEndpoint):
+    class Decision(serializers.Serializer):
+        run_id = serializers.UUIDField()
+
+    def post(self, request, session_id, approved):
+        session = get_object_or_404(self.rows(), public_id=session_id, scenario_input__isnull=False)
+        body = self.Decision(data=request.data)
+        body.is_valid(raise_exception=True)
+        return Response(candidate.decide(session, body.validated_data["run_id"], request.user, approved=approved))
+
+
+class ReplayReport(ReplayEndpoint):
+    def get(self, request, session_id):
+        session = get_object_or_404(self.rows(), public_id=session_id, scenario_input__isnull=False)
+        if session.state not in REPLAY_TERMINAL:
+            raise RevisionError("feature_blocked", "Finish or stop the Replay to export its report.")
+        payload = replay_report.render(session)
+        download = request.query_params.get("download")
+        filename = f"replay-{session.public_id}"
+        if download == "csv":
+            return HttpResponse(replay_report.as_csv(payload), content_type="text/csv",
+                                headers={"Content-Disposition": f'attachment; filename="{filename}.csv"'})
+        response = Response(payload)
+        if download == "json":
+            response["Content-Disposition"] = f'attachment; filename="{filename}.json"'
+        return response
+
+
+class ReplayScenarios(ReplayEndpoint):
+    parser_classes = (ContractJSONParser,)
+
+    def project(self, request, project_id):
+        project = get_object_or_404(sessions.projects(request.user), public_id=project_id)
+        if not scenarios.allowed(project):
+            raise NotFound()
+        return project
+
+    def post(self, request, project_id, preview=False):
+        project = self.project(request, project_id)
+        data = request.data
+        if set(data) != {"document"}:
+            data = dto(request, "ReplayScenarioPreviewRequest")
+        response, manifest = scenarios.preview(project, data["document"])
+        if preview:
+            return Response(response)
+        if not response["valid"]:
+            raise InvalidRequest([Issue(**issue) for issue in response["errors"]])
+        if manifest is None:
+            return Response({"code": "feature_blocked", "message": "The Replay scenario has blocked features.", "errors": []},
+                            status=422)
+        scenario = scenarios.save(project, manifest, response["checksum"])
+        return Response({"id": str(scenario.public_id), **response}, status=201)
+
+    def get(self, request, project_id, preview=False):
+        if preview:
+            raise NotFound()
+        project = self.project(request, project_id)
+        return Response([
+            {"id": str(row.public_id), "document": row.manifest["document"], "checksum": row.checksum}
+            for row in project.replay_scenarios.order_by("-pk")
+        ])

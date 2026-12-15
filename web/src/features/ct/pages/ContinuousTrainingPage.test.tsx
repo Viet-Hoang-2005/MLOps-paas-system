@@ -18,6 +18,10 @@ import type {
 } from "@/features/ct/types";
 import ContinuousTrainingPage from "./ContinuousTrainingPage";
 
+vi.mock("@/features/ct/selfService/useSelfService", () => ({
+  useSelfService: () => ({ data: {} }),
+  useRecipes: () => ({}),
+}));
 vi.mock("@/features/projects/components/ProjectPageSelect", () => ({
   ProjectPageSelect: () => (
     <Link to="/dashboard/projects/other/ct">Other project</Link>
@@ -531,13 +535,7 @@ describe("Continuous Training page", () => {
   });
 
   it("reuses the idempotency key after a failed feedback submission", async () => {
-    vi.mocked(ctApi.request)
-      .mockResolvedValueOnce(request)
-      .mockResolvedValue({
-        ...request,
-        status: "fulfilled",
-        items: [{ ...request.items[0], status: "revealed" }],
-      });
+    vi.mocked(ctApi.request).mockResolvedValue(request);
     vi.mocked(ctApi.feedback)
       .mockRejectedValueOnce(new Error("Connection interrupted"))
       .mockResolvedValueOnce({
@@ -555,6 +553,11 @@ describe("Continuous Training page", () => {
     const submit = screen.getByRole("button", { name: "Submit label" });
     await user.click(submit);
     expect(await screen.findByText("Connection interrupted")).toBeVisible();
+    vi.mocked(ctApi.request).mockResolvedValue({
+      ...request,
+      status: "fulfilled",
+      items: [{ ...request.items[0], status: "revealed" }],
+    });
     await user.click(submit);
     expect(await screen.findByText("Label submitted")).toBeVisible();
     expect(ctApi.feedback).toHaveBeenCalledTimes(2);
