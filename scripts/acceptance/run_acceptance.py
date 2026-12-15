@@ -1,5 +1,6 @@
 """Run the browser acceptance suite against the existing local encantado stack."""
 
+import argparse
 from datetime import datetime, timezone
 from http.client import RemoteDisconnected
 import json
@@ -22,6 +23,12 @@ if (settings.EXECUTION_BACKEND != "docker"
     or settings.DATABASES["default"]["HOST"] != "postgres"
     or urlsplit(settings.AWS_S3_ENDPOINT_URL or "").hostname != "minio"):
     raise SystemExit("Expected Docker execution, Compose Postgres and local MinIO")
+"""
+ENROLLMENT_SETTINGS = """
+if not settings.SELF_SERVICE_AUTO_ENROLL:
+    raise SystemExit("Recreate the local Control Plane with SELF_SERVICE_AUTO_ENROLL=true")
+if not (settings.CT_ENABLED and settings.CT_SELF_SERVICE_ENABLED and settings.SCORING_ENABLED):
+    raise SystemExit("Enable CT self-service and scoring in the local Compose stack")
 """
 
 
@@ -55,7 +62,8 @@ def verify_source(target):
         if service in {"control-plane", "celery-worker"}:
             subprocess.run(
                 ["docker", "exec", "-i", name, "python", "manage.py", "shell", "--verbosity", "0"],
-                input=LOCAL_SETTINGS, text=True, check=True, timeout=30,
+                input=LOCAL_SETTINGS + (ENROLLMENT_SETTINGS if service == "control-plane" else ""),
+                text=True, check=True, timeout=30,
             )
 
 
@@ -92,6 +100,9 @@ def wait_for_control_plane():
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--revision", help="Test a local combined revision before its changes merge")
+    args = parser.parse_args()
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     output_dir = ROOT / "data" / "acceptance" / stamp
     output_dir.mkdir(parents=True)
@@ -100,7 +111,7 @@ def main():
     code = 2
     try:
         output("git", "fetch", "--quiet", "origin", "integration/self-service")
-        target = output("git", "rev-parse", INTEGRATION_REF)
+        target = output("git", "rev-parse", "--verify", "--end-of-options", (args.revision or INTEGRATION_REF) + "^{commit}")
         harness = output("git", "rev-parse", "HEAD")
         dirty = output("git", "status", "--porcelain", "--", "scripts/acceptance", "web/acceptance",
                        "web/playwright.acceptance.config.ts", "web/tsconfig.playwright.json")
@@ -117,6 +128,7 @@ def main():
             raise RuntimeError("pnpm is required to run Playwright")
         env = {
             **os.environ, "ACCEPTANCE_OUTPUT": str(output_dir), "ACCEPTANCE_PYTHON": sys.executable,
+            "SELF_SERVICE_AUTO_ENROLL": "true",
             "VITE_API_BASE_URL": "http://localhost:8000/api", "VITE_CONTROL_PLANE_API_BASE_URL": "http://localhost:8000/api",
         }
         code = subprocess.run([pnpm, "exec", "playwright", "test", "-c", "playwright.acceptance.config.ts"],
