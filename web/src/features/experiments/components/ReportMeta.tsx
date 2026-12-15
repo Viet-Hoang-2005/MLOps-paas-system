@@ -9,9 +9,11 @@ import type { Benchmark } from "@/features/experiments/types";
 export function ReportError({
   error,
   retry,
+  title,
 }: {
   error: Error;
   retry: () => void;
+  title?: string;
 }) {
   const { t } = useTranslation("experiments");
   return accessDenied(error) ? (
@@ -19,7 +21,7 @@ export function ReportError({
   ) : (
     <Placeholder
       variant="error"
-      title={t("failed")}
+      title={title ?? t("failed")}
       description={getApiErrorMessage(error, "")}
       onRetry={retry}
     />
