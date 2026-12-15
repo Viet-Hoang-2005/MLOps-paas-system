@@ -12,8 +12,9 @@ images when the dependency set changes. Port 5173 must be free for Playwright's
 Vite server. The runner uses the existing API on 8000, Model Server on 5001, and
 MinIO on 9000. It does not start or reconfigure Compose.
 
-Start the local stack with `SELF_SERVICE_AUTO_ENROLL=true`,
-`CT_SELF_SERVICE_ENABLED=true`, `SCORING_ENABLED=true`, and
+Start the local stack with `SELF_SERVICE_AUTO_ENROLL=true` (the Compose default
+`SELF_SERVICE_AUTO_ENROLL_EMAIL_PATTERN=.*` enrolls every local account; an empty
+pattern enrolls nobody), `CT_SELF_SERVICE_ENABLED=true`, `SCORING_ENABLED=true`, and
 `CT_CANDIDATE_ENABLED=true`. Set a local
 `SCORING_SERVICE_TOKEN` shared by Control Plane and Model Server. Replay
 also needs the local Evaluator with session delivery enabled. Use

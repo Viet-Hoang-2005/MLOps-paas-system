@@ -25,8 +25,8 @@ if (settings.EXECUTION_BACKEND != "docker"
     raise SystemExit("Expected Docker execution, Compose Postgres and local MinIO")
 """
 ENROLLMENT_SETTINGS = """
-if not settings.SELF_SERVICE_AUTO_ENROLL:
-    raise SystemExit("Recreate the local Control Plane with SELF_SERVICE_AUTO_ENROLL=true")
+if not (settings.SELF_SERVICE_AUTO_ENROLL and settings.SELF_SERVICE_AUTO_ENROLL_EMAIL_PATTERN):
+    raise SystemExit("Recreate the local Control Plane with SELF_SERVICE_AUTO_ENROLL=true and an email pattern")
 if not (settings.CT_ENABLED and settings.CT_SELF_SERVICE_ENABLED and settings.SCORING_ENABLED):
     raise SystemExit("Enable CT self-service and scoring in the local Compose stack")
 if not settings.CT_CANDIDATE_ENABLED:
