@@ -40,10 +40,15 @@ def resolve_worker_url(model_record: dict[str, Any], endpoint_path: str) -> str:
 
 
 def build_worker_payload(
-    model_record: dict[str, Any], features: dict[str, Any], model_version_id: str
+    model_record: dict[str, Any], features: dict[str, Any], model_version_id: str | None
 ) -> dict[str, Any]:
-    """Body for the worker's /predict: BentoML (deep learning) wraps arguments by name."""
-    body = {"features": features, "model_version_id": model_version_id}
+    """Body for the worker's /predict: BentoML (deep learning) wraps arguments by name.
+
+    Without a version id the worker answers with its own MODEL_VERSION_ID.
+    """
+    body = {"features": features}
+    if model_version_id:
+        body["model_version_id"] = model_version_id
     if serving_engine_for_flavor(model_record.get("flavor")) == "dl":
         return {"payload": body}
     return body

@@ -78,6 +78,8 @@ def _ct_writes_in_progress(project):
 
     now = timezone.now()
     return project.ct_outbox_events.filter(completed_at__isnull=True, lease_until__gt=now).exists() or (
+        project.scoring_sessions.filter(lease_expires_at__gt=now).exists()
+    ) or (
         DriftRun.objects.filter(
             monitor__version__project=project, monitor__ct_managed=True,
             execution_check_lease_until__gt=now, status__in=("pending", "queued", "running"),
