@@ -13,11 +13,13 @@ from pathlib import Path
 from replay.pilot_import_bundle import regular_file
 
 EPISODE = "diabetes-logreg/1701/S0/base"
+S3 = "diabetes-logreg/1701/S3/age"
+EPISODE_FILES = ("manifest.json", "samples.csv", "reference.csv")
 KEYS = ("pilot-s0-1701-step", "pilot-s0-1701-auto", "pilot-s0-1701-demo")
 RECIPE = ("train.py", "config.json", "feature_schema.json", "requirements.txt")
 PUBLIC = (
     "rq1-design-v1.json", "pilot-config.lock.json", "diabetes-logreg/feature_schema.json",
-    *(f"{EPISODE}/{name}" for name in ("manifest.json", "samples.csv", "reference.csv")),
+    *(f"{EPISODE}/{name}" for name in EPISODE_FILES),
 )
 PROVISION = (
     *(f"baseline/{name}" for name in ("manifest.json", "reference.csv", "calibration.csv", "label_mapping.json")),
@@ -36,14 +38,28 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def package(output, pilot, provision, project, champion):
+def members(kind, include_s3):
+    if kind == "public" and include_s3:
+        return (*PUBLIC, *(f"{S3}/{name}" for name in EPISODE_FILES))
+    return MEMBERS[kind]
+
+
+def package(output, pilot, provision, project, champion, *, include_s3=False):
     from replay.ct_evaluator import Delivery
 
-    delivery = Delivery(pilot / "pilot-public" / EPISODE, pilot / "pilot-private" / EPISODE)
-    checksum = delivery.source.manifest["sha256"]
+    periods = {EPISODE: KEYS}
+    if include_s3:
+        periods[S3] = ("pilot-s3-1701-age",)
+    catalog_entries = {}
+    for episode, keys in periods.items():
+        manifest = Delivery(pilot / "pilot-public" / episode, pilot / "pilot-private" / episode).source.manifest
+        if manifest["episode"] != episode or manifest["scope"] != "pilot":
+            raise ValueError("Unexpected Pilot episode.")
+        for key in keys:
+            catalog_entries[key] = {"episode": episode, "checksum": manifest["sha256"]}
     recipe = {name: digest(regular_file(provision, provision / "recipe" / name)) for name in RECIPE}
     catalogs = {
-        "public": {project: {key: {"episode": EPISODE, "checksum": checksum} for key in KEYS}},
+        "public": {project: catalog_entries},
         "provision": {project: [{
             "champion_id": champion, "model": "diabetes-logreg", "lock": "/rq1/public/pilot-config.lock.json",
             "baseline": "/rq1/provision/baseline/manifest.json", "automation_snapshot": "/rq1/provision/snapshot",
@@ -53,12 +69,12 @@ def package(output, pilot, provision, project, champion):
     }
     output.mkdir(parents=True, exist_ok=False)
     repo_replay = Path(__file__).parent
-    for kind, names in MEMBERS.items():
+    for kind in MEMBERS:
         files = {}
-        for name in names:
+        for name in members(kind, include_s3):
             if kind == "provision":
                 root, relative = provision, name
-            elif name.startswith(EPISODE + "/"):
+            elif name.rpartition("/")[0] in periods:
                 root, relative = pilot / "pilot-public", name
             elif name.endswith("/feature_schema.json"):
                 root, relative = provision, "recipe/feature_schema.json"
@@ -77,7 +93,7 @@ def package(output, pilot, provision, project, champion):
         print(f"{kind}={digest(bundle)}")
 
 
-def fetch(kind, destination):
+def fetch(kind, destination, *, include_s3=False):
     import boto3
     from botocore.config import Config
 
@@ -99,7 +115,7 @@ def fetch(kind, destination):
             raise ValueError("Replay archive checksum mismatch.")
         payload.seek(0)
         with tarfile.open(fileobj=payload, mode="r:gz") as archive:
-            missing = {*MEMBERS[kind], "catalog.json"}
+            missing = {*members(kind, include_s3), "catalog.json"}
             size = 0
             for member in archive:
                 size += member.size
@@ -122,11 +138,13 @@ def main():
     download = commands.add_parser("fetch")
     download.add_argument("kind", choices=MEMBERS)
     download.add_argument("destination", type=Path)
+    for command in (pack, download):
+        command.add_argument("--include-s3", action="store_true", help="Require Pilot Diabetes S3/age alongside S0.")
     args = parser.parse_args()
     if args.command == "package":
-        package(args.output, args.pilot, args.provision, args.project, args.champion)
+        package(args.output, args.pilot, args.provision, args.project, args.champion, include_s3=args.include_s3)
     else:
-        fetch(args.kind, args.destination)
+        fetch(args.kind, args.destination, include_s3=args.include_s3)
 
 
 if __name__ == "__main__":
