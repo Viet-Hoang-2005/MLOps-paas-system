@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "apps.production.apps.ProductionConfig",
     "apps.ct.apps.ContinuousTrainingConfig",
     "apps.experiments.apps.ExperimentsConfig",
+    "apps.scoring.apps.ScoringConfig",
     "apps.notifications.apps.NotificationsConfig",
 ]
 

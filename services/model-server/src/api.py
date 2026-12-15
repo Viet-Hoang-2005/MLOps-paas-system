@@ -30,6 +30,7 @@ from redis.sentinel import Sentinel
 from starlette.datastructures import Headers
 
 from src import auth as auth_service
+from src import scoring
 from src.events import publish_inference_event
 from src.inference import parse_worker_prediction, prediction_metadata
 from src.jwks_cache import JwksKeyCache
@@ -430,6 +431,24 @@ async def predict_champion(
     token_payload: dict = Depends(verify_champion_access),
 ):
     return await predict(str(token_payload["model_record"]["id"]), request, payload, background_tasks, token_payload)
+
+
+@app.post(
+    "/internal/scoring/model-versions/{version_id}/predict-batch",
+    dependencies=[Depends(scoring.verify_service_token)],
+)
+async def predict_batch_pinned(version_id: str, payload: scoring.ScoringBatchRequest):
+    """Service-only scoring of a pinned Version. Never publishes events or live metrics."""
+    try:
+        uuid.UUID(version_id)
+        # No Redis cache: a pinned Version's availability must be read fresh.
+        record = await asyncio.to_thread(get_model_version_record, version_id, redis_client=None)
+    except ValueError:
+        record = None
+    except Exception as exc:
+        log_event(logger, "ERROR", "scoring_registry_failed", "Registry lookup failed", error_type=type(exc).__name__)
+        raise scoring.fail(503, "registry_unavailable", "Model registry is temporarily unavailable.") from None
+    return await scoring.score_batch(version_id, payload, record, get_worker_client())
 
 
 @app.post("/model-versions/{version_id}/predict")
