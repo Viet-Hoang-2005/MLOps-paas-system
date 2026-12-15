@@ -242,13 +242,14 @@ spec:
           - --destination={{inputs.parameters.image_repository}}:{{inputs.parameters.image_tag}}
           - --no-push
           - --tar-path=/workspace/image.tar
+          - --compressed-caching=false
         resources:
           requests:
             cpu: 250m
             memory: 512Mi
           limits:
             cpu: 1000m
-            memory: 2Gi
+            memory: 3Gi
         volumeMounts:
           - {name: workspace, mountPath: /workspace}
     - name: push-image
