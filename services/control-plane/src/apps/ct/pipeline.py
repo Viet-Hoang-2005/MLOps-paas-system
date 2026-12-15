@@ -11,6 +11,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 from common.api.exceptions import Conflict
 
 from apps.ct import datasets, gate, publication, recipes
+from apps.ct.candidate import training_reserved
 from apps.ct.evidence import event_is_current
 from apps.ct.labeling import project_lock
 from apps.ct.models import DatasetSnapshot, EvaluationGate, MaintenanceRun
@@ -24,7 +25,6 @@ from apps.training.jobs.lifecycle import _submit_job_atomic, cancel_job
 from apps.training.jobs.models import TrainingJob
 from apps.training.jobs.project_assignment import assign_project
 from apps.training.outputs.index import public_outputs
-from apps.training.resources.models import LocalTrainingReservation
 from apps.training.workspace.models import TrainingWorkspace
 from infrastructure.storage import S3Storage
 
@@ -110,9 +110,10 @@ def prepare_training(event, run, storage):
         preferred = "large" if job.model_flavor == "pytorch" else "medium"
         profile = next((row for row in capacity["cpu_profiles"] if row["id"] == preferred), capacity["cpu_profiles"][-1])
     else:
-        profile = {"vcpu": job.vcpu, "memory_mb": job.memory_mb}
+        # Argo has fixed CPU profiles; (2 vCPU, 4 GiB) is the medium profile.
+        profile = {"id": "medium" if (job.vcpu, job.memory_mb) == (2, 4096) else "", "vcpu": job.vcpu, "memory_mb": job.memory_mb}
     if publication.manual(run):
-        if not capacity or profile["id"] != "medium":
+        if profile["id"] != "medium":
             return fail(event, run, "candidate_cpu_profile_unavailable")
         if job.max_runtime_seconds * profile["vcpu"] > run.decision.policy.config["compute_budget"]["max_vcpu_seconds"]:
             return fail(event, run, "compute_quota_exceeded")
@@ -464,9 +465,7 @@ def cleanup(event):
                 request_cancel(build)
             if publication.manual(run):
                 stopped = not builds.filter(status="cancelled", completed_at__isnull=True).exists()
-                stopped = stopped and not LocalTrainingReservation.objects.filter(
-                    job_id=run.training_job.public_id, active=True,
-                ).exists()
+                stopped = stopped and not training_reserved(run.training_job.public_id)
         run.step_attempts.filter(status="running").update(status="cancelled", completed_at=timezone.now())
     return stopped
 

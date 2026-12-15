@@ -10,7 +10,7 @@ from apps.ct.labeling import project_lock
 from apps.ct.models import CTOutboxEvent, EvaluationGate, MaintenanceRun
 from apps.ctconfig.revisions import RevisionError
 from apps.training.jobs.lifecycle import ACTIVE_STATUSES
-from apps.training.resources.models import LocalTrainingReservation
+from apps.training.resources.models import LocalTrainingReservation, TrainingQuotaReservation
 
 HEAVY_STATES = ("awaiting_execution", "running", "awaiting_gate")
 
@@ -28,6 +28,12 @@ def reserved_runs():
     )
 
 
+def training_reserved(job_id=None):
+    """A live training reservation on either backend (Docker pool or Argo quota)."""
+    filters = {"active": True, **({"job_id": job_id} if job_id else {})}
+    return any(model.objects.filter(**filters).exists() for model in (LocalTrainingReservation, TrainingQuotaReservation))
+
+
 def admission_reason(project, policy):
     if not recipes.enabled(project):
         return "candidate_execution_disabled"
@@ -41,9 +47,9 @@ def admission_reason(project, policy):
         return "compute_quota_exceeded"
     # The transaction publishes the reservation as the new MaintenanceRun.
     lock_heavy_admission()
-    if MaintenanceRun.objects.filter(state__in=HEAVY_STATES).exists() or LocalTrainingReservation.objects.filter(
-        active=True,
-    ).exists() or project.training_jobs.filter(status__in=ACTIVE_STATUSES).exists():
+    if MaintenanceRun.objects.filter(state__in=HEAVY_STATES).exists() or training_reserved() or (
+        project.training_jobs.filter(status__in=ACTIVE_STATUSES).exists()
+    ):
         return "heavy_job_quota_exceeded"
     if reserved_runs().exists():
         return "heavy_job_quota_exceeded"

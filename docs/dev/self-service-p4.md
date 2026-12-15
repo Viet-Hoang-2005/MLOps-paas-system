@@ -1,6 +1,6 @@
 # Self-service Replay Candidates
 
-These project routes require an authenticated owner enrolled in self-service. Candidate work also requires the local Docker P4 enablement. A record-only run continues to work without P4.
+These project routes require an authenticated owner enrolled in self-service. Candidate work also requires the P4 enablement, on the Docker or the Argo (K3s) execution backend. A record-only run continues to work without P4.
 
 ## Recipes
 
@@ -35,4 +35,36 @@ On a finished or stopped dataset Replay, `GET /api/experiments/replays/{session_
 
 ## Local enablement
 
-Apply the Control Plane migrations and start the local API and worker with `CT_CANDIDATE_ENABLED=true` in addition to the existing CT, self-service and scoring flags. The Candidate enablement requires Docker for training, building, staging and Gate. The default setting is off. The built-in runner files are a frozen copy of M0 in the Control Plane build context. An isolated test checks their parity against the original recipe.
+Apply the Control Plane migrations and start the local API and worker with `CT_CANDIDATE_ENABLED=true` in addition to the existing CT, self-service and scoring flags. Training, building, staging and Gate must all use the same backend: Docker locally, or Argo on K3s (see below). The default setting is off. The built-in runner files are a frozen copy of M0 in the Control Plane build context. An isolated test checks their parity against the original recipe.
+
+## Argo (K3s) execution
+
+`ct/recipes.py::enabled` accepts one backend for training, build, deployment and Gate: `docker`, or `argo` when `ARGO_CT_GATE_WEBHOOK_URL` is set. A mixed configuration disables Candidate work. The pipeline in `ct/pipeline.py` is the same on both backends. The backend only changes who runs each step. No WorkflowTemplate or manifest changes.
+
+| Step | Argo execution | Existing owner |
+| --- | --- | --- |
+| Training | `ArgoTrainingBackend` submits a TrainJob from the frozen recipe, the snapshot purpose files and the declared output roles. It runs on the Karpenter training pool (medium profile, 2 vCPU and 4 GiB). | `infrastructure/execution/training.py` |
+| Build | Kaniko build from the Training Job outputs (Build backend `argo`). | `deployment/builds` |
+| Staging | Candidate runtime on a static worker, covered by the Kyverno IMDS gate. | `deployment/serving` |
+| Gate | Argo Workflow with scoped spec and observation capabilities. | `ct/argo_gate.py` |
+| Approve and deploy | Unchanged. Approval under the project lock, readiness checks, cutover and rollback run in the Control Plane. | `ct/candidate.py`, `ct/publication.py` |
+
+Guards on Argo:
+
+- Per tenant, the existing training quota applies. One active Argo job per owner, plus the weekly `cpu_medium` seconds, reserved when the job is submitted and released when Argo confirms the runtime stopped. The policy `compute_budget` still caps vCPU seconds and jobs.
+- Per cluster, a Candidate admits one heavy job at a time. Admission is refused with `heavy_job_quota_exceeded` while any other Candidate run, Docker reservation or Argo training reservation is active, or while a finished run's cleanup is pending. While a Candidate run exists, other Argo training submissions fail with `training_concurrency_exceeded` (`training/resources/quota.py`).
+- Cancel and failure keep the slot until Argo reports the Training Job stopped, the Build is cancelled and the Gate Workflow is stopped. The cleanup then releases it.
+- Manual owner approval, approve under the lock, readiness before and after cutover, rollback, `record_only` with zero jobs, and deletion of Candidates, registry images and Gate artifacts are unchanged.
+
+User training code runs only on Karpenter nodes. No IAM or Terraform changes.
+
+### K3s acceptance, steps 6 and 7
+
+Run with two accounts, one heavy job at a time. Candidate flags stay off until step 1 is done.
+
+1. GitOps PR sets `CT_CANDIDATE_ENABLED: "true"` in the Production Control Plane ConfigMap and restarts the Control Plane, worker and beat. Confirm `ARGO_CT_GATE_WEBHOOK_URL` is set. `GET .../ct/configurations/recipes/` returns `candidate_enabled: true` for an enrolled owner.
+2. Account A freezes the built-in recipe, binds it, sets `cutover.mode` to `manual_approval`, publishes, and starts a `candidate_only` Replay until RETRAIN.
+3. Watch `Candidate` status move through `training`, `build`, `staging`, `gate`. In the cluster, the TrainJob pod is on a Karpenter node, the Kaniko pod runs and the Gate Workflow completes. Account B's `candidate_only` start during this time is refused with `heavy_job_quota_exceeded`.
+4. After the Gate passes, A approves. The state reaches `verifying_cutover`, then `applied`. A's Champion is the new Version. B's Project is unchanged.
+5. Repeat once with Stop during training to check that the slot is released and B can then start.
+6. Delete A's Project. Confirm no Candidate Version, registry image, Gate result, Workflow or Training Job output remains.
