@@ -1,0 +1,76 @@
+import type {
+  ResilienceDetail,
+  ResilienceResults,
+} from "@/features/experiments/types";
+
+export const run: ResilienceDetail = {
+  id: "148c02c2-0d10-4bd2-9032-3b57d27b30a7",
+  project_id: "b69a2488-fb26-45b3-a58e-efadefb35825",
+  scenario: 5,
+  variant: "cutover-unhealthy",
+  seed: 2101,
+  revision: "a4dc398",
+  warmup: false,
+  attempt: 2,
+  logical_jobs: 1,
+  outcome: "passed",
+  reason: "rolled_back",
+  injected_at: "2026-12-15T08:00:00Z",
+  detected_at: "2026-12-15T08:00:01Z",
+  restored_at: "2026-12-15T08:00:03Z",
+  recovered_at: "2026-12-15T08:00:09Z",
+  detection_seconds: 1,
+  recovery_seconds: 6,
+  impact_seconds: 9,
+  predict_interruption_seconds: 0,
+  handling_seconds: null,
+  invariants: {
+    budget_preserved: true,
+    single_job: true,
+    champion_restored: true,
+  },
+  invariant_reasons: {},
+  business_ids: {
+    maintenance_run_id: "99138a57-f571-414e-8722-c51cb2a612db",
+    deployment_id: "84964056-59db-43d6-b51a-c33db6ff7664",
+    version_id: "12445d86-88d6-4fcb-a155-ceba240a60b6",
+  },
+  timeline: [],
+  log_refs: [],
+  probe_seconds: 1,
+  probes: Array.from({ length: 10 }, (_, i) => ({
+    at: `2026-12-15T08:00:0${i}Z`,
+    ok: true,
+    version: "v17",
+    latency_ms: [45, 47, 48, 72, 62, 55, 47, 43, 48, 44][i],
+  })),
+  grafana_range: { from: 1797321570000, to: 1797321639000 },
+};
+export const timeout: ResilienceDetail = {
+  ...run,
+  id: "54e07ff2-4963-4e3a-bdd3-bec9a83e419c",
+  outcome: "timeout",
+  reason: "observation_timeout",
+  recovered_at: null,
+  recovery_seconds: null,
+  impact_seconds: null,
+  predict_interruption_seconds: null,
+  business_ids: {},
+  probes: [],
+};
+export const results: ResilienceResults = {
+  runs: [run, timeout],
+  aggregates: [
+    {
+      scenario: 5,
+      variant: run.variant,
+      n: 5,
+      valid_samples: 3,
+      timeouts: 1,
+      failures: 1,
+      invariant_violations: 1,
+      median_seconds: 6,
+      p95_seconds: 7.5,
+    },
+  ],
+};

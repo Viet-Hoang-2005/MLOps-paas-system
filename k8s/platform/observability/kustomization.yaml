@@ -3,3 +3,16 @@ kind: Kustomization
 
 resources:
   - prometheus-rule.yaml
+
+# Grafana sidecar (NAMESPACE=ALL, LABEL=grafana_dashboard) loads this ConfigMap on every start,
+# so the dashboard is provisioned through GitOps, not created by hand.
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: grafana-dashboard-ct-resilience
+    namespace: monitoring
+    files:
+      - ct-resilience.json=dashboards/ct-resilience.json
+    options:
+      labels:
+        grafana_dashboard: "1"

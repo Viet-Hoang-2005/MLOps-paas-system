@@ -11,6 +11,9 @@ export const routes = {
   ct: "/dashboard/ct",
   projectCt: (id: string) => `/dashboard/projects/${encodeURIComponent(id)}/ct`,
   experiments: "/dashboard/experiments",
+  resilience: "/dashboard/experiments/resilience",
+  resilienceRun: (id: string) =>
+    `/dashboard/experiments/resilience/${encodeURIComponent(id)}`,
   replay: (id: string) =>
     `/dashboard/experiments/replays/${encodeURIComponent(id)}`,
   benchmark: (id: string) =>
