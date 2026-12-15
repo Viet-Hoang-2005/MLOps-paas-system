@@ -23,6 +23,8 @@ if (settings.EXECUTION_BACKEND != "docker"
     or settings.DATABASES["default"]["HOST"] != "postgres"
     or urlsplit(settings.AWS_S3_ENDPOINT_URL or "").hostname != "minio"):
     raise SystemExit("Expected Docker execution, Compose Postgres and local MinIO")
+if settings.EMAIL_BACKEND.endswith("smtp.EmailBackend"):
+    raise SystemExit("Set EMAIL_BACKEND to the console backend so acceptance sends no real email")
 """
 ENROLLMENT_SETTINGS = """
 if not (settings.SELF_SERVICE_AUTO_ENROLL and settings.SELF_SERVICE_AUTO_ENROLL_EMAIL_PATTERN):

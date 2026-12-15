@@ -33,6 +33,25 @@ class AcceptanceHelpersTest(unittest.TestCase):
             [f"{table}: 1 temporary late-upload cleanup receipt(s)"],
         ))
 
+    def test_detached_training_audit_and_released_reservations_are_retained_by_design(self):
+        events = "control_plane.observability_lifecycleevent"
+        reservations = "control_plane.training_localtrainingreservation"
+        null, end = chr(92) + "N", chr(92) + ".\n"
+        self.assertEqual(copy_counts([
+            f"COPY {events} (aggregate_type, aggregate_id, project_id) FROM stdin;\n",
+            "training_job\ttarget\t" + null + "\n",
+            "training_job\ttarget\t7\n",
+            "deployment\ttarget\t" + null + "\n",
+            end,
+            f"COPY {reservations} (job_id, active) FROM stdin;\n",
+            "target\tf\n",
+            "target\tt\n",
+            end,
+        ], ["target"]), (
+            [f"{events}: 2 row(s)", f"{reservations}: 1 row(s)"],
+            [f"{events}: 1 detached training-job audit row(s)", f"{reservations}: 1 released training reservation(s)"],
+        ))
+
     def test_report_distinguishes_failed_steps_and_pending_lanes(self):
         report = list(rows([{"specs": [
             {"title": "Run", "tests": [{

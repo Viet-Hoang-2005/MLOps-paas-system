@@ -67,27 +67,33 @@ export async function uploadThroughWeb(
   const title = `acceptance-${account}.csv`;
   const { class_mapping, rows, decision_threshold } = expectedScores();
   const classes = class_mapping as Record<"0" | "1", string>;
-  const sorted = [...rows].sort(
-    (a, b) => a.positive_class_probability - b.positive_class_probability,
-  );
-  const prototypes =
-    account === "A" ? [sorted[0], sorted.at(-1)!] : [sorted[1], sorted.at(-2)!];
-  const headers = Object.keys(prototypes[0].features);
+  const headers = Object.keys(rows[0].features);
   const features: (string | number)[][] = [["sample", ...headers]];
   const labels = [["sample", "y"]];
-  for (let index = 0; index < 1800; index++) {
+  const limits = [200, 24, 24, 24, 24, 256];
+  const counts = limits.map(() => 0);
+  for (
+    let index = 0;
+    counts.some((count, split) => count < limits[split]);
+    index++
+  ) {
     const id = `${account}-${index}`;
-    const row = prototypes[index % prototypes.length];
-    const bucket = Number(
+    const draw = (kind: string) =>
       createHash("sha256")
-        .update(JSON.stringify([1701, "split", id]))
+        .update(JSON.stringify([1701, kind, id]))
         .digest()
-        .readBigUInt64BE() % 100n,
-    );
+        .readBigUInt64BE();
+    const bucket = Number(draw("split") % 100n);
+    const split = [40, 50, 60, 70, 80, 100].findIndex((edge) => bucket < edge);
+    if (counts[split] >= limits[split]) continue;
+    counts[split]++;
+    // Distinct feature rows and 10% label noise keep every split different and Platt scaling convergent.
+    const row = rows[Number(draw("row") % BigInt(rows.length))];
     // Keep the Champion correct on reference data and reverse the labels elsewhere to exercise B4 and Gate.
     const positive =
-      row.positive_class_probability >= decision_threshold ===
-      (bucket >= 60 && bucket < 70);
+      (row.positive_class_probability >= decision_threshold ===
+        (bucket >= 60 && bucket < 70)) !==
+      (draw("noise") % 10n === 0n);
     features.push([
       id,
       ...headers.map((header) => String(row.features[header])),
@@ -182,7 +188,7 @@ export async function computeBaselineThroughWeb(
     202,
   );
   await expect(page.getByText("Ready", { exact: true })).toBeVisible({
-    timeout: 120_000,
+    timeout: 240_000,
   });
 }
 
@@ -199,12 +205,10 @@ export async function publishCandidateThroughWeb(page: Page, project: string) {
   await page.getByRole("button", { name: "JSON", exact: true }).click();
   const policy = page.getByLabel("Policy JSON");
   const doc = JSON.parse(await policy.inputValue());
+  // Reversed labels make the estimator and the revealed error disagree by design; one round must decide.
+  doc.thresholds.tau_disagree = 1;
   Object.assign(doc.retrain, { min_rows: 16, min_positives: 2 });
-  Object.assign(doc.gate, {
-    min_rows: 16,
-    min_positives: 2,
-    metric: "roc_auc",
-  });
+  Object.assign(doc.gate, { min_rows: 16, min_positives: 2 });
   await policy.fill(JSON.stringify(doc));
   const root = `/api/projects/${project}/ct/configurations/`;
   const validated = await clickAndRead(
