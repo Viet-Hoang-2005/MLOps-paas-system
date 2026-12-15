@@ -113,7 +113,15 @@ def collect(project, window, now):
     if not record_only and project.maintenance_runs.filter(state__in=MaintenanceRun.ACTIVE_STATES).exists():
         record(window, "hold", "maintenance_in_progress", counts=counts)
         return terminal(window)
+    candidate_only = config.get("execution_mode") == "candidate_only"
     if all(support(labels[pool], policy[key]) for pool, key in (("train", "retrain"), ("gate", "gate"))):
+        if candidate_only:
+            from apps.ct import candidate
+
+            reason = candidate.admission_reason(project, window.policy)
+            if reason:
+                record(window, "hold", reason, counts=counts)
+                return terminal(window)
         decision = record(window, "retrain", "label_requirements_met", counts=counts)
         if record_only:
             return terminal(window)
@@ -125,6 +133,8 @@ def collect(project, window, now):
                 "recipe": {
                     **config["automation_recipe"],
                     "feedback": {pool: [str(row.public_id) for row in rows] for pool, rows in labels.items()},
+                    **({"session_id": str(window.replay_sessions.get(policy=window.policy).public_id)}
+                       if candidate_only else {}),
                 },
             },
         )

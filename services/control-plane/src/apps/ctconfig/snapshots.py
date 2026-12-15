@@ -42,14 +42,19 @@ def get_snapshot(project, snapshot_id):
 
 
 def iter_rows(snapshot, purpose, *, with_clock=False):
-    if snapshot._dataset is None or purpose not in snapshot.split_counts:
+    for item, label in iter_purposes(snapshot, {purpose}):
+        yield item if with_clock else (item["sample_id"], item["features"], label)
+
+
+def iter_purposes(snapshot, purposes):
+    if snapshot._dataset is None or not purposes <= snapshot.split_counts.keys():
         raise NotFound("Snapshot purpose was not found.")
     dataset = snapshot._dataset
     result = Result()
     with service.open_inputs(service.S3Storage(), dataset) as (features, labels):
         rows = iter_csv(features, dataset.document, dataset.input_schema, labels, result=result)
         for item, label in rows:
-            if item["purpose"] == purpose:
-                yield item if with_clock else (item["sample_id"], item["features"], label)
-    if result.errors or result.sets[purpose]["sha256"] != snapshot.purposes_digests[purpose]:
+            if item["purpose"] in purposes:
+                yield item, label
+    if result.errors or any(result.sets[purpose]["sha256"] != snapshot.purposes_digests[purpose] for purpose in purposes):
         raise ValueError("The dataset no longer matches its validated snapshot.")

@@ -10,6 +10,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
+from apps.ct import recipes
 from apps.ct.bootstrap import timestamp
 from apps.ct.labeling import project_lock
 from apps.ct.models import LabelBudget, MaintenancePolicy
@@ -43,8 +44,6 @@ def materialize(project, revision_id, session_id, scenario, *, pool_capacity):
                      "champion_version_id": pins["champion_version_id"]}
     if doc["mode"] != "replay" or scenario["bindings"] != revision_pins:
         raise RevisionError("feature_blocked", "Replay must match the published revision's Version and dataset snapshot.")
-    if scenario["execution_mode"] != "record_only":
-        raise RevisionError("feature_blocked", "recipe_published is required for candidate-only execution.", 422)
     if scenario["scoring"]["source"] != "live_version":
         raise RevisionError("feature_blocked", "Self-service Replay requires pinned Version scoring.")
     episode = f"replay-{UUID(str(session_id))}"
@@ -61,6 +60,13 @@ def materialize(project, revision_id, session_id, scenario, *, pool_capacity):
         raise RevisionError("feature_blocked", "baseline_computed is required for the active Champion.")
 
     snapshot = snapshots.get_snapshot(project, job.dataset_id)
+    mode = scenario["execution_mode"]
+    recipe = None
+    if mode == "candidate_only":
+        available = recipes.available(project, doc, snapshot)
+        if not {"recipe_published", "compute_budget", "dataset_train", "dataset_gate_holdout"} <= available:
+            raise RevisionError("feature_blocked", "Candidate execution requires a frozen recipe, dataset splits and compute budget.", 422)
+        recipe = recipes.bound(project, doc)
     count = snapshot.split_counts.get("replay", 0)
     size = doc["window"]["size_rows"]
     limits = scenario["limits"]
@@ -100,7 +106,7 @@ def materialize(project, revision_id, session_id, scenario, *, pool_capacity):
                      "calibration_version": result["calibration_version"], "decision_threshold": result["threshold"]},
     }
     config = {
-        "mode": "replay", "model": job.version.version, "episode": episode, "execution_mode": "record_only",
+        "mode": "replay", "model": job.version.version, "episode": episode, "execution_mode": mode,
         "origin": "self_service", "provenance": row.provenance, "revision_id": str(row.public_id),
         "pilot_lock_sha256": row.checksum, "pilot_model": pilot_model, "scenario_sha256": scenario_sha,
         "dataset_id": str(job.dataset_id), "dataset_sha256": result["dataset_sha256"], "baseline_id": str(job.public_id),
@@ -111,6 +117,15 @@ def materialize(project, revision_id, session_id, scenario, *, pool_capacity):
         **{key: result[key] for key in ("threshold", "class_mapping", "calibration_version", "features", "reference_errors", "atc_threshold")},
         **{f"{role}_{key}": result[role][key] for role in baseline.SPLITS for key in ("pk", "id")},
     }
+    if recipe is not None:
+        config.update(
+            automation_recipe={"id": str(recipe.public_id), "sha256": recipe.checksum,
+                               "document": recipe.document, "files": recipe.files},
+            gate_limits={key: value for key, value in doc["gate"].items()
+                         if key.startswith(("minimum_", "historical_"))},
+            operations={"recovery_timeout_seconds": 120, "previous_deployment_retention_seconds": 120},
+            cutover_mode=doc["cutover"]["mode"],
+        )
     last = project.maintenance_policies.aggregate(value=Max("version"))["value"] or 0
     policy = MaintenancePolicy.objects.create(
         project=project, version=last + 1, policy_kind="b4", config=config, checksum=validator.checksum(config),
