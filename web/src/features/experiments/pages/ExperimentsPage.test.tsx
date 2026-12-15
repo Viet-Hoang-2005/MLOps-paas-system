@@ -20,6 +20,29 @@ vi.mock("@/shared/api/client", () => ({
 }));
 afterEach(() => {
   get.mockReset();
+  vi.unstubAllEnvs();
+});
+
+it("links the self-service cohort to project setup without research access", async () => {
+  vi.stubEnv("VITE_CT_FIXTURE_TENANT", "pilot");
+  get.mockImplementation((url: string) =>
+    url.endsWith("/profile/")
+      ? Promise.resolve({ data: { tenant_id: "pilot" } })
+      : Promise.reject(
+          Object.assign(new Error(), {
+            isAxiosError: true,
+            response: { status: 403 },
+          }),
+        ),
+  );
+  renderWithProviders(<ExperimentsPage />);
+  expect(await screen.findByRole("link", { name: "Datasets" })).toHaveAttribute(
+    "href",
+    "/dashboard/ct?tab=datasets",
+  );
+  expect(
+    screen.getByRole("link", { name: "B4 configuration" }),
+  ).toHaveAttribute("href", "/dashboard/ct?tab=revisions");
 });
 
 it("distinguishes an authorized empty catalog from denied research access", async () => {

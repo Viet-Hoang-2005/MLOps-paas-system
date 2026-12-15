@@ -1,3 +1,4 @@
+import { useSelfService } from "@/features/ct/selfService/useSelfService";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { routes } from "@/app/router/paths";
@@ -17,6 +18,7 @@ import { ReplayError } from "@/features/experiments/components/ReplayDetails";
 
 export default function ExperimentsPage() {
   const { t } = useTranslation("experiments");
+  const { enabled } = useSelfService();
   const reports = useBenchmarks();
   const replays = useReplays(true);
   const noReports = accessDenied(reports.error);
@@ -33,7 +35,16 @@ export default function ExperimentsPage() {
           )
         }
       />
-      {noReports && noReplays && (
+      {enabled && (
+        <div className="flex flex-wrap gap-2">
+          {["datasets", "revisions"].map((tab) => (
+            <Button key={tab} variant="secondary" asChild>
+              <Link to={routes.ct + "?tab=" + tab}>{t("ct:tabs." + tab)}</Link>
+            </Button>
+          ))}
+        </div>
+      )}
+      {noReports && noReplays && !enabled && (
         <Placeholder variant="error" title={t("denied")} />
       )}
       {replays.isPending ? (
