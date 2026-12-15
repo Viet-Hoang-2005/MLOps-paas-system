@@ -6,6 +6,7 @@ Pass child UUIDs captured before deletion with repeated --id flags.
 
 import argparse
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import subprocess
@@ -45,28 +46,41 @@ def docker_output(*args):
     ).stdout
 
 
-def copy_counts(lines, ids):
+def copy_counts(lines, ids, staging_prefix=None):
     """Count matches in data rows without writing row contents to disk."""
     found = Counter()
+    retained = Counter()
+    now = datetime.now(timezone.utc)
     table = None
     for line in lines:
         if line.startswith("COPY "):
             table = line.split(" ", 2)[1]
+            columns = line.split("(", 1)[1].split(")", 1)[0].split(", ")
         elif line.startswith("\\."):
             table = None
         elif table and any(value in line for value in ids):
+            if staging_prefix and table.rsplit(".", 1)[-1] == "catalog_datasetstagingcleanup":
+                row = dict(zip(columns, line.rstrip("\n").split("\t"), strict=True))
+                expiry = datetime.fromisoformat(row["expires_at"])
+                if (row["dataset_id"] == r"\N" and now < expiry <= now + timedelta(minutes=30)
+                        and row["key"].startswith(staging_prefix) and row["key"].endswith("/staging.csv")):
+                    retained[table] += 1
+                    continue
             found[table] += 1
-    return [f"{name}: {count} row(s)" for name, count in sorted(found.items())]
+    return (
+        [f"{name}: {count} row(s)" for name, count in sorted(found.items())],
+        [f"{name}: {count} temporary late-upload cleanup receipt(s)" for name, count in sorted(retained.items())],
+    )
 
 
-def postgres_leftovers(ids):
+def postgres_leftovers(ids, staging_prefix):
     command = [
         "docker", "exec", "encantado-postgres-1", "sh", "-c",
         'exec pg_dump --data-only --lock-wait-timeout=5s -U "$POSTGRES_USER" -d "$POSTGRES_DB"',
     ]
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                           text=True, encoding="utf-8", errors="replace") as dump:
-        found = copy_counts(dump.stdout, ids)
+        found = copy_counts(dump.stdout, ids, staging_prefix)
         if dump.wait():
             raise RuntimeError("Postgres pg_dump failed")
     return found
@@ -101,12 +115,17 @@ def main():
     ids = [project, *map(str, args.id)]
     needles = [*ids, *(value.replace("-", "") for value in ids)]
     checks = {
-        "postgres": lambda: postgres_leftovers(needles),
         "minio_s3": lambda: s3_leftovers(tenant, project, needles),
         "registry_images": lambda: docker_matches(["images"], "{{.Repository}}:{{.Tag}}", needles),
         "runtime_containers": lambda: docker_matches(["ps", "-a"], "{{.Names}}|{{.Labels}}|{{.Image}}", needles),
     }
-    report = {"project": project, "stores": {}, "unreadable": []}
+    report = {"project": project, "stores": {}, "unreadable": [], "retained": []}
+    try:
+        report["stores"]["postgres"], report["retained"] = postgres_leftovers(
+            needles, f"users/{tenant}/models/{project}/datasets/"
+        )
+    except (OSError, RuntimeError, ValueError, KeyError, IndexError, subprocess.SubprocessError):
+        report["unreadable"].append("postgres")
     for store, check in checks.items():
         try:
             report["stores"][store] = check()

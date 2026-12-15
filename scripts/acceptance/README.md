@@ -44,3 +44,5 @@ Pass every known child UUID with a separate `--id`. The audit reports matching
 Postgres table counts, MinIO prefix counts, local image tags, and runtime
 container names. A store that cannot be read is a failure. UUID matches
 may include retained audit or staging records, which the report lists for review.
+Detached, unexpired staging receipts within the upload cleanup window appear
+as temporary records. Expired receipts and any matching objects still fail the audit.
