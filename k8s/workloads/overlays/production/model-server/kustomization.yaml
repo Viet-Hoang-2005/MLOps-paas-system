@@ -5,6 +5,7 @@ namespace: mlops-paas-core
 resources:
 - ../../../base/model-server
 - external-secrets.yaml
+- scoring-service-token.yaml
 
 components:
 - ../../../components/production-kafka
