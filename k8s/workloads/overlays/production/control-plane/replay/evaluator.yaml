@@ -66,6 +66,9 @@ spec:
             secretKeyRef: {name: rq1-replay-hmac, key: RQ1_REPLAY_EVALUATOR_KEY}
         - name: CONTROL_PLANE_INTERNAL_URL
           value: http://mlops-paas-control-plane:8000
+        # Session mode spools each sealed label object (<= 512 MiB) to disk, 4 deliveries at a time.
+        - name: TMPDIR
+          value: /tmp
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
@@ -80,13 +83,16 @@ spec:
           httpGet: {path: /readyz, port: http}
         resources:
           requests: {cpu: 100m, memory: 256Mi, ephemeral-storage: 32Mi}
-          limits: {cpu: 500m, memory: 512Mi, ephemeral-storage: 320Mi}
+          limits: {cpu: 500m, memory: 512Mi, ephemeral-storage: 2560Mi}
         volumeMounts:
         - {name: rq1, mountPath: /rq1, readOnly: true}
+        - {name: tmp, mountPath: /tmp}
         - {name: labels-baf, mountPath: /rq1/restricted-baf, subPath: age, readOnly: true}
       volumes:
       - name: rq1
         emptyDir: {sizeLimit: 256Mi}
+      - name: tmp
+        emptyDir: {sizeLimit: 2Gi}
       - name: labels
         secret: {secretName: rq1-diabetes-s0-labels}
       - name: labels-baf
