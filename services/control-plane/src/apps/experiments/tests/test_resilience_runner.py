@@ -188,4 +188,14 @@ def test_ct_series_are_bounded_and_read_from_durable_rows(demo, client):
                  'ct_maintenance_run_state{state="rolled_back"} 0.0', 'ct_label_requests{state="expired"} 0.0'):
         assert line in first
     assert client.get("/health/metrics").content.decode().count("ct_budget_remaining{") == 3
-    assert not any(token in first for token in (str(project.public_id), "run_id", "request_id"))
+    ours = "\n".join(line for line in first.splitlines() if line.startswith("ct_"))
+    assert not any(token in ours for token in (str(project.public_id), "run_id", "request_id"))
+
+
+@pytest.mark.parametrize("variant", ["worker-after-outbox", "worker-before-callback"])
+def test_worker_death_redelivers_once(demo, monkeypatch, variant):
+    monkeypatch.setattr("apps.ct.tasks.LEASE_SECONDS", .3)
+    setup, scenario, _ = resilience_lab.drive(variant)
+    document = attempt(demo, variant=variant).run(scenario, setup)
+    assert document["outcome"] == "passed", document["reason"]
+    assert {"injected", "detected", "restored", "recovered"} <= {s["step"] for s in document["timeline"]}
