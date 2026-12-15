@@ -28,6 +28,10 @@ class TargetBusy(Exception):
     pass
 
 
+class HarnessError(Exception):
+    """The Runner or the lab setup broke. This is not an observed outcome of the system under test."""
+
+
 def now():
     return datetime.now(UTC)
 
@@ -49,6 +53,7 @@ class Attempt:
         self.steps, self.probes, self.invariants, self.reasons = [], [], {}, {}
         self.business_ids, self.log_refs, self.logical_jobs = {}, [], 0
         self.outcome, self.reason = "passed", "observed"
+        self.harness_error = None
         self._undo, self._stop, self._started = [], threading.Event(), time.monotonic()
 
     def mark(self, step):
@@ -95,7 +100,11 @@ class Attempt:
         self.mark("started")
         try:
             if setup:
-                setup(self)
+                try:
+                    setup(self)
+                except Exception as exc:
+                    self.harness_error = f"lab setup: {type(exc).__name__}: {exc}"[:256]
+                    raise
             if self.probe:
                 thread.start()
                 time.sleep(self.baseline + self.tick)
@@ -105,8 +114,10 @@ class Attempt:
             self.outcome, self.reason = "timeout", str(exc)
         except Interrupted:
             self.outcome, self.reason = "failed", "interrupted"
+            self.harness_error = "interrupted"
         except Exception as exc:
             self.outcome, self.reason = "failed", f"{type(exc).__name__}: {exc}"[:256]
+            self.harness_error = self.harness_error or self.reason
         finally:
             self._stop.set()
             if thread.is_alive():
@@ -124,11 +135,21 @@ class Attempt:
                 failures.append(f"{type(exc).__name__}: {exc}"[:80])
         self.check("cleanup", not failures, "undo failed: " + "; ".join(failures))
 
+    def stop_reason(self):
+        """Why the batch must stop, or None. A failure or timeout the system caused is a sample, not a stop."""
+        if self.harness_error:
+            return f"harness error: {self.harness_error}"
+        broken = sorted(name for name in REQUIRED if self.invariants.get(name) is False)
+        if broken:
+            return f"invariant violated: {','.join(broken)}"
+
     def _finish(self):
         if self.outcome == "passed":
             failed = [k for k, ok in self.invariants.items() if not ok]
             if failed or not REQUIRED.issubset(self.invariants):
                 self.outcome, self.reason = "failed", f"invariants: {','.join(failed) or 'missing'}"
+                if not failed:
+                    self.harness_error = "the case ended without checking every invariant"
         return {
             "schema_version": 1, "id": str(self.id), "project_id": str(self.project.public_id),
             "owner_id": str(self.owner.public_id), "scenario": self.group["group"], "variant": self.variant,
