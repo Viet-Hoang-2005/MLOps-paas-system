@@ -48,6 +48,8 @@ spec:
                 values:
                   - mlops-paas-control-plane
                   - mlops-paas-celery-worker
+                  - rq2-test-worker
+                  - mlops-paas-rq2-runner
                   - mlops-paas-celery-beat
                   - mlops-paas-celery-health-worker
                   - mlops-paas-model-server
