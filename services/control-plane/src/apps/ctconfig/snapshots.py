@@ -18,7 +18,7 @@ class SnapshotInfo:
     label_classes: list
     split_counts: dict[str, int]
     purposes_digests: dict[str, str]
-    _dataset: Dataset = field(repr=False, compare=False)
+    _dataset: Dataset | None = field(default=None, kw_only=True, repr=False, compare=False)
 
 
 def get_snapshot(project, snapshot_id):
@@ -37,12 +37,12 @@ def get_snapshot(project, snapshot_id):
         [columns["label"]["negative"], columns["label"]["positive"]],
         {key: item["rows"] for key, item in dataset.sets.items()},
         {key: item["sha256"] for key, item in dataset.sets.items()},
-        dataset,
+        _dataset=dataset,
     )
 
 
 def iter_rows(snapshot, purpose):
-    if purpose not in snapshot.split_counts:
+    if snapshot._dataset is None or purpose not in snapshot.split_counts:
         raise NotFound("Snapshot purpose was not found.")
     dataset = snapshot._dataset
     result = Result()

@@ -1,6 +1,10 @@
+import csv
+import hashlib
 import json
 import logging
 from datetime import timedelta
+from io import TextIOWrapper
+from tempfile import TemporaryFile
 
 from botocore.exceptions import BotoCoreError, ClientError
 from celery import shared_task
@@ -22,18 +26,13 @@ def permitted(dataset):
     return service.enabled(dataset.project.owner) and service.available_bytes(dataset.project.owner) >= 0
 
 
-def current(dataset, version):
-    return dataset and dataset.state == "validating" and dataset.version == version and dataset.document
-
-
-def validate_snapshot(dataset):
+def validate_snapshot(dataset, storage, labels_file):
     project = dataset.project
     version = project.versions.filter(public_id=dataset.version_id, deletion_requested=False).first()
     result = Result()
     if version is None:
         return result.error("missing_version", "Choose an available Version and start a new upload.")
     artifact = version.artifacts.filter(kind="input_schema").order_by("-pk").first()
-    storage = service.S3Storage()
     boundary = f"s3://{storage.bucket}/{project_prefix(project.owner.tenant_id, project.public_id)}/"
     if artifact is None or not artifact.uri.startswith(boundary):
         return result.error("missing_schema", "Register the Version with a raw input schema.")
@@ -46,8 +45,14 @@ def validate_snapshot(dataset):
     labels = dataset.labels
     if labels and (labels.project_id != project.pk or not labels.verified):
         return result.error("missing_labels", "Select verified labels uploaded to this Project.")
-    with service.open_inputs(storage, dataset) as (features, labels):
-        return validate_csv(features, dataset.document, schema, labels)
+    output = TextIOWrapper(labels_file, encoding="utf-8", newline="")
+    try:
+        writer = csv.writer(output, lineterminator="\n")
+        writer.writerow(("sample_id", "label", "label_time"))
+        with service.open_inputs(storage, dataset) as (features, labels):
+            return validate_csv(features, dataset.document, schema, labels, on_label=writer.writerow)
+    finally:
+        output.detach()
 
 
 @shared_task(acks_late=True, time_limit=VALIDATION_LIMIT_SECONDS)
@@ -68,37 +73,46 @@ def validate_dataset(dataset_id, owner_id, version):
     ):
         return
     query = query.filter(validation_started_at=started)
+    try:
+        with TemporaryFile() as labels_file:
+            storage = service.S3Storage()
+            result = (
+                validate_snapshot(dataset, storage, labels_file) if permitted(dataset) else
+                Result().error("feature_blocked", "Dataset access or quota is unavailable for this account.")
+            )
+            finish_validation(query, dataset.project_id, result, storage, labels_file)
+    except STORAGE_ERRORS:
+        # A reconciliation pass can retry after object storage recovers.
+        query.update(validation_started_at=None, updated_at=timezone.now())
+        logger.warning("Dataset validation storage unavailable for %s", dataset_id)
+
+
+@transaction.atomic
+def finish_validation(query, project_id, result, storage, labels_file):
+    project = ModelProject.objects.select_for_update(no_key=True).filter(pk=project_id, is_active=True).first()
+    dataset = query.select_related("project__owner", "labels").first() if project else None
+    if dataset is None:
+        return
     if not permitted(dataset):
         result = Result().error("feature_blocked", "Dataset access or quota is unavailable for this account.")
-    else:
-        try:
-            result = validate_snapshot(dataset)
-        except STORAGE_ERRORS:
-            # A reconciliation pass can retry after object storage recovers.
-            query.update(validation_started_at=None, updated_at=timezone.now())
-            logger.warning("Dataset validation storage unavailable for %s", dataset_id)
-            return
-    with transaction.atomic():
-        project = ModelProject.objects.select_for_update(no_key=True).filter(pk=dataset.project_id, is_active=True).first()
-        dataset = query.select_related("project__owner", "labels").first() if project else None
-        if not current(dataset, version):
-            return
-        if not permitted(dataset):
-            result = Result().error("feature_blocked", "Dataset access or quota is unavailable for this account.")
-        if not result.errors and not project.versions.filter(
-            public_id=dataset.version_id, deletion_requested=False
-        ).exists():
-            result.error("missing_version", "Choose an available Version and start a new upload.")
-        dataset.rows, dataset.positive_rows = result.rows, result.positive_rows
-        dataset.errors, dataset.error_summary = result.errors, result.summary
-        dataset.sets = result.sets
-        dataset.state = "failed" if result.errors else "ready"
-        dataset.validation_started_at = None
-        if dataset.state == "ready":
-            dataset.input_schema = result.input_schema
-            dataset.snapshot_digest = service.digest_snapshot(dataset, result.sets)
-        dataset.version += 1
-        dataset.save()
+    if not result.errors and not project.versions.filter(public_id=dataset.version_id, deletion_requested=False).exists():
+        result.error("missing_version", "Choose an available Version and start a new upload.")
+    dataset.rows, dataset.positive_rows = result.rows, result.positive_rows
+    dataset.errors, dataset.error_summary = result.errors, result.summary
+    dataset.sets = result.sets
+    dataset.state = "failed" if result.errors else "ready"
+    dataset.validation_started_at = None
+    if dataset.state == "ready":
+        size = labels_file.tell()
+        labels_file.seek(0)
+        dataset.labels_sha256 = hashlib.file_digest(labels_file, "sha256").hexdigest()
+        dataset.labels_key = service.prefix(dataset) + f"private/labels-{dataset.labels_sha256}.csv"
+        labels_file.seek(0)
+        storage.upload_fileobj(labels_file, dataset.labels_key, "text/csv", dataset.labels_sha256, size)
+        dataset.input_schema = result.input_schema
+        dataset.snapshot_digest = service.digest_snapshot(dataset, result.sets)
+    dataset.version += 1
+    dataset.save()
 
 
 @shared_task

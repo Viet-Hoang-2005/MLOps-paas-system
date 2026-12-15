@@ -5,7 +5,7 @@ import hashlib
 import math
 import sqlite3
 from contextlib import closing
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from io import TextIOWrapper
 
 from ct_statistics import canonical_json, stable_hash
@@ -120,6 +120,14 @@ def _clock(spec, row, index):
     return instant
 
 
+def _label_time(arrival):
+    if arrival is None:
+        return None
+    if isinstance(arrival, int):
+        arrival = datetime(1970, 1, 1, tzinfo=UTC) + timedelta(seconds=arrival)
+    return arrival.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
 def _matches(rule, index, event, sample_id, group_id):
     match rule["type"]:
         case "row_range":
@@ -153,12 +161,14 @@ def _index_labels(db, stream, doc, result, keys, id_key):
             result.error("duplicate_id", "Keep one label per ID.", number, id_key)
 
 
-def validate_csv(stream, doc, schema, labels=None, *, on_row=None):
+def validate_csv(stream, doc, schema, labels=None, *, on_row=None, on_label=None):
     result = Result()
     result.input_schema = schema
-    for item, _label in iter_csv(stream, doc, schema, labels, result=result):
+    for item, label in iter_csv(stream, doc, schema, labels, result=result):
         if on_row:
             on_row(item)
+        if on_label and item["purpose"] == "replay":
+            on_label((item["sample_id"], label, item["label_time"]))
     return result
 
 
@@ -228,8 +238,9 @@ def iter_csv(stream, doc, schema, labels=None, *, result):
                 arrival = _clock(c["label_time"], row, index)
                 if arrival is not None and arrival < event:
                     raise ValueError
+                normalized_arrival = _label_time(arrival)
                 purposes = [s["purpose"] for s in doc["splits"] if _matches(s["rule"], index, event, sample, group)]
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 result.error("invalid_time", "Use matching clocks, valid ranges and arrival at or after the event.", number, event_key)
                 continue
             if not purposes:
@@ -244,7 +255,7 @@ def iter_csv(stream, doc, schema, labels=None, *, result):
                 result.error("overlapping_sets", "Use disjoint split ranges or hash buckets.", number)
                 continue
             item = {"sample_id": sample, "features": features, "purpose": purpose,
-                    "event_time": str(event), "label_time": str(arrival) if arrival is not None else None}
+                    "event_time": str(event), "label_time": normalized_arrival}
             hashes[purpose].update(canonical_json([item, group, positive]) + b"\n")
             counts[purpose] += 1
             positives[purpose] += positive

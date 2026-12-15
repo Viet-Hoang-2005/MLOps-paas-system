@@ -108,6 +108,8 @@ class Dataset(models.Model):
     positive_rows = models.PositiveIntegerField(null=True)
     sets = models.JSONField(default=dict)
     snapshot_digest = models.CharField(max_length=64, blank=True)
+    labels_key = models.CharField(max_length=256, blank=True)
+    labels_sha256 = models.CharField(max_length=64, blank=True)
     error_summary = models.JSONField(default=list)
     errors = models.JSONField(default=list)
     expires_at = models.DateTimeField(null=True, db_index=True)
@@ -152,6 +154,9 @@ class DatasetStagingCleanup(models.Model):
     """Outlive the Project until the last signed PUT has expired."""
 
     key = models.CharField(max_length=256, unique=True)
+    dataset = models.ForeignKey(Dataset, null=True, on_delete=models.SET_NULL)
+    owner_id = models.UUIDField(db_index=True)
+    size_bytes = models.PositiveBigIntegerField()
     expires_at = models.DateTimeField(db_index=True)
 
     def __str__(self):

@@ -10,9 +10,10 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.utils import timezone
-from rest_framework.test import APIClient
 from rest_framework.exceptions import NotFound
+from rest_framework.test import APIClient
 
+from apps.catalog.datasets.service import reference_snapshot
 from apps.catalog.models import Dataset, DatasetReference, ModelProject
 from apps.catalog.projects.deletion import finalize_project_deletion
 from apps.catalog.tests.test_dataset_validation import CSV, mapping, schema
@@ -34,6 +35,7 @@ def storage(monkeypatch):
     store.compute_sha256.side_effect = lambda uri, **kwargs: hashlib.sha256(objects[uri]).hexdigest()
     store.open_stream.side_effect = lambda uri: (BytesIO(objects[uri]), len(objects[uri]), "text/csv")
     store.read.side_effect = lambda uri, **kwargs: objects[uri]
+    store.upload_fileobj.side_effect = lambda stream, key, **kwargs: objects.update({"s3://test/" + key: stream.read()})
     store.delete.side_effect = lambda uri: objects.pop(uri, None)
     store.delete_prefix.side_effect = lambda prefix: [
         objects.pop(k) for k in list(objects) if k.startswith("s3://test/" + prefix)]
@@ -107,12 +109,19 @@ def test_freeze_and_retry(a, storage, django_capture_on_commit_callbacks):
     ready = a.get(view)
     assert ready["state"] == "ready" and ready["snapshot_digest"]
     assert ready["rows"] == 2 and ready["positive_rows"] == 1
+    row = Dataset.objects.get(public_id=ready["id"])
+    assert row.labels_key.startswith(a.prefix + "/datasets/" + ready["id"] + "/private/")
+    artifact = storage.objects["s3://test/" + row.labels_key]
+    assert artifact == b"sample_id,label,label_time\na,1,1970-01-01T00:00:01Z\nb,0,1970-01-01T00:00:02Z\n"
+    assert row.labels_sha256 == hashlib.sha256(artifact).hexdigest()
+    assert "labels_key" not in ready and "labels_sha256" not in ready
     snapshot = get_snapshot(a.project, ready["id"])
     assert snapshot.digest == ready["snapshot_digest"] and snapshot.split_counts == {"replay": 2}
     assert list(iter_rows(snapshot, "replay")) == [("a", {"x": 1}, 1), ("b", {"x": 2}, 0)]
     with pytest.raises(NotFound):
         get_snapshot(Account(storage).project, ready["id"])
     assert a.map(view, key="map").json() == ready
+    storage.upload_fileobj.assert_called_once()
     assert a.map(view).status_code == 409
     assert storage.copy.call_count == 1
     assert storage.copy.call_args.kwargs["expected_etag"] == "etag"
@@ -195,18 +204,25 @@ def test_task_rechecks_plan_and_owner(a):
     a.store.open_stream.assert_not_called()
 
 
-def test_expiry_references_and_retry_cleanup(a, storage, django_capture_on_commit_callbacks):
+def test_expiry_references_and_retry_cleanup(a, storage, settings, django_capture_on_commit_callbacks):
     from apps.catalog.datasets.tasks import reconcile_datasets
+    from apps.catalog.models import DatasetStagingCleanup
     view = a.upload()
     Dataset.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
     assert a.get(view)["state"] == "expired"
     reconcile_datasets()
     assert not Dataset.objects.exists()
+    settings.DATASET_QUOTA_BYTES = len(CSV)
+    assert a.create().json()["code"] == "quota_exceeded"
+    DatasetStagingCleanup.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
+    reconcile_datasets()
     with django_capture_on_commit_callbacks(execute=True):
         view = a.complete(a.upload())
         a.map(view)
     row = Dataset.objects.get()
-    ref = DatasetReference.objects.create(dataset=row, kind="revision", public_id=uuid.uuid4())
+    revision_id = uuid.uuid4()
+    assert reference_snapshot(a.project, row.public_id, kind="revision", public_id=revision_id) == row
+    ref = DatasetReference.objects.get(public_id=revision_id)
     assert a.get(view)["referenced_by"] == 1
     url = a.url + view["id"] + "/"
     assert a.client.delete(url, HTTP_IDEMPOTENCY_KEY="blocked").status_code == 409
