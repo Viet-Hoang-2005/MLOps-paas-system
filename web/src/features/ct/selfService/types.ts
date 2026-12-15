@@ -1,5 +1,11 @@
-// DTOs for the self-service Datasets (P1) and Configuration (P2) pages.
+// DTOs for the self-service CT and Replay workspace.
 // Shapes mirror services/control-plane/src/common/contracts/schemas/v1/api.schema.json.
+import type {
+  GateStatus,
+  RunState,
+  StepName,
+  StepStatus,
+} from "@/features/ct/types";
 
 export type Timestamp = string;
 
@@ -211,4 +217,165 @@ export interface ConfigDiffResponse {
   from_revision: number;
   to_revision: number;
   changes: ConfigDiffChange[];
+}
+
+export interface RecipeDocument {
+  kind: "training.recipe";
+  schema_version: 1;
+  title: string;
+  description?: string;
+  flavor: "sklearn" | "pytorch";
+  algorithm: string;
+  workspace: {
+    snapshot_id: string | null;
+    entrypoint: string;
+    config_file: string;
+    requirements_file: string;
+    feature_schema_file: string;
+  };
+  inputs: {
+    role: "retrain" | "validation" | "calibration" | "reference";
+    file_name: string;
+    config_key: string;
+  }[];
+  outputs: {
+    model: string;
+    input_schema: string;
+    label_mapping: string;
+    calibration: string;
+    metrics: string;
+    transformer?: string;
+  };
+  calibration: {
+    method: "platt" | "temperature";
+    score_source: "decision_function" | "raw_logit" | "predict_proba_logit";
+  };
+  hyperparameters: Record<string, string | number | boolean | null>;
+  resources: {
+    cpu_profile: "small" | "medium" | "large";
+    max_runtime_seconds: number;
+  };
+}
+
+export interface FrozenRecipe {
+  id: string;
+  document: RecipeDocument;
+  checksum: string;
+}
+
+export interface RecipeCatalog {
+  candidate_enabled: boolean;
+  recipes: FrozenRecipe[];
+}
+
+export type CandidateAction = "approve" | "reject";
+type GateLimit = Exclude<
+  keyof PolicyDocument["gate"],
+  "metric" | "min_rows" | "min_positives"
+>;
+interface HoldoutMetrics {
+  primary: number;
+  recall: number;
+  brier: number;
+}
+
+export interface CandidateView {
+  id: string;
+  state: RunState;
+  reason: string;
+  candidate_version_id: string | null;
+  deployment_id: string | null;
+  cutover_at: Timestamp | null;
+  approval: { at: Timestamp } | null;
+  steps: Partial<Record<StepName, StepStatus>>;
+  gate: {
+    status: GateStatus;
+    reason: string;
+    metric: PolicyDocument["gate"]["metric"];
+    champion: number | null;
+    candidate: number | null;
+    delta: number | null;
+    limits: Partial<Record<GateLimit, number>>;
+    historical: { candidate?: HoldoutMetrics; champion?: HoldoutMetrics };
+  } | null;
+  can_approve: boolean;
+  can_reject: boolean;
+}
+
+export interface ReportDocument {
+  kind: "replay.report";
+  schema_version: 1;
+  report_id: string;
+  session_id: string;
+  generated_at: Timestamp;
+  origin: "simulation" | "live";
+  execution_mode: "record_only" | "candidate_only";
+  score_source: "live_version" | "recorded_probability";
+  label_source: "user_supplied" | "sealed_evaluator";
+  pins: {
+    policy_revision_id: string;
+    policy_checksum: string;
+    scenario_checksum: string;
+    dataset_id: string;
+    dataset_digest: string;
+    version_id: string;
+    image_digest: string;
+    seed: number;
+    event_clock_start: Timestamp;
+  };
+  windows: {
+    ordinal: number;
+    starts_at: Timestamp;
+    ends_at: Timestamp;
+    samples: number;
+    labels_observed: number;
+    quality: {
+      estimator: "cbpe" | "atc" | "observed";
+      metric: PolicyDocument["gate"]["metric"];
+      value: number;
+      lower: number;
+      upper: number;
+    } | null;
+    decision: "hold" | "retrain" | "pending" | "none";
+    reason: string;
+  }[];
+  ledger: Record<"verify" | "train" | "gate", { quota: number; used: number }>;
+  cost: {
+    wall_seconds: number;
+    predict_calls: number;
+    training_jobs: number;
+    vcpu_seconds: number;
+  };
+  recovery: {
+    status: "measured" | "not_enough_windows" | "not_applicable" | "censored";
+    windows_to_recover: number | null;
+  };
+  missing: string[];
+}
+
+export type ReplayLabelClock =
+  | {
+      mode: "fixed_delay";
+      delay_windows_min: number;
+      delay_windows_max: number;
+    }
+  | { mode: "dataset_column" }
+  | { mode: "never" };
+
+export interface ReplayReportView {
+  report: ReportDocument;
+  details: {
+    windows: {
+      ordinal: number;
+      decisions: { action: string; reason: string }[];
+      cbpe_error: number | null;
+      atc_error: number | null;
+      label_coverage: number;
+      mean_label_delay_seconds: number | null;
+    }[];
+    label_clock: ReplayLabelClock;
+    label_units_used: number;
+    candidates: CandidateView[];
+    recovery_note: string | null;
+  };
 }

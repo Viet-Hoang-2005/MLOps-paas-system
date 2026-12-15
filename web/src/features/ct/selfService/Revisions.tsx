@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { get, set } from "react-hook-form";
+import { useSearchParams } from "react-router-dom";
 import { useProjectVersions } from "@/features/evolution/hooks/useProjectVersions";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
@@ -42,8 +43,12 @@ export function Revisions({
 }) {
   const { t, date, number } = useCtFormatters();
   const client = useQueryClient();
+  const [params] = useSearchParams();
   const versions = useProjectVersions(projectId);
-  const [selected, select] = useState<ConfigRevision | undefined>(revisions[0]);
+  const [selected, select] = useState<ConfigRevision | undefined>(
+    () =>
+      revisions.find(({ id }) => id === params.get("revision")) ?? revisions[0],
+  );
   const [text, setText] = useState(selected ? print(selected.document) : "");
   const [json, setJson] = useState(false);
   const [validation, setValidation] = useState<ConfigValidateResponse>();

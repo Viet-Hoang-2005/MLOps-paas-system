@@ -1,6 +1,9 @@
 import { lazy, Suspense } from "react";
 import { accessStatus } from "@/features/ct/selfService/api";
-import { useSelfService } from "@/features/ct/selfService/useSelfService";
+import {
+  useRecipes,
+  useSelfService,
+} from "@/features/ct/selfService/useSelfService";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { routes } from "@/app/router/paths";
@@ -35,6 +38,7 @@ const tabs = [
   "overview",
   "datasets",
   "revisions",
+  "automation",
   "replay",
   "windows",
   "labels",
@@ -83,6 +87,10 @@ function CtProject({ projectId }: { projectId: string }) {
   const { t } = useTranslation("ct");
   const query = useSelfService(projectId);
   const access = query.isError ? undefined : query.data;
+  const canCheckAutomation = !!access?.replay && !!access.revisions;
+  const recipes = useRecipes(projectId, canCheckAutomation);
+  const candidateEnabled =
+    !recipes.isError && recipes.data?.candidate_enabled === true;
   const denied = accessStatus(query.error) === 403;
   const unavailable = accessStatus(query.error) === 404;
   const [params, setParams] = useSearchParams();
@@ -94,7 +102,10 @@ function CtProject({ projectId }: { projectId: string }) {
   const episode = params.get("episode_key") || undefined;
   const overview = useCtOverview(projectId, episode, tab === "overview");
   const isSelfService =
-    tab === "datasets" || tab === "revisions" || tab === "replay";
+    tab === "datasets" ||
+    tab === "revisions" ||
+    tab === "replay" ||
+    tab === "automation";
   const configurationTab = access?.revisions
     ? "revisions"
     : access?.research
@@ -120,6 +131,7 @@ function CtProject({ projectId }: { projectId: string }) {
       item !== "configuration" &&
       item !== "datasets" &&
       item !== "revisions" &&
+      item !== "automation" &&
       item !== "replay"
     )
       next.set("episode_key", key);
@@ -170,6 +182,7 @@ function CtProject({ projectId }: { projectId: string }) {
         tabs={tabs
           .filter((item) => {
             if (item === "configuration") return access?.research;
+            if (item === "automation") return candidateEnabled;
             if (
               item === "datasets" ||
               item === "revisions" ||
@@ -188,16 +201,18 @@ function CtProject({ projectId }: { projectId: string }) {
           }))}
       />
       {isSelfService &&
-        (access?.[tab] ? (
+        (access && (tab === "automation" ? candidateEnabled : access[tab]) ? (
           <Suspense fallback={<Loading />}>
             <Workspace
               key={tab}
               projectId={projectId}
               access={access}
               tab={tab}
+              candidateEnabled={candidateEnabled}
             />
           </Suspense>
-        ) : query.isPending ? (
+        ) : query.isPending ||
+          (tab === "automation" && canCheckAutomation && recipes.isPending) ? (
           <Loading />
         ) : query.isError && !unavailable ? (
           denied ? (

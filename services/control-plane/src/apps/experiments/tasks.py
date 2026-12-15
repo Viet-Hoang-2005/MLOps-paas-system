@@ -76,6 +76,13 @@ def maintenance_pending(session):
     if not run:
         return False
     session.run_id = run.public_id
+    if (
+        run.state == "awaiting_update" and session.policy.config.get("execution_mode") == "candidate_only"
+        and not run.recipe.get("approval")
+    ):
+        session.wait_reason = "Waiting for Candidate approval."
+        session.deadline_at = run.deadline_at
+        return True
     if run.state in MaintenanceRun.ACTIVE_STATES:
         session.wait_reason = f"Waiting for CT maintenance ({run.state})."
         session.deadline_at = cutover_deadline(run) if run.state == "verifying_cutover" else run.deadline_at
@@ -112,6 +119,9 @@ def window_pending(session):
 
 def stop_pending(session, now):
     # B4 may reserve more items on earlier windows between Stop and its terminal decision.
+    from apps.ct import candidate
+
+    candidate.cancel(session)
     cancel_requests(session)
     session.wait_reason = ""
     session.deadline_at = session.budget.deadline_at
@@ -144,6 +154,15 @@ def progress(session):
         pending = requests.first()
         feeding = not window and session.state == "running" and not pending
         if session.scenario_input_id:
+            if (
+                session.policy.config.get("execution_mode") == "candidate_only"
+                and session.project.maintenance_runs.filter(public_id=session.run_id, state="applied").exists()
+            ):
+                if not dataset_replay.stop_scoring(session, now):
+                    session.state = "stopping"
+                    settle(session, window, now)
+                    session.state = "completed"
+                return None
             if reason := dataset_replay.unavailable(session):
                 session.state, session.error = "stopping", reason
             elif feeding:

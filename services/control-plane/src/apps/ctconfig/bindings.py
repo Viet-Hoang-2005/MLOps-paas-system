@@ -8,6 +8,7 @@ from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
 from apps.catalog.datasets.service import DatasetError, reference_snapshot
+from apps.ct import recipes
 from apps.ct.bootstrap import active_champion, timestamp
 from common.contracts import conditions, validator
 from infrastructure.storage import S3Storage
@@ -112,6 +113,8 @@ def assess(project, document, *, published=False, baseline_ready=False):
         except (ValueError, OverflowError):
             errors = [validator.Issue("invalid_value", "/run_limits/deadline_at", "Use a valid future run deadline.")]
         available.add("label_budget")
+        if snapshot:
+            available.update(recipes.available(project, document, snapshot))
         if document["compute_budget"]["max_training_jobs"] and document["compute_budget"]["max_vcpu_seconds"]:
             available.add("compute_budget")
     return {
@@ -130,7 +133,7 @@ def require_publishable(project, document):
         error = RevisionError("validation_failed", "Check the configuration fields.", 400)
         error.issues = [validator.Issue(**item) for item in response["errors"]]
         raise error
-    if document["bindings"]["recipe_id"]:
+    if document["bindings"]["recipe_id"] and not recipes.bound(project, document):
         raise RevisionError("feature_blocked", "recipe_published is required before binding a Project recipe.", 422)
     required = {"champion_serving", "input_schema_match", "class_mapping_match", "champion_probability", "threshold"}
     if document["mode"] == "replay":
