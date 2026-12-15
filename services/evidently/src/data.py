@@ -128,7 +128,7 @@ def load_production_data(
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", db_schema):
         raise ValueError("DB_SCHEMA must be a simple PostgreSQL identifier")
 
-    where_clauses = ["version.public_id = CAST(:model_version_id AS uuid)"]
+    where_clauses = ["record.replay_session_id IS NULL", "version.public_id = CAST(:model_version_id AS uuid)"]
     params = {"model_version_id": str(model_version_id), "lim": max_samples}
 
     joins = [f'INNER JOIN "{db_schema}"."registry_modelversion" AS version ON version.id = record.model_version_id']

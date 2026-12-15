@@ -41,7 +41,7 @@ def get_snapshot(project, snapshot_id):
     )
 
 
-def iter_rows(snapshot, purpose):
+def iter_rows(snapshot, purpose, *, with_clock=False):
     if snapshot._dataset is None or purpose not in snapshot.split_counts:
         raise NotFound("Snapshot purpose was not found.")
     dataset = snapshot._dataset
@@ -50,6 +50,6 @@ def iter_rows(snapshot, purpose):
         rows = iter_csv(features, dataset.document, dataset.input_schema, labels, result=result)
         for item, label in rows:
             if item["purpose"] == purpose:
-                yield item["sample_id"], item["features"], label
+                yield item if with_clock else (item["sample_id"], item["features"], label)
     if result.errors or result.sets[purpose]["sha256"] != snapshot.purposes_digests[purpose]:
         raise ValueError("The dataset no longer matches its validated snapshot.")

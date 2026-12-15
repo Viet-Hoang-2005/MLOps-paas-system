@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
-from apps.ct.bootstrap import deactivate, timestamp
+from apps.ct.bootstrap import timestamp
 from apps.ct.labeling import project_lock
 from apps.ct.models import LabelBudget, MaintenancePolicy
 from apps.experiments.models import REPLAY_TERMINAL
@@ -67,14 +67,14 @@ def materialize(project, revision_id, session_id, scenario, *, pool_capacity):
     rows = min(count, limits["max_rows"], limits["max_predictions"], limits["max_windows"] * size)
     if rows < 1:
         raise RevisionError("feature_blocked", "dataset_replay is required to activate Replay.")
-    if scenario["label_clock"]["mode"] == "never":
-        raise RevisionError("feature_blocked", "dataset_labels is required for a decision Replay.")
     label_budget = doc["label_budget"]
     quota = label_budget["quota"]
     if quota["mode"] == "auto":
         quota = validator.nominal_quota(doc, ceil(rows / size))
     quota = {pool: min(quota[pool], pool_capacity[pool]) for pool in POOLS}
-    if not 0 < sum(quota.values()) <= 2147483647:
+    if scenario["label_clock"]["mode"] == "never":
+        quota = dict.fromkeys(POOLS, 0)
+    elif not 0 < sum(quota.values()) <= 2147483647:
         raise RevisionError("quota_exceeded", "Replay needs a positive label quota within the ledger limit.")
 
     bounds = [doc["run_limits"], limits]
@@ -111,10 +111,9 @@ def materialize(project, revision_id, session_id, scenario, *, pool_capacity):
         **{key: result[key] for key in ("threshold", "class_mapping", "calibration_version", "features", "reference_errors", "atc_threshold")},
         **{f"{role}_{key}": result[role][key] for role in baseline.SPLITS for key in ("pk", "id")},
     }
-    deactivate(project.maintenance_policies.filter(is_active=True).first())
     last = project.maintenance_policies.aggregate(value=Max("version"))["value"] or 0
     policy = MaintenancePolicy.objects.create(
-        project=project, version=last + 1, policy_kind="b4", is_active=True, config=config, checksum=validator.checksum(config),
+        project=project, version=last + 1, policy_kind="b4", config=config, checksum=validator.checksum(config),
     )
     budget = LabelBudget.objects.create(
         project=project, episode_key=episode, seed=doc["seed"], deadline_at=deadline, total_quota=sum(quota.values()),

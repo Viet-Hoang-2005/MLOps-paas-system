@@ -107,7 +107,13 @@ def analyze_window(event, window):
     if project.deletion_state != "active" or not event_is_current(event):
         return True
     window.refresh_from_db()
-    if window.sample_count < window.policy.config["drift_min_samples"]:
+    stopped = (
+        window.policy.config.get("origin") == "self_service" and window.replay_keys is not None
+        and not window.replay_sessions.filter(state__in=("running", "pausing", "paused")).exists()
+    )
+    if stopped and not window.drift_run_id:
+        window.drift = {"status": "skipped", "reason": "replay_stopped"}
+    elif window.sample_count < window.policy.config["drift_min_samples"]:
         window.drift = {"status": "skipped", "reason": "insufficient_samples"}
     elif not window.drift_run_id:
         monitor, _ = DriftMonitor.objects.get_or_create(
