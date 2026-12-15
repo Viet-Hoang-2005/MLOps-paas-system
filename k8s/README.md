@@ -394,3 +394,25 @@ Cấu hình resource requests đã được khảo sát toàn diện từ số l
    ```
 
 3. Khi Cluster thử nghiệm báo `Ready`, chạy truy vấn chỉ đọc trên database `mlops_paas_db` của Cluster thử nghiệm. Kiểm tra schema `control_plane` và đối chiếu một bản ghi đã biết trong phạm vi WAL được lưu. Ghi lại kết quả và thời gian phục hồi trước khi đánh dấu kiểm thử hoàn tất.
+
+### IMDS gate
+
+`k8s/cluster/image/inject-imds-gate.yaml` (Application `mlops-prod-cluster-image-verification`) đặt `imds-gate` ở đầu danh sách initContainer của Pod **tạo mới** trong `mlops-paas-serving`, `mlops-paas-training` và `mlops-paas-execution`. Gate dùng BusyBox ghim digest để thăm dò TCP tới `169.254.169.254:80`. Mỗi lần thăm dò bắt đầu sau hai giây chờ. Pod chỉ tiếp tục sau ba kết nối thất bại liên tiếp. Gate thoát 1 nếu hết 40 giây mà chưa đạt điều kiện, khiến Pod không khởi động. Evaluator chạy trong `mlops-paas-core` và nằm ngoài phạm vi policy. Xem [tài liệu cách ly tenant](../docs/dev/self-service-tenant-isolation.md#triển-khai-tạm-bằng-kyverno).
+
+Kiểm tra offline bằng `docker run --rm -v "${PWD}:/w" reg.kyverno.io/kyverno/kyverno-cli:v1.19.2 test /w/k8s/verify/kyverno/inject-imds-gate` và `pytest k8s/verify/validate/validate_platform.py -k imds_gate`.
+
+**Pod bị kẹt ở `Init:Error`/`Init:0/N` với `imds-gate`:** `kubectl -n <ns> logs <pod> -c imds-gate`. Dòng `fail closed` nghĩa là IMDS vẫn mở sau 40 giây: Pod lệch label so với NetworkPolicy, hoặc kube-router chưa áp policy trên node đó. Sửa label trong Git, không tắt gate.
+
+**Rollback (chọn theo mức khẩn cấp):**
+
+1. *Bình thường.* Bỏ dòng `inject-imds-gate.yaml` khỏi `k8s/cluster/image/kustomization.yaml`, merge vào `main`, rồi chạy `argocd app sync mlops-prod-cluster-image-verification --prune`. Pod đã có gate giữ nguyên spec. Nếu Pod bị kẹt, xác nhận controller sẽ tạo lại Pod trước khi xóa nó.
+2. *Khẩn cấp (Pod mới đang không khởi động được):* `selfHeal` của Argo sẽ tạo lại policy ngay, nên tạm dừng đồng bộ tự động trước, rồi xóa policy:
+
+   ```sh
+   kubectl -n argocd patch app mlops-paas-system --type merge -p '{"spec":{"syncPolicy":{"automated":null}}}'
+   kubectl -n argocd patch app mlops-prod-cluster-image-verification --type merge -p '{"spec":{"syncPolicy":{"automated":null}}}'
+   kubectl delete clusterpolicy inject-imds-gate
+   kubectl -n <ns> delete pod <pod>   # Pod bị kẹt được tạo lại không có gate
+   ```
+
+   Sau đó làm bước 1 để Git khớp với cụm, rồi bật lại cho cả hai Application: `kubectl -n argocd patch app <tên> --type merge -p '{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}}}'`. Trong thời gian không có gate, cửa sổ IMDS 2–4 giây và Pod lệch label lại hở như trước khi có policy.

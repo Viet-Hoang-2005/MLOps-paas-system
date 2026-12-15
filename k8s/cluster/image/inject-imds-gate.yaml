@@ -1,0 +1,98 @@
+# Interim tenant isolation (docs/dev/self-service-tenant-isolation.md).
+# Static workers still allow IMDSv1 to Pods, and the NetworkPolicies that block it are opt-in by label
+# and need 2-4 s to take effect. Every Pod in the user-code namespaces therefore starts behind an
+# `imds-gate` initContainer that releases the Pod only after IMDS is unreachable for 3 TCP probes in a row
+# and exits 1 after 40 s otherwise (fail closed).
+#
+# - Only Pod CREATE is mutated. autogen is off so Deployments/Jobs/Workflows stay unmodified and
+#   Argo CD sees no drift.
+# - No component is excluded: these three namespaces hold only platform workflow steps and user code.
+#   The Evaluator lives in mlops-paas-core, which this policy does not match.
+# - Image: busybox already runs on the cluster (Grafana); pinned by digest, outside the
+#   registry.mlops-nids-nt114.id.vn/mlops-paas/* path that verify-platform-images signs.
+# - Rollback: see k8s/README.md#imds-gate.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: inject-imds-gate
+  annotations:
+    policies.kyverno.io/title: Inject IMDS gate into user-code Pods
+    policies.kyverno.io/category: Multi-Tenancy
+    policies.kyverno.io/severity: high
+    pod-policies.kyverno.io/autogen-controllers: none
+  labels:
+    app.kubernetes.io/name: inject-imds-gate
+    app.kubernetes.io/instance: inject-imds-gate
+    app.kubernetes.io/part-of: mlops-paas
+    app.kubernetes.io/component: security
+    app.kubernetes.io/managed-by: kustomize
+    mlops-paas.io/plane: cluster
+spec:
+  background: false
+  failurePolicy: Fail
+  webhookTimeoutSeconds: 10
+  rules:
+    - name: prepend-imds-gate
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - mlops-paas-serving
+                - mlops-paas-training
+                - mlops-paas-execution
+              operations:
+                - CREATE
+      context:
+        - name: gate
+          variable:
+            value:
+              name: imds-gate
+              image: docker.io/library/busybox@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+              imagePullPolicy: IfNotPresent
+              command:
+                - sh
+                - -c
+                - |
+                  if timeout 40 sh -c '
+                    n=0
+                    while sleep 2; do
+                      if nc -z -w 1 169.254.169.254 80; then
+                        n=0
+                      else
+                        n=$((n + 1))
+                        [ "$n" -eq 3 ] && exit 0
+                      fi
+                    done
+                    exit 1
+                  '; then
+                    echo '[imds-gate] IMDS blocked for 3 consecutive probes: release'
+                  else
+                    echo '[imds-gate] IMDS still reachable after 40s: fail closed'
+                    exit 1
+                  fi
+              resources:
+                requests:
+                  cpu: 5m
+                  memory: 8Mi
+                limits:
+                  cpu: 50m
+                  memory: 32Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 65534
+                runAsGroup: 65534
+                capabilities:
+                  drop:
+                    - ALL
+                seccompProfile:
+                  type: RuntimeDefault
+      mutate:
+        # Keep the platform gate first and replace any user-supplied gate of the same name.
+        patchesJson6902: |-
+          - op: add
+            path: /spec/initContainers
+            value: {{ [gate, (request.object.spec.initContainers || `[]`)[?name != 'imds-gate']][] }}

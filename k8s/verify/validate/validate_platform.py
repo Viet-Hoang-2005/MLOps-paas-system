@@ -127,6 +127,26 @@ def validate_supply_chain_security(context: ValidationContext) -> None:
 
 
 @pytest.mark.validate
+def validate_imds_gate_policy(context: ValidationContext) -> None:
+    """The IMDS gate must be a digest-pinned, fail-closed mutation scoped to the user-code namespaces."""
+    policy = find_resource(context.render("k8s/cluster/image"), "ClusterPolicy", "inject-imds-gate")
+    assert policy, "k8s/cluster/image must render ClusterPolicy inject-imds-gate"
+    spec = policy["spec"]
+    assert spec.get("failurePolicy") == "Fail", "inject-imds-gate must fail closed"
+    assert policy["metadata"]["annotations"].get("pod-policies.kyverno.io/autogen-controllers") == "none", (
+        "autogen must stay off so Argo CD sees no drift on Deployments"
+    )
+    user_namespaces = {"mlops-paas-serving", "mlops-paas-training", "mlops-paas-execution"}
+    for rule in spec["rules"]:
+        resources = rule["match"]["any"][0]["resources"]
+        assert set(resources["namespaces"]) == user_namespaces, f"{rule['name']} must match only {user_namespaces}"
+        assert resources["operations"] == ["CREATE"], f"{rule['name']} must mutate Pod CREATE only"
+        gate = next(entry["variable"]["value"] for entry in rule["context"] if entry["name"] == "gate")
+        assert "@sha256:" in gate["image"], f"{rule['name']} gate image must be pinned by digest"
+        assert gate["resources"]["limits"] and gate["resources"]["requests"], f"{rule['name']} gate needs resources"
+
+
+@pytest.mark.validate
 def validate_platform_standard_labels(context: ValidationContext) -> None:
     """Verify standard labels across platform manifests."""
     paths = [
