@@ -108,7 +108,7 @@ def finish_validation(query, project_id, result, storage, labels_file):
         dataset.labels_sha256 = hashlib.file_digest(labels_file, "sha256").hexdigest()
         dataset.labels_key = service.prefix(dataset) + f"private/labels-{dataset.labels_sha256}.csv"
         labels_file.seek(0)
-        storage.upload_fileobj(labels_file, dataset.labels_key, "text/csv", dataset.labels_sha256, size)
+        storage.upload_fileobj(labels_file, dataset.labels_key, "text/csv", dataset.labels_sha256, size, create_only=True)
         dataset.input_schema = result.input_schema
         dataset.snapshot_digest = service.digest_snapshot(dataset, result.sets)
     dataset.version += 1
