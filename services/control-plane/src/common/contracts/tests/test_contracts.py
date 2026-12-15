@@ -58,6 +58,22 @@ def test_valid_example_passes(kind, model):
     assert result.valid
 
 
+@pytest.mark.parametrize("metric", ["balanced_accuracy", "average_precision"])
+def test_policy_accepts_supported_gate_metrics(metric):
+    document = valid_example("ct.policy", "bank-marketing-hgb")
+    document["gate"]["metric"] = metric
+    assert validator.validate(document).valid
+
+
+@pytest.mark.parametrize("metric", ["roc_auc", "f1", "error_rate"])
+def test_policy_rejects_unsupported_gate_metrics(metric):
+    document = valid_example("ct.policy", "bank-marketing-hgb")
+    document["gate"]["metric"] = metric
+    issue, = validator.validate(document).errors
+    assert (issue.code, issue.path) == ("invalid_value", "/gate/metric")
+    assert "balanced_accuracy" in issue.message and "average_precision" in issue.message
+
+
 @pytest.mark.parametrize("kind", FILES)
 def test_invalid_examples_report_the_expected_issue(kind):
     cases = invalid_cases(FILES[kind])

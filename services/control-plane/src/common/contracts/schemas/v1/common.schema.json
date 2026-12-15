@@ -35,6 +35,7 @@
     "positive_count": {"type": "integer", "minimum": 1, "maximum": 2147483647},
     "seed": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
     "metric_name": {"enum": ["balanced_accuracy", "average_precision", "roc_auc", "f1", "error_rate"]},
+    "gate_metric_name": {"enum": ["balanced_accuracy", "average_precision"]},
     "class_mapping": {
       "type": "object",
       "properties": {"0": {"$ref": "#/$defs/class_value"}, "1": {"$ref": "#/$defs/class_value"}},
