@@ -1,0 +1,161 @@
+{
+  "kind": "dataset",
+  "schema_version": 1,
+  "title": "Bank Marketing, term deposit 2008-2010",
+  "description": "UCI Bank Marketing bank-additional-full, CC BY 4.0. duration is ignored: known only after the call.",
+  "source": {
+    "type": "upload",
+    "upload_session_id": "00003001-0000-4000-8000-000000003001"
+  },
+  "format": {
+    "delimiter": ";",
+    "encoding": "utf-8",
+    "header": true
+  },
+  "columns": {
+    "sample_id": {
+      "mode": "row_number"
+    },
+    "group_id": {
+      "mode": "none"
+    },
+    "label": {
+      "name": "y",
+      "positive": "yes",
+      "negative": "no"
+    },
+    "features": {
+      "order": [
+        "age",
+        "job",
+        "marital",
+        "education",
+        "default",
+        "housing",
+        "loan",
+        "contact",
+        "month",
+        "day_of_week",
+        "campaign",
+        "pdays",
+        "previous",
+        "poutcome",
+        "emp.var.rate",
+        "cons.price.idx",
+        "cons.conf.idx",
+        "euribor3m",
+        "nr.employed"
+      ],
+      "numeric": [
+        "age",
+        "campaign",
+        "pdays",
+        "previous",
+        "emp.var.rate",
+        "cons.price.idx",
+        "cons.conf.idx",
+        "euribor3m",
+        "nr.employed"
+      ],
+      "categorical": [
+        "job",
+        "marital",
+        "education",
+        "default",
+        "housing",
+        "loan",
+        "contact",
+        "month",
+        "day_of_week",
+        "poutcome"
+      ]
+    },
+    "ignore": [
+      "duration"
+    ],
+    "event_time": {
+      "mode": "row_order"
+    },
+    "label_time": {
+      "mode": "none"
+    }
+  },
+  "splits": [
+    {
+      "purpose": "initial_train",
+      "rule": {
+        "type": "all",
+        "hash_split": {
+          "seed": 445,
+          "key": "sample_id",
+          "percent_from": 0,
+          "percent_to": 40
+        }
+      }
+    },
+    {
+      "purpose": "validation",
+      "rule": {
+        "type": "all",
+        "hash_split": {
+          "seed": 445,
+          "key": "sample_id",
+          "percent_from": 40,
+          "percent_to": 50
+        }
+      }
+    },
+    {
+      "purpose": "calibration",
+      "rule": {
+        "type": "all",
+        "hash_split": {
+          "seed": 445,
+          "key": "sample_id",
+          "percent_from": 50,
+          "percent_to": 60
+        }
+      }
+    },
+    {
+      "purpose": "reference",
+      "rule": {
+        "type": "all",
+        "hash_split": {
+          "seed": 445,
+          "key": "sample_id",
+          "percent_from": 60,
+          "percent_to": 70
+        }
+      }
+    },
+    {
+      "purpose": "historical_holdout",
+      "rule": {
+        "type": "all",
+        "hash_split": {
+          "seed": 445,
+          "key": "sample_id",
+          "percent_from": 70,
+          "percent_to": 80
+        }
+      }
+    },
+    {
+      "purpose": "replay",
+      "rule": {
+        "type": "all",
+        "hash_split": {
+          "seed": 445,
+          "key": "sample_id",
+          "percent_from": 80,
+          "percent_to": 100
+        }
+      }
+    }
+  ],
+  "limits": {
+    "max_rows": 41188,
+    "max_bytes": 8388608
+  }
+}

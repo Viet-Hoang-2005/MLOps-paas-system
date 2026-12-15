@@ -1,0 +1,182 @@
+{
+  "kind": "dataset",
+  "schema_version": 1,
+  "title": "Bank Account Fraud base, months 0-7",
+  "description": "Raw BAF Base CSV. month orders the stream. The RQ1 sealed snapshot stays the authority for RQ1.",
+  "source": {
+    "type": "upload",
+    "upload_session_id": "00001001-0000-4000-8000-000000001001"
+  },
+  "format": {
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "header": true
+  },
+  "columns": {
+    "sample_id": {
+      "mode": "row_number"
+    },
+    "group_id": {
+      "mode": "none"
+    },
+    "label": {
+      "name": "fraud_bool",
+      "positive": "1",
+      "negative": "0"
+    },
+    "features": {
+      "order": [
+        "income",
+        "name_email_similarity",
+        "prev_address_months_count",
+        "current_address_months_count",
+        "customer_age",
+        "days_since_request",
+        "intended_balcon_amount",
+        "payment_type",
+        "zip_count_4w",
+        "velocity_6h",
+        "velocity_24h",
+        "velocity_4w",
+        "bank_branch_count_8w",
+        "date_of_birth_distinct_emails_4w",
+        "employment_status",
+        "credit_risk_score",
+        "email_is_free",
+        "housing_status",
+        "phone_home_valid",
+        "phone_mobile_valid",
+        "bank_months_count",
+        "has_other_cards",
+        "proposed_credit_limit",
+        "foreign_request",
+        "source",
+        "session_length_in_minutes",
+        "device_os",
+        "keep_alive_session",
+        "device_distinct_emails_8w",
+        "device_fraud_count"
+      ],
+      "numeric": [
+        "income",
+        "name_email_similarity",
+        "prev_address_months_count",
+        "current_address_months_count",
+        "customer_age",
+        "days_since_request",
+        "intended_balcon_amount",
+        "zip_count_4w",
+        "velocity_6h",
+        "velocity_24h",
+        "velocity_4w",
+        "bank_branch_count_8w",
+        "date_of_birth_distinct_emails_4w",
+        "credit_risk_score",
+        "email_is_free",
+        "phone_home_valid",
+        "phone_mobile_valid",
+        "bank_months_count",
+        "has_other_cards",
+        "proposed_credit_limit",
+        "foreign_request",
+        "session_length_in_minutes",
+        "keep_alive_session",
+        "device_distinct_emails_8w",
+        "device_fraud_count"
+      ],
+      "categorical": [
+        "payment_type",
+        "employment_status",
+        "housing_status",
+        "source",
+        "device_os"
+      ]
+    },
+    "ignore": [],
+    "event_time": {
+      "mode": "ordinal_column",
+      "name": "month"
+    },
+    "label_time": {
+      "mode": "none"
+    }
+  },
+  "splits": [
+    {
+      "purpose": "initial_train",
+      "rule": {
+        "type": "ordinal_range",
+        "from": 0,
+        "to": 3
+      }
+    },
+    {
+      "purpose": "validation",
+      "rule": {
+        "type": "ordinal_range",
+        "from": 4,
+        "to": 4,
+        "hash_split": {
+          "seed": 42,
+          "key": "sample_id",
+          "percent_from": 0,
+          "percent_to": 50
+        }
+      }
+    },
+    {
+      "purpose": "calibration",
+      "rule": {
+        "type": "ordinal_range",
+        "from": 4,
+        "to": 4,
+        "hash_split": {
+          "seed": 42,
+          "key": "sample_id",
+          "percent_from": 50,
+          "percent_to": 100
+        }
+      }
+    },
+    {
+      "purpose": "reference",
+      "rule": {
+        "type": "ordinal_range",
+        "from": 5,
+        "to": 5,
+        "hash_split": {
+          "seed": 42,
+          "key": "sample_id",
+          "percent_from": 0,
+          "percent_to": 50
+        }
+      }
+    },
+    {
+      "purpose": "historical_holdout",
+      "rule": {
+        "type": "ordinal_range",
+        "from": 5,
+        "to": 5,
+        "hash_split": {
+          "seed": 42,
+          "key": "sample_id",
+          "percent_from": 50,
+          "percent_to": 100
+        }
+      }
+    },
+    {
+      "purpose": "replay",
+      "rule": {
+        "type": "ordinal_range",
+        "from": 6,
+        "to": 7
+      }
+    }
+  ],
+  "limits": {
+    "max_rows": 1000000,
+    "max_bytes": 536870912
+  }
+}

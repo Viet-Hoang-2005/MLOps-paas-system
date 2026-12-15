@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.mlops-paas.internal/v1/policy.schema.json",
+  "title": "CT policy configuration v1",
+  "description": "One revision of the B4 policy for a Project. A published revision never changes: an edit makes a new draft. Field names map 1:1 to the Pilot-locked policy block that CT consumes today.",
+  "type": "object",
+  "properties": {
+    "kind": {"const": "ct.policy"},
+    "schema_version": {"const": 1},
+    "title": {"$ref": "common.schema.json#/$defs/title"},
+    "description": {"$ref": "common.schema.json#/$defs/text"},
+    "template": {"enum": ["b4"]},
+    "mode": {"enum": ["live", "replay"]},
+    "seed": {"$ref": "common.schema.json#/$defs/seed"},
+    "bindings": {
+      "description": "Project-scoped resources by id. null in an export. Import must map every null before publish.",
+      "type": "object",
+      "properties": {
+        "champion_version_id": {"$ref": "common.schema.json#/$defs/nullable_uuid"},
+        "dataset_id": {"$ref": "common.schema.json#/$defs/nullable_uuid"},
+        "recipe_id": {"$ref": "common.schema.json#/$defs/nullable_uuid"}
+      },
+      "required": ["champion_version_id", "dataset_id", "recipe_id"],
+      "additionalProperties": false
+    },
+    "window": {
+      "type": "object",
+      "properties": {
+        "size_rows": {"type": "integer", "minimum": 16, "maximum": 20000},
+        "duration_seconds": {"type": "integer", "minimum": 60, "maximum": 86400},
+        "grace_seconds": {"type": "integer", "minimum": 0, "maximum": 3600}
+      },
+      "required": ["size_rows"],
+      "additionalProperties": false
+    },
+    "audit": {
+      "type": "object",
+      "properties": {
+        "every_n_windows": {"type": "integer", "minimum": 1, "maximum": 64},
+        "first_round_rows": {"type": "integer", "minimum": 1, "maximum": 20000},
+        "second_round_rows": {"type": "integer", "minimum": 0, "maximum": 20000}
+      },
+      "required": ["every_n_windows", "first_round_rows", "second_round_rows"],
+      "additionalProperties": false
+    },
+    "thresholds": {
+      "type": "object",
+      "properties": {
+        "delta_keep": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "delta_harm": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "tau_disagree": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "min_positive_labels": {"type": "integer", "minimum": 0, "maximum": 100000}
+      },
+      "required": ["delta_keep", "delta_harm", "tau_disagree", "min_positive_labels"],
+      "additionalProperties": false
+    },
+    "retrain": {
+      "type": "object",
+      "properties": {
+        "min_rows": {"type": "integer", "minimum": 1, "maximum": 1000000},
+        "min_positives": {"type": "integer", "minimum": 1, "maximum": 1000000}
+      },
+      "required": ["min_rows", "min_positives"],
+      "additionalProperties": false
+    },
+    "gate": {
+      "type": "object",
+      "properties": {
+        "metric": {"$ref": "common.schema.json#/$defs/metric_name"},
+        "min_rows": {"type": "integer", "minimum": 1, "maximum": 1000000},
+        "min_positives": {"type": "integer", "minimum": 1, "maximum": 1000000},
+        "minimum_primary_improvement": {"type": "number", "minimum": 0, "maximum": 1},
+        "historical_max_primary_loss": {"type": "number", "minimum": 0, "maximum": 1},
+        "historical_max_recall_loss": {"type": "number", "minimum": 0, "maximum": 1},
+        "historical_max_brier_increase": {"type": "number", "minimum": 0, "maximum": 1}
+      },
+      "required": [
+        "metric", "min_rows", "min_positives", "minimum_primary_improvement", "historical_max_primary_loss",
+        "historical_max_recall_loss", "historical_max_brier_increase"
+      ],
+      "additionalProperties": false
+    },
+    "label_budget": {
+      "description": "Label quota. Compute is limited separately under compute_budget.",
+      "type": "object",
+      "properties": {
+        "pool_percent": {"$ref": "common.schema.json#/$defs/pools"},
+        "collection_percent": {"type": "integer", "minimum": 100, "maximum": 300},
+        "quota": {
+          "type": "object",
+          "properties": {
+            "mode": {"enum": ["auto", "manual"]},
+            "verify": {"$ref": "common.schema.json#/$defs/count"},
+            "train": {"$ref": "common.schema.json#/$defs/count"},
+            "gate": {"$ref": "common.schema.json#/$defs/count"}
+          },
+          "required": ["mode"],
+          "allOf": [{"if": {"properties": {"mode": {"const": "manual"}}}, "then": {"required": ["verify", "train", "gate"]}}],
+          "additionalProperties": false
+        }
+      },
+      "required": ["pool_percent", "collection_percent", "quota"],
+      "additionalProperties": false
+    },
+    "run_limits": {
+      "description": "System clock. Wall-clock deadline and runtime, never the simulation clock.",
+      "type": "object",
+      "properties": {
+        "deadline_at": {"$ref": "common.schema.json#/$defs/nullable_timestamp"},
+        "max_wall_seconds": {"type": "integer", "minimum": 60, "maximum": 604800}
+      },
+      "required": ["deadline_at", "max_wall_seconds"],
+      "additionalProperties": false
+    },
+    "compute_budget": {
+      "type": "object",
+      "properties": {
+        "max_training_jobs": {"type": "integer", "minimum": 0, "maximum": 100},
+        "max_vcpu_seconds": {"type": "integer", "minimum": 0, "maximum": 100000000}
+      },
+      "required": ["max_training_jobs", "max_vcpu_seconds"],
+      "additionalProperties": false
+    },
+    "cutover": {
+      "description": "Live CT only. A Replay session never switches traffic whatever this says.",
+      "type": "object",
+      "properties": {
+        "mode": {"enum": ["stop_at_candidate", "manual_approval", "automatic"]}
+      },
+      "required": ["mode"],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "kind", "schema_version", "title", "template", "mode", "seed", "bindings", "window", "audit", "thresholds",
+    "retrain", "gate", "label_budget", "run_limits", "compute_budget", "cutover"
+  ],
+  "additionalProperties": false
+}
