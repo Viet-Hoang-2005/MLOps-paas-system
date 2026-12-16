@@ -6,7 +6,7 @@ from unittest.mock import Mock
 from uuid import uuid4, uuid5
 
 import pytest
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from django.utils import timezone
 
 from apps.catalog.models import ModelProject
@@ -21,6 +21,7 @@ from apps.experiments import dataset_replay, session_feedback, tasks
 from apps.experiments.models import ReplaySession
 from apps.production.models import PredictionRecord
 from apps.scoring import service
+from apps.scoring.tasks import score_session
 from common.contracts.validator import SCHEMA_DIR, checksum, validate_dto
 from infrastructure.storage.paths import dataset_prefix
 
@@ -138,6 +139,62 @@ def step(world, session):
     tasks.reconcile_replay(session.public_id)
     session.refresh_from_db()
     assert session.current_window_id is not None
+
+
+def test_existing_self_service_group_keeps_replay_access(world):
+    owner = world.project.owner
+    owner.user_permissions.clear()
+    owner.groups.add(Group.objects.get(name="self-service"))
+    world.client = client_for(type(owner).objects.get(pk=owner.pk))
+    assert create(world, scenario_id(world)).status_code == 201
+
+
+def test_plan_override_can_deny_replay_with_existing_permissions(world):
+    from apps.experiments.models import ReplayPlan, ReplayPlanAssignment
+
+    scenario = scenario_id(world)
+    plan = ReplayPlan.objects.create(name="disabled", replay_enabled=False)
+    ReplayPlanAssignment.objects.create(account=world.project.owner, plan=plan)
+    assert scenario_post(world).status_code == 404
+    assert create(world, scenario).status_code == 404
+    assert world.client.get(REPLAYS).json()["sessions"] == []
+
+
+@pytest.mark.parametrize(("field", "at_limit"), [("max_windows", 3), ("max_predictions", 9)])
+def test_plan_limits_recheck_existing_scenarios_in_api_and_worker(world, field, at_limit):
+    from apps.experiments.models import ReplayPlan, ReplayPlanAssignment
+
+    scenario = scenario_id(world)
+    plan = ReplayPlan.objects.create(name="limited", **{field: at_limit})
+    ReplayPlanAssignment.objects.create(account=world.project.owner, plan=plan)
+    created = create(world, scenario)
+    assert created.status_code == 201
+    session = ReplaySession.objects.get(public_id=created.json()["id"])
+    action(world, session, "advance")
+    setattr(plan, field, at_limit - 1)
+    plan.save(update_fields=[field])
+    assert create(world, scenario).status_code == 409
+    scoring = dataset_replay.scoring_for(session)
+    score_session(str(scoring.public_id))
+    scoring.refresh_from_db()
+    assert scoring.state == "failed" and scoring.stop_reason == "replay_input_unavailable"
+    tasks.reconcile_replay(session.public_id)
+    session.refresh_from_db()
+    assert session.error and "plan" in session.error
+    world.scorer.assert_not_called()
+
+
+def test_plan_candidate_cap_checks_vcpu_seconds_at_admission(world, monkeypatch):
+    from apps.ct import candidate
+    from apps.experiments.models import ReplayPlan, ReplayPlanAssignment
+
+    monkeypatch.setattr(candidate.recipes, "enabled", lambda project: True)
+    plan = ReplayPlan.objects.create(name="limited", max_candidate_vcpu_seconds=0)
+    ReplayPlanAssignment.objects.create(account=world.project.owner, plan=plan)
+    config = {"compute_budget": {"max_training_jobs": 1, "max_vcpu_seconds": 3600},
+              "automation_recipe": {"document": {"resources": {"max_runtime_seconds": 1}}}}
+    reason = candidate.admission_reason(world.project, SimpleNamespace(config=config))
+    assert reason == "candidate_plan_limit_exceeded"
 
 
 def test_preview_pins_caps_quota_and_isolates_reruns(world):

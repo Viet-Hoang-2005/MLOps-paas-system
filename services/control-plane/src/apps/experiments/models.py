@@ -4,6 +4,25 @@ from django.conf import settings
 from django.db import models
 
 
+class ReplayPlan(models.Model):
+    name = models.SlugField(max_length=64, unique=True)
+    replay_enabled = models.BooleanField(default=True)
+    max_windows = models.PositiveIntegerField(null=True, blank=True)
+    max_predictions = models.PositiveIntegerField(null=True, blank=True)
+    max_candidate_vcpu_seconds = models.PositiveBigIntegerField(null=True, blank=True)
+
+    def __str__(self):
+        return self.name
+
+
+class ReplayPlanAssignment(models.Model):
+    account = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    plan = models.ForeignKey(ReplayPlan, on_delete=models.PROTECT)
+
+    def __str__(self):
+        return f"{self.account_id}: {self.plan_id}"
+
+
 class ResilienceRun(models.Model):
     """One immutable seal. The importer enforces unique timeline steps inside it."""
 

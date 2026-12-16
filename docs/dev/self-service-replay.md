@@ -2,6 +2,12 @@
 
 Project owners with `ctconfig.use_self_service`, `catalog.add_dataset`, and `scoring.run_scoring` can use dataset Replay on private Projects when CT, CT self-service, and scoring are enabled. RQ1 uses its existing demo permission and catalog.
 
+## Replay plans
+
+The `self-service` plan is the default for accounts with the existing self-service permissions, including members of the self-service group. It adds no caps beyond the existing scenario and runtime limits. Operators can assign another `ReplayPlan` through a `ReplayPlanAssignment` for an account. An assignment still requires the existing permissions, feature flags, and Project ownership.
+
+A plan can disable Replay or cap windows, scored predictions, and Candidate vCPU-seconds per run. A null field leaves that dimension to the existing limits. The API checks the plan when previewing, creating, and starting a run. Replay and scoring workers recheck it against the sealed manifest, and Candidate workers recheck their compute cap before advancing work.
+
 1. Publish a Replay configuration revision and compute its baseline for the active Champion. Use a ready snapshot containing a Replay split.
 2. Preview a `ReplayScenarioPreviewRequest` with `POST /api/projects/{project_id}/replay/scenarios/preview/`. The response includes the window count, effective row cap, label quotas, estimated wall time, and blocking conditions. Submit the same document to `POST /api/projects/{project_id}/replay/scenarios/` to seal the server-generated manifest. The response includes the scenario ID and checksum. GET on that collection lists sealed scenarios.
 3. Send `ReplaySessionCreateRequest` to `POST /api/experiments/replays/` with an `Idempotency-Key`. Repeat the same request to recover its session after a lost response. Use a fresh key and the terminal session ID in `rerun_of_session_id` for Run again. Each session has its own policy, label budget, and sample IDs.
