@@ -9,6 +9,7 @@ from apps.ct import publication, recipes
 from apps.ct.labeling import project_lock
 from apps.ct.models import CTOutboxEvent, EvaluationGate, MaintenanceRun
 from apps.ctconfig.revisions import RevisionError
+from apps.experiments import entitlements
 from apps.training.jobs.lifecycle import ACTIVE_STATUSES
 from apps.training.resources.models import LocalTrainingReservation, TrainingQuotaReservation
 
@@ -39,9 +40,12 @@ def admission_reason(project, policy):
         return "candidate_execution_disabled"
     budget = policy.config["compute_budget"]
     recipe = policy.config["automation_recipe"]["document"]
+    required_seconds = recipes.required_seconds(recipe)
+    if not entitlements.permits_candidates(entitlements.for_account(project.owner), required_seconds):
+        return "candidate_plan_limit_exceeded"
     if (
         budget["max_training_jobs"] < 1
-        or recipes.required_seconds(recipe) > budget["max_vcpu_seconds"]
+        or required_seconds > budget["max_vcpu_seconds"]
         or MaintenanceRun.objects.filter(decision__policy=policy).exists()
     ):
         return "compute_quota_exceeded"
@@ -89,6 +93,8 @@ def decide(session, run_id, actor, *, approved):
     config = session.policy.config
     if not run or config.get("execution_mode") != "candidate_only" or config["cutover_mode"] != "manual_approval":
         raise RevisionError("feature_blocked", "This session has no Candidate eligible for manual approval.")
+    if approved and not plan_allows(project, session.policy):
+        raise RevisionError("feature_blocked", "The Candidate exceeds this plan's compute limit.")
     if run.recipe.get("approval") or run.error_message == "candidate_rejected":
         if approved == bool(run.recipe.get("approval")):
             return view(run)
@@ -107,6 +113,11 @@ def decide(session, run_id, actor, *, approved):
     if not approved:
         publication.finish(run, "held", "candidate_rejected")
     return view(run)
+
+
+def plan_allows(project, policy):
+    recipe = policy.config["automation_recipe"]["document"]
+    return entitlements.permits_candidates(entitlements.for_account(project.owner), recipes.required_seconds(recipe))
 
 
 def cancel(session):
