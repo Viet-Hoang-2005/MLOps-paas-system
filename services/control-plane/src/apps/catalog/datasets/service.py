@@ -102,6 +102,7 @@ def view(dataset, *, include_upload=True, reference_count=None):
             upload = {"method": "PUT", "url": url, "expires_at": dataset.expires_at}
     return {
         "id": dataset.public_id, "project_id": dataset.project.public_id, "version": dataset.version,
+        **({"read_only": True} if dataset.provenance.get("type") == "sealed_snapshot" else {}),
         "state": state, "title": dataset.document.get("title", dataset.file_name), "file_name": dataset.file_name,
         "size_bytes": dataset.size_bytes, "sha256": dataset.sha256, "rows": dataset.rows,
         "positive_rows": dataset.positive_rows, "snapshot_digest": dataset.snapshot_digest or None,
