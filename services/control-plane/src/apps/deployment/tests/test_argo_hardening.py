@@ -4,6 +4,7 @@ import json
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock
+from uuid import uuid4
 
 import pytest
 from botocore.exceptions import ClientError
@@ -72,16 +73,42 @@ def success_payload(build, **overrides):
     }
 
 
+@pytest.mark.parametrize("training", [True, False])
+def test_argo_source_digest_is_bound_to_build_origin(build, training):
+    if training:
+        build.source_job_reference = uuid4()
+        build.save(update_fields=["source_job_reference"])
+    kind = "training_output" if training else "source_artifact"
+    other = "source_artifact" if training else "training_output"
+    payload = success_payload(build, package_manifest={"source_sha256": "a" * 64})
+    build.input_assets.create(kind=other, name="other.bin", checksum="a" * 64)
+    assert post_build(build, **payload).status_code == 400
+    source = build.input_assets.create(kind=kind, name="model.bin", checksum="b" * 64)
+    assert post_build(build, **payload).status_code == 400
+    payload["package_manifest"]["source_sha256"] = "b" * 64
+    assert post_build(build, **payload).status_code == 200
+    source.refresh_from_db()
+    assert source.checksum == "b" * 64
+    assert build.input_assets.get(kind=other).checksum == "a" * 64
+
+
+@pytest.mark.parametrize("training", [False, True])
 @pytest.mark.parametrize("correct_digest, deadline_elapsed", [(True, False), (False, False), (True, True)])
 def test_build_recovers_from_storage_without_workflow_or_callback(
-    build, monkeypatch, settings, correct_digest, deadline_elapsed
+    build, monkeypatch, settings, correct_digest, deadline_elapsed, training
 ):
     settings.ARGO_RECONCILE_WEBHOOK_URL = "http://argo-events/reconcile"
     settings.CONTROL_PLANE_INTERNAL_URL = "http://mlops-paas-control-plane:8000"
     argo = Mock()
     queued = Mock()
     storage = Mock(bucket="bucket")
-    storage.read.return_value = json.dumps(success_payload(build, build_id=str(build.public_id)))
+    result = success_payload(build, build_id=str(build.public_id))
+    if training:
+        build.source_job_reference = uuid4()
+        build.save(update_fields=["source_job_reference"])
+        build.input_assets.create(kind="training_output", name="model.bin", checksum="c" * 64)
+        result["package_manifest"]["source_sha256"] = "c" * 64
+    storage.read.return_value = json.dumps(result)
     storage.head.return_value.size_bytes = 1024
     harbor = Mock()
     harbor.artifact_digest.return_value = DIGEST if correct_digest else "sha256:" + "b" * 64
