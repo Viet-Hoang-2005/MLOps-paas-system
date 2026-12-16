@@ -152,6 +152,8 @@ class DatasetEndpoint(APIView):
             dataset = service.new_upload(project, find(versions), data)
         else:
             dataset = find(project.datasets, public_id=dataset_id)
+            if dataset.provenance.get("type") == "sealed_snapshot":
+                raise service.DatasetError(409, "revision_immutable", "This imported snapshot file is read-only.")
             if action == "complete":
                 dataset = service.freeze(dataset, data["sha256"])
             elif action == "mapping":

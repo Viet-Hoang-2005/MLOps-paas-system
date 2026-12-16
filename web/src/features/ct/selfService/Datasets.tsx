@@ -604,7 +604,7 @@ function Snapshot({
               <Button
                 size="sm"
                 variant="danger"
-                disabled={deleting || active || snapshot.referenced_by > 0}
+                disabled={deleting || active || snapshot.read_only || snapshot.referenced_by > 0}
                 onClick={() => void remove()}
               >
                 {t("self.confirm")}
@@ -614,7 +614,7 @@ function Snapshot({
             <Button
               size="sm"
               variant="danger-outline"
-              disabled={active || snapshot.referenced_by > 0}
+              disabled={active || snapshot.read_only || snapshot.referenced_by > 0}
               onClick={() => setConfirm(true)}
             >
               {t("self.delete")}
