@@ -78,7 +78,7 @@ Trong kiến trúc MLOps PaaS, `deep-learning-serving` chịu trách nhiệm x�
    - BentoML khởi tạo instance của `DeepLearningModelService`.
    - Gọi `load_runtime_model` để tìm file `MLmodel` trong `/app/model_artifact` và nạp qua `mlflow.pyfunc.load_model`.
    - Nếu nạp thành công, biến `self.model` sẵn sàng. Nếu xảy ra lỗi ngoại lệ, ghi log cảnh báo và giữ `self.model = None`.
-2. **Kiểm tra Sức khỏe (`GET /health`):**
+2. **Kiểm tra Sức khỏe (`POST /health` với JSON `{}`):**
    - Trả về thông tin trạng thái hoạt động:
      ```json
      {
@@ -144,19 +144,16 @@ services/deep-learning-serving/
 
 ### 3.1. Khởi chạy bằng Docker Compose (Môi trường phát triển cục bộ)
 
-Service được cấu hình để phục vụ qua BentoML runtime:
+Docker Compose chuẩn bị base image. Sau khi Deploy, đặt `MODEL_VERSION_ID` thành UUID phiên bản cần kiểm tra rồi gọi gateway:
 
 ```bash
-# Khởi động dịch vụ Deep Learning Serving
-docker compose up -d deep-learning-serving
-
-# Theo dõi nhật ký thực thi
-docker compose logs -f deep-learning-serving
+curl "http://localhost:5002/model-versions/${MODEL_VERSION_ID}/health"
 ```
 
-Kiểm tra trạng thái sức khỏe:
+Với Project private, gửi JWT hoặc `X-API-Key` khi gọi gateway. Khi chạy BentoML trực tiếp trên cổng `5004` như ở mục 3.2, gọi worker bằng:
+
 ```bash
-curl http://localhost:5004/health
+curl -X POST http://localhost:5004/health -H 'Content-Type: application/json' -d '{}'
 ```
 
 ### 3.2. Khởi chạy trực tiếp trên máy chủ / Virtualenv (Không dùng Docker)
