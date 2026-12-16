@@ -130,7 +130,7 @@ Thu hồi: đặt lại pattern về rỗng (hoặc cờ `false`) và khởi đ�
 
 ## 10. Acceptance hai tài khoản trên K3s
 
-P4 (huấn luyện Candidate, Gate, cutover) chạy trên Argo bằng chính pipeline của đường nghiên cứu: TrainJob trên pool Karpenter, Kaniko build, Gate qua `ct/argo_gate.py`. Không có WorkflowTemplate mới. Bước 1 đến 5 và 8 đến 9 chạy khi `CT_CANDIDATE_ENABLED=false`; bước 6 và 7 cần bật cờ này ở mục 10b.
+P4 dùng chung pipeline Argo với đường nghiên cứu. TrainJob chạy trên Karpenter, Kaniko build image và `ct/argo_gate.py` gửi Workflow Gate. Bước 6 và 7 cần `CT_CANDIDATE_ENABLED=true` cho nhóm thử nghiệm. Các bước khác có thể chạy khi cờ này tắt.
 
 Các bước, với hai tài khoản A và B, chỉ dùng trình duyệt:
 
@@ -139,28 +139,32 @@ Các bước, với hai tài khoản A và B, chỉ dùng trình duyệt:
 3. Mỗi bên cấu hình CT, publish revision, chạy Replay (chế độ record-only) tới khi thấy HOLD hoặc RETRAIN.
 4. Kiểm tra cô lập: A không thấy Project, Dataset, phiên của B (API trả 404); ngân sách của A không trừ ngân sách B; chạy đồng thời không làm phiên nào đói.
 5. Kiểm tra Replay không chạm luồng live: số sự kiện live và metric của Project không tăng vì phiên Replay (Grafana, Redpanda topic).
-6. Xem và xuất báo cáo, rồi xóa mọi thứ A và B tạo. Xác nhận không còn đối tượng dưới `users/<tenant>/models/<project>/` trong S3 và không còn bản ghi `ScoringSession`, `Dataset`.
-7. Quan sát Grafana và Loki trong suốt lượt chạy; ghi lại lỗi lặp lại.
+6. Huấn luyện Candidate và chạy Gate theo mục 10b.
+7. Duyệt Candidate của A, kiểm tra rollback của B.
+8. Xem và xuất báo cáo của từng phiên.
+9. Xóa cả hai Project. Kiểm tra S3 dưới `users/<tenant>/models/<project>/`, registry, output huấn luyện, `ScoringSession`, `Dataset`, Version, Pod, Deployment và Service theo UUID. Ghi riêng các Workflow đã kết thúc còn giữ theo TTL và kiểm tra lại khi hết hạn.
 
-Mỗi lượt chạy tuần tự, một workload nặng một lúc, theo trần AWS đã đặt.
+Mỗi lượt chạy tuần tự, một workload nặng một lúc, theo trần AWS đã đặt. Theo dõi Grafana và Loki trong suốt lượt chạy.
 
-### 10b. Bước 6 và 7 trên K3s (Candidate, Gate, deploy)
+### 10b. Bước 6–8 trên K3s
 
 Chỉ làm sau khi bước 1 đến 5 đạt và Kyverno IMDS gate (PR 171) đã chạy thật. Mỗi lượt có một job nặng; không chạy hai tài khoản song song ở phần huấn luyện.
 
 1. PR GitOps đặt `CT_CANDIDATE_ENABLED: "true"` trong ConfigMap Production, merge, khởi động lại control-plane, celery-worker, celery-beat. Xác nhận `ARGO_CT_GATE_WEBHOOK_URL` đã có. Với tài khoản thuộc nhóm, `GET /api/projects/<id>/ct/configurations/recipes/` trả `candidate_enabled: true`; tài khoản ngoài nhóm không thấy gì.
 2. A chọn recipe Bank Marketing HGB có sẵn, gắn vào cấu hình, đặt `cutover.mode=manual_approval`, publish, rồi chạy Replay `candidate_only` tới RETRAIN.
-3. Theo dõi trạng thái Candidate: `training` → `build` → `staging` → `gate`. Trong cụm: Pod TrainJob nằm trên node Karpenter (`kubectl get pod -n mlops-paas-training -o wide`), Pod Kaniko của build chạy và xong, Workflow Gate hoàn tất, runtime staging `Ready`. Trong lúc đó B bắt đầu `candidate_only` sẽ bị từ chối với `heavy_job_quota_exceeded`, và job huấn luyện thường của tài khoản khác bị từ chối với `training_concurrency_exceeded`.
-4. Gate đạt thì A duyệt. Trạng thái đi qua `verifying_cutover` tới `applied`; Champion của A là Version mới, Project của B không đổi. Thử thêm một lượt Gate không đạt hoặc từ chối: Champion giữ nguyên và runtime staging bị dừng.
-5. Dừng một Replay giữa lúc huấn luyện: Pod TrainJob và Workflow bị xóa, slot được nhả (B bắt đầu được), quota tuần của A ghi đúng số giây đã dùng.
-6. Xóa Project của A: không còn Version Candidate, image trong registry, kết quả Gate, Workflow hay output huấn luyện.
-7. Nếu Candidate treo hoặc cần dừng ngay: đặt lại `CT_CANDIDATE_ENABLED: "false"` và khởi động lại control-plane; run đang chạy chuyển `held` (`candidate_execution_disabled`) và được dọn.
+3. **Bước 6.** Ghi UUID của TrainJob, Build, Candidate Version và Deployment. Kiểm tra TrainJob trên pool huấn luyện, Kaniko và callback thành công, rồi Pod `deploy-<deployment-uuid>` ở trạng thái Ready trên pool `user-runtime`. Gate chấm hai Service riêng trong `mlops-paas-serving`. Trước khi duyệt, `/projects/<project-uuid>/champion/health` vẫn trả Version cũ. Ghi kết quả Gate và số đo trên historical holdout. Nếu Gate không đạt hoặc chủ Project từ chối, kiểm tra Champion giữ nguyên và Deployment cùng Service staging được dọn.
+4. **Bước 7.** Khi Gate đạt, A duyệt. Kiểm tra cả hai runtime khỏe, trạng thái chuyển từ `verifying_cutover` sang `applied`, Champion trỏ đúng Version mới và runtime cũ được dọn. Chạy riêng B khi slot đã nhả. Trong lúc B ở `verifying_cutover`, chỉ dùng kịch bản rollback đã duyệt trên Candidate thử nghiệm của B. Xác nhận `rolled_back`, Champion cũ của B khỏe, Candidate của B được dọn và Champion của A không đổi.
+5. **Bước 8.** Mở báo cáo từng phiên đã kết thúc, tải JSON và CSV. Đối chiếu UUID phiên, Gate và kết quả triển khai với bước 6–7. Tài khoản còn lại phải nhận 404 khi đọc hoặc tải báo cáo bằng UUID. Lưu bằng chứng trước khi xóa Project ở bước 9.
+
+Khi kiểm tra quota, B bắt đầu `candidate_only` trong lúc A huấn luyện sẽ bị từ chối với `heavy_job_quota_exceeded`, job huấn luyện thường của tài khoản khác nhận `training_concurrency_exceeded`. Thử Stop khi đang huấn luyện trong lượt riêng và kiểm tra quota tuần, Pod TrainJob, Workflow và slot sau khi dọn.
+
+Nếu cần dừng trước cutover, dùng Stop, đặt lại `CT_CANDIDATE_ENABLED: "false"` qua GitOps và khởi động lại API, worker và beat. Kiểm tra cleanup. Khi đã chuyển traffic, theo dõi cho tới khi xác minh hoặc rollback hoàn tất.
 
 ## 11. Rollback
 
 Thứ tự từ nhẹ đến nặng:
 
-1. **Tắt cờ:** PR GitOps đặt lại `CT_SELF_SERVICE_ENABLED`, `SCORING_ENABLED`, `SELF_SERVICE_AUTO_ENROLL` về `"false"` và pattern về rỗng, rồi khởi động lại control-plane, worker, beat. Dữ liệu tài khoản thử giữ nguyên, người dùng thường không bị ảnh hưởng.
+1. **Tắt cờ.** PR GitOps đặt lại `CT_SELF_SERVICE_ENABLED`, `SCORING_ENABLED`, `CT_CANDIDATE_ENABLED`, `SELF_SERVICE_AUTO_ENROLL` về `"false"` và pattern về rỗng, rồi khởi động lại model-server, worker, beat và control-plane. Dữ liệu tài khoản thử giữ nguyên, người dùng thường không bị ảnh hưởng.
 2. **Gỡ nhóm:** xóa thành viên khỏi nhóm `self-service` nếu cần chặn tức thì mà chưa kịp đợi Argo.
 3. **Ghim lại image:** `git revert` commit của PR promote (hoặc đặt lại tag và digest cũ trong `overlays/production/{control-plane,model-server,web}/kustomization.yaml` và `replay/kustomization.yaml`), merge, Argo đồng bộ. Không cần migration ngược vì schema chỉ thêm (mục 6). Bảng mới và nhóm `self-service` ở lại, mã cũ bỏ qua chúng.
 4. **Chỉ Evaluator:** hoàn tác `evaluator.yaml` bằng revert; phiên session đang chạy cần dừng trước.
@@ -172,4 +176,4 @@ Không xóa ExternalSecret hay property AWS khi rollback; Pod có `optional: tru
 - Chưa dựng K3s hay Argo thật trong lane này: manifest chỉ kiểm bằng `kustomize build` (qua `kubectl kustomize`) và `k8s/verify/validate` (65 test đạt).
 - `production.0002` tạo index không `CONCURRENTLY` (mục 6).
 - ConfigMap không có hash trong tên, nên đổi cờ phải kèm khởi động lại thủ công (mục 9).
-- P4 trên K3s chưa có (mục 10).
+- Xác minh staging, Gate, cutover, rollback và xuất báo cáo trên K3s theo mục 10b sau khi promote image Control Plane.

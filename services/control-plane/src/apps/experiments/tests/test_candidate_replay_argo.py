@@ -21,6 +21,7 @@ def use_argo(settings):
     for name in BACKENDS:
         setattr(settings, name, "argo")
     settings.ARGO_CT_GATE_WEBHOOK_URL = "http://argo.test/ct-gate"
+    settings.ARGO_DEPLOY_WEBHOOK_URL = "http://argo.test/deploy"
     settings.ARGO_RECONCILE_WEBHOOK_URL = "http://argo.test/reconcile"
 
 
@@ -198,23 +199,117 @@ def test_stop_cancels_job_and_keeps_slot_until_argo_confirms(argo, monkeypatch, 
     assert not candidate.admission_reason(project, policy)
 
 
+def stage_argo(argo, monkeypatch, client):
+    from apps.ct import pipeline, publication
+    from apps.deployment.models import Build
+    from apps.deployment.serving import rollout_tasks
+    from apps.training.resources.quota import update_observation
+    from infrastructure.execution.serving import ArgoDeploymentBackend
+
+    run, event = start_training(argo, monkeypatch)
+    run.training_job.status = "completed"
+    run.training_job.save(update_fields=["status"])
+    assert update_observation(run.training_job, stopped=True, started_at=run.training_job.submitted_at)
+    run.build = Build.objects.create(
+        project=argo.project, version=argo.project.versions.create(version="candidate"), backend="argo",
+        status="ready", image_uri="registry.test/model:build", image_digest="sha256:" + "a" * 64,
+    )
+    run.save(update_fields=["build"])
+    pipeline.advance(event)
+    run.refresh_from_db()
+    assert run.state == "awaiting_gate", run.error_message
+    assert run.deployment.is_staging
+    assert run.deployment.backend == "argo" and run.deployment.status == "pending"
+    webhook = Mock()
+    backend = ArgoDeploymentBackend(client=webhook, storage=argo.storage, http=Mock())
+    champion = run.expected_deployment
+    champion.backend = "argo"
+    champion.save(update_fields=["backend"])
+    backend.deploy(champion)
+    monkeypatch.setattr(rollout_tasks, "deployment_backend", lambda name: backend)
+    monkeypatch.setattr(publication, "deployment_backend", lambda name: backend)
+    monkeypatch.setattr(rollout_tasks.mark_deployment_unconfirmed, "apply_async", Mock())
+    monkeypatch.setattr("apps.deployment.execution.logs.redis_client", Mock())
+    deployment_id = str(run.deployment.public_id)
+    assert rollout_tasks.execute_deployment(deployment_id) == "deploying"
+    url, payload = webhook.trigger.call_args.args
+    assert url == "http://argo.test/deploy"
+    assert payload["model_version_id"] == str(run.candidate.public_id)
+    assert payload["image_name"] == "registry.test/model@" + run.build.image_digest
+    assert payload["container_name"] == f"deploy-{deployment_id}"
+    assert not pipeline.advance(event)
+    assert not run.step_attempts.filter(step="gate").exists()
+    response = client.post(
+        f"/internal/webhooks/deployments/{deployment_id}/",
+        {"status": "succeeded", "workflow_name": payload["container_name"]},
+        content_type="application/json", HTTP_X_DEPLOYMENT_CALLBACK_TOKEN=payload["callback_token"],
+    )
+    assert response.json()["status"] == "succeeded"
+    run.refresh_from_db()
+    argo.project.refresh_from_db()
+    assert argo.project.active_deployment_id == run.expected_deployment_id
+    assert not run.deployment.endpoint.public_url
+    return run, event, backend
+
+
+def test_delete_waits_for_staging_and_champion(argo, client, monkeypatch):
+    from apps.catalog.projects import deletion
+    from apps.deployment.models import Deployment
+    from apps.observability.execution.argo_stops import confirm_stop
+
+    run, event, backend = stage_argo(argo, monkeypatch, client)
+    event.lease_until = None
+    event.save(update_fields=["lease_until"])
+    monkeypatch.setattr("infrastructure.execution.deployment_backend", lambda _: backend)
+    monkeypatch.setattr("infrastructure.redis.redis_client", Mock())
+    monkeypatch.setattr("apps.training.jobs.logs.delete_training_logs", Mock())
+    monkeypatch.setattr(deletion, "invalidate_model_server_cache", Mock())
+    monkeypatch.setattr(deletion, "project_cleanup_backend", Mock())
+    project = deletion.request_project_deletion(argo.project)
+    backend.client.reset_mock()
+    assert deletion.run_project_cleanup(project)["waiting_for_stop"]
+    requests = [call.args[1] for call in backend.client.trigger.call_args_list]
+    assert {item["resource_id"] for item in requests if item["stop"]} == {
+        str(run.deployment.public_id), str(run.expected_deployment.public_id),
+    }
+    confirm_stop(run.expected_deployment, "deployment")
+    assert deletion.run_project_cleanup(project)["waiting_for_stop"]
+    confirm_stop(run.deployment, "deployment")
+    deletion.run_project_cleanup(project)
+    deletion.project_cleanup_backend.return_value.run.assert_called_once()
+    deletion.finalize_project_deletion(project, storage=Mock())
+    assert not Deployment.objects.filter(pk__in=[run.deployment_id, run.expected_deployment_id]).exists()
+
+
 @pytest.mark.parametrize(("score", "decision", "end_state"), [
     (0.4, None, "failed"),
     (0.7, "reject", "held"),
     (0.7, "approve", "applied"),
     (0.7, "approve", "rolled_back"),
+    (0.7, "approve", "failed"),
 ])
-def test_argo_gate_then_approve_and_deploy(argo, monkeypatch, score, decision, end_state):
+def test_argo_gate_then_approve_and_deploy(argo, client, monkeypatch, score, decision, end_state):
     from apps.ct import argo_gate, pipeline, publication
+    from apps.deployment.serving.rollout_tasks import stop_deployment
 
     case = argo
     case.storage.bucket = "bucket"
-    run = stage(case)
-    run.build.__class__.objects.filter(pk=run.build_id).update(backend="argo")
-    run.deployment.__class__.objects.filter(pk=run.deployment_id).update(backend="argo")
-    event = claimed(case, run)
+    run, event, backend = stage_argo(case, monkeypatch, client)
+    ref = {"uri": "s3://bucket/gate", "sha256": "abc", "rows": 2}
+    monkeypatch.setattr(pipeline.datasets, "prepare_candidate_gate", lambda *_: (ref, ref))
+    monkeypatch.setattr(pipeline, "S3Storage", lambda: case.storage)
+    assert not pipeline.advance(event)
+    run.refresh_from_db()
     attempt = run.step_attempts.get(step="gate")
     assert attempt.backend == "argo"
+    calibration = run.expected_champion.artifacts.get(kind="calibration")
+    case.storage.objects[calibration.uri] = b'{"calibration_version": "v1-example", "decision_threshold": 0.5}'
+    run.candidate.artifacts.create(kind="calibration", uri=calibration.uri, checksum=calibration.checksum)
+    storage = Mock(bucket="bucket", read=lambda uri, **_: case.storage.objects[uri])
+    spec = pipeline.gate.specification(run, attempt, storage)
+    assert spec["candidate"]["version"] == str(run.candidate.public_id)
+    assert spec["candidate"]["url"] == f"http://deploy-{run.deployment.public_id}-svc.mlops-paas-serving.svc.cluster.local:5001"
+    assert spec["champion"]["url"] == run.expected_deployment.endpoint.internal_url
     card = {"primary": .5, "recall": .5, "fnr": .5, "brier": .2}
     result = {"status": "scored", "gate": {"candidate": {**card, "primary": score}, "champion": card},
               "historical_holdout": {"candidate": card, "champion": card}}
@@ -231,40 +326,58 @@ def test_argo_gate_then_approve_and_deploy(argo, monkeypatch, score, decision, e
     attempt.workflow_uid, attempt.workflow_observation = str(uuid4()), {"status": "completed", "sha256": "a" * 64}
     attempt.save(update_fields=["workflow_uid", "workflow_observation"])
     monkeypatch.setattr("apps.ct.gate.read_result", lambda *_: result)
-    monkeypatch.setattr(publication, "runtime_healthy", lambda _: True)
     pipeline.observe_gate(event, run, case.storage)
     run.refresh_from_db()
     case.project.refresh_from_db()
     assert case.project.active_deployment_id == run.expected_deployment_id
     url = f"{REPLAYS}{case.session.public_id}/"
     assert case.client.get(url + "candidate/").json()["gate"]["status"] == ("pass" if decision else "fail")
-    if not decision:
-        assert run.state == end_state
-        return
-    assert run.state == "awaiting_update" and run.deployment.is_staging
-    response = case.client.post(url + decision + "/", {"run_id": str(run.public_id)}, format="json")
-    assert response.status_code == 200, response.json()
-    if decision == "reject":
+    if decision:
+        assert run.state == "awaiting_update" and run.deployment.is_staging
+        response = case.client.post(url + decision + "/", {"run_id": str(run.public_id)}, format="json")
+        assert response.status_code == 200, response.json()
         run.refresh_from_db()
-        assert (run.state, run.error_message) == (end_state, "candidate_rejected")
-        return
-    run.refresh_from_db()
-    assert pipeline.advance_run(event, run) is False
-    run.refresh_from_db()
-    case.project.refresh_from_db()
-    assert run.state == "verifying_cutover" and case.project.active_deployment_id == run.deployment_id
-    if end_state == "rolled_back":
-        run.unhealthy_since = timezone.now() - timedelta(minutes=3)
-        run.save(update_fields=["unhealthy_since"])
-        assert publication.apply_observation(event, run, False, True)
-    else:
-        assert not publication.apply_observation(event, run, True, False)
-        run.step_attempts.filter(step="verify_runtime").update(started_at=timezone.now() - timedelta(minutes=3))
-        assert publication.apply_observation(event, run, True, False)
+    if decision == "reject":
+        assert run.error_message == "candidate_rejected"
+    if decision == "approve":
+        backend.http.request.return_value.json.side_effect = [
+            {"model_loaded": True, "status": "healthy", "project_id": str(case.project.public_id),
+             "model_version_id": str(version.public_id)}
+            for version in (run.candidate, run.candidate if end_state == "failed" else run.expected_champion)
+        ]
+        pipeline.advance_run(event, run)
+        run.refresh_from_db()
+        case.project.refresh_from_db()
+        if end_state == "failed":
+            assert run.error_message == "rollback_target_unavailable_before_cutover"
+    if end_state in {"applied", "rolled_back"}:
+        assert run.state == "verifying_cutover" and case.project.active_deployment_id == run.deployment_id
+        assert not run.deployment.is_staging and run.deployment.endpoint.public_url
+        assert run.previous_deployment.status == "succeeded"
+        if end_state == "rolled_back":
+            run.unhealthy_since = timezone.now() - timedelta(minutes=3)
+            run.save(update_fields=["unhealthy_since"])
+            assert publication.apply_observation(event, run, False, True)
+        else:
+            assert not publication.apply_observation(event, run, True, False)
+            run.step_attempts.filter(step="verify_runtime").update(started_at=timezone.now() - timedelta(minutes=3))
+            assert publication.apply_observation(event, run, True, False)
+
+    event.lease_until = None
+    event.save(update_fields=["lease_until"])
+    attempt.workflow_observation = {"status": "stopped"}
+    attempt.save(update_fields=["workflow_observation"])
+    assert pipeline.cleanup(claimed(case, run, "cleanup-maintenance"))
     run.refresh_from_db()
     case.project.refresh_from_db()
     assert run.state == end_state
     assert case.project.active_deployment_id == (run.deployment_id if end_state == "applied" else run.expected_deployment_id)
+    assert case.project.active_deployment.status == "succeeded"
+    retired = run.expected_deployment if end_state == "applied" else run.deployment
+    assert retired.status == "stopped"
+    assert stop_deployment(str(retired.public_id)) == "stopping"
+    stop = backend.client.trigger.call_args.args[1]
+    assert stop["stop"] and stop["resource_id"] == str(retired.public_id)
 
 
 def test_gate_cleanup_stops_the_argo_workflow(argo, monkeypatch):
