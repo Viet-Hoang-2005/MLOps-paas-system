@@ -14,13 +14,13 @@ Trong kiến trúc MLOps PaaS, Consumer đóng vai trò là **Đầu mối tiế
    - Khi các mô hình phục vụ suy luận (`model-server` / runtime workers) trả về kết quả dự đoán thành công cho người dùng, một sự kiện chứa payload (features, prediction, model version, timestamp, latency) sẽ được đẩy vào topic Kafka `mlops_paas_production_data`.
    - Consumer liên tục lắng nghe và tiêu thụ các sự kiện này ở chế độ nền mà không làm ảnh hưởng đến độ trễ (latency) của luồng dự đoán trực tiếp.
 2. **Kỹ thuật gom cụm dữ liệu vi mô (Micro-Batching Engine):**
-   - Thay vì thực hiện ghi đơn lẻ từng dòng vào database (gây nghẽn I/O), Consumer gom các bản ghi thành từng batch theo từng Kafka partition và ghi hàng loạt (Bulk Insert qua Pandas / SQLAlchemy) khi đạt kích thước batch tối đa (`KAFKA_BATCH_SIZE`) hoặc vượt thời gian chờ nhàn rỗi (`idle timeout`).
+   - Consumer gom bản ghi theo từng Kafka partition và ghi batch khi đạt `KAFKA_BATCH_SIZE` hoặc vượt `idle timeout`. Trong một transaction PostgreSQL, mỗi bản ghi dự đoán dùng một câu lệnh INSERT.
 3. **Mô hình Transactional Outbox & Tín hiệu Drift Tự động:**
    - Cùng trong một Transaction PostgreSQL ghi dữ liệu dự đoán, Consumer tự động sinh các bản ghi tín hiệu trôi dạt vào bảng outbox (`observability_eventoutbox`) cho từng phiên bản mô hình có dữ liệu mới.
    - Một tiến trình dispatcher riêng biệt trong Consumer sẽ quét outbox, thực hiện gửi Webhook sang Control Plane với cơ chế retry và exponential backoff mà không làm gián đoạn hay chặn luồng đọc Kafka chính.
 4. **Cam kết phân phối dữ liệu At-Least-Once & Xử lý Idempotency:**
    - Offset của Kafka chỉ được commit đồng bộ SAU KHI dữ liệu đã được ghi bền vững vào PostgreSQL.
-   - Mọi bản ghi đều sử dụng UUID làm khóa chính, khi xảy ra sự cố và cần replay dữ liệu, câu lệnh SQL sử dụng `ON CONFLICT (id) DO NOTHING` để loại bỏ nguy cơ trùng lặp bản ghi.
+   - Khi replay, bản ghi dự đoán dùng `ON CONFLICT (public_id) DO NOTHING` và bản ghi outbox dùng `ON CONFLICT (idempotency_key) DO NOTHING`.
 
 ```
 +------------------+
@@ -55,7 +55,7 @@ Trong kiến trúc MLOps PaaS, Consumer đóng vai trò là **Đầu mối tiế
 |  +-------------------------------------------------------+  |
 +-------------------------------------------------------------+
          │                                   │
-         │ (Bulk INSERT)                     │ (POST /internal/webhooks/automatic-drift/)
+         │ (INSERT theo bản ghi)             │ (POST /internal/webhooks/automatic-drift/)
          v                                   v
 +------------------+                +------------------+
 |    PostgreSQL    |                |  Control Plane   |
@@ -74,7 +74,7 @@ Mã nguồn của Consumer được tổ chức phân tách rõ ràng theo từn
 | **`src/main.py`** | Entrypoint mỏng (Thin Process Entrypoint) khởi động quy trình, cấu hình logging chuẩn trước khi nạp các module thực thi. |
 | **`src/kafka_runtime.py`** | Trình quản trị vòng lặp Kafka: khởi tạo consumer, poll tin nhắn, phân loại buffer theo Partition, quản lý commit offset chính xác và giám sát luồng Outbox Dispatcher. |
 | **`src/batching.py`** | Chuyển đổi dữ liệu từ sự kiện Kafka sang cấu trúc bảng: chuẩn hóa thời gian UTC, đóng gói trường `features` dạng `JSONB` linh hoạt (hỗ trợ mọi định dạng model), và tạo các payload tín hiệu drift. |
-| **`src/database.py`** | Tầng tương tác PostgreSQL: khởi tạo Connection Pool (SQLAlchemy + psycopg v3), kiểm tra trạng thái bảng (`init_db`), thực thi bulk insert với `ON CONFLICT DO NOTHING`, và cung cấp các hàm thao tác với bảng outbox (`claim`, `mark_published`, `reschedule`). |
+| **`src/database.py`** | Tầng tương tác PostgreSQL: khởi tạo Connection Pool (SQLAlchemy + psycopg v3), kiểm tra trạng thái bảng (`init_db`), ghi từng dự đoán với `ON CONFLICT DO NOTHING` trong transaction chung với outbox, và cung cấp các hàm thao tác với bảng outbox (`claim`, `mark_published`, `reschedule`). |
 | **`src/drift_outbox.py`** | Luồng xử lý Outbox chạy nền: định kỳ quét các tín hiệu chưa gửi (`claim_automatic_drift_signals` kèm lease lock), gọi Webhook nội bộ sang Control Plane có chữ ký xác thực Bearer Secret và `Idempotency-Key`, tính toán thời gian retry lũy thừa (exponential backoff). |
 | **`src/models.py`** | Khai báo các Dataclass mô tả cấu trúc bản ghi Kafka (`KafkaRecord`), trạng thái thử lại của Partition (`RetryState`), và custom exceptions (`KafkaRecordProcessingError`). |
 | **`src/logging_utils.py`** | Chuẩn hóa hệ thống log của service (định dạng Console hoặc JSON một dòng), tự động tính toán và xuất bản báo cáo tóm tắt số liệu (Summary: Kafka Poll, DB Persistence, Offset Commit, Signal Delivery) định kỳ mỗi 60 giây. |
@@ -91,7 +91,7 @@ Mã nguồn của Consumer được tổ chức phân tách rõ ràng theo từn
    - Hết thời gian chờ nhàn rỗi (idle timeout), **hoặc**
    - Nhận tín hiệu dừng dịch vụ (`SIGTERM`/`SIGINT`).
 4. **Mở Transaction ghi cơ sở dữ liệu:**
-   - Chuyển buffer thành DataFrame và thực hiện `INSERT INTO control_plane.production_predictionrecord ... ON CONFLICT (id) DO NOTHING`.
+   - Chuyển buffer thành DataFrame và thực hiện `INSERT INTO control_plane.production_predictionrecord ... ON CONFLICT (public_id) DO NOTHING` cho từng dự đoán.
    - Trong cùng transaction, tạo các bản ghi tín hiệu trôi dạt `INSERT INTO control_plane.observability_eventoutbox ... ON CONFLICT (idempotency_key) DO NOTHING`.
 5. **Đồng bộ Offset (Commit Offset):**
    - Sau khi transaction cơ sở dữ liệu commit thành công, Consumer thực hiện commit offset đồng bộ (`consumer.commit(asynchronous=False)`) tới vị trí bản ghi cuối cùng + 1.

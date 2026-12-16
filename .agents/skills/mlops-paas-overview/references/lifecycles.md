@@ -13,7 +13,7 @@ Start with [workspace and job contracts](../../mlops-paas-backend/references/tra
 ## Build and deploy
 
 1. Django `apps/deployment` snapshots the selected Preview or assigned Training source into a Build. Model Packager prepares the model and build context.
-2. Docker builds locally. The production Workflow runs Kaniko, passes `image.tar` to a separate registry push step, and reports completion.
+2. Docker builds locally. The production Workflow runs Kaniko, passes `image.tar` to Skopeo for the registry push, optionally persists the result, and reports completion.
 3. Register creates a model version. Deploy creates a separate rollout for that version. The inference gateway routes to the selected serving worker.
 
 For an issue in the production execution chain, follow [Argo execution](../../mlops-paas-deployment/references/argo-execution.md).

@@ -148,7 +148,7 @@ python -m pytest --cov=src --cov-report=term-missing --cov-fail-under=70
 cd services/deep-learning-serving
 python -m pytest --cov=src --cov-report=term-missing --cov-fail-under=70
 
-# 5. Model Packager (Kiểm thử flavor detection, Kaniko 3-step payload, TarSlip protection)
+# 5. Model Packager (Kiểm thử flavor detection, payload bàn giao build qua Argo, TarSlip protection)
 cd services/model-packager
 python -m pytest --cov=src --cov-report=term-missing --cov-fail-under=70
 
@@ -248,22 +248,22 @@ sudo k3s kubectl get clusterpolicy verify-platform-images
 2. Truy cập vào dự án học máy $\rightarrow$ Chọn **Upload Model**.
 3. Tải lên file trọng số mô hình mẫu (ví dụ `model.pkl` hoặc `model.pt`).
 4. Nhấn **Build Model**:
-   - Theo dõi log build thời gian thực được stream từ Redis hiển thị trên giao diện.
-   - Kiểm tra trên K3s: Pod `model-packager` được kích hoạt và Kaniko thực hiện build rootless.
+   - Theo dõi log build trên giao diện.
+   - Kiểm tra trên K3s: Workflow chạy `prepare-package`, Kaniko ghi `/workspace/image.tar` ở bước `build-image`, Skopeo đẩy image ở bước `push-image`, sau đó lưu kết quả nếu có `result_upload_url` và gửi callback.
 5. Sau khi build thành công, xác nhận:
    - Ảnh container mới xuất hiện trên Harbor Registry: `image-{project_id}:build-{build_id}`.
-   - Phiên bản mới `v1` được đăng ký tự động vào **Model Registry**.
+   - Dùng **Register** để đăng ký phiên bản mới vào **Model Registry**.
 
 ---
 
 ### Giai đoạn 3: Kiểm thử luồng Suy luận Phục vụ Mô hình (Serving & Inference)
 
 1. Nhấn nút **Deploy** cho phiên bản mô hình vừa tạo trên Dashboard.
-2. Kiểm tra trên cụm K3s: Pod phục vụ suy luận (`machine-learning-serving` hoặc `deep-learning-serving`) được tạo trong namespace `mlops-model-runtimes`.
-3. Gửi yêu cầu dự đoán thử nghiệm qua cổng Ingress ALB tới `model-server` Gateway:
+2. Kiểm tra trên cụm K3s: Deployment `deploy-<deployment_uuid>` và Service `deploy-<deployment_uuid>-svc` được tạo trong namespace `mlops-paas-serving`. Service dùng cổng `5001` cho ML và `5002` cho DL.
+3. Đặt `MODEL_VERSION_ID` thành UUID của phiên bản vừa Deploy rồi gửi yêu cầu qua IngressRoute tới `model-server`:
 
 ```bash
-curl -X POST https://api.mlops-nids-nt114.id.vn/models/<model_version_id>/predict \
+curl -X POST "https://mlops-nids-nt114.id.vn/model-versions/${MODEL_VERSION_ID}/predict" \
   -H "Authorization: Bearer <your_jwt_token>" \
   -H "Content-Type: application/json" \
   -d '{

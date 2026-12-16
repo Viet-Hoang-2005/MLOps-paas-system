@@ -12,10 +12,10 @@ The Model Packager (`services/model-packager/`) packages raw model files into ML
    - Automatically selects optimal base image:
      - Scikit-Learn / XGBoost $\rightarrow$ `machine-learning-serving` (FastAPI).
      - PyTorch / TensorFlow $\rightarrow$ `deep-learning-serving` (BentoML).
-   - Injects user requirements (`requirements.txt`, conda `environment.yml`).
+   - For ZIP packages, reads `requirements.txt` if present and otherwise extracts pip dependencies from `conda.yaml`.
 4. **Dual Build Engine:**
    - *Local (`BUILD_ENGINE=docker`):* Uses Docker SDK (`docker-py`) to build image into local Docker daemon.
-   - *Production K3s*: Prepares Dockerfile/context, then hands off to the build, push and notification stages in [Argo execution](../../mlops-paas-deployment/references/argo-execution.md).
+   - *Production K3s*: Prepares Dockerfile/context, then hands off to the build, push, optional result persistence and notification stages in [Argo execution](../../mlops-paas-deployment/references/argo-execution.md).
 5. **Security & Archive Extraction:**
    - Enforces strict Zip/Tar Slip protection (`safe_extract_tar` rejects `..`, absolute paths, and dangerous symlinks).
    - Operates with Presigned S3 URLs; zero AWS credentials inside container.
