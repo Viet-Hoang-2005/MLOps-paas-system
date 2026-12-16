@@ -14,8 +14,9 @@ resources:
 images:
 - name: mlops-paas-control-plane
   newName: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-control-plane
-  newTag: f1062c04bce7da748431128ba84485b140f98bcb
+  newTag: 70984e209d1b92da5016e499d2b7bd941ff87ce6
 
+      # Self-service stays off in Production until the rollout runbook enables the cohort.
       # Self-service stays off in Production until the rollout runbook enables the cohort.
 patches:
 - patch: |-
