@@ -18,7 +18,7 @@ from apps.ctconfig.revisions import RevisionError
 from apps.scoring.service import Stop
 from common.contracts.validator import Issue
 
-from . import dataset_replay, replay_report, scenarios
+from . import dataset_replay, entitlements, replay_report, scenarios
 from . import replay_sessions as sessions
 from .models import REPLAY_TERMINAL, ReplaySession
 
@@ -65,8 +65,9 @@ class ReplayEndpoint(APIView):
         user = self.request.user
         owned = sessions.projects(user)
         self_service = ReplaySession.objects.none()
-        if settings.CT_ENABLED and settings.CT_SELF_SERVICE_ENABLED and settings.SCORING_ENABLED and user.has_perms(
-            SELF_SERVICE_PERMISSIONS
+        if (
+            settings.CT_ENABLED and settings.CT_SELF_SERVICE_ENABLED and settings.SCORING_ENABLED
+            and user.has_perms(SELF_SERVICE_PERMISSIONS) and entitlements.permits_replay(user)
         ):
             self_service = ReplaySession.objects.filter(
                 project__in=owned.filter(access_mode="private"), scenario_input__isnull=False

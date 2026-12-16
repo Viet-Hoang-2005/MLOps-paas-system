@@ -1,4 +1,4 @@
-"""Numeric-only calibration contract shared by the packager and serving images."""
+"""Calibration contract shared by the packager and serving images."""
 
 import hashlib
 import json
@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 MAX_BYTES = 16 * 1024
+PROBABILITY_EPSILON = 1e-12
 
 
 def _unique_keys(pairs):
@@ -36,6 +37,10 @@ def read_calibration(path: Path, flavor: str) -> dict:
         parameters = {"temperature"}
     elif flavor == "sklearn":
         parameters = {"slope", "intercept"}
+        if isinstance(value, dict) and "score_source" in value:
+            if value["score_source"] not in ("decision_function", "predict_proba_logit"):
+                raise ValueError("Invalid scikit-learn calibration score source.")
+            common.add("score_source")
     else:
         raise ValueError("Calibration v1 requires a binary PyTorch or scikit-learn model.")
     if not isinstance(value, dict) or set(value) != common | parameters:
@@ -81,10 +86,19 @@ def check_calibration_version(model_path: Path, mapping: dict, calibration: dict
         raise ValueError("Calibration version does not match this model, label mapping and parameters.")
 
 
-def check_binary_estimator(estimator):
+def check_binary_estimator(estimator, calibration=None):
     classes = getattr(estimator, "classes_", None)
-    if classes is None or classes.tolist() != [0, 1] or not callable(getattr(estimator, "decision_function", None)):
-        raise ValueError("Platt scaling requires a binary decision_function with classes [0, 1].")
+    source = (calibration or {}).get("score_source", "decision_function")
+    method = "predict_proba" if source == "predict_proba_logit" else "decision_function"
+    if classes is None or classes.tolist() != [0, 1] or not callable(getattr(estimator, method, None)):
+        raise ValueError(f"Platt scaling requires a binary {method} with classes [0, 1].")
+
+
+def positive_probability_logit(probability):
+    if not _number(probability) or not 0 <= probability <= 1:
+        raise RuntimeError("predict_proba must return a finite probability between 0 and 1.")
+    clipped = min(max(probability, PROBABILITY_EPSILON), 1 - PROBABILITY_EPSILON)
+    return math.log(clipped) - math.log1p(-clipped)
 
 
 def check_pytorch_logit_model(model):
