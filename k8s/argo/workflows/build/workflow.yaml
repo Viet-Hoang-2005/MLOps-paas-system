@@ -6,6 +6,9 @@ metadata:
 spec:
   serviceAccountName: argo-workflow-basic-sa
   entrypoint: build-model
+  nodeSelector: {workload-type: "{{workflow.parameters.runtime_workload}}"}
+  tolerations:
+    - {key: workload-type, value: user-runtime, effect: NoSchedule}
   activeDeadlineSeconds: 14400
   podMetadata:
     labels:
@@ -29,6 +32,7 @@ spec:
     strategy: OnWorkflowCompletion
   arguments:
     parameters:
+      - {name: runtime_workload, value: user-runtime}
       - name: build_id
         value: ""
       - name: project_id
@@ -52,7 +56,7 @@ spec:
         name: workspace
       spec:
         accessModes: ["ReadWriteOnce"]
-        storageClassName: local-path
+        storageClassName: "{{=workflow.parameters.runtime_workload == 'worker' ? 'local-path' : 'build-gp3'}}"
         resources:
           requests:
             storage: 10Gi
@@ -149,7 +153,6 @@ spec:
                 - {name: image_tag, value: "{{inputs.parameters.image_tag}}"}
                 - {name: control_plane_webhook_url, value: "{{inputs.parameters.control_plane_webhook_url}}"}
     - name: prepare-package
-      nodeSelector: {workload-type: worker}
       inputs:
         parameters:
           - {name: build_id}
@@ -223,7 +226,6 @@ spec:
           - {name: OUTPUT_UPLOAD_URL, value: "{{inputs.parameters.output_upload_url}}"}
           - {name: CONTROL_PLANE_WEBHOOK_URL, value: "{{inputs.parameters.control_plane_webhook_url}}"}
     - name: build-image
-      nodeSelector: {workload-type: worker}
       inputs:
         parameters:
           - {name: build_id}
@@ -253,7 +255,6 @@ spec:
         volumeMounts:
           - {name: workspace, mountPath: /workspace}
     - name: push-image
-      nodeSelector: {workload-type: worker}
       inputs:
         parameters:
           - {name: build_id}
@@ -279,7 +280,6 @@ spec:
           - {name: workspace, mountPath: /workspace}
           - {name: harbor-config, mountPath: /auth, readOnly: true}
     - name: persist-result
-      nodeSelector: {workload-type: worker}
       inputs:
         parameters:
           - {name: image_repository}
@@ -316,7 +316,6 @@ spec:
           with urllib.request.urlopen(upload, timeout=15):
               pass
     - name: notify-success
-      nodeSelector: {workload-type: worker}
       inputs:
         parameters:
           - {name: build_id}

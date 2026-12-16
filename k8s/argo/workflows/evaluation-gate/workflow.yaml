@@ -8,6 +8,9 @@ spec:
   imagePullSecrets:
     - name: harbor-registry-dockerconfig
   entrypoint: evaluate
+  nodeSelector: {workload-type: "{{workflow.parameters.runtime_workload}}"}
+  tolerations:
+    - {key: workload-type, value: user-runtime, effect: NoSchedule}
   activeDeadlineSeconds: 3600
   ttlStrategy:
     secondsAfterCompletion: 604800
@@ -32,6 +35,7 @@ spec:
       mlops-paas.io/tenant-id: "{{workflow.parameters.tenant_id}}"
   arguments:
     parameters:
+      - {name: runtime_workload, value: user-runtime}
       - {name: resource_id}
       - {name: run_id}
       - {name: project_id}
@@ -43,7 +47,6 @@ spec:
       emptyDir: {sizeLimit: 1Mi}
   templates:
     - name: evaluate
-      nodeSelector: {workload-type: worker}
       outputs:
         parameters:
           - name: result-sha256
