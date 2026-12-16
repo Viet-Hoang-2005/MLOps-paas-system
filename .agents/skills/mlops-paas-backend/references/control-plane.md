@@ -8,15 +8,15 @@ Local training advertises Docker-derived CPU and memory profiles. Admission uses
 
 Training resource capabilities expose at most one GPU. Argo jobs require `accelerator_model` `t4` or `a10g`; Docker jobs require a currently verified NVIDIA device UUID in local_gpu_id and an empty accelerator_model; dispatch must request that exact device without fallback. CPU jobs use no model. Persist the model and retain it on retry; old Argo GPU jobs without a model cannot be submitted or retried.
 
-1. **`auth`:** CustomUser, user profile avatars, RS256 JWT issuance, JWKS endpoint (`/api/auth/.well-known/jwks.json`), OAuth2 (Google/GitHub), 2FA/TOTP.
-2. **`access`:** Project-scoped API keys (`ApiKey`) hashed with SHA-256 for machine-to-machine authentication.
+1. **`auth`:** CustomUser, user profile avatars, RS256 JWT issuance, JWKS endpoint (`/api/auth/.well-known/jwks.json`), OAuth2 (Google/GitHub), email OTP for registration, password reset and password change.
+2. **`access`:** Project-scoped API keys (`UserAPIKey`) hashed with SHA-256 for machine-to-machine authentication.
 3. **`catalog`:** Project metadata, one revision-checked `ModelPreview` per project, legacy project workspace assets, Running snapshot access, async retryable hard deletion.
 4. **`registry`:** Immutable registered versions (`ModelVersion`), artifacts, metrics, insights, dynamic aliases (`champion`/`challenger`).
 5. **`training`:** Account-owned `TrainingWorkspace` drafts and separate immutable `TrainingJob` executions with optional Project links, short-lived Capability Tokens, Presigned S3 URLs, resource quotas, graceful cancellation.
 6. **`deployment`:** Immutable Build input snapshots, explicit asynchronous idempotent registration, serving deployment/readiness. Project.active_deployment is the Running source of truth; runtime uses deployment UUID, not Build UUID.
 7. **`drift`:** Drift monitors (`DriftMonitor`), scheduled and event-driven drift runs (`DriftRun`), report access, threshold configuration.
-8. **`ct` (Continuous Training):** Retraining policies, automated retraining triggers (`RetrainingTrigger`), pipeline orchestration upon drift signals.
-9. **`production`:** Production inference records (`ProductionPredictionRecord`), telemetry datasets, schema coordination with Consumer worker.
+8. **`ct` (Continuous Training):** B4 records a `MaintenanceDecision` from evidence and label feedback. When execution is enabled, a retrain decision creates or reuses a `MaintenanceRun` to orchestrate the pipeline.
+9. **`production`:** Production inference records (`PredictionRecord`), telemetry datasets, schema coordination with Consumer worker.
 10. **`observability`:** Health endpoints (`/health/live`, `/health/ready`), Prometheus metrics (`/health/metrics`), transactional event outbox, runtime log proxy.
 
 ## Browser Authentication Contract
@@ -66,6 +66,6 @@ Use [training-workspaces.md](training-workspaces.md) when changing projectless j
 
 ## Account avatar
 
-CustomUser.avatar is the only current-avatar reference; there is no UserAvatar history model or history/select API. Keep GET/PUT /api/auth/profile/ and the avatar/remove_avatar payload. Profile, registration and first-account OAuth import use services/avatars.py: validate a real image up to 5 MiB, upload a new UUID key outside transactions, lock the account to swap the reference, and delete only the superseded object after commit. Cleanup tasks retry up to five times and must skip a currently referenced or out-of-tenant key. Never overwrite storage keys or remove an entire avatar prefix. UserSerializer exposes avatar read-only to avoid writing the same upload twice. Later OAuth sign-ins neither replace custom images nor restore removed images.
+CustomUser.avatar is the only current-avatar reference; there is no UserAvatar history model or history/select API. Keep GET/PUT /api/auth/profile/ and the avatar/remove_avatar payload. Profile, registration and first-account OAuth import use `src/apps/auth/account/avatars.py`: validate a real image up to 5 MiB, upload a new UUID key outside transactions, lock the account to swap the reference, and delete only the superseded object after commit. Cleanup tasks retry up to five times and must skip a currently referenced or out-of-tenant key. Never overwrite storage keys or remove an entire avatar prefix. UserSerializer exposes avatar read-only to avoid writing the same upload twice. Later OAuth sign-ins neither replace custom images nor restore removed images.
 
 Removing the historical avatar table edits identity's initial migration and requires a user-managed development database/storage reset; do not apply it as a data-preserving production migration.
