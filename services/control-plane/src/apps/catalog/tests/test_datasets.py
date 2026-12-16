@@ -1,4 +1,5 @@
 import hashlib
+import io
 import json
 import uuid
 from datetime import timedelta
@@ -9,6 +10,7 @@ from unittest.mock import Mock
 import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
+from django.core.management import CommandError, call_command
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 from rest_framework.test import APIClient
@@ -20,6 +22,7 @@ from apps.catalog.tests.test_dataset_validation import CSV, mapping, schema
 from apps.ctconfig.snapshots import get_snapshot, iter_rows
 from apps.registry.models import ModelArtifact, ModelVersion
 from common.contracts.validator import validate_dto
+from ct_statistics import canonical_json
 from infrastructure.storage.paths import project_prefix
 
 pytestmark = pytest.mark.django_db
@@ -92,6 +95,56 @@ class Account:
 @pytest.fixture
 def a(storage):
     return Account(storage)
+
+
+def sealed_bundle(tmp_path, payloads):
+    raw = canonical_json({"version": 1, "files": {
+        name: {"sha256": hashlib.sha256(content).hexdigest()} for name, content in payloads.items()
+    }})
+    bundle = tmp_path / hashlib.sha256(raw).hexdigest()
+    bundle.mkdir()
+    (bundle / "manifest.json").write_bytes(raw)
+    for name, content in payloads.items():
+        (bundle / name).write_bytes(content)
+    return bundle
+
+
+def import_sealed(a, bundle, **options):
+    call_command("import_sealed_snapshot", str(bundle), owner=str(a.user.public_id),
+                 project=str(a.project.public_id), version_id=str(a.version.public_id), stdout=io.StringIO(), **options)
+
+
+def test_sealed_snapshot_imports_each_member_once_and_keeps_it_read_only(a, storage, tmp_path):
+    payloads = {"train.csv": CSV, "feature_schema.json": b"{}", "holdout.csv": CSV}
+    bundle = sealed_bundle(tmp_path, payloads)
+    mappings = tmp_path / "mappings.json"
+    mappings.write_text(json.dumps({"train.csv": {"document": mapping()}}), encoding="utf-8")
+    import_sealed(a, bundle, mappings=str(mappings))
+    import_sealed(a, bundle, mappings=str(mappings))
+    assert a.project.datasets.count() == 3
+    for row in a.project.datasets.all():
+        assert row.provenance == {
+            "type": "sealed_snapshot", "source_path": row.file_name, "snapshot_id": bundle.name,
+            "sha256": hashlib.sha256(payloads[row.file_name]).hexdigest(),
+        }
+        assert (bundle / row.file_name).read_bytes() == payloads[row.file_name]
+        assert a.get({"id": str(row.public_id)})["read_only"] is True
+        assert a.write(f"{row.public_id}/", {}, method="delete").status_code == 409
+    train = a.project.datasets.get(file_name="train.csv")
+    assert train.state == "ready" and train.rows == 2
+    assert a.project.datasets.get(file_name="feature_schema.json").state == "imported"
+    assert a.map({"id": str(train.public_id), "version": train.version}).status_code == 409
+    other = Account(storage)
+    assert other.client.get(a.url + f"{train.public_id}/").status_code == 404
+
+
+def test_sealed_snapshot_rejects_tampering_before_copying_any_members(a, storage, tmp_path):
+    bundle = sealed_bundle(tmp_path, {"train.csv": CSV, "holdout.csv": CSV})
+    (bundle / "train.csv").write_bytes(CSV + b"tamper")
+    with pytest.raises(CommandError, match="checksum"):
+        import_sealed(a, bundle)
+    assert not a.project.datasets.exists()
+    storage.upload_fileobj.assert_not_called()
 
 
 def test_list_and_schema_require_the_entitled_project_owner(a, storage):

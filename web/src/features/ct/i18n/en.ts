@@ -168,6 +168,7 @@ export const ctEn = {
     negativeClass: "Negative label value",
     rowErrors: "View row errors",
     awaitingMapping: "Awaiting mapping",
+    imported: "Imported",
     loading: "Loading…",
     unbound: "Unbound",
     validationDetails: "Validation details",

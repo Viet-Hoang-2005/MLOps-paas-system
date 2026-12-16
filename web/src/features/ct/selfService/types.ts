@@ -18,13 +18,14 @@ export interface Issue {
 /* ---------------- Datasets ---------------- */
 
 export type DatasetState =
-  "uploading" | "validating" | "ready" | "failed" | "expired" | "deleting";
+  "uploading" | "validating" | "ready" | "failed" | "expired" | "deleting" | "imported";
 
 export interface DatasetView {
   id: string;
   project_id: string;
   version: number;
   state: DatasetState;
+  read_only?: boolean;
   title: string;
   file_name: string;
   size_bytes: number;
