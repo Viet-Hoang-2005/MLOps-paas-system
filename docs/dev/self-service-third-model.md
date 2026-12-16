@@ -25,6 +25,8 @@ Tài liệu cho các lane sau (datasets, scoring, Replay, acceptance tests) dùn
 
 Khóa băm là **chuỗi** `"0"`, `"1"`, … (số nguyên cho kết quả khác). Dùng khóa 1-based chỉ đổi đúng một dòng, nhưng lane datasets phải chọn một quy ước cho `sample_id.mode = row_number` và ghi lại.
 
+Split băm này được chấp nhận để chứng minh nền tảng phục vụ được model và dữ liệu mới. Split trộn các giai đoạn kinh tế trong tệp, nên chỉ dùng kết quả cho nghiệm thu nền tảng và không so sánh với kết quả khóa luận.
+
 ## 3. Model
 
 | Mục | Giá trị |
