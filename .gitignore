@@ -121,5 +121,8 @@ k8s/platform/harbor/charts/
 .codex/
 .antigravity/
 
+# Drawio
+*.drawio.bkp
+
 # Thesis materials (CV, paper, slides, topic) are kept outside the repository.
 /graduate/
