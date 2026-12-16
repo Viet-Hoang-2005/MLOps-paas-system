@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeLogs } from "@/shared/api/runtimeLogs";
 import type { RuntimeLogSource, RuntimeStatus } from "@/shared/types";
@@ -25,6 +25,7 @@ export function useRuntimeLogStream({
   pollIntervalMs = 2000,
 }: RuntimeLogStreamOptions): RuntimeLogStream {
   const { t } = useTranslation("common");
+  const logsUnavailable = useEffectEvent(() => t("terminal.logsUnavailable"));
   const [refreshKey, setRefreshKey] = useState(0);
   const sourceKind = source?.kind;
   const sourceId = source?.id;
@@ -73,6 +74,7 @@ export function useRuntimeLogStream({
         cursor = batch.nextCursor;
         const append = receivedFirstBatch;
         receivedFirstBatch = true;
+        const error = batch.error || (batch.logError ? logsUnavailable() : "");
         setState((previous) => ({
           sourceKey,
           logs:
@@ -82,9 +84,7 @@ export function useRuntimeLogStream({
                 : previous.logs
               : nextLogs,
           status: batch.status,
-          error:
-            batch.error ||
-            (batch.logError ? t("terminal.logsUnavailable") : ""),
+          error,
         }));
 
         if (terminalStatusSet.has(batch.status)) {
@@ -100,11 +100,12 @@ export function useRuntimeLogStream({
         }
       } catch {
         if (cancelled) return;
+        const error = logsUnavailable();
         setState((previous) => ({
           sourceKey,
           logs: previous.sourceKey === sourceKey ? previous.logs : [],
           status: previous.sourceKey === sourceKey ? previous.status : null,
-          error: t("terminal.logsUnavailable"),
+          error,
         }));
         // Keep the cursor and retry without losing collected output.
       }
@@ -131,7 +132,6 @@ export function useRuntimeLogStream({
     sourceKind,
     terminalStatusesKey,
     refreshKey,
-    t,
   ]);
 
   return {
