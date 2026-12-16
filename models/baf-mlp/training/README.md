@@ -18,7 +18,7 @@ Kết quả được xuất ra `models/baf-mlp/data/`:
 
 ## Tổng quan dữ liệu & kịch bản
 
-- Dữ liệu huấn luyện: `models/baf-mlp/data/training_data.csv` (1.000.000 dòng, 30 đặc trưng thô gồm 25 numeric + 5 categorical, cột nhãn `fraud_bool`, cột thời gian `month` từ `0..7`).
+- Dữ liệu huấn luyện: `models/baf-mlp/data/training_data.csv` (30 đặc trưng thô gồm 25 numeric + 5 categorical, cột nhãn `fraud_bool` và cột `month`). Bản xuất mặc định chỉ gồm tháng 0–5. Để tạo snapshot CT, dùng tệp Base đầy đủ tháng 0–7 như hướng dẫn ở phần Phân tập CT và huấn luyện lại bên dưới.
 - Phân chia theo thời gian (`split_column: "month"`):
   - `train_months`: `[0, 1, 2, 3]` (fit `ColumnTransformer` + train MLP với `BCEWithLogitsLoss(pos_weight=...)`).
   - `validation_months`: `[4]` (early stopping theo `val_pr_auc` và tối ưu ngưỡng quyết định).

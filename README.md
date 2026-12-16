@@ -34,7 +34,7 @@
 Hệ thống cho phép các tổ chức và kỹ sư dữ liệu:
 - **Tự động hóa hoàn toàn** từ khâu chuẩn bị dataset, đóng gói container image chuẩn OCI, triển khai serving phục vụ suy luận thời gian thực với độ trễ thấp.
 - **Giám sát chất lượng mô hình liên tục** thông qua cơ chế thu thập viễn thám bất đồng bộ và kiểm định trôi dạt dữ liệu (Data Drift).
-- **Khép kín vòng lặp MLOps** với khả năng tự động kích hoạt tái huấn luyện (**Continuous Training - CT**) khi phát hiện độ suy giảm phân phối dữ liệu sản xuất.
+- **Khép kín vòng lặp MLOps** với **Continuous Training (CT)**. Khi bật tự động hóa, B4 có thể dùng tín hiệu drift để yêu cầu nhãn kiểm chứng và chỉ kích hoạt tái huấn luyện khi xác nhận chất lượng suy giảm và đủ nhãn Train/Gate.
 - **Hỗ trợ cơ chế đa hạ tầng linh hoạt**: chuyển đổi mượt mà giữa môi trường phát triển cục bộ (**Docker Compose**) và môi trường sản xuất quy mô lớn trên nền tảng đám mây AWS (**Kubernetes K3s + GitOps**).
 
 ---
@@ -48,7 +48,7 @@ Hệ thống cho phép các tổ chức và kỹ sư dữ liệu:
 | 3 | **Đa Runtime Phục vụ Mô hình** | Tách biệt tối ưu giữa runtime cho ML truyền thống (Scikit-Learn/XGBoost) và runtime cho Học sâu (PyTorch/TensorFlow) với cơ chế tensor normalization. |
 | 4 | **Thu thập Viễn thám Hiệu năng cao** | Worker nền gom micro-batching bản ghi suy luận vào PostgreSQL và triển khai Transactional Outbox phát tín hiệu drift mà không chặn luồng Kafka. |
 | 5 | **Phát hiện Trôi dạt Dữ liệu (Drift)** | So sánh phân phối thống kê giữa dữ liệu tham chiếu (S3) và dữ liệu sản xuất thực tế bằng các kiểm định Kolmogorov-Smirnov và Chi-square. |
-| 6 | **Tự động Tái Huấn Luyện (CT)** | Vòng lặp tự động hóa khép kín: Tự động kích hoạt pipeline huấn luyện lại mô hình khi tỷ lệ trôi dạt dữ liệu vượt ngưỡng an toàn cho phép. |
+| 6 | **Tự động Tái Huấn Luyện (CT)** | B4 kiểm chứng suy giảm và thu thập đủ nhãn Train/Gate trước khi chạy pipeline. Trong [Replay RQ1](replay/README.md), đối chứng B1 dùng drift làm tín hiệu kích hoạt tái huấn luyện. |
 | 7 | **Đóng gói Container Tự động** | Tự động phân tích artifact thô, nhận diện model flavor, sinh Dockerfile nhiều tầng và build ảnh OCI bằng Docker SDK hoặc Kaniko Rootless. |
 | 8 | **Huấn luyện Sandbox Cô lập** | Thực thi mã nguồn người dùng trong sandbox an toàn, không cấp credentials AWS, quản lý bằng Capability Tokens, S3 Presigned URLs và process group cleanup. |
 | 9 | **Kho Mô hình Bất biến (Registry)** | Quản lý phiên bản mô hình bất biến (`ModelVersion`), artifacts, metrics đánh giá, model insights, và các bí danh động (`champion`/`challenger`). |
