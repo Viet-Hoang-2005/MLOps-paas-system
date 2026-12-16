@@ -1,6 +1,6 @@
 # Lộ trình triển khai Continuous Training (KLTN)
 
-Tài liệu này theo dõi **toàn bộ tiến độ đã hoàn thành** và **kế hoạch triển khai tiếp theo** cho đề tài Khóa luận tốt nghiệp: *Continuous Training thích ứng với Data Drift dưới ngân sách gán nhãn hạn chế*, đối chiếu trực tiếp với [Tổng quan hướng đi khóa luận](../../graduate/topic/summary/System_Development_Summary.tex).
+Tài liệu này theo dõi **toàn bộ tiến độ đã hoàn thành** và **kế hoạch triển khai tiếp theo** cho đề tài Khóa luận tốt nghiệp: *Continuous Training thích ứng với Data Drift dưới ngân sách gán nhãn hạn chế*, đối chiếu trực tiếp với Tổng quan hướng đi khóa luận (lưu ngoài repo).
 
 - **Cập nhật tiến độ:** 13/12/2026
 - **Mốc hoàn thành trong đề cương:** **25/12/2026**
@@ -8,8 +8,8 @@ Tài liệu này theo dõi **toàn bộ tiến độ đã hoàn thành** và **k
 - **Môi trường nghiệm thu RQ2** gồm AWS/K3s, Argo Workflows với Kaniko và Skopeo, Kubeflow Trainer và Prometheus/Grafana.
 - **Tài liệu đối chiếu:**
   - [Tổng quan mục tiêu & các điểm chốt kiến trúc](mlops-paas-overview-and-progress.md)
-  - [Đề cương KLTN (PDF)](../../graduate/topic/references/DeCuongKLTN_HoangTNV_ThaiBN.pdf)
-  - [Tổng quan hướng đi khóa luận (`System_Development_Summary.tex`)](../../graduate/topic/summary/System_Development_Summary.tex) · [PDF](../../graduate/topic/summary/System_Development_Summary.pdf)
+  - Đề cương KLTN (PDF) (lưu ngoài repo)
+  - Tổng quan hướng đi khóa luận (`System_Development_Summary.tex`) (lưu ngoài repo) · PDF (lưu ngoài repo)
   - [Hướng dẫn vận hành CT Core & K3s Production](../dev/control-plane-ct-core.md)
   - [Hướng dẫn Pilot & Replay Engine RQ1](../../replay/README.md)
 
@@ -267,7 +267,7 @@ Thực hiện lặp lại có kiểm soát trên cụm AWS/K3s (ghi nhận run I
 
 ### 4C. Tổng hợp kết quả, Báo cáo KLTN & Demo bảo vệ *(Hạn 25/12/2026)*
 
-1. **Cập nhật tài liệu tổng quan:** Cập nhật lại bảng hiện trạng và kết quả trong [System_Development_Summary.tex](../../graduate/topic/summary/System_Development_Summary.tex) để phản ánh đúng trạng thái đã triển khai.
+1. **Cập nhật tài liệu tổng quan:** Cập nhật lại bảng hiện trạng và kết quả trong System_Development_Summary.tex (lưu ngoài repo) để phản ánh đúng trạng thái đã triển khai.
 2. **Hoàn thiện báo cáo KLTN:**
    - Chương kiến trúc & thiết kế (dẫn chiếu hợp đồng dữ liệu, state machine, sơ đồ K3s/Argo/Kubeflow, CT Dashboard).
    - Chương thực nghiệm **RQ1** (bảng so sánh `B0–B5`, biểu đồ trade-off label cost vs. detection/recovery, ablation BAF, subgroup Diabetes).
