@@ -2,7 +2,7 @@
 
 Tài liệu này là bản tóm tắt định hướng và hiện trạng nền tảng MLOps PaaS cho Khóa luận tốt nghiệp (KLTN). Để xem chi tiết từng bước cài đặt, schema, bảng quyết định và tiêu chí nghiệm thu, xem [Lộ trình triển khai chi tiết](mlops-paas-implementation-roadmap.md).
 
-- **Tài liệu đối chiếu gốc:** [Đề cương KLTN](../../graduate/topic/references/DeCuongKLTN_HoangTNV_ThaiBN.pdf) · [Tổng quan phát triển hệ thống](../../graduate/topic/summary/System_Development_Summary.pdf)
+- **Tài liệu đối chiếu gốc:** Đề cương KLTN (lưu ngoài repo) · Tổng quan phát triển hệ thống (lưu ngoài repo)
 - **Mốc hoàn thành trong đề cương:** **25/12/2026**
 
 ---
