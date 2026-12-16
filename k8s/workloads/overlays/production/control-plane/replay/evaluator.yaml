@@ -54,6 +54,7 @@ spec:
         image: mlops-paas-rq1-replay
         command: [python, -m, replay.ct_evaluator]
         args:
+        - --self-service
         - --bundle
         - /rq1/public/diabetes-logreg/1701/S0/base
         - /rq1/restricted

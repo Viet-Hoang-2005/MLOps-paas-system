@@ -44,6 +44,7 @@ def validate_replay_bundle_isolation(context: ValidationContext) -> None:
             mount = next(v for v in pod["containers"][0]["volumeMounts"] if v["name"] == "labels-baf")
             assert mount["mountPath"] == "/rq1/restricted-baf" and mount["subPath"] == "age" and mount["readOnly"]
             assert pod["containers"][0]["args"] == [
+                "--self-service",
                 "--bundle", "/rq1/public/diabetes-logreg/1701/S0/base", "/rq1/restricted",
                 "--bundle", "/rq1/public/baf-mlp/1701/S3/age", "/rq1/restricted-baf",
             ]
