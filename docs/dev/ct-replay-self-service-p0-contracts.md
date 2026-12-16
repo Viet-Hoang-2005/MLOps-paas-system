@@ -123,7 +123,7 @@ Replay 8.120 dòng, cửa sổ 500 dòng cho 17 cửa sổ (16 đầy, một c�
 
 ### 3.4. Hạn chế phải nêu khi dùng
 
-1. Split băm nội suy: Champion đã thấy mọi chế độ kinh tế của tệp. Tôi đã thử chia theo thời gian thuần với Random Forest (huấn luyện trên 10.000–24.000 dòng đầu, kiểm trên phần sau): AUC rơi về 0,36–0,60 vì biến vĩ mô ngoại suy ra ngoài miền đã thấy. Chia theo thời gian cho Champion vô dụng nên không dùng.
+1. Split băm nội suy được chấp nhận để chứng minh nền tảng tổng quát hóa sang model và dữ liệu thứ ba. Các tập có thể cùng chứa những chế độ kinh tế của tệp, nên kết quả thuộc phần nghiệm thu nền tảng và không dùng để so sánh với kết quả khóa luận. Thử chia theo thời gian với Random Forest (huấn luyện trên 10.000–24.000 dòng đầu, kiểm trên phần sau) cho AUC 0,36–0,60 khi các biến vĩ mô nằm ngoài miền huấn luyện.
 2. Thứ tự dòng là thứ tự ngày theo mô tả của UCI nhưng không có dấu thời gian. Không dùng để kết luận về thời gian thực.
 3. 12 dòng trùng và 10.700 dòng có giá trị `unknown`. Giữ nguyên, `sample_id` là chỉ số dòng nên các dòng trùng vẫn phân biệt.
 4. Champion AUC ≈ 0,8 là vừa phải. Đủ để quan sát suy giảm, không dùng để so với kết quả KLTN.
@@ -488,7 +488,7 @@ Tự động hóa ở mức API bằng pytest với hai `User` (cùng cách các
 | # | Câu hỏi | Đề xuất của P0 |
 | --- | --- | --- |
 | Q1 (việc sau) | Hỗ trợ mô hình chỉ có `predict_proba` như Random Forest cần nguồn điểm `predict_proba_logit` ở packager và serving (N1). Làm khi nào? | Sau P3, không chặn tự phục vụ. Model thứ ba đã đổi sang HistGradientBoosting để dùng đường calibration hiện có. |
-| Q2 | Dùng split băm nội suy cho Bank Marketing (§3.4) có chấp nhận được cho vai trò “chứng minh tổng quát hóa của nền tảng”? | Có, ghi rõ trong báo cáo. Không dùng để so với kết quả KLTN. |
+| Q2 (đã chốt) | Dùng split băm nội suy cho Bank Marketing (§3.4) để chứng minh nền tảng tổng quát hóa? | Chấp nhận cho nghiệm thu nền tảng. Báo cáo riêng và không so sánh với kết quả khóa luận. |
 | Q3 | Tên khóa `pilot_model` và `pilot_lock_sha256` giữ nguyên trong P2 (D2)? | Giữ, đổi tên sau khi P3 ổn định. |
 | Q4 | Nhập snapshot RQ1 niêm phong (nhiều tệp) vào mô hình dataset một CSV: nhập từng tệp thành dataset riêng, hay thêm nhóm dataset? | Nhập từng tệp, ghi nguồn là `sealed_snapshot`. Không chặn P1. |
 | Q5 | Cờ quyền Replay theo gói (D7) lưu ở đâu? | Cờ cấu hình ở P2, bảng riêng ở P3. |
