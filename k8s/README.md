@@ -42,7 +42,7 @@ Hệ thống được chia thành 5 mặt phẳng độc lập tương ứng v�
 | Mặt phẳng (Plane) | Đường dẫn mã nguồn | Argo CD AppProject | Trách nhiệm chính |
 |---|---|---|---|
 | **GitOps Control Plane** | `k8s/gitops/production` | `default` | Ứng dụng gốc `mlops-paas-system` quản lý AppProject và 36 Child Application. |
-| **Cluster Plane** | `k8s/cluster` | `mlops-cluster` | Cấu hình nền tảng cấp cụm: Namespace, StorageClass (`ebs-gp3`), `ClusterSecretStore`, chính sách Kyverno Cosign, cấu hình Karpenter Capacity (NodePools, EC2NodeClasses). |
+| **Cluster Plane** | `k8s/cluster` | `mlops-cluster` | Cấu hình nền tảng cấp cụm: Namespace, StorageClass (`ebs-gp3`), `ClusterSecretStore`, chính sách Kyverno xác minh Cosign và `inject-imds-gate`, cấu hình Karpenter Capacity (NodePools, EC2NodeClasses). |
 | **Add-ons Plane** | Helm charts upstream | `mlops-addons` | Các Controller/CRD cơ sở: Self-Managed Argo CD, AWS EBS CSI, External Secrets Operator (ESO), CloudNative-PG, Redis Operator, KEDA, Prometheus Stack, Loki, Alloy, Kyverno, Kubeflow Trainer v2, Headlamp Dashboard. |
 | **Platform Plane** | `k8s/platform` | `mlops-platform` | Các dịch vụ dữ liệu & chia sẻ dùng chung: CSDL PostgreSQL HA (CloudNative-PG), Redis HA + Sentinel, Redpanda Kafka, Harbor Registry, Traefik Routing & Cloudflare Tunnel. |
 | **Execution Plane** | `k8s/argo` | `mlops-execution` | Động cơ pipeline MLOps: Argo Events (EventBus, EventSource, Sensor), NetworkPolicies cô lập execution, và các mẫu Argo WorkflowTemplates (Build, Deploy, Delete, Drift, Training, Operations). |
@@ -78,6 +78,7 @@ flowchart TD
 - **Wave -29:** `mlops-prod-cluster-image-verification` (Kyverno ClusterPolicy kiểm tra ảnh ký điện tử).
 - **Wave -28:** `mlops-prod-platform-cloudflare` (Cloudflare Zero Trust Tunnel kết nối sớm để mở remote dashboard quản trị Argo CD / Grafana).
 - **Wave -25 đến -23:** Chuỗi triển khai Karpenter CRDs (`-25`) -> Controller & NFD (`-24`) -> NodePools & GPU Operator (`-23`).
+  [NodePools](cluster/capacity/karpenter/nodepools.yaml) gồm `training-cpu`, `training-gpu` và `user-runtime`. Pool `user-runtime` có taint `workload-type=user-runtime:NoSchedule` và phục vụ Build, CT Gate và Pod suy luận của tenant.
 - **Wave -15 đến -14:** Hệ thống logging tập trung (`loki: -15`, `alloy: -14`) sẵn sàng hứng log ngay từ khi các CSDL khởi chạy.
 - **Wave -10:** Khởi tạo các cụm lưu trữ dữ liệu nền tảng (`mlops-prod-platform-postgres`, `mlops-prod-platform-redis`, `mlops-prod-platform-redpanda`).
 - **Wave 0:** `mlops-prod-platform-harbor` (Private Container Registry) & `mlops-prod-platform-observability` (PrometheusRule cấp cụm).
@@ -175,7 +176,7 @@ k8s/
 │   ├── application.yaml                # Manifest Root Application (mlops-paas-system)
 │   └── values.yaml                     # Helm values tùy chỉnh cho Argo CD server
 ├── cluster/                            # Cấu hình cụm dùng chung (Cluster Foundation Plane)
-│   ├── capacity/                       # Karpenter NodeClasses & NodePools (CPU/GPU)
+│   ├── capacity/                       # Karpenter NodeClasses & NodePools (training CPU/GPU, user-runtime)
 │   ├── image/                          # Chính sách kiểm tra chữ ký ảnh Keyless Cosign (Kyverno)
 │   ├── namespaces/                     # Khai báo toàn bộ production namespaces của hệ thống
 │   ├── secret-store/                   # ClusterSecretStore liên kết AWS Secrets Manager
@@ -205,7 +206,7 @@ k8s/
 │   └── workflows/                      # Các mẫu template pipeline MLOps & NetworkPolicies
 │       ├── shared/                     # ConfigMap dùng chung, RBAC chung, default-deny NetworkPolicy
 │       ├── operations/                 # Python script job_ops.py, WorkflowTemplates submit/reconcile, NetworkPolicy
-│       ├── build/                      # WorkflowTemplate đóng gói mô hình Kaniko, ExternalSecret, NetworkPolicy
+│       ├── build/                      # WorkflowTemplate build Kaniko, push Skopeo, ExternalSecret, NetworkPolicy
 │       ├── deploy/                     # WorkflowTemplate triển khai model endpoint, RBAC, NetworkPolicy cho serving
 │       ├── training/                   # WorkflowTemplate huấn luyện TrainJob, ExternalSecret, NetworkPolicy cho training
 │       └── evidently/                  # WorkflowTemplate kiểm tra data/model drift, ExternalSecret, NetworkPolicy
@@ -270,7 +271,7 @@ Bộ kiểm tra tự động sẽ xác thực:
 - Ràng buộc cấu hình Redis HA (đúng tên secret, đúng số replica, không lộ mật khẩu, quorum Sentinel).
 - Ranh giới Application và cấu hình Sync Waves của từng mặt phẳng.
 - Quyền hạn RBAC tối thiểu (Least Privilege), cấm cấp quyền `secrets`, `pods/exec` cho worker.
-- Bảo mật chuỗi cung ứng (Kyverno Cosign verification và non-root Kaniko).
+- Bảo mật chuỗi cung ứng (Kyverno xác minh Cosign, image Kaniko ghim digest và profile AppArmor/seccomp `RuntimeDefault`).
 - Khả năng chống chịu lỗi (PodDisruptionBudget, Pod Anti-Affinity và TopologySpreadConstraints).
 
 ---
@@ -345,7 +346,7 @@ Cấu hình resource requests đã được khảo sát toàn diện từ số l
 
 > [!IMPORTANT]
 > **Phòng chống đánh cắp Node Credentials (Chặn AWS IMDS):**
-> Mọi workload untrusted (Training Runner, Model Serving, Kaniko Packager) đều được áp dụng `NetworkPolicy` chặn hoàn toàn dải IP metadata máy chủ đám mây `169.254.169.254/32`. Điều này ngăn chặn triệt để nguy cơ mã độc đánh cắp IAM Role của node qua IMDSv1/v2.
+> `NetworkPolicy` chặn đường truy cập AWS IMDS cho các Pod khớp selector. Kyverno bổ sung [IMDS gate](#imds-gate) cho Pod mới trong các namespace serving, training và execution để kiểm tra metadata đã bị chặn trước khi workload khởi động.
 
 > [!IMPORTANT]
 > **Chính sách Xác thực Chữ ký Ảnh Container (Kyverno Keyless Cosign):**

@@ -13,9 +13,15 @@ with `no_log`; the token is written to Secrets Manager from the existing WSL AWS
 session, never by copying AWS access keys to the server. Karpenter nodes require
 IMDSv2 and hop limit 1.
 
-The current rollout intentionally defers custom NetworkPolicies and PDBs until
-core stability. Treat that as an explicit security gap and do not claim tenant
-network isolation is active merely because manifests exist under `k8s/cluster/security`.
+The production Control Plane overlay includes NetworkPolicies for the API,
+Celery worker, Beat, health worker, and JWKS, plus PodDisruptionBudgets for the
+API and Celery worker. Check each workload's rendered policy coverage and verify
+enforcement separately on the live cluster.
+
+Kyverno's [`inject-imds-gate`](../../../../k8s/cluster/image/inject-imds-gate.yaml)
+adds a fail-closed init container to new Pods in the serving, training, and
+execution namespaces. It waits for three consecutive failed metadata connection
+probes before the workload starts. See the [IMDS gate runbook](../../../../k8s/README.md#imds-gate).
 
 Harbor automation uses a least-privilege robot account. Store image digest as immutable identity and verify signatures where the pipeline supports them.
 
