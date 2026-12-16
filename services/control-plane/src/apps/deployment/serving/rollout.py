@@ -28,8 +28,8 @@ def request_deployment(build, backend, *, staging=False):
             training_job__public_id=build.source_job_reference, decision__policy__config__execution_mode="candidate_only",
         ).exclude(state="applied", candidate=build.version).exists():
             raise Conflict("A Replay Candidate must be deployed through manual approval.")
-        if staging and backend != "docker":
-            raise ValidationError({"backend": "CT staging requires Docker."})
+        if staging and backend not in {"docker", "argo"}:
+            raise ValidationError({"backend": "CT staging requires Docker or Argo."})
         deployment = Deployment.objects.create(
             version=build.version, build=build, backend=backend, status="pending", is_staging=staging,
         )
