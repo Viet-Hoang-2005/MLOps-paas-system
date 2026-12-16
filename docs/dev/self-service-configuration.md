@@ -2,6 +2,20 @@
 
 Enable `CT_ENABLED` and `CT_SELF_SERVICE_ENABLED` and grant `ctconfig.use_self_service` to the participating Project owners. The dataset reader also requires `catalog.add_dataset`. Baseline scoring and Replay binding require `SCORING_ENABLED`, `scoring.run_scoring`, and the internal scoring gateway configuration. The research endpoint `/api/projects/{pid}/ct/configuration/` still uses its operator catalog.
 
+## Import a sealed RQ1 snapshot
+
+Run the management command with the snapshot directory, entitled owner's public ID, private Project ID, and Version ID.
+
+```sh
+python manage.py import_sealed_snapshot /path/to/snapshot-id \
+  --owner OWNER_UUID --project PROJECT_UUID --version-id VERSION_UUID \
+  --mappings /path/to/mappings.json
+```
+
+The directory name must match the SHA-256 of its sealed manifest. Each listed member becomes a separate read-only dataset under the selected Project, with its original relative path, checksum, and snapshot ID. The same command can be retried with the same bindings.
+
+The optional mappings JSON is keyed by member filename. Each entry has a `document` containing a standard L1 dataset mapping and may name a separate CSV member with `labels_file`. Mapped CSVs must pass L1 validation against the Version schema to reach `ready`. Auxiliary members remain `imported` and are ineligible for Replay selection.
+
 The revision API is under `/api/projects/{pid}/ct/configurations/`. All operations use the Project owner's credentials.
 
 | Method | Path | Operation |

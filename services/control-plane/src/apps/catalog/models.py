@@ -103,6 +103,7 @@ class Dataset(models.Model):
     sha256 = models.CharField(max_length=64)
     verified = models.BooleanField(default=False)
     document = models.JSONField(default=dict)
+    provenance = models.JSONField(default=dict, blank=True)
     input_schema = models.JSONField(default=dict)
     rows = models.PositiveIntegerField(null=True)
     positive_rows = models.PositiveIntegerField(null=True)

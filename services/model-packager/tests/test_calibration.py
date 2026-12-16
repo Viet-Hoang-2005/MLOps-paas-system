@@ -6,6 +6,7 @@ from types import ModuleType
 import pytest
 from src.mlops_calibration import (
     calibrated_prediction,
+    check_binary_estimator,
     check_calibration_version,
     check_pytorch_logit_model,
     read_calibration,
@@ -20,6 +21,7 @@ MAPPING = {"0": "negative", "1": "positive"}
     [
         ("pytorch", {"temperature": 2.0}, 0.0),
         ("sklearn", {"slope": 2.0, "intercept": -1.0}, 0.5),
+        ("sklearn", {"slope": 2.0, "intercept": -1.0, "score_source": "predict_proba_logit"}, 0.5),
     ],
 )
 def test_calibration_contract_at_threshold(tmp_path, flavor, parameters, score):
@@ -67,6 +69,15 @@ def test_calibration_requires_distinct_binary_labels(tmp_path):
     path.write_text('{"0":"same","1":"same"}', encoding="utf-8")
     with pytest.raises(ValueError, match="distinct string labels"):
         read_class_mapping(path)
+
+
+def test_packager_accepts_random_forest_with_explicit_score_source():
+    from sklearn.ensemble import RandomForestClassifier
+
+    estimator = RandomForestClassifier(n_estimators=2, random_state=42).fit([[0], [1], [2], [3]], [0, 0, 1, 1])
+    check_binary_estimator(estimator, {"score_source": "predict_proba_logit"})
+    with pytest.raises(ValueError, match="decision_function"):
+        check_binary_estimator(estimator, {})
 
 
 def test_check_pytorch_logit_model_rejects_probabilities_and_multiclass(monkeypatch):

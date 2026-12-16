@@ -11,7 +11,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 from common.api.exceptions import Conflict
 
 from apps.ct import datasets, gate, publication, recipes
-from apps.ct.candidate import training_reserved
+from apps.ct.candidate import plan_allows, training_reserved
 from apps.ct.evidence import event_is_current
 from apps.ct.labeling import project_lock
 from apps.ct.models import DatasetSnapshot, EvaluationGate, MaintenanceRun
@@ -362,8 +362,11 @@ def advance_run(event, run):
         current = MaintenanceRun.objects.select_for_update().get(pk=run.pk)
         if not valid(project, current, event):
             return True
-        if publication.manual(current) and current.state != "verifying_cutover" and not recipes.enabled(project):
-            return publication.finish(current, "held", "candidate_execution_disabled")
+        if publication.manual(current) and current.state != "verifying_cutover":
+            if not recipes.enabled(project):
+                return publication.finish(current, "held", "candidate_execution_disabled")
+            if not plan_allows(project, current.decision.policy):
+                return publication.finish(current, "held", "candidate_plan_limit_exceeded")
         if current.state != "verifying_cutover":
             if not publication.expected(project, current):
                 return publication.finish(current, "superseded", "expected_champion_changed")
