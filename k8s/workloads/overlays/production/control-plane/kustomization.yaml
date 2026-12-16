@@ -17,7 +17,6 @@ images:
   newTag: 28217e7978b322166523523d1170092b8cd7b5d1
 
       # Self-service stays off in Production until the rollout runbook enables the cohort.
-      # Self-service stays off in Production until the rollout runbook enables the cohort.
 patches:
 - patch: |-
     apiVersion: v1
