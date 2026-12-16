@@ -147,7 +147,7 @@ spec:
                 - 'celery -A config inspect ping -d "celery@${HOSTNAME}" --timeout=5'
             initialDelaySeconds: 20
             periodSeconds: 30
-            timeoutSeconds: 10
+            timeoutSeconds: 30
             failureThreshold: 3
           livenessProbe:
             exec:
@@ -157,7 +157,7 @@ spec:
                 - 'celery -A config inspect ping -d "celery@${HOSTNAME}" --timeout=5'
             initialDelaySeconds: 30
             periodSeconds: 60
-            timeoutSeconds: 10
+            timeoutSeconds: 30
             failureThreshold: 3
 
 ---
@@ -378,7 +378,7 @@ spec:
                 - 'celery -A config inspect ping -d "celery@${HOSTNAME}" --timeout=5'
             initialDelaySeconds: 20
             periodSeconds: 30
-            timeoutSeconds: 10
+            timeoutSeconds: 30
             failureThreshold: 3
           livenessProbe:
             exec:
@@ -388,5 +388,5 @@ spec:
                 - 'celery -A config inspect ping -d "celery@${HOSTNAME}" --timeout=5'
             initialDelaySeconds: 30
             periodSeconds: 60
-            timeoutSeconds: 10
+            timeoutSeconds: 30
             failureThreshold: 3
