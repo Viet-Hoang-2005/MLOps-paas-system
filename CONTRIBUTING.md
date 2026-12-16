@@ -141,8 +141,7 @@ FEAT(API): Add endpoint         -> Không viết hoa type và scope
 
 Đảm bảo tất cả các mục sau đây trước khi submit PR:
 
-- [ ] Code tuân thủ chuẩn **PEP 8** (có thể dùng `flake8` để kiểm tra)
-- [ ] Không có lỗi syntax: `flake8 api/src/ monitoring/ --select=E9,F63,F7,F82`
+- [ ] Với mỗi dịch vụ backend có thay đổi, chạy `python -m ruff check .` từ thư mục của dịch vụ đó.
 - [ ] Branch đã được rebase/merge từ `main` mới nhất
 - [ ] Docker image build được thành công (test local)
 - [ ] API khởi động và `/` trả về `{"status": "healthy"}` thành công

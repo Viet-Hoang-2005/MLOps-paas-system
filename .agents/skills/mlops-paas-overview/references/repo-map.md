@@ -12,6 +12,6 @@
 | `docker-compose.yml` | Local services, network and Docker execution dependencies. |
 | `terraform/`, `ansible/`, `k8s/` | Cloud infrastructure, bootstrap and GitOps, respectively. |
 | `.github/workflows/` | CI checks and image build/sign/promotion. |
-| `models/`, `research/` | Example models and research artifacts, separate from deployed service code. |
+| `models/`, `replay/` | Example models and research CLIs (`python -m replay.pilot` for Pilot, `python -m replay.rq1` for RQ1), separate from deployed service code. |
 
 Inside `services/control-plane/src/apps/`, start at `training` for workspaces/jobs, `deployment` for builds and deployments, `catalog` for mutable projects, `registry` for versions, and `production`/`drift`/`ct` for prediction records through retraining. Browser identity and machine access are owned by `auth` and `access`. Tracking routes live in `mlflow`; look in `observability` for health, metrics and log-facing integration. Confirm bindings in the actual URL configuration and the app before assuming a route name.
