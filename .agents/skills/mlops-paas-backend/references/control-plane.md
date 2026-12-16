@@ -16,7 +16,7 @@ Training resource capabilities expose at most one GPU. Argo jobs require `accele
 6. **`deployment`:** Immutable Build input snapshots, explicit asynchronous idempotent registration, serving deployment/readiness. Project.active_deployment is the Running source of truth; runtime uses deployment UUID, not Build UUID.
 7. **`drift`:** Drift monitors (`DriftMonitor`), scheduled and event-driven drift runs (`DriftRun`), report access, threshold configuration.
 8. **`ct` (Continuous Training):** B4 records a `MaintenanceDecision` from evidence and label feedback. When execution is enabled, a retrain decision creates or reuses a `MaintenanceRun` to orchestrate the pipeline.
-9. **`production`:** Production inference records (`ProductionPredictionRecord`), telemetry datasets, schema coordination with Consumer worker.
+9. **`production`:** Production inference records (`PredictionRecord`), telemetry datasets, schema coordination with Consumer worker.
 10. **`observability`:** Health endpoints (`/health/live`, `/health/ready`), Prometheus metrics (`/health/metrics`), transactional event outbox, runtime log proxy.
 
 ## Browser Authentication Contract
