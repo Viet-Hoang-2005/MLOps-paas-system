@@ -99,14 +99,14 @@ Trong kiến trúc tổng thể của MLOps PaaS, `machine-learning-serving` ho�
    - Tự động sắp xếp lại các cột theo đúng trật tự ma trận lúc huấn luyện.
 5. **Thực thi Suy luận & Tính Điểm Tin cậy:**
    - Gọi phương thức `model.predict(input_data)`.
-   - Nếu mô hình hỗ trợ `predict_proba`, tính toán xác suất cao nhất làm điểm tin cậy `confidence` (giá trị từ `0.0` đến `1.0`).
+   - Với mô hình chưa hiệu chỉnh, `confidence` là xác suất cao nhất từ `predict_proba` theo thang phần trăm (0–100), hoặc `null` nếu không tính được. Phản hồi đã hiệu chỉnh có thêm `positive_class_probability` theo thang 0–1.
 6. **Phản hồi Chuẩn hóa:**
    - Trả về kết quả JSON chuẩn hóa:
      ```json
      {
        "success": true,
        "prediction": "benign",
-       "confidence": 0.985,
+       "confidence": 98.5,
        "model_version_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
        "engine": "machine-learning-serving"
      }
