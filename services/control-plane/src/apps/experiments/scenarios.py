@@ -20,19 +20,25 @@ from apps.ctconfig.revisions import RevisionError
 from common.contracts import conditions, validator
 from ct_statistics import POOLS, pool_and_rank
 
+from . import entitlements
 from .models import ReplayScenario
 
 
-def allowed(project):
-    return (
+def replay_plan(project):
+    if (
         project.access_mode == "private" and baseline.scoring_allowed(project)
         and project.owner.has_perm("catalog.add_dataset")
-    )
+    ):
+        plan = entitlements.for_account(project.owner)
+        if plan and plan.replay_enabled:
+            return plan
+
+
+def allowed(project):
+    return replay_plan(project) is not None
 
 
 def revision_for(project, pins):
-    if not allowed(project):
-        raise NotFound()
     revision = get_object_or_404(project.config_revisions, public_id=pins["policy_revision_id"],
                                 state__in=("published", "superseded"))
     doc = revision.document
@@ -57,7 +63,8 @@ def live_pins(project, revision, snapshot, champion):
 
 
 def preview(project, document):
-    if not allowed(project):
+    plan = replay_plan(project)
+    if plan is None:
         raise NotFound()
     response = dict(valid=False, errors=[], blocked=[], event_range=None, windows=None,
                     predictions=None, label_quota=None, estimate=None, checksum=None)
@@ -115,6 +122,12 @@ def preview(project, document):
     total = min(source.split_counts.get("replay", 0), limits["max_rows"], limits["max_predictions"],
                 limits["max_windows"] * size)
     count = math.ceil(total / size)
+    reason = entitlements.limit_reason(
+        plan, windows=count, predictions=total,
+        candidate_seconds=max(1, compute_seconds) if mode == "candidate_only" else None,
+    )
+    if reason:
+        return _invalid(response, "/limits", reason)
     if document["scoring"]["source"] != "live_version":
         return _invalid(response, "/scoring/source", "Select pinned Version scoring for an uploaded dataset.")
     if any(bound["deadline_at"] and timestamp(bound["deadline_at"]) <= now
@@ -197,8 +210,22 @@ def _pool_capacity(source, policy, total, size):
 
 
 def checked_inputs(project, manifest):
+    plan = replay_plan(project)
+    if plan is None:
+        raise NotFound()
     document, pins = manifest["document"], manifest["pins"]
     revision = revision_for(project, document["bindings"])
+    candidate_seconds = None
+    if document["execution_mode"] == "candidate_only" and plan.max_candidate_vcpu_seconds is not None:
+        recipe = recipes.bound(project, revision.document)
+        if recipe is None:
+            raise RevisionError("feature_blocked", "The pinned Candidate recipe is unavailable.")
+        candidate_seconds = recipes.required_seconds(recipe.document)
+    reason = entitlements.limit_reason(
+        plan, windows=manifest["total_windows"], predictions=manifest["total"], candidate_seconds=candidate_seconds,
+    )
+    if reason:
+        raise RevisionError("feature_blocked", reason)
     source = snapshots.get_snapshot(project, document["bindings"]["dataset_id"])
     champion = active_champion(project)
     if not champion or str(champion.public_id) != pins["version_id"]:
