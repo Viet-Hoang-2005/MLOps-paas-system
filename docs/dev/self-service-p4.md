@@ -45,11 +45,15 @@ Apply the Control Plane migrations and start the local API and worker with `CT_C
 | --- | --- | --- |
 | Training | `ArgoTrainingBackend` submits a TrainJob from the frozen recipe, the snapshot purpose files and the declared output roles. It runs on the Karpenter training pool (medium profile, 2 vCPU and 4 GiB). | `infrastructure/execution/training.py` |
 | Build | Kaniko build from the Training Job outputs (Build backend `argo`). | `deployment/builds` |
-| Staging | Candidate runtime on a static worker, covered by the Kyverno IMDS gate. | `deployment/serving` |
+| Staging | The existing deploy Workflow starts the digest-pinned Candidate on the Karpenter `user-runtime` pool, with the Kyverno IMDS gate. | `deployment/serving`, `k8s/argo/workflows/deploy/workflow.yaml` |
 | Gate | Argo Workflow with scoped spec and observation capabilities. | `ct/argo_gate.py` |
 | Approve and deploy | Unchanged. Approval under the project lock, readiness checks, cutover and rollback run in the Control Plane. | `ct/candidate.py`, `ct/publication.py` |
 
-Guards on Argo:
+Each deployment has a separate Deployment and ClusterIP Service in `mlops-paas-serving`. A staging endpoint has no public URL. Readiness marks it successful without changing the Project's active deployment. The Gate checks the deployment IDs, internal URLs and calibration artifacts for both Versions and scores them directly at `deploy-<deployment-uuid>-svc` on port 5001 (ML) or 5002 (DL).
+
+After approval the worker probes both runtimes. Cutover publishes the same staging endpoint and switches the active deployment under the Project lock. The previous Champion stays available for rollback until verification passes. A successful verification retires the old runtime. A rollback restores the healthy previous Champion and retires the Candidate. Gate failure or owner rejection leaves routing unchanged and queues staging cleanup. Project deletion waits for Argo stop confirmations for both runtimes.
+
+### Guards on Argo
 
 - Per tenant, the existing training quota applies. One active Argo job per owner, plus the weekly `cpu_medium` seconds, reserved when the job is submitted and released when Argo confirms the runtime stopped. The policy `compute_budget` still caps vCPU seconds and jobs.
 - Per cluster, a Candidate admits one heavy job at a time. Admission is refused with `heavy_job_quota_exceeded` while any other Candidate run, Docker reservation or Argo training reservation is active, or while a finished run's cleanup is pending. While a Candidate run exists, other Argo training submissions fail with `training_concurrency_exceeded` (`training/resources/quota.py`).
@@ -58,13 +62,13 @@ Guards on Argo:
 
 User training code runs only on Karpenter nodes. No IAM or Terraform changes.
 
-### K3s acceptance, steps 6 and 7
+### K3s acceptance, steps 6–8
 
-Run with two accounts, one heavy job at a time. Candidate flags stay off until step 1 is done.
+Run with two enrolled test accounts, one heavy job at a time. Complete steps 1–5 before starting a Candidate.
 
 1. GitOps PR sets `CT_CANDIDATE_ENABLED: "true"` in the Production Control Plane ConfigMap and restarts the Control Plane, worker and beat. Confirm `ARGO_CT_GATE_WEBHOOK_URL` is set. `GET .../ct/configurations/recipes/` returns `candidate_enabled: true` for an enrolled owner.
 2. Account A freezes the built-in recipe, binds it, sets `cutover.mode` to `manual_approval`, publishes, and starts a `candidate_only` Replay until RETRAIN.
-3. Watch `Candidate` status move through `training`, `build`, `staging`, `gate`. In the cluster, the TrainJob pod is on a Karpenter node, the Kaniko pod runs and the Gate Workflow completes. Account B's `candidate_only` start during this time is refused with `heavy_job_quota_exceeded`.
-4. After the Gate passes, A approves. The state reaches `verifying_cutover`, then `applied`. A's Champion is the new Version. B's Project is unchanged.
-5. Repeat once with Stop during training to check that the slot is released and B can then start.
-6. Delete A's Project. Confirm no Candidate Version, registry image, Gate result, Workflow or Training Job output remains.
+3. Watch `training`, `build`, `staging` and `gate`. Verify the Candidate is Ready on `user-runtime` and Champion health still identifies the original Version. B's concurrent trial must return `heavy_job_quota_exceeded` during training.
+4. After Gate passes, A approves. Verify `verifying_cutover` then `applied` and the new Champion Version. Run B separately and check rollback to B's original Champion.
+5. Download each finished session's JSON and CSV reports. Check the Gate and deployment outcome and verify the other account cannot read or export them.
+6. Follow [the rollout checklist](self-service-production-rollout.md#10b-bước-68-trên-k3s) for rollback, cancellation, deletion and evidence.
