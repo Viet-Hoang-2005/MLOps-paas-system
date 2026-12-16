@@ -19,9 +19,9 @@ The Training Runner (`services/training-runner/`) executes user-supplied trainin
      `METRIC_JSON {"epoch": 1, "loss": 0.25, "accuracy": 0.94}`
    - Streams metric events and application logs to Redis (`training_logs:{job_id}`) or Grafana Loki.
    - Logs supported params/metrics through Control Plane MLflow endpoints; never uploads the output package through the artifact proxy.
-6. **Output Bundling & Callback:**
+6. **Output Bundling & Verification:**
    - Collects trained model artifacts (`/workspace/model/`), metrics, parameters, and model insights (`feature_importance.json`, `coefficients.json`).
-   - Packages Output v2 into private `model.tar.gz` (`model/`, `metadata/`, `_mlops/`). Control Plane verifies and indexes files before Completed, then removes the temporary archive.
-   - Dispatches authenticated callback to `/internal/webhooks/training-jobs/<id>/` for runtime results. Successful workspace runs must pass trusted output finalization before the job becomes Completed.
+   - Packages Output v2 into private `model.tar.gz` (`model/`, `metadata/`, `_mlops/`) and uploads it using a presigned URL.
+   - On successful execution, a trusted reporter callback to `/internal/webhooks/training-jobs/<id>/` or the execution observer queues verification in Control Plane. Control Plane verifies and indexes the files before marking the job Completed, then removes the temporary archive.
 
 Pip installs stream through a Linux PTY, preserving progress bars. RuntimeLog redacts detail/progress before Redis/Loki delivery. TERMINAL_PROGRESS JSON records contain text/done and are display-row updates, never metric events. Keep bounded update frequency, process-group cancellation and isolated pip env. See services/training-runner/README.md.

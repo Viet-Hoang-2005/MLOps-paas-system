@@ -16,10 +16,10 @@ The Evidently runner (`services/evidently/`) performs statistical data and predi
 4. **Statistical Drift Testing:**
    - Executes Evidently AI (`Report(metrics=[DataDriftPreset()])`).
    - Applies appropriate statistical hypothesis tests (Kolmogorov-Smirnov / Wasserstein for numerical, Chi-square / Jensen-Shannon for categorical).
-   - Calculates `drift_share = drifted_features / total_features`.
+   - Calculates `drift_share` as the share of expected features that drifted or are missing. Flags dataset drift if any expected feature is missing or `drift_share >= DRIFT_THRESHOLD`.
 5. **Multi-Format Report Generation:**
    - Generates interactive HTML report (`report.html`), detailed JSON report (`report.json`), and quick summary JSON (`summary.json`).
    - Uploads all 3 reports to S3 via Presigned PUT URLs (`HTML_UPLOAD_URL`, `REPORT_JSON_UPLOAD_URL`, `SUMMARY_JSON_UPLOAD_URL`).
-6. **Callback & Continuous Training Trigger:**
+6. **Callback & Continuous Training Evidence:**
    - Dispatches authenticated webhook callback to Control Plane with drift metrics.
-   - If `drift_share > DRIFT_THRESHOLD`, Control Plane module `apps.ct` automatically triggers an automated retraining pipeline.
+   - When B4 decisions are enabled, drift on a sealed evidence window can prompt a request for verification labels. A retrain decision requires confirmed harm and sufficient labels in both the Train and Gate pools.
