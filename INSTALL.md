@@ -177,12 +177,12 @@ terraform plan -out=tfplan
 terraform apply tfplan
 ```
 Lệnh này sẽ tự động khởi tạo:
-- VPC với 2 Public Subnets và 2 Private Subnets.
-- 1 EC2 Master Node (`t3.medium`) có Public IP làm Bastion SSH.
-- 2 EC2 Worker Nodes (`t3.large`) nằm trong mạng Private Subnet.
+- VPC với 2 Public Subnets và 1 Private Subnet.
+- 1 EC2 Master Node (mặc định `t3.large`) có Public IP làm Bastion SSH.
+- 2 EC2 Worker Nodes tĩnh (`t3.large`) dùng chung Private Subnet.
 - AWS Application Load Balancer (ALB) gắn chứng chỉ ACM SSL.
 - S3 Buckets (`mlops-paas-artifacts-prod-8d4f21`, `mlops-paas-logs-prod-8d4f21` và `mlops-paas-images-prod-8d4f21`).
-- 4 AWS Secrets Manager containers rỗng.
+- 3 secret AWS Secrets Manager chưa có phiên bản dữ liệu. Khi bật Karpenter cho cụm K3s, Terraform tạo thêm `mlops/k3s-agent-token` với phiên bản giữ chỗ. Ansible ghi token thật sau khi K3s khởi tạo.
 - IAM Instance Profiles và Karpenter SQS interruption queue.
 
 Xuất các giá trị cần thiết cho Cloudflare:
