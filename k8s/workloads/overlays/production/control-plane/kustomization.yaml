@@ -27,11 +27,11 @@ patches:
         argocd.argoproj.io/sync-wave: "-1"
     data:
       # Self-service stays off in Production until the rollout runbook enables the cohort.
-      CT_SELF_SERVICE_ENABLED: "false"
-      CT_CANDIDATE_ENABLED: "false"
-      SCORING_ENABLED: "false"
-      SELF_SERVICE_AUTO_ENROLL: "false"
-      SELF_SERVICE_AUTO_ENROLL_EMAIL_PATTERN: ""
+      CT_SELF_SERVICE_ENABLED: "true"
+      CT_CANDIDATE_ENABLED: "true"
+      SCORING_ENABLED: "true"
+      SELF_SERVICE_AUTO_ENROLL: "true"
+      SELF_SERVICE_AUTO_ENROLL_EMAIL_PATTERN: 'acceptance-[ab]-116f7c05af04449aac80cf25445de809@example\.test'
       CT_CONFIGURATION_CATALOG: /rq1/provision/catalog.json
       RQ1_REPLAY_CATALOG: /rq1/public/catalog.json
       RQ1_REPLAY_EVALUATOR_URL: http://mlops-paas-rq1-evaluator.mlops-paas-core.svc.cluster.local:8090/deliver
