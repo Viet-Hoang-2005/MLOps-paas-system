@@ -13,3 +13,4 @@ joblib
 flask
 flask-cors
 locust==2.44.4
+python-dotenv==1.0.1
