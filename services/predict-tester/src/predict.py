@@ -80,7 +80,12 @@ def api_test_continuous(samples_per_class=1):
                         status_icon = "CORRECT" if predicted_label == actual_label else "WRONG"
 
                         print(f"{status_icon} | Predicted: {predicted_label} | Latency: {latency}ms")
-                        print(f"Probability details: {result.get('probabilities')}")
+                        confidence = result.get("confidence")
+                        if confidence is not None:
+                            print(f"Confidence: {confidence}%")
+                        positive_class_probability = result.get("positive_class_probability")
+                        if positive_class_probability is not None:
+                            print(f"Positive class probability: {positive_class_probability}")
                     else:
                         print(f"API Error (Status {response.status_code}): {response.text}")
 
