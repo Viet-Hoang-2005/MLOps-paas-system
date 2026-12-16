@@ -20,6 +20,10 @@ def expected_build_image(build):
     )
 
 
+def _source_kind(build):
+    return "training_output" if build.source_job_reference or build.source_job_id else "source_artifact"
+
+
 def valid_build_result(build, payload, expected_image):
     valid = (
         payload.get("image_uri") == expected_image
@@ -33,7 +37,7 @@ def valid_build_result(build, payload, expected_image):
         return False
     source_digest = payload["package_manifest"].get("source_sha256")
     if source_digest is not None:
-        source = build.input_assets.filter(kind="source_artifact").first()
+        source = build.input_assets.filter(kind=_source_kind(build)).first()
         if (
             source is None
             or not isinstance(source_digest, str)
@@ -74,7 +78,7 @@ def complete_reported_build(build, payload, expected_image):
     }
     requirements = payload.get("requirements_snapshot")
     manifest = payload["package_manifest"]
-    checksums = {"source_artifact": manifest.get("source_sha256")}
+    checksums = {_source_kind(build): manifest.get("source_sha256")}
     if manifest.get("transformer"):
         checksums["transformer"] = manifest["transformer"]["sha256"]
     return complete_build(
