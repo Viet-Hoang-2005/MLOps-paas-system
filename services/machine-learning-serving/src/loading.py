@@ -115,7 +115,7 @@ def load_packaged_model(model_version_id: str, version_marker: str = "latest") -
 
             calibration = read_calibration(mlflow_model_dir / "calibration.json", "sklearn")
             label_mapping = read_class_mapping(mlflow_model_dir / "label_mapping.json")
-            check_binary_estimator(model)
+            check_binary_estimator(model, calibration)
             if not expected_features and getattr(model, "feature_names_in_", None) is not None:
                 expected_features = list(model.feature_names_in_)
         else:

@@ -50,13 +50,21 @@ def _prepare_frame(loaded_model: dict[str, Any], features: dict[str, Any]) -> pd
 
 
 def run_calibrated_inference(loaded_model: dict[str, Any], features: dict[str, Any]):
-    from mlops_calibration import calibrated_prediction
+    from mlops_calibration import calibrated_prediction, positive_probability_logit
 
     frame = _prepare_frame(loaded_model, features)
-    scores = np.asarray(loaded_model["model"].decision_function(frame))
-    if scores.shape != (1,):
-        raise RuntimeError("Platt scaling requires exactly one binary decision score.")
-    return calibrated_prediction(float(scores[0]), loaded_model["calibration"], loaded_model["label_mapping"])
+    model, calibration = loaded_model["model"], loaded_model["calibration"]
+    if calibration.get("score_source") == "predict_proba_logit":
+        probabilities = np.asarray(model.predict_proba(frame))
+        if probabilities.shape != (1, 2):
+            raise RuntimeError("Platt scaling requires one row of binary probabilities.")
+        score = positive_probability_logit(float(probabilities[0, 1]))
+    else:
+        scores = np.asarray(model.decision_function(frame))
+        if scores.shape != (1,):
+            raise RuntimeError("Platt scaling requires exactly one binary decision score.")
+        score = float(scores[0])
+    return calibrated_prediction(score, calibration, loaded_model["label_mapping"])
 
 
 def run_inference(loaded_model: dict[str, Any], features: dict[str, Any]) -> tuple[Any, float | None]:

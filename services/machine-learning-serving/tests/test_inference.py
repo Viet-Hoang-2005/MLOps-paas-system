@@ -36,20 +36,25 @@ def test_double_signature_rejects_non_numeric_or_nonfinite(value):
         run_inference(loaded, {"label": "BENIGN", "Destination Port": value})
 
 
-def test_run_calibrated_inference_platt_scaling_parity(monkeypatch):
+@pytest.fixture
+def calibration_module(monkeypatch):
     import importlib.util
-    import math
     import sys
     from pathlib import Path
-    import pandas as pd
-    from sklearn.linear_model import LogisticRegression
-    from src.inference import run_calibrated_inference
 
     cal_path = Path(__file__).resolve().parents[2] / "model-packager" / "src" / "mlops_calibration.py"
     spec = importlib.util.spec_from_file_location("mlops_calibration", cal_path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     monkeypatch.setitem(sys.modules, "mlops_calibration", mod)
+
+
+def test_run_calibrated_inference_platt_scaling_parity(calibration_module):
+    import math
+
+    import pandas as pd
+    from sklearn.linear_model import LogisticRegression
+    from src.inference import run_calibrated_inference
 
     x = pd.DataFrame({"a": [-2.0, -1.0, 1.0, 2.0], "b": [0.0, 0.5, -0.5, 0.0]})
     y = np.array([0, 0, 1, 1])
@@ -83,3 +88,28 @@ def test_run_calibrated_inference_platt_scaling_parity(monkeypatch):
     assert metadata["class_mapping"] == mapping
     assert prediction == ("<30" if expected_prob >= threshold else "NO")
     assert confidence == round(100 * (expected_prob if expected_prob >= threshold else 1.0 - expected_prob), 2)
+
+
+def test_random_forest_applies_platt_scaling_to_clipped_positive_probability(calibration_module):
+    import pandas as pd
+    from sklearn.ensemble import RandomForestClassifier
+    from src.inference import run_calibrated_inference
+
+    estimator = RandomForestClassifier(n_estimators=2, bootstrap=False, random_state=42).fit(
+        pd.DataFrame({"a": [0, 1, 2, 3]}), [0, 0, 1, 1],
+    )
+    loaded = {
+        "model": estimator,
+        "label_mapping": {"0": "no", "1": "yes"},
+        "calibration": {
+            "score_source": "predict_proba_logit",
+            "slope": 0.5,
+            "intercept": 0.0,
+            "decision_threshold": 0.5,
+            "calibration_version": "v1-" + "a" * 64,
+        },
+    }
+    for x, label, expected in [(0, "no", 0.000000999999), (3, "yes", 0.999999000012)]:
+        prediction, _, metadata = run_calibrated_inference(loaded, {"a": x})
+        assert prediction == label
+        assert metadata["positive_class_probability"] == pytest.approx(expected, abs=1e-10, rel=0)
