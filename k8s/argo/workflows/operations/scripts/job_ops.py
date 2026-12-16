@@ -15,6 +15,12 @@ UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 EXECUTION_NS = "mlops-paas-execution"
 TRAINING_NS = "mlops-paas-training"
 SERVING_NS = "mlops-paas-serving"
+RESEARCH_TENANT = "T-771c2292-961b-4719-88f6-36125204a46a"
+RESEARCH_PROJECTS = {
+    "d2438433-a368-49cc-bcde-a1672378eb33",  # Diabetes and pilot
+    "db756873-8d00-4c76-a16a-2ed03ffdde7d",  # BAF
+    "56e64979-b1e8-422e-b8e6-903b27cb432b",  # RQ2
+}
 TRAINER_API = "trainer.kubeflow.org/v1alpha1"
 TRAINING_CONTAINER = "node"
 # A tombstone is only a terminated Workflow without Pods. It must outlive any
@@ -115,6 +121,9 @@ def submit(api, payload, kind):
         "deployment": "mlops-paas-model-server-deploy-template",
         "ct-gate": "mlops-paas-evaluation-gate-template",
     }[kind]
+    if kind in {"build", "ct-gate", "deployment"}:
+        research = payload["tenant_id"] == RESEARCH_TENANT and payload["project_id"] in RESEARCH_PROJECTS
+        payload = {**payload, "runtime_workload": "worker" if research else "user-runtime"}
     workflow = {
         "apiVersion": "argoproj.io/v1alpha1", "kind": "Workflow",
         "metadata": {"name": name, "namespace": EXECUTION_NS, "labels": labels},
