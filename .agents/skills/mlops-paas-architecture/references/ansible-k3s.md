@@ -12,8 +12,10 @@ Ansible owns host and cluster bootstrap through roles:
 - `verify`: bootstrap and reconciled-platform assertions.
 
 Use the rollout tags `preflight`, `bootstrap`, `platform-core`,
-`platform-training`, and `verify`. Core defaults on; training, Karpenter, and GPU
-capacity require explicit opt-in. K3s is configured through protected
+`platform-training`, and `verify`. Core defaults on. The full playbook runs
+`platform_training` and waits for the GitOps-managed training, Karpenter, and GPU
+capacity Applications. GPU smoke verification is opt-in via
+`training_gpu_smoke_enabled`. K3s is configured through protected
 `/etc/rancher/k3s/config.yaml` files and pinned by `INSTALL_K3S_VERSION`.
 
 Dynamic inventory requires Terraform outputs for the server, workers, VPC and
@@ -27,7 +29,9 @@ External Secrets, CloudNativePG, KEDA, Argo Workflows/Events, monitoring,
 Kyverno and training controllers) and their separate cluster/platform instances
 through the unified `mlops-paas-system` app-of-apps root. Karpenter
 CRDs/controller are add-ons; EC2NodeClasses and NodePools are cluster
-configuration.
+configuration. The capacity Application includes training CPU/GPU pools and
+the tainted [user-runtime pool](../../../../k8s/cluster/capacity/karpenter/nodepools.yaml)
+for tenant Build, CT Gate, and serving workloads.
 
 Ansible also owns the bundled Traefik `HelmChartConfig`. Public TLS terminates
 at the ALB, while K3s ServiceLB with `externalTrafficPolicy: Cluster` presents
