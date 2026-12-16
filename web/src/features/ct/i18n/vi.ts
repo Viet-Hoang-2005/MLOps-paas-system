@@ -166,6 +166,7 @@ export const ctVi = {
     negativeClass: "Giá trị nhãn âm",
     rowErrors: "Xem lỗi theo dòng",
     awaitingMapping: "Chờ ánh xạ cột",
+    imported: "Đã nhập",
     loading: "Đang tải…",
     unbound: "Chưa liên kết",
     validationDetails: "Chi tiết kiểm tra",
