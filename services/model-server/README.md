@@ -11,16 +11,16 @@ Thư mục `services/model-server/` chứa mã nguồn của **Model Server Serv
 Trong kiến trúc MLOps PaaS, các worker phục vụ mô hình (`machine-learning-serving`, `deep-learning-serving` hoặc container đóng gói bởi `model-packager`) được thiết kế phi trạng thái (stateless) và không tích hợp sẵn tầng xác thực để tối ưu hóa hiệu năng tính toán. **Model Server** đóng vai trò là "Người gác cổng tin cậy" (Trusted Inference Gateway) với các trọng trách cốt lõi:
 
 1. **Điểm đón đầu lưu lượng suy luận tập trung (Centralized Ingress for Inference):**
-   - Cung cấp một giao diện API duy nhất cho các ứng dụng client (Web Dashboard, ứng dụng bên thứ ba, hệ thống CI/CD) truy vấn dự đoán mô hình thông qua đường dẫn chuẩn: `POST /model-versions/{version_id}/predict`.
+   - Cung cấp một giao diện API duy nhất cho các ứng dụng client (Web Dashboard, ứng dụng bên thứ ba, hệ thống CI/CD) truy vấn dự đoán mô hình thông qua hai tiền tố `/model-versions/{version_id}` và `/projects/{project_id}/champion`, đều hỗ trợ `POST …/predict` và `GET …/health`.
 2. **Xác thực & Phân quyền Đa phương thức (Multi-Modal Auth & Access Control):**
-   - Kiểm tra quyền truy cập mô hình dựa trên chế độ bảo vệ (`public`, `protected`, `private`).
-   - Xác thực người dùng thông qua Bearer Token JWT (sử dụng thuật toán `RS256`, tự động tải và cache khóa công khai từ endpoint JWKS của Control Plane: `/api/auth/.well-known/jwks.json`).
+   - Kiểm tra quyền truy cập mô hình dựa trên chế độ bảo vệ (`public` hoặc `private`).
+   - Xác thực người dùng thông qua Bearer Token JWT (sử dụng thuật toán `RS256`, tải khóa công khai vào bộ đệm trong bộ nhớ của từng tiến trình từ endpoint JWKS của Control Plane: `/api/auth/.well-known/jwks.json`).
    - Xác thực ứng dụng máy-đối-máy thông qua Project-scoped API Key (`X-API-Key`).
-   - Tối ưu hóa kiểm tra quyền bằng bộ đệm phân tán Redis (tránh việc truy vấn cơ sở dữ liệu trên mỗi request suy luận).
+   - Xác minh API Key qua PostgreSQL. Redis lưu metadata tra cứu theo phiên bản mô hình.
 3. **Định tuyến Động Đa Môi trường (Dynamic Multi-Environment Routing):**
    - Phân giải URL của worker phục vụ dựa trên môi trường triển khai thực tế:
-     - Trên **Docker Compose**: Định tuyến trực tiếp tới tên container/dịch vụ nội bộ (ví dụ: `http://machine-learning-serving:5001/predict`).
-     - Trên **Kubernetes (K3s)**: Định tuyến qua DNS nội bộ cụm K8s tới Service/Pod tương ứng trong namespace `mlops-model-runtimes` (ví dụ: `http://deployment-<id>.mlops-model-runtimes.svc.cluster.local:5000/predict`).
+     - Trên **Docker Compose**: Định tuyến trực tiếp tới tên container/dịch vụ nội bộ (ví dụ: `http://deploy-<deployment_uuid>:5001/predict`).
+     - Trên **Kubernetes (K3s)**: Định tuyến qua DNS nội bộ cụm K8s tới Service trong namespace `mlops-paas-serving` (ví dụ `http://<runtime>-svc.mlops-paas-serving.svc.cluster.local:5001/predict` cho ML). Cả hai môi trường dùng cổng `5001` cho ML và `5002` cho DL.
 4. **Thu thập Dữ liệu Viễn thám Sản xuất (Production Telemetry Ingestion):**
    - Sau khi nhận kết quả dự đoán thành công từ worker, Model Server tự động đóng gói sự kiện suy luận (bao gồm: `tenant_id`, `project_id`, `model_version_id`, `features`, `prediction`, `confidence`, `latency_ms`, `request_id`) và đẩy bất đồng bộ (`BackgroundTasks`) vào hàng đợi Kafka / Redpanda (topic `mlops_paas_production_data`).
    - Dữ liệu này sau đó sẽ được `consumer` thu thập để phục vụ việc giám sát trôi dạt dữ liệu (Drift Detection) và Continuous Training.
@@ -38,13 +38,13 @@ Trong kiến trúc MLOps PaaS, các worker phục vụ mô hình (`machine-learn
                       |          (Inference Gateway)          |
                       +---------------------------------------+
                          │                   │               │
-      (1. Verify Token   │                   │ (2. Route     │ (4. Async Publish
-       via JWKS / Redis) │                   │  Request)     │  Production Event)
+      (1. Verify Access  │                   │ (2. Route     │ (4. Async Publish
+       via JWKS / DB)    │                   │  Request)     │  Production Event)
                          ▼                   ▼               ▼
                 +-----------------+  +---------------+  +---------------------+
                 |  Control Plane  |  | Serving Pods  |  |   Redpanda Kafka    |
-                |  JWKS / DB /    |  |  - ML Serving |  | (Topic: production) |
-                |  Redis Cache    |  |  - DL Serving |  +---------------------+
+                |  JWKS / DB      |  |  - ML Serving |  | (Topic: production) |
+                |                 |  |  - DL Serving |  +---------------------+
                 +-----------------+  +---------------+             │
                                              │                     │
                                      (3. Prediction                ▼
@@ -64,7 +64,7 @@ Trong kiến trúc MLOps PaaS, các worker phục vụ mô hình (`machine-learn
 | **`src/auth.py`** | Xử lý logic ủy quyền và xác thực: lấy và cache JWKS từ Control Plane, xác thực JWT RS256, kiểm tra tính hợp lệ của Project API Key, kiểm tra quyền sở hữu Tenant. |
 | **`src/routing.py`** | Xử lý logic định tuyến: đọc cấu hình Deployment/Endpoint từ metadata mô hình để sinh ra URL nội bộ chính xác trỏ đến worker container (tương thích cả Docker và Kubernetes). |
 | **`src/events.py`** | Quản lý Producer Kafka/Redpanda: đóng gói payload sự kiện suy luận, gửi tin nhắn bất đồng bộ, xử lý ghi nhận số liệu và log tóm tắt mà không gây gián đoạn luồng chính. |
-| **`src/database.py`** | Tầng truy cập dữ liệu PostgreSQL & Redis Cache: đọc metadata phiên bản mô hình (`registry_modelversion`) và API Key (`access_apikey`), quản lý invalidation cache khi có thay đổi. |
+| **`src/database.py`** | Tầng truy cập dữ liệu PostgreSQL & Redis Cache: đọc metadata phiên bản mô hình (`registry_modelversion`) và API Key (`access_control_userapikey`), quản lý cache metadata phiên bản. |
 | **`src/schemas.py`** | Khai báo các mô hình Pydantic validate dữ liệu đầu vào (`InferenceRequest`) và cấu trúc phản hồi chuẩn. |
 | **`src/logging_utils.py`** | Middleware ghi vết request (`RequestLoggingMiddleware`), tự động gắn ngữ cảnh phân tán (`request_id`, `tenant_id`, `project_id`, `model_version_id`) vào log chuẩn hóa. |
 
@@ -76,15 +76,15 @@ Trong kiến trúc MLOps PaaS, các worker phục vụ mô hình (`machine-learn
    - Client gửi request `POST /model-versions/{version_id}/predict`.
    - Middleware ghi nhận `X-Request-ID` (hoặc tự sinh UUID mới), khởi tạo ngữ cảnh log.
 2. **Xác thực và Phân quyền (`verify_model_access`):**
-   - Tra cứu cache Redis để lấy thông tin phiên bản mô hình theo `version_id`. Nếu cache miss, truy vấn PostgreSQL schema `control_plane` và nạp vào Redis.
+   - Với `version_id`, tra cứu metadata trong Redis và đọc từ PostgreSQL khi cache miss. Với đường dẫn Champion, tra deployment đang hoạt động trực tiếp từ PostgreSQL.
    - Kiểm tra chế độ bảo vệ (`access_mode`):
      - `public`: Cho phép truy cập không cần xác thực.
-     - `protected` hoặc `private`: Bắt buộc kiểm tra JWT (Bearer Token) hoặc API Key (`X-API-Key`).
+     - `private`: Bắt buộc kiểm tra JWT (Bearer Token) hoặc API Key (`X-API-Key`).
    - Nếu dùng JWT: Xác thực chữ ký token bằng Public Key lấy từ endpoint JWKS của Control Plane.
-   - Nếu dùng API Key: Băm khóa với `SHA-256` và đối chiếu với bản ghi trong cơ sở dữ liệu/Redis cache.
+   - Nếu dùng API Key: Băm khóa với `SHA-256` và đối chiếu với bản ghi trong PostgreSQL.
 3. **Phân giải Địa chỉ Worker (`resolve_worker_url`):**
    - Xác định môi trường thực thi (Docker hay K8s).
-   - Xây dựng URL worker đích (ví dụ: `http://machine-learning-serving:5001/predict`).
+   - Xây dựng URL worker đích (ví dụ: `http://deploy-<deployment_uuid>:5001/predict`).
 4. **Proxy Request sang Worker Runtime:**
    - Sử dụng client bất đồng bộ `httpx.AsyncClient` chuyển tiếp payload `{ "features": ..., "model_version_id": ... }` tới worker kèm header `X-Request-ID`.
    - Đo đạc thời gian phản hồi thực tế (`latency_ms`).
@@ -220,7 +220,7 @@ python -m pytest --cov=src --cov-report=term-missing
 
 > [!WARNING]
 > **Khả Năng Chịu Lỗi của Telemetry Producer (Non-Failing Telemetry):**
-> Việc đẩy sự kiện viễn thám vào Kafka được thực hiện qua `BackgroundTasks` sau khi worker đã hoàn tất dự đoán. Nếu kết nối tới Kafka bị gián đoạn hoặc gửi event thất bại, Model Server sẽ ghi nhận log lỗi cảnh báo (`ERROR`) nhưng **tuyệt đối không làm gián đoạn hay trả về mã lỗi 500 cho yêu cầu suy luận của người dùng**.
+> Việc đẩy sự kiện viễn thám vào Kafka được thực hiện qua `BackgroundTasks` sau khi worker đã hoàn tất dự đoán. Nếu kết nối tới Kafka bị gián đoạn hoặc gửi event thất bại, Model Server sẽ ghi lỗi enqueue trong log `inference_enqueue_summary` nhưng **tuyệt đối không làm gián đoạn hay trả về mã lỗi 500 cho yêu cầu suy luận của người dùng**.
 
 > [!TIP]
 > **Định Tuyến Đa Nền Tảng (Environment-Aware Routing):**
