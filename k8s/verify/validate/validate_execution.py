@@ -136,6 +136,22 @@ def validate_workflow_pod_resources(context: ValidationContext) -> None:
 
 
 @pytest.mark.validate
+def validate_runtime_placement(context: ValidationContext) -> None:
+    execution = context.render("k8s/argo")
+    build = find_resource(execution, "WorkflowTemplate", "mlops-paas-model-packager-template")["spec"]
+    gate = find_resource(execution, "WorkflowTemplate", "mlops-paas-evaluation-gate-template")["spec"]
+    for spec in (build, gate):
+        assert spec["nodeSelector"] == {"workload-type": "{{workflow.parameters.runtime_workload}}"}
+        assert spec["tolerations"] == [{"key": "workload-type", "value": "user-runtime", "effect": "NoSchedule"}]
+        for template in spec["templates"]:
+            if template["name"] != "notify-build-exit":
+                assert "nodeSelector" not in template
+    assert build["volumeClaimTemplates"][0]["spec"]["storageClassName"] == (
+        "{{=workflow.parameters.runtime_workload == 'worker' ? 'local-path' : 'build-gp3'}}"
+    )
+
+
+@pytest.mark.validate
 def validate_workflow_build_task(context: ValidationContext) -> None:
     """Verify Build task: Kaniko/Skopeo pipeline, 2Gi workspace PVC, Harbor secrets, onExit callback."""
     execution = context.render("k8s/argo")
@@ -260,7 +276,8 @@ def validate_workflow_deploy_task(context: ValidationContext) -> None:
     assert pod_spec.get("automountServiceAccountToken") is False, (
         "Serving pod must not mount K8s ServiceAccount token"
     )
-    assert pod_spec.get("nodeSelector", {}).get("workload-type") == "worker"
+    assert "workload-type: {{=toJson(workflow.parameters.runtime_workload)}}" in raw_manifest
+    assert pod_spec["tolerations"] == [{"key": "workload-type", "value": "user-runtime", "effect": "NoSchedule"}]
     container = pod_spec.get("containers", [{}])[0]
     assert "MODEL_URI" not in {e["name"] for e in container["env"]}
     assert "DECISION_THRESHOLD" in {e["name"] for e in container["env"]}

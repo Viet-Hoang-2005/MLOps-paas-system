@@ -39,8 +39,14 @@ spec:
               cpu: 200m
               memory: 256Mi
         node:
-          nodeSelector:
-            workload-type: worker
+          affinity:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: workload-type
+                        operator: In
+                        values: [worker, user-runtime]
           resources:
             requests:
               cpu: 20m

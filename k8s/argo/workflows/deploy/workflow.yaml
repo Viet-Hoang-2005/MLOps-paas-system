@@ -24,6 +24,7 @@ spec:
       mlops-paas.io/project-id: "{{workflow.parameters.project_id}}"
   arguments:
     parameters:
+      - {name: runtime_workload, value: user-runtime}
       - name: deployment_id
       - name: control_plane_webhook_url
       - name: callback_token
@@ -129,7 +130,9 @@ spec:
               spec:
                 automountServiceAccountToken: false
                 nodeSelector:
-                  workload-type: worker
+                  workload-type: {{=toJson(workflow.parameters.runtime_workload)}}
+                tolerations:
+                  - {key: workload-type, value: user-runtime, effect: NoSchedule}
                 containers:
                   - name: model-server
                     image: {{=toJson(inputs.parameters.image_name)}}
