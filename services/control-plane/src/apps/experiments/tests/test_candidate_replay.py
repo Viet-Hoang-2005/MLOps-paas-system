@@ -270,8 +270,8 @@ def test_retrain_queues_one_job_and_hides_gate_rows(candidate_world, monkeypatch
     def partitions(snapshot, purposes):
         assert snapshot is source and purposes == set(recipes.PURPOSES.values())
         for purpose in purposes:
-            yield {"purpose": purpose, "features": {"x": 1}}, "neg"
-            yield {"purpose": purpose, "features": {"x": 2}}, "pos"
+            yield {"purpose": purpose, "features": {"x": 1}}, 0
+            yield {"purpose": purpose, "features": {"x": 2}}, 1
 
     monkeypatch.setattr(snapshots, "iter_purposes", partitions)
     files, requirements, rows = datasets.candidate_inputs(run, case.storage, training)
