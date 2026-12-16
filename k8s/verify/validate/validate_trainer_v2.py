@@ -104,6 +104,23 @@ class FakeAPI:
 
 
 @pytest.mark.validate
+@pytest.mark.parametrize("kind", ["build", "ct-gate", "deployment"])
+def validate_runtime_placement_is_derived_from_ownership(kind):
+    owner = "T-771c2292-961b-4719-88f6-36125204a46a"
+    research = "d2438433-a368-49cc-bcde-a1672378eb33"
+    for tenant, project, expected in (
+        (owner, research, "worker"),
+        (PAYLOAD["tenant_id"], research, "user-runtime"),
+        (owner, PAYLOAD["job_id"], "user-runtime"),
+    ):
+        payload = {**PAYLOAD, "resource_id": PAYLOAD["job_id"], "run_id": PAYLOAD["job_id"],
+                   "spec_url": f"http://mlops-paas-control-plane:8000/internal/ct/gate-attempts/{PAYLOAD['job_id']}/spec/",
+                   "project_id": project, "tenant_id": tenant, "runtime_workload": "worker"}
+        spec = ops.submit(FakeAPI(workflow=False), payload, kind)["spec"]
+        assert [p["value"] for p in spec["arguments"]["parameters"] if p["name"] == "runtime_workload"] == [expected]
+
+
+@pytest.mark.validate
 def validate_build_stop_waits_for_existing_workflows_and_fences_late_submissions():
     payload = {
         "kind": "build",

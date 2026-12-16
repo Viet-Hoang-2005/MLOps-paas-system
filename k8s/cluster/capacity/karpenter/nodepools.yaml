@@ -92,3 +92,47 @@ spec:
   disruption:
     consolidationPolicy: WhenEmpty
     consolidateAfter: 5m
+---
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: mlops-paas-user-runtime
+  labels:
+    app.kubernetes.io/name: karpenter-nodepool
+    app.kubernetes.io/instance: mlops-paas-user-runtime
+    app.kubernetes.io/part-of: mlops-paas
+    app.kubernetes.io/component: autoscaler
+    app.kubernetes.io/managed-by: kustomize
+    mlops-paas.io/plane: cluster
+spec:
+  limits:
+    cpu: "8"
+  template:
+    metadata:
+      labels:
+        mlops-paas/nodepool: user-runtime
+        workload-type: user-runtime
+    spec:
+      taints:
+        - {key: workload-type, value: user-runtime, effect: NoSchedule}
+      requirements:
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["amd64"]
+        - key: kubernetes.io/os
+          operator: In
+          values: ["linux"]
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["spot", "on-demand"]
+        - key: node.kubernetes.io/instance-type
+          operator: In
+          values: [c6i.large, c6i.xlarge, m6i.large, m6i.xlarge]
+      expireAfter: Never
+      nodeClassRef:
+        group: karpenter.k8s.aws
+        kind: EC2NodeClass
+        name: user-runtime
+  disruption:
+    consolidationPolicy: WhenEmpty
+    consolidateAfter: 2m

@@ -18,3 +18,21 @@ parameters:
 volumeBindingMode: WaitForFirstConsumer
 allowVolumeExpansion: true
 reclaimPolicy: Retain
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: build-gp3
+  labels:
+    app.kubernetes.io/name: build-gp3
+    app.kubernetes.io/instance: build-gp3
+    app.kubernetes.io/part-of: mlops-paas
+    app.kubernetes.io/component: storage-class
+    app.kubernetes.io/managed-by: kustomize
+    mlops-paas.io/plane: cluster
+provisioner: ebs.csi.aws.com
+parameters:
+  type: gp3
+  encrypted: "true"
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Delete

@@ -156,6 +156,29 @@ def validate_karpenter_capacity(context: ValidationContext) -> None:
 
 
 @pytest.mark.validate
+def validate_user_runtime_capacity(context: ValidationContext) -> None:
+    resources = context.render("k8s/cluster/capacity/karpenter")
+    nodeclass = find_resource(resources, "EC2NodeClass", "user-runtime")
+    pool = find_resource(resources, "NodePool", "mlops-paas-user-runtime")
+    assert nodeclass and pool
+    assert not check_nodeclass(nodeclass, "user-runtime")
+    spec = pool["spec"]
+    assert spec["limits"] == {"cpu": "8"}
+    assert spec["disruption"] == {"consolidationPolicy": "WhenEmpty", "consolidateAfter": "2m"}
+    assert requirement_values(pool, "node.kubernetes.io/instance-type") == {
+        "c6i.large", "c6i.xlarge", "m6i.large", "m6i.xlarge",
+    }
+    template = spec["template"]
+    assert template["spec"]["nodeClassRef"]["name"] == "user-runtime"
+    assert template["metadata"]["labels"]["workload-type"] == "user-runtime"
+    assert template["spec"]["taints"] == [{"key": "workload-type", "value": "user-runtime", "effect": "NoSchedule"}]
+    bootstrap = nodeclass["spec"]["userData"]
+    assert "--node-label=karpenter.sh/nodepool=mlops-paas-user-runtime " in bootstrap
+    assert "--node-label=workload-type=user-runtime " in bootstrap
+    assert "--node-taint=workload-type=user-runtime:NoSchedule " in bootstrap
+
+
+@pytest.mark.validate
 def validate_cluster_secret_store(context: ValidationContext) -> None:
     """Verify ClusterSecretStore configuration and ExternalSecret bindings."""
     errors: list[str] = []
@@ -265,6 +288,17 @@ def validate_storage_class(context: ValidationContext) -> None:
     assert sc.get("provisioner") == "ebs.csi.aws.com", "ebs-gp3 provisioner must be ebs.csi.aws.com"
     assert sc.get("volumeBindingMode") == "WaitForFirstConsumer"
     assert sc.get("reclaimPolicy") == "Retain"
+    workspace = find_resource(resources, "StorageClass", "build-gp3")
+    assert workspace and workspace["provisioner"] == sc["provisioner"]
+    assert workspace["parameters"]["encrypted"] == "true"
+    assert workspace["volumeBindingMode"] == "WaitForFirstConsumer"
+    assert workspace["reclaimPolicy"] == "Delete"
+    app = next(a for a in context.applications if a["metadata"]["name"] == "mlops-prod-addon-aws-ebs-csi")
+    driver = find_resource(context.render_helm(app), "DaemonSet", "ebs-csi-node")["spec"]["template"]["spec"]
+    assert "workload-type" not in driver["nodeSelector"]
+    terms = driver["affinity"]["nodeAffinity"]["requiredDuringSchedulingIgnoredDuringExecution"]["nodeSelectorTerms"]
+    assert terms == [{"matchExpressions": [{"key": "workload-type", "operator": "In", "values": ["worker", "user-runtime"]}]}]
+    assert {"operator": "Exists"} in driver["tolerations"]
     assert "storageclass.kubernetes.io/is-default-class" not in ((sc.get("metadata") or {}).get("annotations") or {})
 
 
