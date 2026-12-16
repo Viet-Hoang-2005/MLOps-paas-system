@@ -221,14 +221,12 @@ def test_every_example_recipe_uses_a_score_source_serving_supports():
     assert valid_example("training.recipe", "bank-marketing-hgb")["algorithm"] == "hist_gradient_boosting"
 
 
-def test_predict_proba_only_models_warn_until_serving_supports_them():
-    # Random Forest has no decision_function. Supporting it is a later item, so the schema allows the value
-    # and the validator says it cannot be served yet.
+def test_random_forest_recipe_supports_predict_proba_logit():
     recipe = valid_example("training.recipe", "bank-marketing-hgb")
     recipe = {**recipe, "algorithm": "random_forest", "calibration": {"method": "platt", "score_source": "predict_proba_logit"}}
     result = validator.validate(recipe)
     assert result.valid
-    assert [w.code for w in result.warnings] == ["serving_score_source_unsupported"]
+    assert result.warnings == []
 
 
 @pytest.mark.parametrize("model", MODELS)

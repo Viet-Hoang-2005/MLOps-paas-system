@@ -29,7 +29,7 @@ KINDS = tuple(FILES)
 MAX_JSON_BYTES = 256 * 1024
 MAX_DEPTH = 12
 # Score sources the packager and the serving images accept today. Anything else validates but warns.
-SERVING_SCORE_SOURCES = ("decision_function", "raw_logit")
+SERVING_SCORE_SOURCES = ("decision_function", "raw_logit", "predict_proba_logit")
 # A published revision never changes. An edit starts a new draft that points at it as parent.
 IMMUTABLE_STATES = ("published", "superseded")
 

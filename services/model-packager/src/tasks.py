@@ -261,7 +261,7 @@ def run_build_task(build_id: str, webhook_url: str) -> None:
             mapping = read_class_mapping(mapping_path)
             check_calibration_version(artifact_path, mapping, calibration)
             if flavor == "sklearn":
-                check_binary_estimator(model)
+                check_binary_estimator(model, calibration)
             elif flavor == "pytorch":
                 check_pytorch_logit_model(model)
             calibration_manifest = {"sha256": digest, "calibration_version": calibration["calibration_version"]}
@@ -280,7 +280,6 @@ def run_build_task(build_id: str, webhook_url: str) -> None:
             "flavor": flavor,
             "source_type": source_type,
             "source_artifact": artifact_name,
-            "source_sha256": source_sha256,
             "source_sha256": source_sha256,
             "package_root": package_name,
             "requirements_count": len(requirements or []),
@@ -434,7 +433,6 @@ def run_test_zip_task(build_id: str, webhook_url: str) -> None:
             "flavor": flavor,
             "source_type": "manual_upload",
             "source_artifact": artifact_name,
-            "source_sha256": source_sha256,
             "source_sha256": source_sha256,
             "package_root": package_dir.name,
         }
