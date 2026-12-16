@@ -9,7 +9,7 @@
 - Use semantic tokens instead of hard-coded palettes, hexadecimal values, or
   functional colors.
 - Shared primitives use Radix for accessible behavior and CVA for variants.
-- Use TanStack Table through the shared DataTable for structured lists.
+- Use TanStack Table through the shared `Table` for structured lists (`import { Table } from "@/shared/components/data-display/Table"`).
 
 ## UI rules
 
@@ -46,7 +46,9 @@
   `text-color-terminal-muted`. Never use the legacy unprefixed semantic
   `text-*` forms. `cn()` configures Tailwind Merge to keep one typography role
   and one foreground color at the same time.
-- Inter is the UI font at weights 400–700. Use system monospace only for
+- The UI sans-serif stack prefers Apple system fonts, then Inter, then
+  `ui-sans-serif`, `system-ui`, and `sans-serif`. Keep Inter weights within
+  400–700. Use system monospace only for
   terminal output, code, UUIDs, URIs, paths, commands, and technical IDs.
   User-readable text must be at least 12 px.
 - Do not use Tailwind's raw text-size, line-height, or tracking scale, arbitrary
