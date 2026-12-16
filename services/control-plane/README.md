@@ -13,8 +13,8 @@ Trong kiến trúc tổng thể của MLOps PaaS, Control Plane được thiết
 1. **Nguồn Chân lý Quan hệ (Relational Source of Truth):**
    - Sở hữu và quản lý toàn bộ lược đồ quan hệ trong schema PostgreSQL riêng biệt (`control_plane`), đảm bảo tính nhất quán dữ liệu (ACID) cho tất cả các đối tượng: người dùng, dự án, phiên bản mô hình, bài toán huấn luyện, tiến trình triển khai và lịch trình giám sát drift.
 2. **Quản lý Định danh & Phân quyền Đa tầng (Identity & Access Management):**
-   - Hỗ trợ xác thực người dùng bằng JWT (ký thuật toán bất đối xứng `RS256` với endpoint phân phối public key `JWKS`), OAuth2 (Google, GitHub), xác thực hai yếu tố (2FA/TOTP).
-   - Cung cấp cơ chế API Key theo phạm vi dự án (`ApiKey`) cho các tác vụ CI/CD hoặc client gọi ngoài.
+   - Hỗ trợ xác thực người dùng bằng JWT (ký thuật toán bất đối xứng `RS256` với endpoint phân phối public key `JWKS`), OAuth2 (Google, GitHub) và OTP qua email khi đăng ký, đặt lại hoặc đổi mật khẩu.
+   - Cung cấp cơ chế API Key theo phạm vi dự án (`UserAPIKey`) cho các tác vụ CI/CD hoặc client gọi ngoài.
 3. **Quản lý Vòng đời Học máy Toàn diện (End-to-End MLOps Lifecycle):**
    - **Model Catalog & Registry:** Quản lý tài sản không gian làm việc (Workspaces, Datasets, Feature Views) và kho lưu trữ phiên bản mô hình bất biến (`ModelVersion`, Artifacts, Metrics, Insights, Aliases như `champion`/`challenger`).
    - **Training Orchestration:** Khởi tạo, cấp phát quyền truy cập S3 qua Presigned URLs ngắn hạn, theo dõi tiến trình, lưu trữ snapshot và hỗ trợ hủy tác vụ huấn luyện (`TrainingJob`).
@@ -62,15 +62,15 @@ Control Plane được module hóa thành 10 ứng dụng chuyên biệt (`apps/
 
 | Ứng dụng / Module | Thư mục | Trách nhiệm chính |
 |---|---|---|
-| **`apps.auth`** | `src/apps/auth/` | Quản lý người dùng (`CustomUser`), JWT token phát hành/thu hồi, JWKS server, đăng nhập OAuth2 (Google/GitHub), 2FA/TOTP. |
-| **`apps.access`** | `src/apps/access/` | Quản lý API Key theo từng dự án (`ApiKey`), băm khóa bảo mật `SHA-256`, kiểm tra quyền hạn client máy-đối-máy. |
+| **`apps.auth`** | `src/apps/auth/` | Quản lý người dùng (`CustomUser`), JWT token phát hành/thu hồi, JWKS server, đăng nhập OAuth2 (Google/GitHub) và OTP qua email khi đăng ký, đặt lại hoặc đổi mật khẩu. |
+| **`apps.access`** | `src/apps/access/` | Quản lý API Key theo từng dự án (`UserAPIKey`), băm khóa bảo mật `SHA-256`, kiểm tra quyền hạn client máy-đối-máy. |
 | **`apps.catalog`** | `src/apps/catalog/` | Quản lý dự án (`ModelProject`), dataset nguồn, feature views, metadata linh hoạt và cơ chế dọn dẹp dự án bất đồng bộ. |
 | **`apps.registry`** | `src/apps/registry/` | Quản lý phiên bản mô hình bất biến (`ModelVersion`), lưu trữ liên kết artifacts S3, metric kiểm thử, giải thích mô hình (insights) và alias động (`champion`). |
 | **`apps.training`** | `src/apps/training/` | Quản lý các bài toán huấn luyện (`TrainingJob`), sinh Capability Token và Presigned S3 URLs cho container huấn luyện, hủy job an toàn. |
 | **`apps.deployment`** | `src/apps/deployment/` | Quản lý quy trình build container (`Build`), tạo bản triển khai serving (`Deployment`), định tuyến (`Endpoint`), hỗ trợ triển khai Docker/Kubernetes. |
 | **`apps.drift`** | `src/apps/drift/` | Thiết lập bộ giám sát trôi dạt (`DriftMonitor`), tạo phiên phân tích trôi dạt (`DriftRun`), nhận kết quả từ worker Evidently AI. |
 | **`apps.ct`** | `src/apps/ct/` | Điều phối tái huấn luyện liên tục (Continuous Training), kích hoạt các pipeline huấn luyện mới dựa trên tín hiệu drift hoặc tích lũy dữ liệu sản xuất. |
-| **`apps.production`** | `src/apps/production/` | Lưu trữ bản ghi suy luận thực tế thu thập từ production (`ProductionPredictionRecord`) phục vụ giám sát và phân tích drift. |
+| **`apps.production`** | `src/apps/production/` | Lưu trữ bản ghi suy luận thực tế thu thập từ production (`PredictionRecord`) phục vụ giám sát và phân tích drift. |
 | **`apps.observability`** | `src/apps/observability/` | Kiểm tra sức khỏe hệ thống (`/health/live`, `/health/ready`), Prometheus metrics (`/health/metrics`), Event Outbox pattern, và Proxy bảo mật cho runtime logs. |
 | **`infrastructure`** | `src/infrastructure/` | Các adapter kết nối ngoại vi: `docker.py`, `argo.py` (Argo Events webhook client), `harbor.py` (Harbor OCI API), `redpanda.py`, `runtime_logs.py`, `prometheus.py`. |
 | **`common`** | `src/common/` | Bộ lọc middleware (`RequestContextMiddleware`), định dạng logs JSON/Console, chuẩn hóa pagination, custom exception handling, Redis connection factory. |
