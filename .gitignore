@@ -120,3 +120,6 @@ k8s/platform/harbor/charts/
 .claude/
 .codex/
 .antigravity/
+
+# Thesis materials (CV, paper, slides, topic) are kept outside the repository.
+/graduate/
