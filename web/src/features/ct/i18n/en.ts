@@ -586,6 +586,52 @@ export const ctEn = {
       },
     },
   },
+  liveCt: {
+    title: "Live Continuous Training",
+    active: "Active",
+    inactive: "Inactive",
+    activate: "Activate Live CT",
+    deactivate: "Pause Live CT",
+    confirmActivate:
+      "Activate Live Continuous Training using published revision #{{revision}}?",
+    confirmDeactivate:
+      "Pause Live Continuous Training? No new live evidence windows will open until reactivated.",
+    baselineStale:
+      "The Champion changed since this baseline was computed. Recompute the baseline before reactivating.",
+    championChanged:
+      "Live Continuous Training was automatically paused because the Champion changed. Recompute the baseline and reactivate.",
+    confirmApprove:
+      "Approve and deploy this Live Candidate ({{champion}}) to production traffic?",
+    confirmReject:
+      "Reject this Live Candidate ({{champion}}) and keep the current Champion?",
+  },
+  inbox: {
+    title: "Labeling Inbox (Live)",
+    requestsView: "Requests by window",
+    exportCsv: "Export pending CSV",
+    uploadCsv: "Upload CSV feedback",
+    submitCsv: "Submit feedback",
+    exportFailed: "Could not export pending predictions.",
+    uploadFailed: "Could not process the feedback CSV.",
+    uploadHint:
+      "Upload a CSV containing prediction_id and label columns (accepts binary keys 0/1 or model class names).",
+    csvColumnsHint: "Required headers: prediction_id, label (UTF-8 CSV up to 10 MiB).",
+    empty: "No live predictions match the selected inbox filters.",
+    uploadSummary: "Accepted {{accepted}} of {{total}} rows.",
+    uploadBreakdown:
+      "Duplicate: {{duplicate}} · Late: {{late}} · Not found: {{notFound}} · Invalid: {{invalid}}",
+    statuses: {
+      reserved: "Pending",
+      revealed: "Labeled",
+      expired: "Expired",
+    },
+    columns: {
+      predictionId: "Prediction ID",
+      purpose: "Purpose",
+      predictedAt: "Predicted at",
+      label: "Label",
+    },
+  },
   setup: {
     title: "Continuous Training setup",
     description:

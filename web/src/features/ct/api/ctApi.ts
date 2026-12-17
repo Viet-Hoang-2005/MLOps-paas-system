@@ -11,7 +11,9 @@ import type {
   EvidenceWindow,
   EvaluatorToken,
   FeedbackResult,
+  FeedbackUploadResponse,
   LabelBudget,
+  LabelingInboxResponse,
   LabelRequestDetail,
   LabelRequestRow,
   LabelRequestStatus,
@@ -221,6 +223,55 @@ export const ctApi = {
     (
       await apiClient.post<EvaluatorToken>(
         ctURL(projectId, "label-requests", id, "evaluator-token"),
+      )
+    ).data,
+  inbox: async (
+    projectId: string,
+    status: string,
+    purpose: string,
+    page: number,
+    signal: AbortSignal,
+  ) =>
+    (
+      await apiClient.get<LabelingInboxResponse>(
+        controlPlaneURL(
+          `/projects/${encodeURIComponent(projectId)}/ct/labeling-inbox/`,
+        ),
+        { params: { status, purpose, page }, signal },
+      )
+    ).data,
+  exportInboxCsv: async (projectId: string) =>
+    (
+      await apiClient.get<Blob>(
+        controlPlaneURL(
+          `/projects/${encodeURIComponent(projectId)}/ct/labeling-inbox/`,
+        ),
+        { params: { download: "csv" }, responseType: "blob" },
+      )
+    ).data,
+  uploadFeedbackCsv: async (projectId: string, file: File, key: string) => {
+    const form = new FormData();
+    form.append("file", file);
+    return (
+      await apiClient.post<FeedbackUploadResponse>(
+        controlPlaneURL(
+          `/projects/${encodeURIComponent(projectId)}/ct/feedback/upload/`,
+        ),
+        form,
+        { headers: { "Idempotency-Key": key } },
+      )
+    ).data;
+  },
+  runCommand: async (
+    projectId: string,
+    runId: string,
+    action: "approve" | "reject" | "rollback",
+  ) =>
+    (
+      await apiClient.post(
+        ctURL(projectId, "maintenance-runs", runId, action),
+        {},
+        { headers: { "Idempotency-Key": crypto.randomUUID() } },
       )
     ).data,
 };

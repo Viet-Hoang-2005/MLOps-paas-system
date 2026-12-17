@@ -142,6 +142,17 @@ export interface SetupReadiness {
   checks: SetupCheck[];
 }
 
+export interface LiveCtStatus {
+  active: boolean;
+  revision_id: string | null;
+  episode_key: string | null;
+  cutover_mode: string | null;
+  policy_version: number | null;
+  baseline_stale: boolean;
+  deactivated_reason: string | null;
+  activated_at: Timestamp | null;
+}
+
 /* ---------------- Configuration ---------------- */
 
 export type RevisionState = "draft" | "validated" | "published" | "superseded";

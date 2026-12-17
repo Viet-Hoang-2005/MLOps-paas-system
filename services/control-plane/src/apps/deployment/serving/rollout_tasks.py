@@ -29,6 +29,12 @@ def _sync_ct_champion(project, *, invalidate_baselines=True):
             from apps.ctconfig.baseline import invalidate_champion
 
             invalidate_champion(project)
+            for pol in project.maintenance_policies.filter(
+                is_active=True, config__origin="self_service", config__mode="live",
+            ):
+                pol.is_active = False
+                pol.config = {**pol.config, "deactivated_reason": "champion_changed"}
+                pol.save(update_fields=["is_active", "config", "updated_at"])
         if project.maintenance_policies.filter(is_active=True).exists():
             if project.active_deployment_id:
                 RegistryAlias.objects.update_or_create(

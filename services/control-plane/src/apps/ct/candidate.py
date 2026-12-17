@@ -85,7 +85,7 @@ def view(run):
         "candidate_version_id": str(run.candidate.public_id) if run.candidate_id else None,
         "gate": {"status": gate.status, "reason": gate.reason, "metric": gate.metric_name,
                  "champion": gate.champion_value, "candidate": gate.candidate_value, "delta": gate.delta,
-                 "historical": gate.historical_result, "limits": config["gate_limits"]} if gate else None,
+                 "historical": gate.historical_result, "limits": config.get("gate_limits", {})} if gate else None,
         "steps": dict(run.step_attempts.values_list("step", "status")),
         "can_approve": bool(pending and gate and gate.status == "pass"),
         "can_reject": pending,
@@ -154,6 +154,105 @@ def rollback(session, run_id, actor):
     )
     if not run:
         raise RevisionError("feature_blocked", "No Candidate run found for rollback.")
+    if run.state == "rolled_back" and run.recipe.get("manual_rollback"):
+        return view(run)
+    if project.active_deployment_id != run.deployment_id:
+        raise RevisionError("version_conflict", "Active Champion no longer matches this Candidate deployment.")
+    previous = run.previous_deployment
+    if not previous:
+        raise RevisionError("feature_blocked", "No previous Champion deployment is available to roll back to.")
+    if run.state == "verifying_cutover":
+        if previous.status != "succeeded" or not publication.runtime_healthy(previous):
+            raise RevisionError("version_conflict", "Previous Champion deployment is no longer healthy for instant rollback.")
+        publication.point(project, previous)
+        claim_deployment_stop(project, run.deployment)
+        publication.enqueue(project.pk, "invalidate-rollback", run.public_id)
+        run.recipe = {
+            **run.recipe,
+            "manual_rollback": {"owner_id": str(actor.public_id), "at": timezone.now().isoformat(), "mode": "instant"},
+        }
+        run.save(update_fields=["recipe", "updated_at"])
+        publication.finish(run, "rolled_back", "manual_rollback")
+        return view(run)
+    if run.state == "applied":
+        if not previous.build_id or previous.build.status != "ready" or previous.version.deletion_requested:
+            raise RevisionError("version_conflict", "Previous Champion build is no longer available to redeploy.")
+        try:
+            deployment = request_deployment(previous.build, settings.DEPLOYMENT_BACKEND, staging=False)
+        except (ValidationError, Conflict) as exc:
+            raise RevisionError("version_conflict", str(exc)) from exc
+        run.recipe = {
+            **run.recipe,
+            "manual_rollback": {
+                "owner_id": str(actor.public_id),
+                "at": timezone.now().isoformat(),
+                "mode": "redeploy",
+                "deployment_id": str(deployment.public_id),
+            },
+        }
+        run.state = "rolled_back"
+        run.error_message = "manual_rollback"
+        run.save(update_fields=["recipe", "state", "error_message", "updated_at"])
+        return view(run)
+    raise RevisionError("version_conflict", "Rollback is only available during cutover verification or after apply.")
+
+
+@transaction.atomic
+def decide_live_run(project, run_id, actor, *, approved):
+    project = project_lock(project.pk)
+    if project.owner_id != actor.pk or not recipes.enabled(project):
+        raise NotFound()
+    run = project.maintenance_runs.select_for_update().select_related(
+        "decision__policy", "deployment", "evaluation_gate",
+    ).filter(public_id=run_id).first()
+    if not run:
+        raise NotFound()
+    config = run.decision.policy.config
+    if not publication.manual(run):
+        raise RevisionError("feature_blocked", "This maintenance run does not require manual approval.")
+    if run.recipe.get("approval") or run.error_message == "candidate_rejected":
+        if approved == bool(run.recipe.get("approval")):
+            return view(run)
+        raise RevisionError("version_conflict", "The owner already decided on this Candidate.")
+    if (
+        run.state != "awaiting_update"
+        or not publication.passed_staging(run, run.deployment)
+        or not publication.expected(project, run)
+        or not publication.revision_current(project, run)
+        or (run.deadline_at and run.deadline_at <= timezone.now())
+    ):
+        raise RevisionError("version_conflict", "The Candidate, Gate, Champion or revision changed.")
+    decision = {
+        "owner_id": str(actor.public_id), "at": timezone.now().isoformat(),
+        "revision_id": config.get("revision_id"), "dataset_id": config.get("dataset_id"),
+    }
+    run.recipe = {**run.recipe, ("approval" if approved else "rejection"): decision, "cutover_source": "manual_approval"}
+    run.save(update_fields=["recipe", "updated_at"])
+    if not approved:
+        publication.finish(run, "held", "candidate_rejected")
+    return view(run)
+
+
+@transaction.atomic
+def rollback_live_run(project, run_id, actor):
+    from django.conf import settings
+    from rest_framework.exceptions import ValidationError
+
+    from apps.deployment.serving.rollout import request_deployment
+    from apps.deployment.serving.rollout_tasks import claim_deployment_stop
+    from common.api.exceptions import Conflict
+
+    project = project_lock(project.pk)
+    if project.owner_id != actor.pk:
+        raise NotFound()
+    run = (
+        project.maintenance_runs.select_for_update()
+        .select_related("deployment", "previous_deployment__build", "previous_deployment__version")
+        .filter(public_id=run_id)
+        .first()
+    )
+    if not run:
+        raise NotFound()
     if run.state == "rolled_back" and run.recipe.get("manual_rollback"):
         return view(run)
     if project.active_deployment_id != run.deployment_id:

@@ -18,7 +18,7 @@ from apps.ct.labeling import project_lock, receipt
 from common.api.exceptions import Conflict
 from common.contracts import validator
 
-from . import baseline, bindings, revisions
+from . import baseline, bindings, execution, revisions
 from .revisions import RevisionError
 from .template import B4
 
@@ -114,6 +114,24 @@ class ConfigEndpoint(OwnerEndpoint):
         if isinstance(exc, (Http404, NotFound)):
             return Response({"code": "not_found", "message": "Resource not found.", "errors": []}, status=404)
         return super().handle_exception(exc)
+
+
+class LiveStatusEndpoint(ConfigEndpoint):
+    def get(self, request, project_id):
+        project = self.project(request, project_id)
+        return Response(execution.live_status(project))
+
+
+class LiveActivateEndpoint(ConfigEndpoint):
+    def post(self, request, project_id, revision_id):
+        project = self.project(request, project_id)
+        return Response(execution.activate_live(project, revision_id, request.user))
+
+
+class LiveDeactivateEndpoint(ConfigEndpoint):
+    def post(self, request, project_id):
+        project = self.project(request, project_id)
+        return Response(execution.deactivate_live(project))
 
 
 class SetupEndpoint(ConfigEndpoint):

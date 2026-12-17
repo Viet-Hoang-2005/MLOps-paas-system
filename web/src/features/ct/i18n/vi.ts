@@ -582,6 +582,52 @@ export const ctVi = {
       },
     },
   },
+  liveCt: {
+    title: "Continuous Training trực tiếp (Live)",
+    active: "Đang hoạt động",
+    inactive: "Chưa kích hoạt",
+    activate: "Kích hoạt CT Live",
+    deactivate: "Tạm dừng CT Live",
+    confirmActivate:
+      "Kích hoạt Continuous Training trực tiếp bằng phiên bản chính sách #{{revision}}?",
+    confirmDeactivate:
+      "Tạm dừng Continuous Training trực tiếp? Hệ thống sẽ ngừng mở cửa sổ bằng chứng mới cho đến khi kích hoạt lại.",
+    baselineStale:
+      "Champion đã thay đổi sau khi tính đường cơ sở. Hãy tính lại đường cơ sở trước khi kích hoạt lại.",
+    championChanged:
+      "Continuous Training trực tiếp đã tự động tạm dừng vì Champion thay đổi. Hãy tính lại đường cơ sở và kích hoạt lại.",
+    confirmApprove:
+      "Duyệt và triển khai ứng viên Live ({{champion}}) ra traffic production?",
+    confirmReject:
+      "Từ chối ứng viên Live ({{champion}}) và giữ nguyên Champion hiện tại?",
+  },
+  inbox: {
+    title: "Hộp thư gán nhãn (Live)",
+    requestsView: "Yêu cầu theo cửa sổ",
+    exportCsv: "Xuất CSV chờ nhãn",
+    uploadCsv: "Tải lên CSV phản hồi",
+    submitCsv: "Gửi phản hồi nhãn",
+    exportFailed: "Không thể xuất danh sách dự đoán đang chờ.",
+    uploadFailed: "Không thể xử lý tệp CSV phản hồi.",
+    uploadHint:
+      "Tải lên tệp CSV có cột prediction_id và label (chấp nhận khóa 0/1 hoặc tên lớp của mô hình).",
+    csvColumnsHint: "Cột bắt buộc: prediction_id, label (CSV UTF-8 tối đa 10 MiB).",
+    empty: "Chưa có mẫu dự đoán trực tiếp nào khớp bộ lọc.",
+    uploadSummary: "Đã ghi nhận {{accepted}} trên {{total}} dòng.",
+    uploadBreakdown:
+      "Trùng lặp: {{duplicate}} · Trễ hạn: {{late}} · Không tìm thấy: {{notFound}} · Không hợp lệ: {{invalid}}",
+    statuses: {
+      reserved: "Chờ nhãn",
+      revealed: "Đã gán nhãn",
+      expired: "Hết hạn",
+    },
+    columns: {
+      predictionId: "Mã dự đoán",
+      purpose: "Mục đích",
+      predictedAt: "Thời điểm dự đoán",
+      label: "Nhãn",
+    },
+  },
   setup: {
     title: "Thiết lập Continuous Training",
     description:
