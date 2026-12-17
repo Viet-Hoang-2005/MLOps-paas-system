@@ -157,14 +157,12 @@ def snapshot_csv(snapshot, purpose, columns, class_names):
     return stream.getvalue().encode()
 
 
-def candidate_inputs(run, storage, train):
+def _build_recipe_sources(recipe, sources, snapshot, extra_train=()):
     from apps.ct.recipes import PURPOSES
     from apps.ctconfig.snapshots import iter_purposes
 
-    recipe = run.recipe["document"]
     workspace = recipe["workspace"]
-    snapshot = candidate_snapshot(run)
-    sources = {name: read(storage, ref, 1024**2) for name, ref in run.recipe["files"].items()}
+    sources = dict(sources)
     config = json.loads(sources[workspace["config_file"]])
     config.update(recipe["hyperparameters"])
     config["feature_schema"] = workspace["feature_schema_file"]
@@ -181,7 +179,7 @@ def candidate_inputs(run, storage, train):
         writer.writerow(columns)
     for item, label in iter_purposes(snapshot, streams.keys()):
         writers[item["purpose"]].writerow([*(item["features"][name] for name in snapshot.features), int(label)])
-    for feedback in train:
+    for feedback in extra_train:
         writers["initial_train"].writerow([*(feedback.prediction.features[name] for name in snapshot.features), feedback.true_label])
     for item in recipe["inputs"]:
         role, name = item["role"], item["file_name"]
@@ -189,6 +187,38 @@ def candidate_inputs(run, storage, train):
         sources[name] = streams[PURPOSES[role]].getvalue().encode()
     sources[workspace["config_file"]] = canonical_json(config)
     return sources, sources[workspace["requirements_file"]].decode(), snapshot.split_counts["initial_train"]
+
+
+def _upload_code_archive(storage, code_uri, sources):
+    with SpooledTemporaryFile(max_size=8 * 1024**2) as stream:
+        with ZipFile(stream, "w") as archive:
+            for name, value in sources.items():
+                archive.writestr(ZipInfo(name), value, compress_type=ZIP_DEFLATED)
+        size = stream.tell()
+        stream.seek(0)
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        stream.seek(0)
+        storage.upload_fileobj(stream, storage.parse_uri(code_uri)[1], content_type="application/zip",
+                               checksum=digest, size_bytes=size)
+    if storage.compute_sha256(code_uri) != digest:
+        raise ValueError("Retraining Input archive checksum mismatch.")
+    return {"uri": code_uri, "sha256": digest}
+
+
+def prepare_dry_run_inputs(recipe, files, snapshot, job, storage):
+    from apps.training.jobs.storage_scope import expected_training_uris
+
+    uris = expected_training_uris(job, storage.bucket)
+    sources, requirements, _ = _build_recipe_sources(recipe, files, snapshot)
+    code = _upload_code_archive(storage, uris["code"], sources)
+    return {"code": code, "output_uri": uris["output"], "requirements": requirements}
+
+
+def candidate_inputs(run, storage, train):
+    recipe = run.recipe["document"]
+    snapshot = candidate_snapshot(run)
+    sources = {name: read(storage, ref, 1024**2) for name, ref in run.recipe["files"].items()}
+    return _build_recipe_sources(recipe, sources, snapshot, extra_train=train)
 
 
 def prepare_candidate_gate(run, storage):
@@ -228,20 +258,9 @@ def prepare_run(run, job, storage):
         sources.update({f"{name}.csv": read(storage, run.recipe["inputs"][name])
                         for name in ("validation", "calibration", "reference")})
         requirements = sources["requirements.txt"].decode()
-    with SpooledTemporaryFile(max_size=8 * 1024**2) as stream:
-        with ZipFile(stream, "w") as archive:
-            for name, value in sources.items():
-                archive.writestr(ZipInfo(name), value, compress_type=ZIP_DEFLATED)
-        size = stream.tell()
-        stream.seek(0)
-        digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        stream.seek(0)
-        storage.upload_fileobj(stream, storage.parse_uri(uris["code"])[1], content_type="application/zip",
-                               checksum=digest, size_bytes=size)
-    if storage.compute_sha256(uris["code"]) != digest:
-        raise ValueError("Retraining Input archive checksum mismatch.")
+    code = _upload_code_archive(storage, uris["code"], sources)
     return {
-        "code": {"uri": uris["code"], "sha256": digest}, "output_uri": uris["output"],
+        "code": code, "output_uri": uris["output"],
         **({"gate": gate_ref} if gate_ref else {}),
         "requirements": requirements, "retrain_rows": initial_rows + len(train),
         "new_labels": len(train),

@@ -323,6 +323,13 @@ def _recipe(doc):
         issues.append(_at("invalid_format", "/workspace/entrypoint", "The entrypoint is a Python file."))
     if len({workspace[k] for k in ("entrypoint", "config_file", "requirements_file", "feature_schema_file")}) != 4:
         issues.append(_at("duplicate_input", "/workspace", "Workspace files must be four different names."))
+    resources = doc["resources"]
+    accel_type = resources.get("accelerator_type", "none")
+    accel_model = resources.get("accelerator_model", "")
+    if accel_type == "none" and accel_model:
+        issues.append(_at("conflicting_field", "/resources/accelerator_model", "CPU recipes cannot select a GPU model."))
+    if accel_type == "gpu" and flavor != "pytorch":
+        issues.append(_at("invalid_value", "/resources/accelerator_type", "GPU acceleration is only supported for pytorch recipes."))
     if calibration["score_source"] not in SERVING_SCORE_SOURCES:
         return issues, [_at(
             "serving_score_source_unsupported", "/calibration/score_source",

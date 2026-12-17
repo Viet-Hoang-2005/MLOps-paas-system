@@ -71,13 +71,30 @@ def valid(project, run, event):
 
 
 def setup_training(run):
+    from apps.ct.recipes import PROFILE_RESOURCES
+
     policy = run.decision.policy.config
     document = run.recipe.get("document")
     flavor = document["flavor"] if document else ("pytorch" if policy["model"] == "baf-mlp" else "sklearn")
     entrypoint = document["workspace"]["entrypoint"] if document else "train.py"
     max_seconds = document["resources"]["max_runtime_seconds"] if document else 3600
-    resources = policy.get("training_resources", {"vcpu": 4, "memory_mb": 8192} if flavor == "pytorch"
-                           else {"vcpu": 2, "memory_mb": 4096})
+    if document:
+        profile_id = document["resources"].get("cpu_profile", "medium")
+        vcpu, memory_mb = PROFILE_RESOURCES.get(profile_id, (2, 4096))
+        accel_type = document["resources"].get("accelerator_type", "none")
+        accel_model = (
+            document["resources"].get("accelerator_model", "")
+            if (accel_type == "gpu" and settings.TRAINING_BACKEND == "argo")
+            else ""
+        )
+        resources = {
+            "vcpu": vcpu, "memory_mb": memory_mb,
+            "accelerator_type": accel_type, "accelerator_count": 1 if accel_type == "gpu" else 0,
+            "accelerator_model": accel_model,
+        }
+    else:
+        resources = policy.get("training_resources", {"vcpu": 4, "memory_mb": 8192} if flavor == "pytorch"
+                               else {"vcpu": 2, "memory_mb": 4096})
     key = uuid.uuid5(run.public_id, "training/1")
     workspace, _ = TrainingWorkspace.objects.get_or_create(
         public_id=uuid.uuid5(run.public_id, "workspace"),
@@ -102,18 +119,26 @@ def setup_training(run):
 
 
 def prepare_training(event, run, storage):
+    from apps.ct.recipes import PROFILE_RESOURCES
     from apps.training.resources.local_capacity import require_capacity
 
     job = run.training_job
+    document = run.recipe.get("document")
+    preferred = document["resources"].get("cpu_profile", "medium") if document else ("large" if job.model_flavor == "pytorch" else "medium")
     capacity = require_capacity(force=True) if job.backend == "docker" else None
+    verified_gpu_id = ""
     if capacity is not None:
-        preferred = "large" if job.model_flavor == "pytorch" else "medium"
         profile = next((row for row in capacity["cpu_profiles"] if row["id"] == preferred), capacity["cpu_profiles"][-1])
+        if job.accelerator_type == "gpu":
+            gpus = capacity.get("gpus") or []
+            if not gpus:
+                return fail(event, run, "candidate_gpu_unavailable")
+            verified_gpu_id = gpus[0]["id"]
     else:
-        # Argo has fixed CPU profiles; (2 vCPU, 4 GiB) is the medium profile.
-        profile = {"id": "medium" if (job.vcpu, job.memory_mb) == (2, 4096) else "", "vcpu": job.vcpu, "memory_mb": job.memory_mb}
+        matched_id = next((name for name, pair in PROFILE_RESOURCES.items() if pair == (job.vcpu, job.memory_mb)), "")
+        profile = {"id": matched_id, "vcpu": job.vcpu, "memory_mb": job.memory_mb}
     if publication.manual(run):
-        if profile["id"] != "medium":
+        if profile["id"] != preferred:
             return fail(event, run, "candidate_cpu_profile_unavailable")
         if job.max_runtime_seconds * profile["vcpu"] > run.decision.policy.config["compute_budget"]["max_vcpu_seconds"]:
             return fail(event, run, "compute_quota_exceeded")
@@ -131,7 +156,6 @@ def prepare_training(event, run, storage):
             return publication.finish(run, "superseded", "expected_champion_changed")
         current = TrainingJob.objects.select_for_update().get(pk=job.pk)
         if not current.submitted_at:
-            document = run.recipe.get("document")
             entry = run.recipe["files"][current.entry_point]
             dataset = DatasetSnapshot.objects.create(
                 project=project, role="retrain", source_window=run.decision.window,
@@ -147,8 +171,10 @@ def prepare_training(event, run, storage):
             current.requirements_text = prepared["requirements"]
             current.vcpu = profile["vcpu"]
             current.memory_mb = profile["memory_mb"]
-            current.save(update_fields=["code_snapshot_uri", "output_uri", "requirements_text", "vcpu", "memory_mb", "updated_at"])
-            _submit_job_atomic(current, verified_gpu_id="", local_capacity=capacity)
+            if verified_gpu_id:
+                current.local_gpu_id = verified_gpu_id
+            current.save(update_fields=["code_snapshot_uri", "output_uri", "requirements_text", "vcpu", "memory_mb", "local_gpu_id", "updated_at"])
+            _submit_job_atomic(current, verified_gpu_id=verified_gpu_id, local_capacity=capacity)
             run.dataset_snapshot = dataset
             # Requirements belong to the Training Job. The run stores only immutable references.
             run.recipe = {**run.recipe, "prepared": {key: prepared[key] for key in ("code", "gate") if key in prepared}}
@@ -160,6 +186,9 @@ def prepare_training(event, run, storage):
 
 def declared_outputs(job, declared):
     from pathlib import PurePosixPath
+    from rest_framework.exceptions import ValidationError
+
+    from common.validation.transformer import validate_transformer_file
 
     found = {}
     roles = {name: role for role, name in declared.items()}
@@ -174,6 +203,13 @@ def declared_outputs(job, declared):
         if role == "model":
             if asset.metadata.get("group") != "model":
                 raise ValueError("Declared CT model output is not a supported model.")
+        elif role == "transformer":
+            if asset.metadata.get("group") != "metadata":
+                raise ValueError("Declared CT transformer output must come from Metadata outputs.")
+            try:
+                validate_transformer_file(asset.relative_path, asset.size_bytes)
+            except ValidationError as exc:
+                raise ValueError("Declared CT transformer output is not a supported transformer artifact.") from exc
         elif asset.metadata.get("group") != "metadata" or not asset.relative_path.endswith(".json"):
             raise ValueError("Declared CT metadata output is not JSON.")
         found[role] = str(asset.public_id)

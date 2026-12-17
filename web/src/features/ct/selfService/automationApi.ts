@@ -6,6 +6,8 @@ import type {
   FrozenRecipe,
   RecipeCatalog,
   RecipeDocument,
+  RecipeDryRunResponse,
+  RecipeValidationResponse,
   ReplayReportView,
 } from "./types";
 
@@ -18,6 +20,28 @@ export const automationApi = {
     (await apiClient.get<RecipeCatalog>(recipes(id), { signal })).data,
   freeze: async (id: string, recipe?: RecipeDocument) =>
     (await apiClient.post<FrozenRecipe>(recipes(id), recipe ?? {})).data,
+  validateRecipe: async (
+    id: string,
+    document?: RecipeDocument,
+    datasetId?: string | null,
+  ) =>
+    (
+      await apiClient.post<RecipeValidationResponse>(`${recipes(id)}validate/`, {
+        document: document ?? {},
+        ...(datasetId ? { dataset_id: datasetId } : {}),
+      })
+    ).data,
+  dryRunRecipe: async (
+    id: string,
+    datasetId: string,
+    document?: RecipeDocument,
+  ) =>
+    (
+      await apiClient.post<RecipeDryRunResponse>(`${recipes(id)}dry-run/`, {
+        dataset_id: datasetId,
+        ...(document ? { document } : {}),
+      })
+    ).data,
   candidate: async (id: string, signal: AbortSignal) =>
     (
       await apiClient.get<CandidateView | null>(`${replay(id)}candidate/`, {

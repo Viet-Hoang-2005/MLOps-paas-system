@@ -1,4 +1,5 @@
 import { CtContent } from "@/features/ct/components/CtContent";
+import { Setup } from "./Setup";
 import { Datasets } from "./Datasets";
 import { Revisions } from "./Revisions";
 import { Replay } from "./Replay";
@@ -14,14 +15,24 @@ export default function Workspace({
 }: {
   projectId: string;
   access: ConfigurationAccess;
-  tab: "datasets" | "revisions" | "replay" | "automation";
+  tab: "setup" | "datasets" | "revisions" | "replay" | "automation";
   candidateEnabled: boolean;
 }) {
   const datasets = useDatasetSnapshots(
     projectId,
-    access.datasets || access.replay,
+    tab !== "setup" && (access.datasets || access.replay),
   );
-  const revisions = useRevisions(projectId, tab !== "datasets");
+  const revisions = useRevisions(
+    projectId,
+    tab !== "setup" && tab !== "datasets",
+  );
+  if (tab === "setup") {
+    return (
+      <section className="min-w-0 space-y-4">
+        <Setup projectId={projectId} />
+      </section>
+    );
+  }
   return (
     <section className="min-w-0 space-y-4">
       {tab === "datasets" ? (

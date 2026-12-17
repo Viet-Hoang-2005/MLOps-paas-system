@@ -202,6 +202,25 @@ def save_mapping(dataset, data, labels):
     return dataset
 
 
+def retry_validation(dataset, expected_version):
+    if dataset.version != expected_version:
+        raise DatasetError(409, "version_conflict", "Reload the dataset before retrying validation.")
+    if not dataset.verified or dataset.state != "failed" or not dataset.document:
+        raise DatasetError(409, "version_conflict", "Only failed verified datasets with a saved mapping can be retried.")
+    dataset.state = "validating"
+    dataset.validation_started_at = None
+    dataset.errors = dataset.error_summary = []
+    dataset.version += 1
+    dataset.save(update_fields=["state", "validation_started_at", "errors", "error_summary", "version", "updated_at"])
+    from apps.catalog.datasets.tasks import validate_dataset
+
+    transaction.on_commit(
+        lambda: validate_dataset.delay(str(dataset.public_id), str(dataset.project.owner.public_id), dataset.version),
+        robust=True,
+    )
+    return dataset
+
+
 @transaction.atomic
 def reference_snapshot(project, dataset_id, *, kind, public_id):
     project = type(project).objects.select_for_update(no_key=True).get(pk=project.pk)

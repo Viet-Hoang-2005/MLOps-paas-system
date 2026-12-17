@@ -48,7 +48,10 @@ def candidate_world(world, settings, monkeypatch):  # noqa: F811
     monkeypatch.setattr(recipes, "S3Storage", lambda: storage)
     world.storage = storage
     url = f"/api/projects/{world.project.public_id}/ct/configurations/recipes/"
-    assert world.client.get(url).json() == {"candidate_enabled": True, "recipes": []}
+    listing = world.client.get(url).json()
+    assert listing["candidate_enabled"] is True and listing["recipes"] == []
+    assert set(listing["capabilities"]["supported_flavors"]) == {"sklearn", "pytorch"}
+    assert listing["capabilities"]["cpu_profiles"] == ["small", "medium", "large"]
     result = world.client.post(url, {}, format="json")
     assert result.status_code == 201, result.json()
     world.recipe = result.json()

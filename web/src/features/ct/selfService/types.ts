@@ -88,7 +88,9 @@ export interface DatasetDocument {
   schema_version: 1;
   title: string;
   description?: string;
-  source: { type: "upload"; upload_session_id: string };
+  source:
+    | { type: "upload"; upload_session_id: string }
+    | { type: "artifact"; artifact_id: string };
   format: {
     delimiter: "," | ";" | "\t" | "|";
     encoding: "utf-8";
@@ -110,6 +112,34 @@ export interface DatasetDocument {
 export interface DatasetMappingRequest {
   expected_version: number;
   document: DatasetDocument;
+}
+
+export interface ReferenceArtifact {
+  id: string;
+  file_name: string;
+  size_bytes: number;
+  checksum: string;
+}
+
+export interface SetupCheck {
+  key:
+    | "champion_serving"
+    | "input_schema"
+    | "label_mapping"
+    | "calibration"
+    | "threshold"
+    | "reference_data";
+  passed: boolean;
+  detail: string;
+  action: "deployments" | "evolution" | "datasets" | null;
+  optional?: boolean;
+}
+
+export interface SetupReadiness {
+  version: { id: string; version: string; flavor: string } | null;
+  is_champion: boolean;
+  ready: boolean;
+  checks: SetupCheck[];
 }
 
 /* ---------------- Configuration ---------------- */
@@ -250,7 +280,30 @@ export interface RecipeDocument {
   resources: {
     cpu_profile: "small" | "medium" | "large";
     max_runtime_seconds: number;
+    accelerator_type?: "none" | "gpu";
+    accelerator_model?: "" | "t4" | "a10g";
   };
+}
+
+export interface RecipeCapabilities {
+  supported_flavors: ("sklearn" | "pytorch")[];
+  cpu_profiles: ("small" | "medium" | "large")[];
+  gpu_enabled: boolean;
+  gpu_models: ("t4" | "a10g")[];
+  runtime_options: number[];
+}
+
+export interface RecipeValidationResponse {
+  valid: boolean;
+  errors: Issue[];
+  warnings: Issue[];
+  required_vcpu_seconds: number | null;
+}
+
+export interface RecipeDryRunResponse {
+  job_id: string;
+  workspace_id: string;
+  status: string;
 }
 
 export interface FrozenRecipe {
@@ -261,10 +314,11 @@ export interface FrozenRecipe {
 
 export interface RecipeCatalog {
   candidate_enabled: boolean;
+  capabilities?: RecipeCapabilities | null;
   recipes: FrozenRecipe[];
 }
 
-export type CandidateAction = "approve" | "reject";
+export type CandidateAction = "approve" | "reject" | "rollback";
 type GateLimit = Exclude<
   keyof PolicyDocument["gate"],
   "metric" | "min_rows" | "min_positives"
@@ -296,6 +350,16 @@ export interface CandidateView {
   } | null;
   can_approve: boolean;
   can_reject: boolean;
+  can_rollback?: boolean;
+  rollback_mode?: "instant" | "redeploy" | null;
+  previous_version_id?: string | null;
+  previous_version?: string | null;
+  manual_rollback?: {
+    owner_id: string;
+    at: Timestamp;
+    mode: string;
+    deployment_id?: string;
+  } | null;
 }
 
 export interface ReportDocument {

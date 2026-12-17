@@ -40,20 +40,38 @@ export function featureColumns(
   };
 }
 
-export const datasetSplits: DatasetDocument["splits"] = splitPurposes.map(
-  (purpose, index) => {
-    const edges = [0, 40, 50, 60, 70, 80, 100];
-    return {
-      purpose,
-      rule: {
-        type: "all",
-        hash_split: {
-          seed: 1701,
-          key: "sample_id",
-          percent_from: edges[index],
-          percent_to: edges[index + 1],
+export const defaultSplitPercents: Record<(typeof splitPurposes)[number], number> = {
+  initial_train: 40,
+  validation: 10,
+  calibration: 10,
+  reference: 10,
+  historical_holdout: 10,
+  replay: 20,
+};
+
+export function buildHashSplits(
+  seed: number,
+  percents: Record<(typeof splitPurposes)[number], number> = defaultSplitPercents,
+): DatasetDocument["splits"] {
+  let cursor = 0;
+  return splitPurposes
+    .filter((purpose) => (percents[purpose] ?? 0) > 0)
+    .map((purpose) => {
+      const start = cursor;
+      cursor += percents[purpose];
+      return {
+        purpose,
+        rule: {
+          type: "all",
+          hash_split: {
+            seed,
+            key: "sample_id",
+            percent_from: start,
+            percent_to: cursor,
+          },
         },
-      },
-    };
-  },
-);
+      };
+    });
+}
+
+export const datasetSplits: DatasetDocument["splits"] = buildHashSplits(1701);

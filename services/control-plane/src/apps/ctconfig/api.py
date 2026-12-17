@@ -116,13 +116,30 @@ class ConfigEndpoint(OwnerEndpoint):
         return super().handle_exception(exc)
 
 
+class SetupEndpoint(ConfigEndpoint):
+    def get(self, request, project_id):
+        project = self.project(request, project_id)
+        version_id = request.query_params.get("version_id")
+        version = None
+        if version_id:
+            try:
+                version = get_object_or_404(project.versions, public_id=UUID(version_id), deletion_requested=False)
+            except ValueError as exc:
+                raise RevisionError("validation_failed", "Use a valid Version ID.", 400) from exc
+        return Response(bindings.setup_readiness(project, version))
+
+
 class RecipeEndpoint(ConfigEndpoint):
     def get(self, request, project_id):
         project = self.project(request, project_id)
         enabled = recipes.enabled(project)
-        return Response({"candidate_enabled": enabled, "recipes": [
-            self.render(recipe) for recipe in project.training_recipes.order_by("pk")
-        ] if enabled else []})
+        return Response({
+            "candidate_enabled": enabled,
+            "capabilities": recipes.capabilities() if enabled else None,
+            "recipes": [
+                self.render(recipe) for recipe in project.training_recipes.order_by("pk")
+            ] if enabled else [],
+        })
 
     @transaction.atomic
     def post(self, request, project_id):
@@ -139,6 +156,45 @@ class RecipeEndpoint(ConfigEndpoint):
     @staticmethod
     def render(recipe):
         return {"id": str(recipe.public_id), "document": recipe.document, "checksum": recipe.checksum}
+
+
+class RecipeValidateEndpoint(ConfigEndpoint):
+    def post(self, request, project_id):
+        project = self.project(request, project_id)
+        if not recipes.enabled(project):
+            raise NotFound()
+        if not isinstance(request.data, dict):
+            raise RevisionError("validation_failed", "Request body must be a JSON object.", 400)
+        document = request.data.get("document", request.data) if "document" in request.data else request.data
+        dataset_id = request.data.get("dataset_id")
+        if dataset_id:
+            try:
+                UUID(str(dataset_id))
+            except ValueError as exc:
+                raise RevisionError("validation_failed", "Use a valid dataset ID.", 400) from exc
+        return Response(recipes.validate_recipe(project, document, dataset_id=dataset_id))
+
+
+class RecipeDryRunEndpoint(ConfigEndpoint):
+    def post(self, request, project_id):
+        project = self.project(request, project_id)
+        if not recipes.enabled(project):
+            raise NotFound()
+        if not isinstance(request.data, dict):
+            raise RevisionError("validation_failed", "Request body must be a JSON object.", 400)
+        dataset_id = request.data.get("dataset_id")
+        if not dataset_id:
+            raise RevisionError("validation_failed", "Select a dataset snapshot for dry-run.", 400)
+        try:
+            UUID(str(dataset_id))
+        except ValueError as exc:
+            raise RevisionError("validation_failed", "Use a valid dataset ID.", 400) from exc
+        document = request.data.get("document")
+        if document is not None and document != {}:
+            result = validator.validate(document, kind="training.recipe")
+            if result.errors:
+                raise InvalidRequest(result.errors)
+        return Response(recipes.dry_run(project, document, dataset_id, request.user), status=201)
 
 
 class TemplateEndpoint(ConfigEndpoint):

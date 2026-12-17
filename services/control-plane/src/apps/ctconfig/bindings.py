@@ -70,6 +70,109 @@ def version_capabilities(version, snapshot):
             "artifact_checksums": {kind: artifact.checksum for kind, artifact in artifacts.items()}}, available
 
 
+def setup_readiness(project, version=None):
+    """Inspect a Version's artifacts and Champion status for the CT Setup readiness table."""
+    champion = active_champion(project)
+    target = version or champion
+    if target is None:
+        return {
+            "version": None,
+            "is_champion": False,
+            "ready": False,
+            "checks": [
+                {"key": "champion_serving", "passed": False, "detail": "No active Champion Version is deployed yet.", "action": "deployments"},
+            ],
+        }
+    is_champion = bool(champion and champion.pk == target.pk)
+    storage = S3Storage()
+    artifacts = {a.kind: a for a in target.artifacts.filter(kind__in=(*KINDS, "reference_data"))}
+    checks = [{
+        "key": "champion_serving",
+        "passed": is_champion,
+        "detail": f"Version {target.version} is serving as Champion." if is_champion else "Deploy this Version as Champion before publishing CT.",
+        "action": None if is_champion else "deployments",
+    }]
+
+    schema_ok = False
+    schema_detail = "Missing input_schema artifact."
+    if "input_schema" in artifacts:
+        try:
+            schema = read_artifact(artifacts["input_schema"], storage)
+            features = [f["name"] for f in schema["inputs"]] if "inputs" in schema else schema.get("x-feature-order", list(schema.get("properties", {})))
+            if isinstance(features, list) and features:
+                schema_ok = True
+                schema_detail = f"{len(features)} features declared."
+            else:
+                schema_detail = "input_schema declares no feature columns."
+        except (ValueError, KeyError, TypeError, BotoCoreError, ClientError):
+            schema_detail = "input_schema artifact could not be verified."
+    checks.append({"key": "input_schema", "passed": schema_ok, "detail": schema_detail, "action": None if schema_ok else "evolution"})
+
+    mapping_ok = False
+    mapping_detail = "Missing label_mapping artifact."
+    if "label_mapping" in artifacts:
+        try:
+            mapping = read_artifact(artifacts["label_mapping"], storage)
+            if isinstance(mapping, dict) and set(mapping.keys()) == {"0", "1"} and mapping["0"] != mapping["1"]:
+                mapping_ok = True
+                mapping_detail = f"0 = {mapping['0']}, 1 = {mapping['1']}"
+            else:
+                mapping_detail = "label_mapping must define binary classes '0' and '1'."
+        except (ValueError, KeyError, TypeError, BotoCoreError, ClientError):
+            mapping_detail = "label_mapping artifact could not be verified."
+    checks.append({"key": "label_mapping", "passed": mapping_ok, "detail": mapping_detail, "action": None if mapping_ok else "evolution"})
+
+    cal_ok = False
+    thr_ok = False
+    cal_detail = "Missing calibration artifact."
+    thr_detail = "Missing decision_threshold in calibration artifact."
+    if "calibration" in artifacts:
+        try:
+            cal = read_artifact(artifacts["calibration"], storage)
+            source = cal.get("calibration_version")
+            method = cal.get("method") or cal.get("calibration_method") or ""
+            score_src = cal.get("score_source") or ""
+            if isinstance(source, str) and source:
+                cal_ok = True
+                extra = " / ".join(p for p in (method, score_src) if p)
+                cal_detail = f"{source} ({extra})" if extra else source
+            else:
+                cal_detail = "calibration artifact is missing calibration_version."
+            threshold = cal.get("decision_threshold")
+            if type(threshold) in (int, float) and 0 <= threshold <= 1:
+                thr_ok = True
+                thr_detail = f"decision_threshold = {threshold}"
+            else:
+                thr_detail = "decision_threshold must be a number in [0, 1]."
+        except (ValueError, KeyError, TypeError, BotoCoreError, ClientError):
+            cal_detail = "calibration artifact could not be verified."
+            thr_detail = "calibration artifact could not be verified."
+    checks.append({"key": "calibration", "passed": cal_ok, "detail": cal_detail, "action": None if cal_ok else "evolution"})
+    checks.append({"key": "threshold", "passed": thr_ok, "detail": thr_detail, "action": None if thr_ok else "evolution"})
+
+    ref_ok = "reference_data" in artifacts
+    checks.append({
+        "key": "reference_data",
+        "passed": ref_ok,
+        "detail": "Reusable reference_data CSV artifact available." if ref_ok else "No reference_data artifact attached (you can still upload a CSV in Datasets).",
+        "action": None if ref_ok else "datasets",
+        "optional": True,
+    })
+
+    required_keys = {"champion_serving", "input_schema", "label_mapping", "calibration", "threshold"}
+    ready = all(item["passed"] for item in checks if item["key"] in required_keys)
+    return {
+        "version": {
+            "id": str(target.public_id),
+            "version": target.version,
+            "flavor": target.flavor,
+        },
+        "is_champion": is_champion,
+        "ready": ready,
+        "checks": checks,
+    }
+
+
 def assess(project, document, *, published=False, baseline_ready=False):
     result = validator.validate(document, kind="ct.policy")
     errors = result.errors

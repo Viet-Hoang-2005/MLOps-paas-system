@@ -1,25 +1,31 @@
-"""Freeze the locally enabled HGB recipe from a completed Workspace run."""
+"""Freeze, validate, and dry-run self-service training recipes from Workspace runs."""
 
 import io
 import json
+import uuid
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
 from django.conf import settings
+from django.db import transaction
 from django.shortcuts import get_object_or_404
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, ValidationError
 
-from apps.ct.datasets import store
+from apps.ct.datasets import prepare_dry_run_inputs, store
 from apps.ct.models import TrainingRecipe
+from apps.training.jobs.lifecycle import _submit_job_atomic
 from apps.training.jobs.models import TrainingJob
+from apps.training.workspace.models import TrainingWorkspace
 from apps.training.jobs.storage_scope import validate_training_uri
 from apps.training.resources.local_capacity import MAX_POOL_VCPU
-from apps.training.resources.options import runtime_options
+from apps.training.resources.options import GPU_MODELS, runtime_options
 from common.contracts import validator
+from common.validation.transformer import validate_transformer_file
 from infrastructure.storage import S3Storage
 from infrastructure.storage.paths import project_prefix
 
 PURPOSES = {"retrain": "initial_train", "validation": "validation", "calibration": "calibration", "reference": "reference"}
+PROFILE_RESOURCES = {"small": (1, 2048), "medium": (2, 4096), "large": (4, 8192)}
 MAX_MEDIUM_VCPU = MAX_POOL_VCPU // 2
 BUILTIN_FILES = Path(__file__).with_name("bank_marketing_hgb")
 
@@ -29,6 +35,24 @@ def builtin_document():
     document = json.loads(path.read_bytes())
     document["workspace"]["snapshot_id"] = None
     return document
+
+
+def capabilities():
+    runtimes = [value for value in runtime_options() if 60 <= value <= 3600]
+    gpu_enabled = bool(settings.TRAINING_GPU_ENABLED)
+    return {
+        "supported_flavors": ["sklearn", "pytorch"],
+        "cpu_profiles": list(PROFILE_RESOURCES),
+        "gpu_enabled": gpu_enabled,
+        "gpu_models": list(GPU_MODELS) if (gpu_enabled and settings.TRAINING_BACKEND == "argo") else [],
+        "runtime_options": runtimes,
+    }
+
+
+def profile_vcpu(profile):
+    if settings.TRAINING_BACKEND == "docker":
+        return {"small": max(1, MAX_MEDIUM_VCPU // 2), "medium": MAX_MEDIUM_VCPU, "large": MAX_POOL_VCPU}[profile]
+    return PROFILE_RESOURCES[profile][0]
 
 
 def enabled(project):
@@ -51,7 +75,8 @@ def bound(project, document):
 
 
 def required_seconds(document):
-    return document["resources"]["max_runtime_seconds"] * MAX_MEDIUM_VCPU
+    profile = document["resources"].get("cpu_profile", "medium")
+    return document["resources"]["max_runtime_seconds"] * profile_vcpu(profile)
 
 
 def available(project, document, snapshot):
@@ -89,17 +114,36 @@ def workspace_files(project, document):
 
     workspace = document["workspace"]
     outputs = document["outputs"]
+    resources = document["resources"]
     names = {workspace[key] for key in ("entrypoint", "config_file", "requirements_file", "feature_schema_file")}
+    profile = resources["cpu_profile"]
+    accel_type = resources.get("accelerator_type", "none")
+    accel_model = resources.get("accelerator_model", "")
     if (
-        document["flavor"] != "sklearn" or document["algorithm"] != "hist_gradient_boosting"
-        or document["calibration"]["score_source"] != "decision_function"
-        or document["resources"]["cpu_profile"] != "medium"
-        or document["resources"]["max_runtime_seconds"] not in runtime_options()
+        document["flavor"] not in {"sklearn", "pytorch"}
+        or profile not in PROFILE_RESOURCES
+        or resources["max_runtime_seconds"] not in runtime_options()
         or {item["role"] for item in document["inputs"]} != PURPOSES.keys()
         or any(item["file_name"] in names for item in document["inputs"])
-        or "transformer" in outputs or any(not name.endswith(".json") for role, name in outputs.items() if role != "model")
+        or any(
+            not name.endswith(".json")
+            for role, name in outputs.items()
+            if role not in {"model", "transformer"}
+        )
     ):
-        raise RevisionError("feature_blocked", "Use the sklearn Bank Marketing HGB recipe and medium CPU profile.", 422)
+        raise RevisionError("feature_blocked", "Recipe uses an unsupported flavor, resource profile, or output format.", 422)
+    if accel_type == "gpu":
+        if not settings.TRAINING_GPU_ENABLED:
+            raise RevisionError("feature_blocked", "GPU training is not enabled on this environment.", 422)
+        if settings.TRAINING_BACKEND == "argo" and accel_model not in GPU_MODELS:
+            raise RevisionError("feature_blocked", "Select a supported GPU model (t4 or a10g).", 422)
+    if "transformer" in outputs:
+        try:
+            validate_transformer_file(outputs["transformer"], 1)
+        except ValidationError as exc:
+            raise RevisionError("feature_blocked", "Declared transformer output uses an unsupported file extension.", 422) from exc
+    if not workspace.get("snapshot_id"):
+        raise RevisionError("feature_blocked", "Select a completed Workspace Training Job snapshot.", 422)
     job = get_object_or_404(
         TrainingJob, public_id=workspace["snapshot_id"], owner_id=project.owner_id, status="completed",
         workspace__owner_id=project.owner_id, model_flavor=document["flavor"], entry_point=workspace["entrypoint"],
@@ -122,11 +166,133 @@ def workspace_files(project, document):
         if not isinstance(json.loads(files[workspace["config_file"]]), dict):
             raise ValueError("The recipe config must be an object.")
         schema = json.loads(files[workspace["feature_schema_file"]].decode())
-        if any(not isinstance(schema[field], list) for field in ("feature_order", "numeric_features", "categorical_features")):
-            raise ValueError("Unsupported HGB feature schema.")
+        feature_order = schema.get("feature_order")
+        if not isinstance(feature_order, list) or not feature_order or not all(isinstance(col, str) for col in feature_order):
+            raise ValueError("The recipe feature schema must declare a non-empty feature_order list.")
         if files[workspace["requirements_file"]].decode() != job.requirements_text:
             raise ValueError("Snapshot dependencies differ from the completed Workspace run.")
     except (ValueError, KeyError, TypeError, BadZipFile) as exc:
-        raise RevisionError("feature_blocked", "The completed run does not match the declared recipe.", 422) from exc
+        raise RevisionError("feature_blocked", str(exc) or "The completed run does not match the declared recipe.", 422) from exc
 
     return files
+
+
+def validate_recipe(project, document, dataset_id=None):
+    from dataclasses import asdict
+
+    from apps.ctconfig import snapshots
+    from apps.ctconfig.revisions import RevisionError
+
+    if document is None or document == {}:
+        document = builtin_document()
+        files = {name: (BUILTIN_FILES / name).read_bytes() for name in (
+            "train.py", "feature_schema.json", "config.json", "requirements.txt",
+        )}
+        warnings = []
+    else:
+        result = validator.validate(document, kind="training.recipe")
+        if result.errors:
+            return {
+                "valid": False,
+                "errors": [asdict(item) for item in result.errors[:100]],
+                "warnings": [asdict(item) for item in result.warnings[:100]],
+                "required_vcpu_seconds": None,
+            }
+        warnings = [asdict(item) for item in result.warnings[:100]]
+        try:
+            files = workspace_files(project, document)
+        except RevisionError as exc:
+            return {
+                "valid": False,
+                "errors": [{"code": exc.code, "path": "", "message": exc.message}],
+                "warnings": warnings,
+                "required_vcpu_seconds": required_seconds(document),
+            }
+    if dataset_id:
+        snapshot = snapshots.get_snapshot(project, dataset_id)
+        schema = json.loads(files[document["workspace"]["feature_schema_file"]].decode())
+        if schema.get("feature_order") != snapshot.features:
+            return {
+                "valid": False,
+                "errors": [{
+                    "code": "feature_mismatch",
+                    "path": "/workspace/feature_schema_file",
+                    "message": "The recipe's feature_order differs from the selected dataset snapshot.",
+                }],
+                "warnings": warnings,
+                "required_vcpu_seconds": required_seconds(document),
+            }
+    return {
+        "valid": True,
+        "errors": [],
+        "warnings": warnings,
+        "required_vcpu_seconds": required_seconds(document),
+    }
+
+
+def dry_run(project, document, dataset_id, actor):
+    from apps.ctconfig import snapshots
+    from apps.ctconfig.revisions import RevisionError
+    from apps.training.resources.local_capacity import require_capacity
+
+    if document is None or document == {}:
+        document = builtin_document()
+        files = {name: (BUILTIN_FILES / name).read_bytes() for name in (
+            "train.py", "feature_schema.json", "config.json", "requirements.txt",
+        )}
+    else:
+        files = workspace_files(project, document)
+    snapshot = snapshots.get_snapshot(project, dataset_id)
+    if not all(snapshot.split_counts.get(purpose) for purpose in PURPOSES.values()):
+        raise RevisionError("feature_blocked", "The selected dataset snapshot is missing required training splits.", 422)
+    flavor = document["flavor"]
+    entrypoint = document["workspace"]["entrypoint"]
+    profile_id = document["resources"].get("cpu_profile", "medium")
+    vcpu, memory_mb = PROFILE_RESOURCES[profile_id]
+    accel_type = document["resources"].get("accelerator_type", "none")
+    accel_model = document["resources"].get("accelerator_model", "") if (accel_type == "gpu" and settings.TRAINING_BACKEND == "argo") else ""
+    short_runtime = min(document["resources"]["max_runtime_seconds"], min(runtime_options()))
+
+    capacity = require_capacity(force=True) if settings.TRAINING_BACKEND == "docker" else None
+    verified_gpu_id = ""
+    if capacity is not None:
+        matched = next((row for row in capacity["cpu_profiles"] if row["id"] == profile_id), capacity["cpu_profiles"][-1])
+        vcpu, memory_mb = matched["vcpu"], matched["memory_mb"]
+        if accel_type == "gpu":
+            gpus = capacity.get("gpus") or []
+            if not gpus:
+                raise RevisionError("feature_blocked", "No local GPU device is available for dry-run.", 422)
+            verified_gpu_id = gpus[0]["id"]
+
+    run_key = uuid.uuid4()
+    workspace, _ = TrainingWorkspace.objects.get_or_create(
+        public_id=uuid.uuid5(project.public_id, f"ct-dry-run/{flavor}"),
+        defaults={"owner": actor, "entry_point": entrypoint, "model_flavor": flavor},
+    )
+    job = TrainingJob.objects.create(
+        project=project, owner=actor, workspace=workspace, backend=settings.TRAINING_BACKEND,
+        storage_layout="tenant", entry_point=entrypoint, input_revision=workspace.revision,
+        model_flavor=flavor, vcpu=vcpu, memory_mb=memory_mb,
+        accelerator_type=accel_type, accelerator_count=1 if accel_type == "gpu" else 0,
+        accelerator_model=accel_model, local_gpu_id=verified_gpu_id,
+        max_runtime_seconds=min(short_runtime, settings.TRAINING_MAX_RUNTIME_SECONDS),
+        run_key=run_key, submission_token=uuid.uuid4(),
+    )
+    storage = S3Storage()
+    try:
+        prepared = prepare_dry_run_inputs(document, files, snapshot, job, storage)
+    except ValueError as exc:
+        job.delete()
+        raise RevisionError("feature_blocked", str(exc), 422) from exc
+    with transaction.atomic():
+        if job.backend == "argo":
+            from apps.training.resources.quota import lock_owner
+
+            lock_owner(actor.pk)
+        current = TrainingJob.objects.select_for_update().get(pk=job.pk)
+        current.code_snapshot_uri = prepared["code"]["uri"]
+        current.output_uri = prepared["output_uri"]
+        current.requirements_text = prepared["requirements"]
+        current.save(update_fields=["code_snapshot_uri", "output_uri", "requirements_text", "updated_at"])
+        _submit_job_atomic(current, verified_gpu_id=verified_gpu_id, local_capacity=capacity)
+    return {"job_id": str(job.public_id), "workspace_id": str(workspace.public_id), "status": current.status}

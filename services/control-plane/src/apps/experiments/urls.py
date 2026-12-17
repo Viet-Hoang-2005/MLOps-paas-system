@@ -11,6 +11,7 @@ urlpatterns = [
     path("replays/<uuid:session_id>/candidate/", replay_api.CandidateEndpoint.as_view()),
     path("replays/<uuid:session_id>/approve/", replay_api.CandidateDecision.as_view(), {"approved": True}),
     path("replays/<uuid:session_id>/reject/", replay_api.CandidateDecision.as_view(), {"approved": False}),
+    path("replays/<uuid:session_id>/rollback/", replay_api.CandidateRollback.as_view()),
     path("replays/<uuid:session_id>/report/", replay_api.ReplayReport.as_view()),
     path("replays/<uuid:session_id>/<str:action>/", replay_api.ReplayAction.as_view()),
     path("benchmarks/", api.BenchmarkListEndpoint.as_view()),
