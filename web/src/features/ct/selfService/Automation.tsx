@@ -1,10 +1,12 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
+import { routes } from "@/app/router/paths";
 import { useBuildTrainingSources } from "@/features/training/hooks/useBuildTrainingSources";
 import { CtContent } from "@/features/ct/components/CtContent";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
+import { useRecipes } from "./useSelfService";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
@@ -170,9 +172,72 @@ function AutomationDraft({
       : "stop_at_candidate",
   );
   const [busy, setBusy] = useState(false);
+  const [validating, setValidating] = useState(false);
+  const [dryRunning, setDryRunning] = useState(false);
+  const [validationNotice, setValidationNotice] = useState("");
+  const [dryRunJob, setDryRunJob] = useState<{
+    job_id: string;
+    workspace_id: string;
+  } | null>(null);
   const [errors, setErrors] = useState<Issue[]>([]);
   const [error, setError] = useState("");
   const intent = useRef<{ body: string; key: string }>(null);
+  const recipesQuery = useRecipes(projectId, true);
+  const capabilities = recipesQuery.data?.capabilities ?? null;
+  const datasetId = base.document.bindings.dataset_id;
+
+  async function validateCurrent() {
+    if (validating || (source === "snapshot" && !recipe.workspace.snapshot_id))
+      return;
+    setValidating(true);
+    setError("");
+    setErrors([]);
+    setValidationNotice("");
+    try {
+      const result = await automationApi.validateRecipe(
+        projectId,
+        source === "snapshot" ? recipe : undefined,
+        datasetId,
+      );
+      if (result.valid) {
+        setValidationNotice(t("p4.recipeValid"));
+      } else {
+        setErrors(result.errors);
+        setError(result.errors[0]?.message ?? t("self.error"));
+      }
+    } catch (failure) {
+      setErrors(requestIssues(failure));
+      setError(getApiErrorMessage(failure, t("self.error")));
+    } finally {
+      setValidating(false);
+    }
+  }
+
+  async function runDryRun() {
+    if (
+      dryRunning ||
+      !datasetId ||
+      (source === "snapshot" && !recipe.workspace.snapshot_id)
+    )
+      return;
+    setDryRunning(true);
+    setError("");
+    setErrors([]);
+    setDryRunJob(null);
+    try {
+      const result = await automationApi.dryRunRecipe(
+        projectId,
+        datasetId,
+        source === "snapshot" ? recipe : undefined,
+      );
+      setDryRunJob({ job_id: result.job_id, workspace_id: result.workspace_id });
+    } catch (failure) {
+      setErrors(requestIssues(failure));
+      setError(getApiErrorMessage(failure, t("self.error")));
+    } finally {
+      setDryRunning(false);
+    }
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -251,20 +316,44 @@ function AutomationDraft({
                 projectId={projectId}
                 value={recipe.workspace.snapshot_id ?? ""}
                 disabled={busy}
-                choose={(id, entrypoint) =>
+                choose={(id, entrypoint, flavor) => {
+                  const nextFlavor: RecipeDocument["flavor"] =
+                    flavor === "pytorch" ? "pytorch" : "sklearn";
                   setRecipe({
                     ...recipe,
+                    flavor: nextFlavor,
+                    outputs: {
+                      ...recipe.outputs,
+                      model:
+                        nextFlavor === "pytorch" ? "model.pt" : "model.joblib",
+                      ...(nextFlavor === "pytorch" &&
+                      !recipe.outputs.transformer
+                        ? { transformer: "preprocessor.skops" }
+                        : {}),
+                    },
+                    calibration:
+                      nextFlavor === "pytorch"
+                        ? { method: "temperature", score_source: "raw_logit" }
+                        : {
+                            method: "platt",
+                            score_source:
+                              recipe.calibration.score_source ===
+                              "predict_proba_logit"
+                                ? "predict_proba_logit"
+                                : "decision_function",
+                          },
                     workspace: {
                       ...recipe.workspace,
                       snapshot_id: id,
                       entrypoint,
                     },
-                  })
-                }
+                  });
+                }}
               />
               {recipe.workspace.snapshot_id && (
                 <RecipeFields
                   recipe={recipe}
+                  capabilities={capabilities}
                   errors={errors}
                   changeRecipe={setRecipe}
                 />
@@ -289,13 +378,53 @@ function AutomationDraft({
             ))}
           />
         )}
-        <Button
-          type="submit"
-          loading={busy}
-          disabled={source === "snapshot" && !recipe.workspace.snapshot_id}
-        >
-          {t("p4.saveDraft")}
-        </Button>
+        {validationNotice && (
+          <Callout variant="success" title={validationNotice} />
+        )}
+        {dryRunJob && (
+          <Callout
+            variant="info"
+            title={t("p4.dryRunStarted")}
+            action={
+              <Button asChild size="sm" variant="secondary">
+                <Link
+                  to={`${routes.training}/workspaces/${encodeURIComponent(dryRunJob.workspace_id)}?job=${encodeURIComponent(dryRunJob.job_id)}`}
+                >
+                  {t("p4.openDryRun")}
+                </Link>
+              </Button>
+            }
+          />
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            loading={validating}
+            disabled={busy || (source === "snapshot" && !recipe.workspace.snapshot_id)}
+            onClick={() => void validateCurrent()}
+          >
+            {t("p4.validateRecipe")}
+          </Button>
+          {datasetId && (
+            <Button
+              type="button"
+              variant="secondary"
+              loading={dryRunning}
+              disabled={busy || (source === "snapshot" && !recipe.workspace.snapshot_id)}
+              onClick={() => void runDryRun()}
+            >
+              {t("p4.dryRun")}
+            </Button>
+          )}
+          <Button
+            type="submit"
+            loading={busy}
+            disabled={source === "snapshot" && !recipe.workspace.snapshot_id}
+          >
+            {t("p4.saveDraft")}
+          </Button>
+        </div>
       </form>
     </Card>
   );
@@ -309,7 +438,7 @@ function Snapshots({
 }: {
   projectId: string;
   value: string;
-  choose: (id: string, entrypoint: string) => void;
+  choose: (id: string, entrypoint: string, flavor: string) => void;
   disabled: boolean;
 }) {
   const { t, date } = useCtFormatters();
@@ -320,7 +449,8 @@ function Snapshots({
         const options = training_jobs.filter(
           (job) =>
             job.status === "completed" &&
-            job.model_flavor === "sklearn" &&
+            (job.model_flavor === "sklearn" ||
+              job.model_flavor === "pytorch") &&
             (!job.project_id || job.project_id === projectId) &&
             Boolean(job.code_snapshot_uri),
         );
@@ -332,11 +462,11 @@ function Snapshots({
             disabled={disabled}
             options={options.map((job) => ({
               value: job.id,
-              label: `${job.model_version} · ${date(job.completed_at)}`,
+              label: `${job.model_version} (${job.model_flavor}) · ${date(job.completed_at)}`,
             }))}
             onChange={(id) => {
               const job = options.find((row) => row.id === id);
-              if (job) choose(job.id, job.entry_point);
+              if (job) choose(job.id, job.entry_point, job.model_flavor);
             }}
           />
         ) : (

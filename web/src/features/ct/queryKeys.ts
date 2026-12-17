@@ -8,6 +8,8 @@ export const ctQueryKeys = {
   project,
   configurationAccess: (id: string) =>
     [...project(id), "configuration-access"] as const,
+  setup: (id: string, version?: string) =>
+    [...project(id), "setup", version ?? "champion"] as const,
   datasets: (id: string) => [...project(id), "datasets"] as const,
   datasetErrors: (id: string, snapshot: string) =>
     [...project(id), "dataset-errors", snapshot] as const,

@@ -77,7 +77,9 @@
       "type": "object",
       "properties": {
         "cpu_profile": {"enum": ["small", "medium", "large"]},
-        "max_runtime_seconds": {"type": "integer", "minimum": 60, "maximum": 3600}
+        "max_runtime_seconds": {"type": "integer", "minimum": 60, "maximum": 3600},
+        "accelerator_type": {"enum": ["none", "gpu"]},
+        "accelerator_model": {"enum": ["", "t4", "a10g"]}
       },
       "required": ["cpu_profile", "max_runtime_seconds"],
       "additionalProperties": false

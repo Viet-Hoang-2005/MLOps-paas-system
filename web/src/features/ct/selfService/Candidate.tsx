@@ -33,6 +33,7 @@ export function Candidate({
   const actions: CandidateAction[] = [];
   if (run.can_approve) actions.push("approve");
   if (run.can_reject) actions.push("reject");
+  if (run.can_rollback) actions.push("rollback");
   const [confirmation, setConfirmation] = useState<{
     action: CandidateAction;
     champion: { id: string; name: string };
@@ -143,15 +144,26 @@ export function Candidate({
                 ? t(
                     confirmation.action === "approve"
                       ? "p4.confirmApprove"
-                      : "p4.confirmReject",
+                      : confirmation.action === "rollback"
+                        ? run.rollback_mode === "redeploy"
+                          ? "p4.confirmRollbackRedeploy"
+                          : "p4.confirmRollbackInstant"
+                        : "p4.confirmReject",
                     {
                       champion: confirmation.champion.name,
+                      previous:
+                        run.previous_version ?? run.previous_version_id ?? "",
                     },
                   )
                 : t("p4.confirmationChanged")}
             </span>
           }
-          tone={confirmation.action === "reject" ? "danger" : "default"}
+          tone={
+            confirmation.action === "reject" ||
+            confirmation.action === "rollback"
+              ? "danger"
+              : "default"
+          }
           onCancel={() => {
             setConfirmation(undefined);
             requestAnimationFrame(() =>

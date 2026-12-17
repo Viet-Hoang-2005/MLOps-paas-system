@@ -1,5 +1,6 @@
-import { CtMetadata } from "@/features/ct/components/CtContent";
+import { CtId, CtMetadata } from "@/features/ct/components/CtContent";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
+import { Callout } from "@/shared/components/feedback/Callout";
 import { Table } from "@/shared/components/data-display/Table";
 import { Button } from "@/shared/components/ui/Button";
 import { Candidate } from "./Candidate";
@@ -48,6 +49,28 @@ export function ReplayReport({
           ))}
         </div>
       </div>
+      {(report.recovery.status === "not_enough_windows" ||
+        report.recovery.status === "censored" ||
+        report.missing.length > 0) && (
+        <Callout
+          variant="warning"
+          title={t(`p4.report.recoveryStatus.${report.recovery.status}`)}
+          description={
+            <>
+              {details.recovery_note && (
+                <span className="block">{details.recovery_note}</span>
+              )}
+              {report.missing.length > 0 && (
+                <span className="block">
+                  {t("p4.report.missingFields", {
+                    fields: report.missing.join(", "),
+                  })}
+                </span>
+              )}
+            </>
+          }
+        />
+      )}
       <CtMetadata
         fields={[
           [
@@ -86,13 +109,26 @@ export function ReplayReport({
               ? t("p4.report.recovered", {
                   count: report.recovery.windows_to_recover,
                 })
-              : t("p4.report.recoveryUnmeasured"),
+              : t(`p4.report.recoveryStatus.${report.recovery.status}`),
           ],
           [t("p4.report.runtime"), number(report.cost.wall_seconds)],
+          [t("p4.report.predictCalls"), number(report.cost.predict_calls)],
           [t("p4.report.trainingJobs"), number(report.cost.training_jobs)],
           [t("p4.report.vcpu"), number(report.cost.vcpu_seconds)],
         ]}
       />
+      <div className="space-y-3 border-t border-border pt-4">
+        <h4 className="text-style-heading">{t("p4.report.pins")}</h4>
+        <CtMetadata
+          fields={[
+            [t("p4.report.pinPolicy"), <CtId value={report.pins.policy_checksum} />],
+            [t("p4.report.pinScenario"), <CtId value={report.pins.scenario_checksum} />],
+            [t("p4.report.pinDataset"), <CtId value={report.pins.dataset_digest} />],
+            [t("p4.report.pinVersion"), <CtId value={report.pins.version_id} />],
+            [t("p4.report.pinSeed"), number(report.pins.seed)],
+          ]}
+        />
+      </div>
       <div className="space-y-3 border-t border-border pt-4">
         <h4 className="text-style-heading">
           {t("p4.report.labelCost")} ·{" "}

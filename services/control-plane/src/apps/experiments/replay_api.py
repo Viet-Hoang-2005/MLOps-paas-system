@@ -136,6 +136,17 @@ class CandidateDecision(ReplayEndpoint):
         return Response(candidate.decide(session, body.validated_data["run_id"], request.user, approved=approved))
 
 
+class CandidateRollback(ReplayEndpoint):
+    class Rollback(serializers.Serializer):
+        run_id = serializers.UUIDField()
+
+    def post(self, request, session_id):
+        session = get_object_or_404(self.rows(), public_id=session_id, scenario_input__isnull=False)
+        body = self.Rollback(data=request.data)
+        body.is_valid(raise_exception=True)
+        return Response(candidate.rollback(session, body.validated_data["run_id"], request.user))
+
+
 class ReplayReport(ReplayEndpoint):
     def get(self, request, session_id):
         session = get_object_or_404(self.rows(), public_id=session_id, scenario_input__isnull=False)

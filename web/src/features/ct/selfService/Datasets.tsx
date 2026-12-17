@@ -15,7 +15,8 @@ import { FileDropzone } from "@/shared/components/files/FileDropzone";
 import { Table } from "@/shared/components/data-display/Table";
 import { requestIssues, selfServiceApi } from "./api";
 import {
-  datasetSplits,
+  buildHashSplits,
+  defaultSplitPercents,
   featureColumns,
   maxDatasetBytes,
   previewCsv,
@@ -103,6 +104,19 @@ function DatasetUpload({
     "ordinal_column" | "timestamp_column"
   >("ordinal_column");
   const [purpose, setPurpose] = useState<SplitPurpose | "hash">("hash");
+  const [splitSeed, setSplitSeed] = useState(1701);
+  const [splitPercents, setSplitPercents] = useState<Record<SplitPurpose, number>>(
+    () => ({ ...defaultSplitPercents }),
+  );
+  const [sourceMode, setSourceMode] = useState<"upload" | "artifact">("upload");
+  const [artifactId, setArtifactId] = useState("");
+  const [delimiter, setDelimiter] = useState<DatasetDocument["format"]["delimiter"]>(",");
+  const splitSum = splitPurposes.reduce(
+    (sum, item) => sum + (Number.isFinite(splitPercents[item]) ? splitPercents[item] : 0),
+    0,
+  );
+  const referenceArtifacts = schema.data?.reference_artifacts ?? [];
+  const selectedArtifact = referenceArtifacts.find((item) => item.id === artifactId);
   const [preview, setPreview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<number>();
@@ -148,45 +162,68 @@ function DatasetUpload({
     }
   }
   async function submit() {
-    if (!data || busy) return;
+    if ((sourceMode === "upload" && !data) || (sourceMode === "artifact" && !selectedArtifact) || busy) return;
+    if (purpose === "hash" && splitSum !== 100) {
+      setError(t("self.splitSumError"));
+      return;
+    }
     setBusy(true);
     setProgress(0);
     setError("");
     setIssues([]);
     try {
-      const upload = await selfServiceApi.upload(
-        projectId,
-        version,
-        data.file,
-        uploadKey,
-        setProgress,
-      );
+      const upload =
+        sourceMode === "artifact" && selectedArtifact
+          ? await selfServiceApi.createArtifactSession(
+              projectId,
+              version,
+              selectedArtifact,
+              uploadKey,
+            )
+          : await selfServiceApi.upload(
+              projectId,
+              version,
+              data!.file,
+              uploadKey,
+              setProgress,
+            );
       if (upload.state === "failed") {
         setError(upload.error_summary[0]?.hint ?? t("self.csvError"));
         return;
       }
-      if (upload.state === "validating" && upload.expires_at) {
+      const needsMapping =
+        (upload.state === "validating" && upload.expires_at) ||
+        (sourceMode === "artifact" && upload.state === "uploading");
+      if (needsMapping) {
         const privateLabels =
-          labels &&
-          (await selfServiceApi.upload(
-            projectId,
-            version,
-            labels.file,
-            labelUploadKey,
-          ));
+          sourceMode === "upload" && labels
+            ? await selfServiceApi.upload(
+                projectId,
+                version,
+                labels.file,
+                labelUploadKey,
+              )
+            : undefined;
         if (privateLabels && privateLabels.state !== "validating") {
           setError(privateLabels.error_summary[0]?.hint ?? t("self.csvError"));
           return;
         }
+        const activeSplits =
+          purpose === "hash"
+            ? buildHashSplits(splitSeed, splitPercents)
+            : [{ purpose, rule: { type: "all" as const } }];
         const document: DatasetDocument = {
           kind: "dataset",
           schema_version: 1,
           title,
-          source: { type: "upload", upload_session_id: upload.id },
+          source:
+            sourceMode === "artifact" && selectedArtifact
+              ? { type: "artifact", artifact_id: selectedArtifact.id }
+              : { type: "upload", upload_session_id: upload.id },
           format: {
             encoding: "utf-8",
             header: true,
-            delimiter: data.delimiter,
+            delimiter: sourceMode === "artifact" ? delimiter : data!.delimiter,
           },
           columns: {
             sample_id: sampleId
@@ -195,16 +232,19 @@ function DatasetUpload({
             group_id: { mode: "none" },
             label: { name: label, positive, negative },
             features,
-            ignore: data.headers.filter(
-              (column) =>
-                ![
-                  ...features.order,
-                  sampleId,
-                  label,
-                  eventTime,
-                  arrival,
-                ].includes(column),
-            ),
+            ignore:
+              sourceMode === "upload" && data
+                ? data.headers.filter(
+                    (column) =>
+                      ![
+                        ...features.order,
+                        sampleId,
+                        label,
+                        eventTime,
+                        arrival,
+                      ].includes(column),
+                  )
+                : [],
             event_time: eventTime
               ? { mode: eventClock, name: eventTime }
               : { mode: "row_order" },
@@ -212,10 +252,7 @@ function DatasetUpload({
               ? { mode: labelClock, name: arrival }
               : { mode: "none" },
           },
-          splits:
-            purpose === "hash"
-              ? datasetSplits
-              : [{ purpose, rule: { type: "all" } }],
+          splits: activeSplits,
           limits: { max_rows: 5000000, max_bytes: maxDatasetBytes },
         };
         const mapping = { document, expected_version: upload.version };
@@ -309,16 +346,92 @@ function DatasetUpload({
         ) : null}
         {schema.data && !preview && (
           <>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {chooser(false, data)}
-              {data && chooser(true, labels)}
-            </div>
+            {referenceArtifacts.length > 0 && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Select
+                  label={t("self.sourceMode")}
+                  value={sourceMode}
+                  disabled={busy}
+                  options={[
+                    { value: "upload", label: t("self.sourceUpload") },
+                    { value: "artifact", label: t("self.sourceArtifact") },
+                  ]}
+                  onChange={(value) => {
+                    setSourceMode(value as "upload" | "artifact");
+                    setError("");
+                    setIssues([]);
+                    setUploadKey(crypto.randomUUID());
+                  }}
+                />
+                {sourceMode === "artifact" && (
+                  <Select
+                    placeholder={t("self.choose")}
+                    label={t("self.existingArtifact")}
+                    value={artifactId}
+                    disabled={busy}
+                    options={referenceArtifacts.map((item) => ({
+                      value: item.id,
+                      label: item.file_name,
+                    }))}
+                    onChange={(value) => {
+                      setArtifactId(value);
+                      const chosen = referenceArtifacts.find((a) => a.id === value);
+                      if (chosen) setTitle(chosen.file_name);
+                    }}
+                  />
+                )}
+              </div>
+            )}
+            {sourceMode === "upload" && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {chooser(false, data)}
+                {data && chooser(true, labels)}
+              </div>
+            )}
             {!!features.order.length && (
               <p className="break-words text-style-body">
                 {t("self.features")} · {features.order.join(", ")}
               </p>
             )}
-            {data && (
+            {sourceMode === "artifact" && selectedArtifact && (
+              <div className={grid}>
+                <Input
+                  label={t("self.params.title.name")}
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                />
+                <Input
+                  label={t("self.label")}
+                  value={label}
+                  onChange={(event) => setLabel(event.target.value)}
+                />
+                <Input
+                  label={t("self.positiveClass")}
+                  value={positive}
+                  onChange={(event) => setPositive(event.target.value)}
+                />
+                <Input
+                  label={t("self.negativeClass")}
+                  value={negative}
+                  onChange={(event) => setNegative(event.target.value)}
+                />
+                <Select
+                  label={t("self.delimiter")}
+                  value={delimiter}
+                  disabled={busy}
+                  options={[
+                    { value: ",", label: "," },
+                    { value: ";", label: ";" },
+                    { value: "\t", label: t("self.tabDelimiter") },
+                    { value: "|", label: "|" },
+                  ]}
+                  onChange={(value) =>
+                    setDelimiter(value as DatasetDocument["format"]["delimiter"])
+                  }
+                />
+              </div>
+            )}
+            {sourceMode === "upload" && data && (
               <div className={grid}>
                 <Input
                   label={t("self.params.title.name")}
@@ -408,18 +521,20 @@ function DatasetUpload({
             )}
           </>
         )}
-        {preview && data && (
+        {preview && (data || selectedArtifact) && (
           <>
-            <div className="min-w-0 overflow-auto">
-              <Table<string[]>
-                data={data.rows}
-                columns={data.headers.map((header, index) => ({
-                  header,
-                  id: String(index),
-                  accessorFn: (row) => row[index],
-                }))}
-              />
-            </div>
+            {data && (
+              <div className="min-w-0 overflow-auto">
+                <Table<string[]>
+                  data={data.rows}
+                  columns={data.headers.map((header, index) => ({
+                    header,
+                    id: String(index),
+                    accessorFn: (row) => row[index],
+                  }))}
+                />
+              </div>
+            )}
             <Select
               placeholder={t("self.choose")}
               label={t("self.split")}
@@ -432,23 +547,47 @@ function DatasetUpload({
               onChange={(value) => setPurpose(value as typeof purpose)}
             />
             {purpose === "hash" && (
-              <dl className={grid}>
-                {datasetSplits.map(({ purpose, rule }) => (
-                  <div
-                    key={purpose}
-                    className="flex justify-between gap-3 border-b border-border pb-2 text-style-body"
-                  >
-                    <dt>{t("self." + purpose)}</dt>
-                    <dd>
-                      {percent(
-                        (rule.hash_split!.percent_to -
-                          rule.hash_split!.percent_from) /
-                          100,
-                      )}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+              <div className="space-y-3">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Input
+                    type="number"
+                    min={0}
+                    max={2147483647}
+                    label={t("self.splitSeed")}
+                    value={Number.isNaN(splitSeed) ? "" : splitSeed}
+                    onChange={(event) => setSplitSeed(event.target.valueAsNumber)}
+                  />
+                  {splitPurposes.map((item) => (
+                    <Input
+                      key={item}
+                      type="number"
+                      min={0}
+                      max={100}
+                      label={`${t("self." + item)} (%)`}
+                      value={
+                        Number.isNaN(splitPercents[item])
+                          ? ""
+                          : splitPercents[item]
+                      }
+                      onChange={(event) =>
+                        setSplitPercents((prev) => ({
+                          ...prev,
+                          [item]: event.target.valueAsNumber,
+                        }))
+                      }
+                    />
+                  ))}
+                </div>
+                <p
+                  className={
+                    splitSum === 100
+                      ? "text-style-caption text-color-muted-foreground"
+                      : "text-style-caption text-color-danger"
+                  }
+                >
+                  {t("self.splitSum", { value: percent(splitSum / 100) })}
+                </p>
+              </div>
             )}
           </>
         )}
@@ -517,6 +656,7 @@ function Snapshot({
   const client = useQueryClient();
   const [confirm, setConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState("");
   const [showErrors, setShowErrors] = useState(false);
   const rowErrors = useQuery({
@@ -525,6 +665,20 @@ function Snapshot({
       selfServiceApi.rowErrors(projectId, snapshot.id, signal),
     enabled: showErrors,
   });
+  async function retry() {
+    setRetrying(true);
+    setError("");
+    try {
+      await selfServiceApi.retryDataset(projectId, snapshot.id, snapshot.version);
+    } catch (failure) {
+      setError(getApiErrorMessage(failure, t("self.error")));
+    } finally {
+      await client.invalidateQueries({
+        queryKey: ctQueryKeys.datasets(projectId),
+      });
+      setRetrying(false);
+    }
+  }
   async function remove() {
     setDeleting(true);
     setError("");
@@ -582,14 +736,24 @@ function Snapshot({
         </div>
         <div className="flex flex-wrap gap-2">
           {snapshot.state === "failed" && (
-            <Button
-              size="sm"
-              variant="secondary"
-              aria-expanded={showErrors}
-              onClick={() => setShowErrors(!showErrors)}
-            >
-              {t("self.rowErrors")}
-            </Button>
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={retrying}
+                onClick={() => void retry()}
+              >
+                {t("self.retryValidation")}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-expanded={showErrors}
+                onClick={() => setShowErrors(!showErrors)}
+              >
+                {t("self.rowErrors")}
+              </Button>
+            </>
           )}
           {confirm ? (
             <>

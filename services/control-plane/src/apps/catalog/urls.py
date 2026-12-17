@@ -24,6 +24,8 @@ urlpatterns = [
          name="dataset-complete"),
     path("<uuid:project_id>/datasets/<uuid:dataset_id>/mapping/", DatasetEndpoint.as_view(action="mapping"),
          name="dataset-mapping"),
+    path("<uuid:project_id>/datasets/<uuid:dataset_id>/retry/", DatasetEndpoint.as_view(action="retry"),
+         name="dataset-retry"),
     path("<uuid:project_id>/datasets/<uuid:dataset_id>/errors/", DatasetEndpoint.as_view(action="errors"),
          name="dataset-errors"),
     path("<uuid:project_id>/ct/", include("apps.ct.urls")),

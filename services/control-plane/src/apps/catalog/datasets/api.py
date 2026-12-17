@@ -91,7 +91,20 @@ class DatasetEndpoint(APIView):
                 or not all(isinstance(value, dict) for value in properties.values())
             ):
                 raise service.DatasetError(400, "validation_failed", "Register a valid Version feature schema.")
-            return Response({"properties": properties, "x-feature-order": order})
+            reference_artifacts = [
+                {
+                    "id": str(artifact.public_id),
+                    "file_name": artifact.uri.rsplit("/", 1)[-1],
+                    "size_bytes": artifact.size_bytes,
+                    "checksum": artifact.checksum,
+                }
+                for artifact in version.artifacts.filter(kind="reference_data").order_by("pk")
+            ]
+            return Response({
+                "properties": properties,
+                "x-feature-order": order,
+                "reference_artifacts": reference_artifacts,
+            })
         if self.action not in {"detail", "errors"}:
             return self.http_method_not_allowed(request)
         dataset = find(project.datasets, public_id=dataset_id)
@@ -105,7 +118,7 @@ class DatasetEndpoint(APIView):
         return Response({"items": dataset.errors[start:end], "next_cursor": str(end) if end < len(dataset.errors) else None})
 
     def post(self, request, project_id, dataset_id=None):
-        if self.action not in {"create", "complete"}:
+        if self.action not in {"create", "complete", "retry"}:
             return self.http_method_not_allowed(request)
         return self.write(request, project_id, dataset_id)
 
@@ -156,6 +169,11 @@ class DatasetEndpoint(APIView):
                 raise service.DatasetError(409, "revision_immutable", "This imported snapshot file is read-only.")
             if action == "complete":
                 dataset = service.freeze(dataset, data["sha256"])
+            elif action == "retry":
+                expected = data.get("expected_version") if isinstance(data, dict) else None
+                if not isinstance(expected, int) or isinstance(expected, bool) or expected < 1:
+                    raise service.DatasetError(400, "validation_failed", "expected_version must be a positive integer.")
+                dataset = service.retry_validation(dataset, expected)
             elif action == "mapping":
                 check(validate(data["document"]))
                 labels = None

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   CtContent,
   CtMetadata,
@@ -330,6 +330,29 @@ export function Replay({
                         session={session}
                       />
                     )}
+                    {session.execution.episode_key && (
+                      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3 text-style-caption">
+                        <span className="text-color-muted-foreground">
+                          {t("self.replayConsole.inspectEpisode")}
+                        </span>
+                        {(["overview", "windows", "runs"] as const).map(
+                          (targetTab) => (
+                            <Button
+                              key={targetTab}
+                              asChild
+                              size="inline"
+                              variant="link"
+                            >
+                              <Link
+                                to={`?tab=${targetTab}&episode_key=${encodeURIComponent(session.execution.episode_key)}`}
+                              >
+                                {t(`tabs.${targetTab}`)}
+                              </Link>
+                            </Button>
+                          ),
+                        )}
+                      </div>
+                    )}
                     <ReplayActivity
                       key={session.id}
                       projectId={projectId}
@@ -370,7 +393,11 @@ function SessionCandidate({ session }: { session: ReplaySession }) {
     if (!previous.current && finished) void refetch();
     previous.current = finished;
   }, [finished, refetch]);
-  const mayDecide = !!(query.data?.can_approve || query.data?.can_reject);
+  const mayDecide = !!(
+    query.data?.can_approve ||
+    query.data?.can_reject ||
+    query.data?.can_rollback
+  );
   const project = useModelProject(mayDecide ? session.project_id : undefined);
   const endpoint = project.isError ? undefined : project.data?.active_endpoint;
   const [busy, setBusy] = useState(false);

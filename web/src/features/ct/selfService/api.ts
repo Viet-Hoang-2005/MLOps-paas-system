@@ -11,6 +11,8 @@ import type {
   DatasetView,
   Issue,
   PolicyDocument,
+  ReferenceArtifact,
+  SetupReadiness,
   BaselineState,
 } from "./types";
 
@@ -30,6 +32,7 @@ export interface ConfigurationAccess {
 export interface VersionSchema {
   properties?: Record<string, { type?: string | string[] }>;
   "x-feature-order"?: string[];
+  reference_artifacts?: ReferenceArtifact[];
 }
 
 const project = (id: string) => controlPlaneURL(`/projects/${id}`);
@@ -78,6 +81,13 @@ export const selfServiceApi = {
         `${project(id)}/ct/configuration/access/`,
         { signal },
       )
+    ).data,
+  setup: async (id: string, versionId: string | undefined, signal: AbortSignal) =>
+    (
+      await apiClient.get<SetupReadiness>(`${configs(id)}setup/`, {
+        signal,
+        params: versionId ? { version_id: versionId } : undefined,
+      })
     ).data,
   datasets: (id: string, signal: AbortSignal) =>
     pages<DatasetView>(datasets(id), signal),
@@ -142,6 +152,31 @@ export const selfServiceApi = {
           headers: headers(key),
           params: { labels_id: labels },
         },
+      )
+    ).data,
+  createArtifactSession: async (
+    id: string,
+    version: string,
+    artifact: ReferenceArtifact,
+    key: string,
+  ) =>
+    (
+      await apiClient.post<DatasetView>(
+        `${datasets(id)}uploads/`,
+        {
+          file_name: artifact.file_name,
+          size_bytes: artifact.size_bytes,
+          sha256: artifact.checksum,
+        },
+        { headers: headers(key + "-create"), params: { version_id: version } },
+      )
+    ).data,
+  retryDataset: async (id: string, dataset: string, expected_version: number) =>
+    (
+      await apiClient.post<DatasetView>(
+        `${datasets(id)}${dataset}/retry/`,
+        { expected_version },
+        { headers: headers(`retry-${dataset}-${expected_version}`) },
       )
     ).data,
   deleteDataset: (id: string, dataset: string) =>

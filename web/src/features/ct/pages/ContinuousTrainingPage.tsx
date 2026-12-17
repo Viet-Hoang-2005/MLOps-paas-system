@@ -36,6 +36,7 @@ import { Button } from "@/shared/components/ui/Button";
 const Workspace = lazy(() => import("@/features/ct/selfService/Workspace"));
 const tabs = [
   "overview",
+  "setup",
   "datasets",
   "revisions",
   "automation",
@@ -102,6 +103,7 @@ function CtProject({ projectId }: { projectId: string }) {
   const episode = params.get("episode_key") || undefined;
   const overview = useCtOverview(projectId, episode, tab === "overview");
   const isSelfService =
+    tab === "setup" ||
     tab === "datasets" ||
     tab === "revisions" ||
     tab === "replay" ||
@@ -129,6 +131,7 @@ function CtProject({ projectId }: { projectId: string }) {
     if (
       key &&
       item !== "configuration" &&
+      item !== "setup" &&
       item !== "datasets" &&
       item !== "revisions" &&
       item !== "automation" &&
@@ -182,6 +185,7 @@ function CtProject({ projectId }: { projectId: string }) {
         tabs={tabs
           .filter((item) => {
             if (item === "configuration") return access?.research;
+            if (item === "setup") return Boolean(access?.revisions || access?.datasets);
             if (item === "automation") return candidateEnabled;
             if (
               item === "datasets" ||
@@ -201,7 +205,12 @@ function CtProject({ projectId }: { projectId: string }) {
           }))}
       />
       {isSelfService &&
-        (access && (tab === "automation" ? candidateEnabled : access[tab]) ? (
+        (access &&
+        (tab === "setup"
+          ? access.revisions || access.datasets
+          : tab === "automation"
+            ? candidateEnabled
+            : access[tab]) ? (
           <Suspense fallback={<Loading />}>
             <Workspace
               key={tab}

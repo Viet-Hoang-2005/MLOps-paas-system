@@ -450,3 +450,31 @@ def test_third_model_dataset_matches_its_source_manifest():
         "feature_order": columns["features"]["order"], "numeric_features": columns["features"]["numeric"],
         "categorical_features": columns["features"]["categorical"],
     }
+
+
+def test_recipe_accepts_predict_proba_sklearn_and_gpu_pytorch():
+    rf = valid_example("training.recipe", "bank-marketing-hgb")
+    rf["algorithm"] = "random_forest"
+    rf["calibration"] = {"method": "platt", "score_source": "predict_proba_logit"}
+    rf["resources"] = {"cpu_profile": "small", "max_runtime_seconds": 900, "accelerator_type": "none", "accelerator_model": ""}
+    rf["outputs"]["transformer"] = "preprocessor.skops"
+    assert validator.validate(rf, kind="training.recipe").valid
+
+    pt = valid_example("training.recipe", "baf-mlp")
+    pt["resources"] = {"cpu_profile": "large", "max_runtime_seconds": 1800, "accelerator_type": "gpu", "accelerator_model": "a10g"}
+    assert validator.validate(pt, kind="training.recipe").valid
+
+
+def test_recipe_rejects_invalid_accelerator_combinations():
+    rf = valid_example("training.recipe", "bank-marketing-hgb")
+    rf["resources"]["accelerator_type"] = "gpu"
+    result = validator.validate(rf, kind="training.recipe")
+    assert not result.valid
+    assert ("invalid_value", "/resources/accelerator_type") in {(i.code, i.path) for i in result.errors}
+
+    pt = valid_example("training.recipe", "baf-mlp")
+    pt["resources"]["accelerator_type"] = "none"
+    pt["resources"]["accelerator_model"] = "t4"
+    result = validator.validate(pt, kind="training.recipe")
+    assert not result.valid
+    assert ("conflicting_field", "/resources/accelerator_model") in {(i.code, i.path) for i in result.errors}
