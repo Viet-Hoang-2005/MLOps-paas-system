@@ -1,10 +1,10 @@
 <mxfile host="Electron" agent="Antigravity">
   <diagram id="terraform-aws-cloudflare" name="Terraform AWS &amp; Cloudflare Architecture">
-    <mxGraphModel dx="1488" dy="885" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1520" pageHeight="980" math="0" shadow="0">
+    <mxGraphModel dx="1644" dy="978" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1520" pageHeight="980" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="title" parent="1" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=0;strokeColor=none;fillColor=none;fontFamily=Times New Roman;fontSize=24;" value="&lt;b&gt;&lt;font style=&quot;font-size:24px;color:#0F172A&quot;&gt;AWS &amp;amp; Cloudflare Infrastructure Architecture&lt;/font&gt;&lt;/b&gt;" vertex="1">
+        <mxCell id="title" parent="1" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=0;strokeColor=none;fillColor=none;fontFamily=Times New Roman;fontSize=24;" value="&lt;b&gt;&lt;font style=&quot;font-size:24px;color:#0F172A&quot;&gt;AWS Infrastructure Architecture&lt;/font&gt;&lt;/b&gt;" vertex="1">
           <mxGeometry height="48" width="1100" x="210" y="10" as="geometry" />
         </mxCell>
         <mxCell id="top_user" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#F8FAFC;strokeColor=#94A3B8;strokeWidth=1.2;fontFamily=Times New Roman;" value="" vertex="1">
@@ -37,8 +37,8 @@
         <mxCell id="aws_cloud" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=42;rounded=1;arcSize=2;fillColor=light-dark(#131f3a, #202933);swimlaneFillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.4;fontColor=light-dark(#ffffff, #d3daea);fontSize=18;fontStyle=1;fontFamily=Times New Roman;" value="Amazon Web Services Cloud Infrastructure" vertex="1">
           <mxGeometry height="740" width="1440" x="40" y="180" as="geometry" />
         </mxCell>
-        <mxCell id="vpc" parent="aws_cloud" style="swimlane;whiteSpace=wrap;html=1;startSize=42;rounded=1;arcSize=3;fillColor=#E2E8F0;swimlaneFillColor=#F8FAFC;strokeColor=#64748B;strokeWidth=1.3;fontColor=#0F172A;fontSize=18;fontStyle=1;fontFamily=Times New Roman;" value="VPC: mlops-vpc (10.0.0.0/16)" vertex="1">
-          <mxGeometry height="536" width="1182" x="20" y="54" as="geometry" />
+        <mxCell id="vpc" parent="aws_cloud" style="swimlane;whiteSpace=wrap;html=1;startSize=42;rounded=1;arcSize=3;fillColor=#dae8fc;swimlaneFillColor=#F8FAFC;strokeColor=#6c8ebf;strokeWidth=1.3;fontSize=18;fontStyle=1;fontFamily=Times New Roman;" value="VPC: mlops-vpc (10.0.0.0/16)" vertex="1">
+          <mxGeometry height="536" width="1134" x="20" y="54" as="geometry" />
         </mxCell>
         <mxCell id="igw" parent="vpc" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#CBD5E1;strokeWidth=1;fontFamily=Times New Roman;" value="" vertex="1">
           <mxGeometry height="64" width="280" x="370" y="56" as="geometry" />

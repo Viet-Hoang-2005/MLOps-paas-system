@@ -1,6 +1,6 @@
 <mxfile host="Electron" agent="Antigravity">
   <diagram id="cicd-github-workflows" name="CI/CD GitHub Workflows">
-    <mxGraphModel dx="1607" dy="956" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1520" pageHeight="860" math="0" shadow="0">
+    <mxGraphModel dx="1571" dy="934" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1520" pageHeight="860" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -149,7 +149,7 @@
         <mxCell id="e_merge_cd" edge="1" parent="1" source="merge_gate" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.4;endArrow=block;endFill=1;fontSize=12;fontColor=#334155;labelBackgroundColor=#FFFFFF;fontFamily=Times New Roman;" target="cd_box" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="cd_box" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=44;rounded=1;arcSize=3;fillColor=#d5e8d4;swimlaneFillColor=light-dark(#f5faf7, #151719);strokeColor=#82b366;strokeWidth=1.4;fontFamily=Times New Roman;fontSize=18;" value="&lt;b&gt;&lt;font style=&quot;font-size:18px&quot;&gt;2. Continuous Delivery (.github/workflows/cd.yml)&lt;/font&gt;&lt;/b&gt;" vertex="1">
+        <mxCell id="cd_box" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=44;rounded=1;arcSize=3;fillColor=#ffe6cc;swimlaneFillColor=light-dark(#fff9f0, #151719);strokeColor=#d79b00;strokeWidth=1.4;fontFamily=Times New Roman;fontSize=18;" value="&lt;b&gt;&lt;font style=&quot;font-size:18px&quot;&gt;2. Continuous Delivery (.github/workflows/cd.yml)&lt;/font&gt;&lt;/b&gt;" vertex="1">
           <mxGeometry height="214" width="1440" x="40" y="480" as="geometry" />
         </mxCell>
         <mxCell id="cd_detect" parent="cd_box" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#CBD5E1;strokeWidth=1;fontFamily=Times New Roman;" value="" vertex="1">
