@@ -1,5 +1,9 @@
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { BrainCircuit, Box, GitBranch, ShieldCheck } from "lucide-react";
+import { ctApi } from "@/features/ct/api/ctApi";
+import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import {
   useMaintenanceRun,
@@ -19,7 +23,11 @@ import {
   runDeploymentPath,
 } from "@/features/deployments/navigation";
 import { Callout } from "@/shared/components/feedback/Callout";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { Button } from "@/shared/components/ui/Button";
 import { Card, CardContent, CardHeader } from "@/shared/components/ui/Card";
+import { getApiErrorMessage } from "@/shared/api/errors";
+import { toast } from "@/shared/lib/toastStore";
 import {
   ProgressLine,
   type ProgressLineState,
@@ -126,6 +134,30 @@ function RunDetails({
   run: MaintenanceRunDetail;
 }) {
   const { t, date, number } = useCtFormatters();
+  const client = useQueryClient();
+  const [actionBusy, setActionBusy] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<
+    "approve" | "reject" | "rollback" | null
+  >(null);
+  const liveActions: ("approve" | "reject" | "rollback")[] = [];
+  if (run.can_approve) liveActions.push("approve");
+  if (run.can_reject) liveActions.push("reject");
+  if (run.can_rollback) liveActions.push("rollback");
+
+  async function executeAction(action: "approve" | "reject" | "rollback") {
+    setActionBusy(true);
+    try {
+      await ctApi.runCommand(projectId, run.id, action);
+      toast.success(t(`p4.${action}`));
+      await client.invalidateQueries({
+        queryKey: ctQueryKeys.project(projectId),
+      });
+    } catch (failure) {
+      toast.error(getApiErrorMessage(failure, t("self.error")));
+    } finally {
+      setActionBusy(false);
+    }
+  }
   const job = useRunTrainingJob(run.training_job_id);
   const previous = usePreviousDeployment(run.previous_deployment_id);
   const { gate } = run;
@@ -229,8 +261,57 @@ function RunDetails({
               [t("runs.created"), date(run.created_at)],
               [t("runs.cutoverAt"), date(run.cutover_at)],
               [t("runs.completed"), date(run.completed_at)],
+              ...(run.cutover_mode
+                ? [
+                    [
+                      t("self.params.cutover_mode.name"),
+                      run.cutover_mode,
+                    ] as [string, string],
+                  ]
+                : []),
             ]}
           />
+          {liveActions.length > 0 && (
+            <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+              {liveActions.map((action) => (
+                <Button
+                  key={action}
+                  variant={action === "approve" ? "primary" : "danger-outline"}
+                  disabled={actionBusy}
+                  onClick={() => setConfirmAction(action)}
+                >
+                  {t(`p4.${action}`)}
+                </Button>
+              ))}
+            </div>
+          )}
+          {confirmAction && (
+            <ConfirmDialog
+              open
+              title={t(`p4.${confirmAction}`)}
+              confirmText={t(`p4.${confirmAction}`)}
+              description={t(
+                confirmAction === "approve"
+                  ? "liveCt.confirmApprove"
+                  : confirmAction === "rollback"
+                    ? run.rollback_mode === "redeploy"
+                      ? "p4.confirmRollbackRedeploy"
+                      : "p4.confirmRollbackInstant"
+                    : "liveCt.confirmReject",
+                {
+                  champion: run.candidate_id ?? run.id,
+                  previous: run.previous_version ?? "",
+                },
+              )}
+              tone={confirmAction === "approve" ? "default" : "danger"}
+              onCancel={() => setConfirmAction(null)}
+              onConfirm={() => {
+                const chosen = confirmAction;
+                setConfirmAction(null);
+                void executeAction(chosen);
+              }}
+            />
+          )}
         </CardContent>
       </Card>
       <Card>

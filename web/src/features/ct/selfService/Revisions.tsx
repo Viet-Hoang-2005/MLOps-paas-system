@@ -14,6 +14,7 @@ import { Input } from "@/shared/components/ui/Input";
 import { TextArea } from "@/shared/components/ui/TextArea";
 import { Select } from "@/shared/components/ui/Select";
 import { Callout } from "@/shared/components/feedback/Callout";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Table } from "@/shared/components/data-display/Table";
 import { requestIssues, selfServiceApi, versionConflict } from "./api";
@@ -57,9 +58,19 @@ export function Revisions({
   const [importing, setImporting] = useState(false);
   const [imported, setImported] = useState<PolicyDocument>();
   const [busy, setBusy] = useState(false);
+  const [liveConfirm, setLiveConfirm] = useState<"activate" | "deactivate" | null>(
+    null,
+  );
   const [error, setError] = useState("");
   const [issues, setIssues] = useState<Issue[]>([]);
   const saveIntent = useRef<{ body: string; key: string }>(null);
+  const liveQuery = useQuery({
+    queryKey: ctQueryKeys.liveStatus(projectId),
+    queryFn: ({ signal }) => selfServiceApi.liveStatus(projectId, signal),
+    enabled: !!projectId,
+    retry: false,
+  });
+  const live = liveQuery.data;
   const doc = parsePolicy(text);
   const locked = selected?.immutable;
   const dirty = selected && print(selected.document) !== text;
@@ -342,6 +353,86 @@ export function Revisions({
       )}
       {error && !conflict && (
         <Callout role="alert" variant="danger" title={error} />
+      )}
+      {live && (
+        <Card padding="md" className="min-w-0 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-style-heading">{t("liveCt.title")}</h3>
+              <Badge variant={live.active ? "success" : "neutral"}>
+                {t(live.active ? "liveCt.active" : "liveCt.inactive")}
+              </Badge>
+              {live.active && live.episode_key && (
+                <span className="text-style-caption text-color-muted-foreground">
+                  {live.episode_key}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {selected?.state === "published" &&
+                selected.document.mode === "live" &&
+                selected.baseline === "ready" &&
+                (!live.active || live.revision_id !== selected.id) && (
+                  <Button
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => setLiveConfirm("activate")}
+                  >
+                    {t("liveCt.activate")}
+                  </Button>
+                )}
+              {live.active && (
+                <Button
+                  size="sm"
+                  variant="danger-outline"
+                  disabled={busy}
+                  onClick={() => setLiveConfirm("deactivate")}
+                >
+                  {t("liveCt.deactivate")}
+                </Button>
+              )}
+            </div>
+          </div>
+          {live.baseline_stale && (
+            <Callout variant="warning" title={t("liveCt.baselineStale")} />
+          )}
+          {!live.active && live.deactivated_reason === "champion_changed" && (
+            <Callout variant="warning" title={t("liveCt.championChanged")} />
+          )}
+        </Card>
+      )}
+      {liveConfirm && selected && (
+        <ConfirmDialog
+          open
+          title={t(
+            liveConfirm === "activate" ? "liveCt.activate" : "liveCt.deactivate",
+          )}
+          confirmText={t(
+            liveConfirm === "activate" ? "liveCt.activate" : "liveCt.deactivate",
+          )}
+          description={t(
+            liveConfirm === "activate"
+              ? "liveCt.confirmActivate"
+              : "liveCt.confirmDeactivate",
+            { revision: number(selected.revision) },
+          )}
+          tone={liveConfirm === "deactivate" ? "danger" : "default"}
+          onCancel={() => setLiveConfirm(null)}
+          onConfirm={() => {
+            const action = liveConfirm;
+            setLiveConfirm(null);
+            void perform(async () => {
+              if (action === "activate") {
+                await selfServiceApi.activateLive(projectId, selected.id);
+              } else {
+                await selfServiceApi.deactivateLive(projectId);
+              }
+              await client.invalidateQueries({
+                queryKey: ctQueryKeys.liveStatus(projectId),
+              });
+            });
+          }}
+        />
       )}
       {versions.isError && (
         <Callout

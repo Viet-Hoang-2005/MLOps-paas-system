@@ -36,6 +36,7 @@ import {
   type CtListRoute,
 } from "./CtContent";
 import { EvaluatorTokenDialog } from "./EvaluatorTokenDialog";
+import { LabelingInbox } from "./LabelingInbox";
 
 type Filter = LabelRequestStatus | "all";
 
@@ -50,6 +51,7 @@ export function LabelRequests({
   setStatus: (status: Filter) => void;
 }) {
   const { t, date, number } = useCtFormatters();
+  const [view, setView] = useState<"requests" | "inbox">("requests");
   const query = useLabelRequests(projectId, route.page, status, route.episode);
   const columns: ColumnDef<LabelRequestRow>[] = [
     {
@@ -80,39 +82,63 @@ export function LabelRequests({
 
   return (
     <>
-      <Select
-        wrapperClassName="max-w-56"
-        label={t("labels.filter")}
-        value={status}
-        onChange={(value) => setStatus(value as Filter)}
-        options={[
-          ...labelRequestStatuses.map((value) => ({
-            value,
-            label: t(`status.${value}`),
-          })),
-          { value: "all", label: t("labels.all") },
-        ]}
-      />
-      <CtList
-        {...route}
-        query={query}
-        columns={columns}
-        emptyTitle={t(
-          status === "all" ? "labels.emptyTitle" : "labels.noMatches",
-        )}
-        emptyDescription={t(
-          status === "all"
-            ? "labels.emptyDescription"
-            : "labels.filteredDescription",
-        )}
-        emptyAction={
-          status !== "all" && (
-            <Button variant="secondary" onClick={() => setStatus("all")}>
-              {t("labels.showAll")}
-            </Button>
-          )
-        }
-      />
+      {!route.episode && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant={view === "requests" ? "primary" : "secondary"}
+            onClick={() => setView("requests")}
+          >
+            {t("inbox.requestsView")}
+          </Button>
+          <Button
+            size="sm"
+            variant={view === "inbox" ? "primary" : "secondary"}
+            onClick={() => setView("inbox")}
+          >
+            {t("inbox.title")}
+          </Button>
+        </div>
+      )}
+      {!route.episode && view === "inbox" ? (
+        <LabelingInbox projectId={projectId} />
+      ) : (
+        <>
+          <Select
+            wrapperClassName="max-w-56"
+            label={t("labels.filter")}
+            value={status}
+            onChange={(value) => setStatus(value as Filter)}
+            options={[
+              ...labelRequestStatuses.map((value) => ({
+                value,
+                label: t(`status.${value}`),
+              })),
+              { value: "all", label: t("labels.all") },
+            ]}
+          />
+          <CtList
+            {...route}
+            query={query}
+            columns={columns}
+            emptyTitle={t(
+              status === "all" ? "labels.emptyTitle" : "labels.noMatches",
+            )}
+            emptyDescription={t(
+              status === "all"
+                ? "labels.emptyDescription"
+                : "labels.filteredDescription",
+            )}
+            emptyAction={
+              status !== "all" && (
+                <Button variant="secondary" onClick={() => setStatus("all")}>
+                  {t("labels.showAll")}
+                </Button>
+              )
+            }
+          />
+        </>
+      )}
     </>
   );
 }

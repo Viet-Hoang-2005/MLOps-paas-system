@@ -10,6 +10,7 @@ import type {
   DatasetRowError,
   DatasetView,
   Issue,
+  LiveCtStatus,
   PolicyDocument,
   ReferenceArtifact,
   SetupReadiness,
@@ -281,4 +282,22 @@ export const selfServiceApi = {
       {},
       { headers: headers() },
     ),
+  liveStatus: async (id: string, signal: AbortSignal) =>
+    (await apiClient.get<LiveCtStatus>(`${configs(id)}live/`, { signal })).data,
+  activateLive: async (id: string, revision: string) =>
+    (
+      await apiClient.post<LiveCtStatus>(
+        `${configs(id)}${revision}/activate-live/`,
+        {},
+        { headers: headers(`activate-live-${revision}`) },
+      )
+    ).data,
+  deactivateLive: async (id: string) =>
+    (
+      await apiClient.post<LiveCtStatus>(
+        `${configs(id)}live/deactivate/`,
+        {},
+        { headers: headers() },
+      )
+    ).data,
 };

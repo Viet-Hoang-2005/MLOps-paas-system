@@ -310,4 +310,43 @@ export interface EvaluationGate {
 export interface MaintenanceRunDetail extends MaintenanceRun {
   steps: MaintenanceStep[];
   gate: EvaluationGate | null;
+  can_approve?: boolean;
+  can_reject?: boolean;
+  can_rollback?: boolean;
+  rollback_mode?: "instant" | "redeploy" | null;
+  previous_version?: string | null;
+  cutover_mode?: string | null;
+  cutover_source?: string | null;
+}
+
+export interface InboxItem {
+  item_id: string;
+  request_id: string;
+  window_id: string;
+  prediction_id: string;
+  purpose: LabelPurpose;
+  status: "reserved" | "revealed" | "expired";
+  predicted_at: string;
+  expires_at: string | null;
+  class_mapping: Record<string, string>;
+  true_label: string | null;
+  revealed_at: string | null;
+}
+
+export interface LabelingInboxResponse {
+  counts: { pending: number; revealed: number; expired: number };
+  count: number;
+  page: number;
+  page_size: number;
+  results: InboxItem[];
+}
+
+export interface FeedbackUploadResponse {
+  total_rows: number;
+  accepted: number;
+  duplicate: number;
+  late: number;
+  not_found: number;
+  invalid: number;
+  errors: { row: number; prediction_id: string; code: string; message: string }[];
 }

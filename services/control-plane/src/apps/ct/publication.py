@@ -74,7 +74,15 @@ def point(project, deployment, *, invalidate_baselines=True):
 
 
 def manual(run):
-    return run.decision.policy.config.get("execution_mode") == "candidate_only"
+    config = run.decision.policy.config
+    if config.get("execution_mode") == "candidate_only":
+        return True
+    return config.get("origin") == "self_service" and config.get("mode") == "live" and config.get("cutover_mode") == "manual_approval"
+
+
+def self_service_live_auto(run):
+    config = run.decision.policy.config
+    return config.get("origin") == "self_service" and config.get("mode") == "live" and config.get("cutover_mode") == "automatic"
 
 
 def revision_current(project, run):
@@ -126,8 +134,13 @@ def cutover(event, run):
             return finish(run, "superseded", "approval_or_revision_changed")
         if run.deadline_at and run.deadline_at <= timezone.now():
             return finish(run, "expired", "episode_deadline_exceeded")
+    elif self_service_live_auto(run):
+        if not project.owner.has_perm("ct.auto_cutover") or not revision_current(project, run):
+            return finish(run, "superseded", "approval_or_revision_changed")
+        run.recipe = {**run.recipe, "cutover_source": "automatic"}
+        run.save(update_fields=["recipe", "updated_at"])
     deployment = Deployment.objects.select_for_update(of=("self",)).select_related("version", "endpoint").get(pk=run.deployment_id)
-    if not passed_staging(run, deployment) or (not manual(run) and not run.candidate_baseline):
+    if not passed_staging(run, deployment) or (not manual(run) and not self_service_live_auto(run) and not run.candidate_baseline):
         return finish(run, "failed", "cutover_requirements_changed")
     run.previous_deployment_id = project.active_deployment_id
     run.cutover_at = timezone.now()

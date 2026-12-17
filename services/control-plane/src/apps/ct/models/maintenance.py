@@ -90,6 +90,9 @@ class MaintenanceRun(VersionReferenceModel):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        permissions = [
+            ("auto_cutover", "Can enable automatic traffic cutover for live CT"),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=["project"],

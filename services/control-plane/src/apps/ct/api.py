@@ -157,8 +157,11 @@ class MaintenanceRunListEndpoint(OwnerEndpoint):
 
 class MaintenanceRunDetailEndpoint(OwnerEndpoint):
     def get(self, request, project_id, run_id):
+        from apps.ct import candidate
+
         run = get_object_or_404(maintenance_runs(self.project(request, project_id)), public_id=run_id)
         gate = getattr(run, "evaluation_gate", None)
+        cand = candidate.view(run)
         result = {
             **run_result(run),
             "steps": list(run.step_attempts.order_by("pk").values(
@@ -169,8 +172,90 @@ class MaintenanceRunDetailEndpoint(OwnerEndpoint):
                 "candidate": gate.candidate_value, "champion": gate.champion_value, "margin": gate.margin,
                 "historical": gate.historical_result, "checksum": gate.evidence_checksum,
             } if gate else None,
+            "can_approve": cand["can_approve"],
+            "can_reject": cand["can_reject"],
+            "can_rollback": cand["can_rollback"],
+            "rollback_mode": cand["rollback_mode"],
+            "previous_version": cand["previous_version"],
+            "cutover_mode": run.decision.policy.config.get("cutover_mode"),
+            "cutover_source": run.recipe.get("cutover_source"),
         }
         return Response(result)
+
+
+class MaintenanceRunDecisionEndpoint(OwnerEndpoint):
+    def post(self, request, project_id, run_id, approved):
+        from apps.ct import candidate
+        from apps.ctconfig.revisions import RevisionError
+
+        project = self.project(request, project_id)
+        try:
+            return Response(candidate.decide_live_run(project, run_id, request.user, approved=approved))
+        except RevisionError as exc:
+            return Response({"code": exc.code, "message": exc.message}, status=exc.status)
+
+
+class MaintenanceRunRollbackEndpoint(OwnerEndpoint):
+    def post(self, request, project_id, run_id):
+        from apps.ct import candidate
+        from apps.ctconfig.revisions import RevisionError
+
+        project = self.project(request, project_id)
+        try:
+            return Response(candidate.rollback_live_run(project, run_id, request.user))
+        except RevisionError as exc:
+            return Response({"code": exc.code, "message": exc.message}, status=exc.status)
+
+
+class LabelingInboxEndpoint(OwnerEndpoint):
+    def get(self, request, project_id):
+        from django.http import HttpResponse
+
+        from apps.ct import inbox
+
+        project = self.project(request, project_id)
+        if request.query_params.get("download") == "csv":
+            return HttpResponse(
+                inbox.export_inbox_csv(project),
+                content_type="text/csv",
+                headers={"Content-Disposition": f'attachment; filename="labeling-inbox-{project.public_id}.csv"'},
+            )
+        status = request.query_params.get("status", "reserved")
+        purpose = request.query_params.get("purpose", "all")
+        try:
+            page = max(1, int(request.query_params.get("page", "1")))
+            page_size = min(100, max(1, int(request.query_params.get("page_size", "50"))))
+        except ValueError:
+            page, page_size = 1, 50
+        return Response(inbox.list_inbox(project, status=status, purpose=purpose, page=page, page_size=page_size))
+
+
+class FeedbackUploadEndpoint(OwnerEndpoint):
+    def post(self, request, project_id):
+        from rest_framework.exceptions import ValidationError
+
+        from apps.ct import inbox
+
+        project = self.project(request, project_id)
+        key = idempotency_key(request)
+        uploaded = request.FILES.get("file")
+        if uploaded is not None:
+            rows = inbox.parse_csv_rows(uploaded.read())
+        elif isinstance(request.data, dict) and isinstance(request.data.get("rows"), list):
+            raw_rows = request.data["rows"]
+            if len(raw_rows) > inbox.MAX_FEEDBACK_ROWS:
+                raise ValidationError({"rows": f"Upload exceeds the {inbox.MAX_FEEDBACK_ROWS} row limit."})
+            rows = [
+                (
+                    idx + 1,
+                    str(item.get("prediction_id") or "").strip() if isinstance(item, dict) else "",
+                    str(item.get("label") if item.get("label") is not None else "").strip() if isinstance(item, dict) else "",
+                )
+                for idx, item in enumerate(raw_rows)
+            ]
+        else:
+            raise ValidationError({"file": "Provide a CSV 'file' upload or a JSON 'rows' array."})
+        return Response(inbox.upload_feedback(project, rows, batch_key=key))
 
 
 class LabelRequestCreateEndpoint(OwnerEndpoint):
