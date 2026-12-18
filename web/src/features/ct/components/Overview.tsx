@@ -49,7 +49,7 @@ export function Overview({
           <Select
             label={t("overview.episode")}
             wrapperClassName="w-full min-w-0 sm:w-72"
-            controlSize="md"
+            size="md"
             value={episode_key}
             onChange={selectEpisode}
             options={data.episode_keys.map((value) => ({

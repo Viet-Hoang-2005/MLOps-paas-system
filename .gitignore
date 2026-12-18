@@ -90,6 +90,7 @@ htmlcov/
 .tmp-*/
 *tmp/
 tmp/
+demo/
 
 # Terraform
 *.tfstate

@@ -200,7 +200,7 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
           <div className="flex flex-wrap gap-3">
             <Select
               wrapperClassName="w-full sm:w-48"
-              controlSize="md"
+              size="md"
               label={t("labels.filter")}
               value={status}
               onChange={(value) => {
@@ -216,7 +216,7 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
             />
             <Select
               wrapperClassName="w-full sm:w-48"
-              controlSize="md"
+              size="md"
               label={t("inbox.columns.purpose")}
               value={purpose}
               onChange={(value) => {

@@ -140,9 +140,28 @@ spec:
 
     export DEBIAN_FRONTEND=noninteractive
     apt-get update
-    apt-get install -y awscli ca-certificates curl jq
+    apt-get install -y ca-certificates curl jq unzip
 
-    secret_value="$(aws secretsmanager get-secret-value --region "${region}" --secret-id mlops/k3s-agent-token --query SecretString --output text)"
+    # Ubuntu 24.04 (Noble) has no awscli package candidate on this AMI.
+    # When updating the pin, verify the new ZIP's PGP signature with the AWS CLI signing key.
+    aws_cli_version=2.43.2
+    aws_cli_sha256=2202f3325020120d15bb607616addab35844abc415ed948a325aa8d6b634b705
+    echo "Installing AWS CLI v${aws_cli_version}"
+    (
+      aws_cli_tmp="$(mktemp -d)"
+      trap 'rm -rf -- "${aws_cli_tmp}"' EXIT
+      cd "${aws_cli_tmp}"
+      curl -fsSL --retry 3 --retry-max-time 180 --connect-timeout 10 --max-time 120 \
+        "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-${aws_cli_version}.zip" \
+        -o awscliv2.zip
+      printf '%s  %s\n' "${aws_cli_sha256}" awscliv2.zip | sha256sum --check
+      unzip -q awscliv2.zip
+      ./aws/install --install-dir /usr/local/aws-cli --bin-dir /usr/local/bin --update
+    )
+    /usr/local/bin/aws --version
+
+    echo "Retrieving the K3s agent token from Secrets Manager"
+    secret_value="$(/usr/local/bin/aws secretsmanager get-secret-value --region "${region}" --secret-id mlops/k3s-agent-token --query SecretString --output text)"
     if echo "${secret_value}" | jq -e . >/dev/null 2>&1; then
       k3s_token="$(echo "${secret_value}" | jq -r '.token // .K3S_TOKEN // .k3s_token // .value')"
     else
@@ -150,6 +169,7 @@ spec:
     fi
     test -n "${k3s_token}" && test "${k3s_token}" != "null"
 
+    echo "Installing the K3s GPU agent"
     curl -fsSL https://get.k3s.io -o /tmp/install-k3s.sh
     chmod 0700 /tmp/install-k3s.sh
     K3S_URL="https://k3s-api.internal.mlops-nids-nt114.id.vn:6443" \

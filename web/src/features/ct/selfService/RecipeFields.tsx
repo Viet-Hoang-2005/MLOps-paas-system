@@ -100,7 +100,7 @@ export function RecipeFields({
           }
         />
         <Select
-          controlSize="lg"
+          size="lg"
           label={t("p4.flavor")}
           value={recipe.flavor}
           options={(
@@ -133,7 +133,7 @@ export function RecipeFields({
           }}
         />
         <Select
-          controlSize="lg"
+          size="lg"
           label={t("p4.scoreSource")}
           value={recipe.calibration.score_source}
           options={scoreSources.map((source) => ({
@@ -159,7 +159,7 @@ export function RecipeFields({
           {t("p4.resources")}
         </h3>
         <Select
-          controlSize="lg"
+          size="lg"
           label={t("p4.profile")}
           value={recipe.resources.cpu_profile}
           options={cpuProfiles.map((profile) => ({
@@ -203,7 +203,7 @@ export function RecipeFields({
         {capabilities?.gpu_enabled && recipe.flavor === "pytorch" && (
           <>
             <Select
-              controlSize="lg"
+              size="lg"
               label={t("p4.accelerator")}
               value={accelType}
               options={[
@@ -226,7 +226,7 @@ export function RecipeFields({
             />
             {accelType === "gpu" && capabilities.gpu_models.length > 0 && (
               <Select
-                controlSize="lg"
+                size="lg"
                 label={t("p4.gpuModel")}
                 value={recipe.resources.accelerator_model ?? ""}
                 options={capabilities.gpu_models.map((gpu) => ({
@@ -377,7 +377,7 @@ export function GateFields({
           {t("runs.gate")}
         </h3>
         <Select
-          controlSize="lg"
+          size="lg"
           label={t("self.params.gate_metric.name")}
           disabled={disabled}
           value={gate.metric}

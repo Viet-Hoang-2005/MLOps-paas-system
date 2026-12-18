@@ -46,7 +46,7 @@ function CreateReplay({ bundles }: { bundles: ReplayBundle[] }) {
     <Card padding="md" className="space-y-4">
       <div className="grid gap-3 md:grid-cols-[1fr_2fr_1fr]">
         <Select
-          controlSize="lg"
+          size="lg"
           label={t("replay.project")}
           placeholder={t("replay.chooseProject")}
           wrapperClassName="min-w-0"
@@ -56,7 +56,7 @@ function CreateReplay({ bundles }: { bundles: ReplayBundle[] }) {
           options={Array.from(projects, ([value, label]) => ({ value, label }))}
         />
         <Select
-          controlSize="lg"
+          size="lg"
           label={t("replay.bundle")}
           placeholder={t("replay.chooseBundle")}
           wrapperClassName="min-w-0"
@@ -69,7 +69,7 @@ function CreateReplay({ bundles }: { bundles: ReplayBundle[] }) {
           }))}
         />
         <Select
-          controlSize="lg"
+          size="lg"
           label={t("replay.mode")}
           disabled={command.isPending}
           wrapperClassName="min-w-0"

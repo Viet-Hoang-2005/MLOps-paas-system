@@ -116,7 +116,7 @@ export function LabelRequests({
         <>
           <Select
             wrapperClassName="w-full sm:w-56"
-            controlSize="md"
+            size="md"
             label={t("labels.filter")}
             value={status}
             onChange={(value) => setStatus(value as Filter)}
@@ -394,7 +394,7 @@ function RequestItems({
               />
             )}
             <Select
-              controlSize="lg"
+              size="lg"
               label={t("labels.label")}
               placeholder={t("labels.pickLabel")}
               value={label}

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Card } from "@/shared/components/ui/Card";
 import { CodeBlock } from "@/shared/components/viewers/CodeBlock";
+import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
 import { Divider } from "@/shared/components/ui/Divider";
 import { FileDropzone } from "@/shared/components/files/FileDropzone";
 import { Picker } from "@/shared/components/ui/Picker";
@@ -175,7 +176,6 @@ export function ModelArtifactFields({
   const hasInputSchema = Boolean(
     form.input_schema_file || existingAssets?.input_schema,
   );
-  const hasTransformerAssets = Boolean(existingAssets?.transformer);
   const missingTransformerSchema =
     hasTransformer && !hasInputSchema && !readOnly;
   const hasCalibration = Boolean(
@@ -187,15 +187,18 @@ export function ModelArtifactFields({
   const missingCalibrationLabelMapping =
     hasCalibration && !hasLabelMapping && !readOnly;
 
-  const hasAdvancedAssets = Boolean(
+  const hasInputContractAssets = Boolean(
+    hasTransformer || hasInputSchema || missingTransformerSchema,
+  );
+  const hasCalibrationContractAssets = Boolean(
+    hasCalibration || hasLabelMapping || missingCalibrationLabelMapping,
+  );
+  const hasEvaluationAssets = Boolean(
     existingAssets &&
-    (existingAssets.label_mapping ||
-      existingAssets.input_schema ||
-      existingAssets.metrics ||
+    (existingAssets.metrics ||
       existingAssets.params ||
       existingAssets.model_insights ||
-      existingAssets.feature_importance ||
-      existingAssets.calibration),
+      existingAssets.feature_importance),
   );
 
   const maxSizeBytes =
@@ -372,17 +375,12 @@ export function ModelArtifactFields({
           </Card>
         ) : (
           <div className="space-y-4">
-            <details
-              open={
-                hasTransformerAssets || missingTransformerSchema
-                  ? true
-                  : undefined
-              }
-              className="space-y-4 rounded-surface border border-border p-4"
+            <CollapsibleSection
+              title={t("inputContractSection")}
+              description={t("inputContractDescription")}
+              defaultOpen={hasInputContractAssets}
+              contentClassName="space-y-4"
             >
-              <summary className="cursor-pointer text-style-body-strong">
-                {t("transformerSection")}
-              </summary>
               <div className="grid gap-4 md:grid-cols-2">
                 <FileDropzone
                   accept=".skops"
@@ -419,19 +417,14 @@ export function ModelArtifactFields({
                   description={t("uploadFlow.build.transformerSchemaRequired")}
                 />
               ) : null}
-            </details>
+            </CollapsibleSection>
 
-            <details
-              open={
-                hasAdvancedAssets || missingCalibrationLabelMapping
-                  ? true
-                  : undefined
-              }
-              className="space-y-4 rounded-surface border border-border p-4"
+            <CollapsibleSection
+              title={t("calibrationContractSection")}
+              description={t("calibrationContractDescription")}
+              defaultOpen={hasCalibrationContractAssets}
+              contentClassName="space-y-4"
             >
-              <summary className="cursor-pointer text-style-body-strong">
-                {t("advancedArtifacts")}
-              </summary>
               <div className="grid gap-4 md:grid-cols-2">
                 {(form.flavor === "pytorch" || form.flavor === "sklearn") && (
                   <FileDropzone
@@ -485,7 +478,6 @@ export function ModelArtifactFields({
                     handleJsonFileChange(file, "label_mapping_file")
                   }
                 />
-                {renderInputSchemaDropzone(false)}
               </div>
               {missingCalibrationLabelMapping ? (
                 <Callout
@@ -495,6 +487,13 @@ export function ModelArtifactFields({
                   )}
                 />
               ) : null}
+            </CollapsibleSection>
+
+            <CollapsibleSection
+              title={t("evaluationSection")}
+              description={t("evaluationDescription")}
+              defaultOpen={hasEvaluationAssets}
+            >
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <FileDropzone
                   accept=".json"
@@ -582,7 +581,7 @@ export function ModelArtifactFields({
                   }
                 />
               </div>
-            </details>
+            </CollapsibleSection>
           </div>
         )}
       </section>

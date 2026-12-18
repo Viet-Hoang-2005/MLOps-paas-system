@@ -2,6 +2,7 @@ import { useModelPrediction } from "@/features/overview/hooks/useModelPrediction
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useBlocker } from "react-router-dom";
+import Papa from "papaparse";
 import {
   Check,
   Download,
@@ -18,6 +19,7 @@ import type { ModelProject } from "@/features/projects/types";
 import { Button } from "@/shared/components/ui/Button";
 import { Card, CardSummary } from "@/shared/components/ui/Card";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { Callout } from "@/shared/components/feedback/Callout";
 import { DataViewer } from "@/shared/components/viewers/DataViewer";
 import { FileDropzone } from "@/shared/components/files/FileDropzone";
 import { Title } from "@/shared/components/layout/Title";
@@ -30,6 +32,12 @@ export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
     rows,
     csvText,
     fileName,
+    fileError,
+    readingFile,
+    schemaLoading,
+    schemaFailed,
+    missingColumns,
+    retrySchema,
     stringLogs,
     predictions,
     summary,
@@ -63,14 +71,14 @@ export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
     const headers = Object.keys(rows[0]);
     const newHeaders = [...headers, "Prediction"];
 
-    const csvContent = [
-      newHeaders.join(","),
+    const csvContent = Papa.unparse([
+      newHeaders,
       ...rows.slice(0, predictions.length).map((row, index) => {
         const values = headers.map((h) => row[h]);
         values.push(predictions[index] || "");
-        return values.join(",");
+        return values;
       }),
-    ].join("\n");
+    ]);
 
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -115,6 +123,7 @@ export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
                   size="md"
                   variant="danger"
                   icon={<Trash2 className="h-4 w-4" />}
+                  disabled={running || readingFile}
                   onClick={handleRemoveFile}
                 >
                   {t("testingPage.remove")}
@@ -123,6 +132,7 @@ export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
                   size="md"
                   variant="secondary"
                   icon={<FileSpreadsheet className="h-4 w-4" />}
+                  disabled={running || readingFile}
                   onClick={() => fileInputRef.current?.click()}
                 >
                   {t("testingPage.uploadCsv")}
@@ -142,12 +152,16 @@ export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
           }
         />
 
+        {fileError && <Callout variant="danger" description={fileError} />}
         {rows.length === 0 ? (
           <div className="flex-1 flex flex-col [&>label]:flex-1">
             <FileDropzone
+              key={fileError}
               accept=".csv,text/csv"
               title={t("testingPage.dropzoneTitle")}
               subtitle={t("testingPage.dropzoneSubtitle")}
+              hasFile={false}
+              disabled={readingFile}
               onChange={(file) => void handleFileChange(file || undefined)}
             />
           </div>
@@ -190,12 +204,41 @@ export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
                       )
                     }
                     variant={running ? "danger" : "primary"}
+                    disabled={
+                      !running &&
+                      (schemaLoading ||
+                        schemaFailed ||
+                        missingColumns.length > 0)
+                    }
                     onClick={runTesting}
                   >
                     {running ? t("testingPage.pause") : t("testingPage.run")}
                   </Button>
                 </div>
               </div>
+
+              {schemaLoading && (
+                <p role="status">{t("testingPage.checkingSchema")}</p>
+              )}
+              {schemaFailed && (
+                <Callout
+                  variant="danger"
+                  description={t("testingPage.schemaFailed")}
+                  action={
+                    <Button size="sm" onClick={() => void retrySchema()}>
+                      {t("actions.retry", { ns: "common" })}
+                    </Button>
+                  }
+                />
+              )}
+              {missingColumns.length > 0 && (
+                <Callout
+                  variant="danger"
+                  description={t("testingPage.missingColumns", {
+                    columns: missingColumns.join(", "),
+                  })}
+                />
+              )}
 
               <div className="grid gap-3 md:grid-cols-4">
                 <CardSummary

@@ -345,7 +345,7 @@ function EpisodeForm({
           <CtHeading title={t("configuration.resources")} />
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             <Select
-              controlSize="lg"
+              size="lg"
               label={t("configuration.selection")}
               value={String(selected)}
               onChange={(value) => {
@@ -365,7 +365,7 @@ function EpisodeForm({
               }))}
             />
             <Select
-              controlSize="lg"
+              size="lg"
               label={t("configuration.automation")}
               value={ready && automate ? "b4" : "observe"}
               onChange={(value) => setAutomate(value === "b4")}
@@ -376,7 +376,7 @@ function EpisodeForm({
             />
             {ready && automate && (
               <Select
-                controlSize="lg"
+                size="lg"
                 label={t("configuration.cpu")}
                 value={profile}
                 onChange={setProfile}
@@ -428,7 +428,7 @@ function EpisodeForm({
                 defaultValue={current?.episode}
               />
               <Select
-                controlSize="lg"
+                size="lg"
                 label={t("overview.mode")}
                 value={mode}
                 onChange={(value) =>

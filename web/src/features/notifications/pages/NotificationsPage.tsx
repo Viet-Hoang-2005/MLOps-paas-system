@@ -188,7 +188,8 @@ export default function NotificationsPage() {
 
         <div className="w-full sm:w-40 shrink-0">
           <Select
-            className="h-10 text-style-body"
+            size="md"
+            className="text-style-body"
             value={readStatus}
             onChange={(val) => {
               setReadStatus(val as ReadStatus);
@@ -201,7 +202,8 @@ export default function NotificationsPage() {
 
         <div className="w-full sm:w-45 shrink-0">
           <Select
-            className="h-10 text-style-body"
+            size="md"
+            className="text-style-body"
             value={selectedType}
             onChange={(val) => {
               setSelectedType(val as TypeFilter);

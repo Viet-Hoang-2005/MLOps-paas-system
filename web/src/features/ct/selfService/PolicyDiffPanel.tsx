@@ -50,7 +50,7 @@ export function PolicyDiffPanel({
     <Card padding="md" className="min-w-0 space-y-4">
       <div className="max-w-md">
         <Select
-          controlSize="md"
+          size="md"
           label={t("self.compareFrom")}
           value={fromId}
           onChange={onSelectFrom}

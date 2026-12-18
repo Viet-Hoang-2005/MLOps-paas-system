@@ -52,7 +52,7 @@ function Filters() {
       }}
     >
       <Select
-        controlSize="md"
+        size="md"
         label={t("resilience.group")}
         value={scenario}
         onChange={setScenario}
@@ -75,7 +75,7 @@ function Filters() {
         />
       ))}
       <Select
-        controlSize="md"
+        size="md"
         label={t("resilience.outcome")}
         value={outcome}
         onChange={setOutcome}

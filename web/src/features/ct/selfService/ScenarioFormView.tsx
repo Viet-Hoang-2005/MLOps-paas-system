@@ -188,7 +188,7 @@ export function ScenarioFormView({
           }}
         />
         <Select
-          controlSize="lg"
+          size="lg"
           placeholder={t("self.choose")}
           label={t("self.snapshots")}
           value={snapshot}
@@ -201,7 +201,7 @@ export function ScenarioFormView({
           }}
         />
         <Select
-          controlSize="lg"
+          size="lg"
           placeholder={t("self.choose")}
           label={t("self.revision")}
           value={revisionId}
@@ -216,7 +216,7 @@ export function ScenarioFormView({
           }}
         />
         <Select
-          controlSize="lg"
+          size="lg"
           placeholder={t("self.choose")}
           label={t("self.replayConsole.execution")}
           value={executionMode}
@@ -244,7 +244,7 @@ export function ScenarioFormView({
           }}
         />
         <Select
-          controlSize="lg"
+          size="lg"
           placeholder={t("self.choose")}
           label={t("self.arrival")}
           value={labelClock}

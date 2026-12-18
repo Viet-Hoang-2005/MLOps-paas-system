@@ -5,13 +5,17 @@ export const projectsEn = {
     "publicDescription": "Allows unauthenticated prediction requests.",
     "publicTitle": "Public API"
   },
-  "advancedArtifacts": "Advanced artifacts (optional)",
+  "calibrationContractDescription": "Required for Continuous Training, Replay, and calibrated binary probabilities.",
+  "calibrationContractSection": "Calibration & Label Contract (optional)",
+  "evaluationDescription": "Displayed in Model Overview and Evolution to track metrics, parameters, and feature importance.",
+  "evaluationSection": "Evaluation & Explainability (optional)",
   "flavor": "Flavor",
+  "inputContractDescription": "Used for raw-input preprocessing and schema validation during inference and drift monitoring.",
+  "inputContractSection": "Input & Preprocessing (optional)",
   "messages": {
     "createSuccess": "Model project created successfully.",
     "updateSuccess": "Model project updated successfully."
   },
-  "transformerSection": "Transformer (optional)",
   "updated": "Updated",
   "uploadFlow": {
     "build": {
@@ -43,7 +47,7 @@ export const projectsEn = {
       },
       "calibration": "Calibration (optional)",
       "calibrationFileError": "Select a nonempty JSON file up to 16 KiB.",
-      "calibrationHint": "Select calibration.json and supply a binary JSON label mapping.",
+      "calibrationHint": "Calibration parameters (calibration.json) paired with label mapping.",
       "calibrationLabelMappingRequired": "Binary label mapping (.json) is required when Calibration is uploaded.",
       "choosePackage": "Choose model package ZIP",
       "chooseRaw": "Choose raw model artifact",

@@ -435,7 +435,7 @@ export function MatrixWorkspace({
                 {selectedPolicyIds.length > 0 && (
                   <div className="max-w-sm pt-2">
                     <Select
-                      controlSize="lg"
+                      size="lg"
                       label={t("r3.baselinePolicy")}
                       value={baselinePolicyId}
                       onChange={(value) => {
@@ -491,7 +491,7 @@ export function MatrixWorkspace({
                         }
                       />
                       <Select
-                        controlSize="lg"
+                        size="lg"
                         label={t("self.labelClock")}
                         value={v.labelMode}
                         onChange={(val) =>
@@ -809,7 +809,7 @@ export function MatrixWorkspace({
                         <div className="flex flex-wrap gap-3">
                           <div className="w-full sm:w-52">
                             <Select
-                              controlSize="md"
+                              size="md"
                               label={t("r3.metricSelect")}
                               value={metric}
                               onChange={(val) =>
@@ -823,7 +823,7 @@ export function MatrixWorkspace({
                           </div>
                           <div className="w-full sm:w-56">
                             <Select
-                              controlSize="md"
+                              size="md"
                               label={t("r3.baselinePolicy")}
                               value={
                                 baselineOverride ||

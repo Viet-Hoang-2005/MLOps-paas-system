@@ -150,7 +150,7 @@ export default function BenchmarkPage() {
           {Object.entries(options).map(([key, values]) => (
             <Select
               key={key}
-              controlSize="md"
+              size="md"
               label={t(key)}
               value={params.get(key) ?? ""}
               placeholder={params.get(key) ?? t("all")}
@@ -163,7 +163,7 @@ export default function BenchmarkPage() {
           ))}
           {(tab === "matrix" || tab === "paired" || tab === "ablations") && (
             <Select
-              controlSize="md"
+              size="md"
               label={t("metric")}
               value={metric}
               onChange={(value) => change("metric", value)}

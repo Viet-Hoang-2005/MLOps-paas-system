@@ -130,7 +130,7 @@ export function InformationOverviewPage({
         {/* Row 2: Access Mode & Version */}
         <InfoItem
           label={t("fields.accessMode", { ns: "common" })}
-          value={t(`workflow.${model.access_mode}`)}
+          value={t(`fields.${model.access_mode}`, { ns: "common" })}
         />
         <InfoItem label={t("workflow.version")} value={versionNumber} />
 

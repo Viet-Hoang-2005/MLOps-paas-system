@@ -95,7 +95,8 @@ def test_create_project_and_assign_with_revision_check(unassigned_job):
     data["output_revision"] = 1
     assert client.post(endpoint, data, format="json").status_code == 200
     assert client.post(endpoint, data, format="json").status_code == 200
-    assert ModelProject.objects.filter(public_id=project_id, owner=user).count() == 1
+    project = ModelProject.objects.get(public_id=project_id, owner=user)
+    assert project.preview.flavor == job.model_flavor
 
 
 @pytest.mark.django_db

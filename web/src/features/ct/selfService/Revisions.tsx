@@ -291,7 +291,7 @@ export function Revisions({
       return (
         <Select
           key={path}
-          controlSize="lg"
+          size="lg"
           label={label}
           hint={
             fieldErr ? (
@@ -400,7 +400,7 @@ export function Revisions({
             {templatesQuery.data && templatesQuery.data.templates.length > 0 && (
               <div className="w-full sm:w-56">
                 <Select
-                  controlSize="md"
+                  size="md"
                   aria-label={t("r3.templateSelect")}
                   value={selectedTemplateId}
                   onChange={setSelectedTemplateId}
@@ -496,7 +496,7 @@ export function Revisions({
         <>
           <div className="grid items-end gap-3 lg:grid-cols-2">
             <Select
-              controlSize="lg"
+              size="lg"
               label={t("self.revision")}
               value={selected.id}
               options={(selected.version

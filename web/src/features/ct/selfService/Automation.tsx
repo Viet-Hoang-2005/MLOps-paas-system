@@ -100,7 +100,7 @@ export function Automation({
           <div className="flex flex-wrap items-end gap-3">
             <div className="w-full max-w-lg">
               <Select
-                controlSize="lg"
+                size="lg"
                 label={t("p4.baseRevision")}
                 value={base.id}
                 onChange={setBase}
@@ -287,7 +287,7 @@ function AutomationDraft({
         <fieldset className="min-w-0 space-y-5" disabled={busy}>
           <div className="grid items-end gap-4 sm:grid-cols-2">
             <Select
-              controlSize="lg"
+              size="lg"
               label={t("p4.source")}
               value={source}
               disabled={busy}
@@ -302,7 +302,7 @@ function AutomationDraft({
               ]}
             />
             <Select
-              controlSize="lg"
+              size="lg"
               label={t("p4.deploymentMode")}
               value={cutover}
               disabled={busy}
@@ -484,7 +484,7 @@ function Snapshots({
         );
         return options.length ? (
           <Select
-            controlSize="lg"
+            size="lg"
             label={t("p4.snapshot")}
             value={value}
             placeholder={t("self.choose")}

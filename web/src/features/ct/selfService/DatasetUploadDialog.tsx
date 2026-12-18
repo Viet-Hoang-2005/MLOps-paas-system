@@ -350,7 +350,7 @@ export function DatasetUploadDialog({
       <div className="space-y-4">
         <fieldset disabled={busy} className="min-w-0 space-y-4">
           <Select
-            controlSize="lg"
+            size="lg"
             placeholder={t("self.choose")}
             label={t("self.params.bindings_champion_version_id.name")}
             value={version}
@@ -382,7 +382,7 @@ export function DatasetUploadDialog({
               {referenceArtifacts.length > 0 && (
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Select
-                    controlSize="lg"
+                    size="lg"
                     label={t("self.sourceMode")}
                     value={sourceMode}
                     disabled={busy}
@@ -399,7 +399,7 @@ export function DatasetUploadDialog({
                   />
                   {sourceMode === "artifact" && (
                     <Select
-                      controlSize="lg"
+                      size="lg"
                       placeholder={t("self.choose")}
                       label={t("self.existingArtifact")}
                       value={artifactId}
@@ -460,7 +460,7 @@ export function DatasetUploadDialog({
                     onChange={(event) => setNegative(event.target.value)}
                   />
                   <Select
-                    controlSize="lg"
+                    size="lg"
                     label={t("self.delimiter")}
                     value={delimiter}
                     disabled={busy}
@@ -486,7 +486,7 @@ export function DatasetUploadDialog({
                     onChange={(event) => setTitle(event.target.value)}
                   />
                   <Select
-                    controlSize="lg"
+                    size="lg"
                     placeholder={t("self.choose")}
                     label={t("self.label")}
                     value={label}
@@ -496,7 +496,7 @@ export function DatasetUploadDialog({
                     onChange={setLabel}
                   />
                   <Select
-                    controlSize="lg"
+                    size="lg"
                     label={t("self.id")}
                     value={sampleId}
                     options={[
@@ -518,7 +518,7 @@ export function DatasetUploadDialog({
                     onChange={(event) => setNegative(event.target.value)}
                   />
                   <Select
-                    controlSize="lg"
+                    size="lg"
                     label={t("self.time")}
                     value={eventTime}
                     options={[
@@ -529,7 +529,7 @@ export function DatasetUploadDialog({
                   />
                   {eventTime && (
                     <Select
-                      controlSize="lg"
+                      size="lg"
                       label={t("self.clock")}
                       value={eventClock}
                       options={[
@@ -548,7 +548,7 @@ export function DatasetUploadDialog({
                     />
                   )}
                   <Select
-                    controlSize="lg"
+                    size="lg"
                     label={t("self.arrival")}
                     value={arrival}
                     options={[
@@ -559,7 +559,7 @@ export function DatasetUploadDialog({
                   />
                   {arrival && (
                     <Select
-                      controlSize="lg"
+                      size="lg"
                       label={t("self.labelClock")}
                       value={labelClock}
                       options={[
@@ -601,7 +601,7 @@ export function DatasetUploadDialog({
                 />
               )}
               <Select
-                controlSize="lg"
+                size="lg"
                 label={t("self.split")}
                 value={purpose}
                 options={[

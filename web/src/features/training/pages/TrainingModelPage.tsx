@@ -161,7 +161,7 @@ export default function TrainingModelPage() {
               aria-label={t("workspaceHistory.project")}
               value={project}
               onChange={setProject}
-              className="h-10"
+              size="md"
               options={[
                 { value: "all", label: t("studio.allProjects") },
                 { value: "unassigned", label: t("studio.unassigned") },
@@ -179,6 +179,7 @@ export default function TrainingModelPage() {
           <Select
             aria-label={t("workspaceHistory.workspaceStatus")}
             value={status}
+            size={"md"}
             onChange={setStatus}
             options={[
               "all",
@@ -195,6 +196,7 @@ export default function TrainingModelPage() {
         </div>
         <Button
           className="shrink-0"
+          size={"md"}
           icon={<Plus className="h-4 w-4" />}
           loading={create.isPending}
           disabled={create.isPending}

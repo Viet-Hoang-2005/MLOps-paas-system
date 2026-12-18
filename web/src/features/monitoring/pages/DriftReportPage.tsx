@@ -222,7 +222,8 @@ export default function DriftReportPage() {
               <div className="flex flex-wrap gap-3">
                 <div className="w-full sm:w-40">
                   <Select
-                    className="h-10 text-style-body"
+                    size="md"
+                    className="text-style-body"
                     value={typeFilter}
                     onChange={setTypeFilter}
                     options={[
@@ -235,7 +236,8 @@ export default function DriftReportPage() {
                 </div>
                 <div className="w-full sm:w-40">
                   <Select
-                    className="h-10 text-style-body"
+                    size="md"
+                    className="text-style-body"
                     value={statusFilter}
                     onChange={setStatusFilter}
                     options={[

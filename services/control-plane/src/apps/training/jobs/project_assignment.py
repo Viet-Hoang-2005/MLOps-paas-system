@@ -73,6 +73,9 @@ def assign_project(*, job, actor, data, files=None):
             if current.outputs.filter(public_id__in=identifiers).count() != len(set(identifiers)):
                 raise Conflict("Output selection changed while saving.")
             TrainingOutput.objects.bulk_create(staged)
+            if current.model_flavor and not project.preview.flavor:
+                project.preview.flavor = current.model_flavor
+                project.preview.save(update_fields=["flavor", "updated_at"])
             current.project = project
             current.artifact_selection = selection
             current.output_revision += 1
