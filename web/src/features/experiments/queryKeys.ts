@@ -3,8 +3,10 @@ const all = ["experiments", "benchmarks"] as const;
 const replays = ["experiments", "replays"] as const;
 const resilience = ["experiments", "resilience"] as const;
 export const experimentsQueryKeys = {
+  resilienceAll: resilience,
   resilience: (filters: Record<string, string>) =>
     [...resilience, filters] as const,
+  resilienceOperator: () => [...resilience, "operator"] as const,
   resilienceRun: (id: string) => [...resilience, "run", id] as const,
   all,
   replays,

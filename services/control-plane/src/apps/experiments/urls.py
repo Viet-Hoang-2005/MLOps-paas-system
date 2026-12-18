@@ -1,10 +1,18 @@
 from django.urls import path
 
 from . import api, replay_api
-from .resilience_api import ResilienceEndpoint
+from .resilience_api import (
+    ResilienceEndpoint,
+    ResilienceExecutionActionEndpoint,
+    ResilienceExecutionCreateEndpoint,
+    ResilienceOperatorEndpoint,
+)
 
 urlpatterns = [
     path("resilience/", ResilienceEndpoint.as_view()),
+    path("resilience/operator/", ResilienceOperatorEndpoint.as_view()),
+    path("resilience/operator/executions/", ResilienceExecutionCreateEndpoint.as_view()),
+    path("resilience/operator/executions/<uuid:execution_id>/<str:action>/", ResilienceExecutionActionEndpoint.as_view()),
     path("resilience/<uuid:run_id>/", ResilienceEndpoint.as_view()),
     path("replays/", replay_api.ReplayList.as_view()),
     path("replays/compare/", replay_api.ReplayCompare.as_view()),

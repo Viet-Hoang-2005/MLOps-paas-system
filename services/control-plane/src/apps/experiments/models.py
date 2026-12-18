@@ -256,3 +256,89 @@ class ReplayMatrixCell(models.Model):
 
     def __str__(self):
         return f"MatrixCell {self.matrix_id}:{self.ordinal}"
+
+
+class PlatformRetentionPolicy(models.Model):
+    key = models.SlugField(max_length=32, unique=True, default="default")
+    replay_session_retention_days = models.PositiveIntegerField(default=90)
+    matrix_retention_days = models.PositiveIntegerField(default=90)
+    abandoned_upload_retention_hours = models.PositiveIntegerField(default=24)
+    audit_log_retention_days = models.PositiveIntegerField(default=365)
+    last_cleanup_at = models.DateTimeField(null=True, blank=True)
+    last_cleanup_summary = models.JSONField(default=dict, blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"RetentionPolicy({self.key})"
+
+
+class AdminAuditLog(models.Model):
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="admin_audit_logs"
+    )
+    actor_email = models.CharField(max_length=254, blank=True, default="")
+    action = models.CharField(max_length=64, db_index=True)
+    target_type = models.CharField(max_length=48, db_index=True)
+    target_id = models.CharField(max_length=128, blank=True, default="")
+    summary = models.CharField(max_length=256)
+    details = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.action} ({self.target_type}:{self.target_id})"
+
+
+RESILIENCE_EXEC_TERMINAL = ("completed", "failed", "stopped")
+
+
+class ResilienceExecution(models.Model):
+    STATES = ("queued", "running", "stopping", *RESILIENCE_EXEC_TERMINAL)
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    operator = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="resilience_executions"
+    )
+    project = models.ForeignKey(
+        "catalog.ModelProject", on_delete=models.CASCADE, related_name="resilience_executions"
+    )
+    variant = models.CharField(max_length=48)
+    seed = models.PositiveIntegerField(default=1)
+    revision = models.CharField(max_length=80)
+    warmup = models.BooleanField(default=False)
+    state = models.CharField(max_length=16, choices=[(s, s) for s in STATES], default="queued")
+    stop_requested = models.BooleanField(default=False)
+    stop_requested_at = models.DateTimeField(null=True, blank=True)
+    cleanup_verified = models.BooleanField(default=False)
+    cleanup_confirmed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    cleanup_confirmed_at = models.DateTimeField(null=True, blank=True)
+    cleanup_note = models.CharField(max_length=256, blank=True, default="")
+    result_run = models.ForeignKey(
+        ResilienceRun, on_delete=models.SET_NULL, null=True, blank=True, related_name="executions"
+    )
+    error = models.CharField(max_length=256, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        permissions = [("run_resilience", "Can execute isolated RQ2 resilience scenarios")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["project"],
+                condition=~models.Q(state__in=RESILIENCE_EXEC_TERMINAL),
+                name="one_active_resilience_execution_per_project",
+            ),
+        ]
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"ResilienceExecution {self.public_id} ({self.variant})"

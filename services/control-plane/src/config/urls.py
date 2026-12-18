@@ -43,6 +43,7 @@ urlpatterns = [
     path("mlflow-artifacts/mpu/<path:subpath>", MLflowArtifactsMultipartFallbackView.as_view()),
     path("api/projects/", include("apps.catalog.urls")),
     path("api/experiments/", include("apps.experiments.urls")),
+    path("api/admin/", include("apps.experiments.admin_urls")),
     path("api/model-versions/", include("apps.registry.urls")),
     path("api/training-jobs/", include("apps.training.urls")),
     path("api/training-workspaces/", include("apps.training.workspace.urls")),

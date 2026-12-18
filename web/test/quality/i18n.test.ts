@@ -13,6 +13,7 @@ describe("Frontend i18n Quality and Completeness", () => {
   const root = path.resolve("src");
   const namespaceFiles = new Map<string, string>([
     ["common", path.join(root, "shared", "i18n", "en.ts")],
+    ["admin", path.join(root, "features", "admin", "i18n", "en.ts")],
     ["apiKeys", path.join(root, "features", "api-keys", "i18n", "en.ts")],
     ["auth", path.join(root, "features", "auth", "i18n", "en.ts")],
     ["projects", path.join(root, "features", "projects", "i18n", "en.ts")],

@@ -4,6 +4,8 @@ from rest_framework import serializers
 
 class UserSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(source="public_id", read_only=True)
+    can_run_resilience = serializers.SerializerMethodField()
+    can_view_resilience = serializers.SerializerMethodField()
 
     class Meta:
         model = get_user_model()
@@ -20,5 +22,27 @@ class UserSerializer(serializers.ModelSerializer):
             "country",
             "auth_provider",
             "date_joined",
+            "is_staff",
+            "can_run_resilience",
+            "can_view_resilience",
         )
-        read_only_fields = ("email", "tenant_id", "auth_provider", "date_joined", "avatar")
+        read_only_fields = (
+            "email",
+            "tenant_id",
+            "auth_provider",
+            "date_joined",
+            "avatar",
+            "is_staff",
+            "can_run_resilience",
+            "can_view_resilience",
+        )
+
+    def get_can_run_resilience(self, obj):
+        return bool(obj.is_superuser or obj.has_perm("experiments.run_resilience"))
+
+    def get_can_view_resilience(self, obj):
+        return bool(
+            obj.is_staff
+            or obj.has_perm("experiments.view_resiliencerun")
+            or obj.has_perm("experiments.view_benchmarkreport")
+        )

@@ -7,6 +7,8 @@ import type {
   CellDetail,
   Filters,
   ResilienceDetail,
+  ResilienceExecution,
+  ResilienceOperatorOverview,
   ResilienceResults,
 } from "@/features/experiments/types";
 
@@ -33,6 +35,43 @@ export const experimentsApi = {
     if (!data?.id || !Array.isArray(data.probes) || !data.grafana_range)
       throw new Error();
     return data;
+  },
+  async resilienceOperator(signal?: AbortSignal) {
+    return (
+      await apiClient.get<ResilienceOperatorOverview>(`${resilience}operator/`, {
+        signal,
+      })
+    ).data;
+  },
+  async startResilienceExecution(payload: {
+    project_id: string;
+    variant: string;
+    seed: number;
+    revision: string;
+    warmup: boolean;
+  }) {
+    return (
+      await apiClient.post<ResilienceExecution>(
+        `${resilience}operator/executions/`,
+        payload,
+      )
+    ).data;
+  },
+  async stopResilienceExecution(executionId: string) {
+    return (
+      await apiClient.post<ResilienceExecution>(
+        `${resilience}operator/executions/${encodeURIComponent(executionId)}/stop/`,
+        {},
+      )
+    ).data;
+  },
+  async confirmResilienceCleanup(executionId: string, note: string) {
+    return (
+      await apiClient.post<ResilienceExecution>(
+        `${resilience}operator/executions/${encodeURIComponent(executionId)}/confirm-cleanup/`,
+        { note },
+      )
+    ).data;
   },
   async list(signal: AbortSignal) {
     const { data } = await apiClient.get<Benchmark[]>(base, { signal });

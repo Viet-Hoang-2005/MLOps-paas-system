@@ -1,0 +1,198 @@
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { adminApi } from "@/features/admin/api/adminApi";
+import { adminQueryKeys } from "@/features/admin/queryKeys";
+import {
+  managedPermissionKeys,
+  type AdminAccount,
+  type ManagedPermissionKey,
+} from "@/features/admin/types";
+import { getApiErrorMessage } from "@/shared/api/errors";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Card } from "@/shared/components/ui/Card";
+import { Checkbox } from "@/shared/components/ui/Checkbox";
+import { Input } from "@/shared/components/ui/Input";
+import { Select } from "@/shared/components/ui/Select";
+
+export function AccountsTab() {
+  const { t } = useTranslation("admin");
+  const client = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [draftPerms, setDraftPerms] = useState<
+    Record<string, Record<ManagedPermissionKey, boolean>>
+  >({});
+
+  const plansQuery = useQuery({
+    queryKey: adminQueryKeys.plans(),
+    queryFn: ({ signal }) => adminApi.plans(signal),
+  });
+  const accountsQuery = useQuery({
+    queryKey: adminQueryKeys.accounts(search.trim()),
+    queryFn: ({ signal }) => adminApi.accounts(search.trim(), signal),
+  });
+
+  function permsFor(account: AdminAccount) {
+    return draftPerms[account.id] ?? account.permissions;
+  }
+
+  function togglePerm(
+    account: AdminAccount,
+    key: ManagedPermissionKey,
+    checked: boolean,
+  ) {
+    setDraftPerms((prev) => ({
+      ...prev,
+      [account.id]: {
+        ...(prev[account.id] ?? account.permissions),
+        [key]: checked,
+      },
+    }));
+  }
+
+  async function assignPlan(accountId: string, rawValue: string) {
+    setBusyId(accountId);
+    setError("");
+    setNotice("");
+    try {
+      const planId = rawValue === "__default__" ? null : Number(rawValue);
+      await adminApi.assignPlan(accountId, planId);
+      setNotice(t("accounts.saved"));
+      await Promise.all([
+        client.invalidateQueries({
+          queryKey: adminQueryKeys.accounts(search.trim()),
+        }),
+        client.invalidateQueries({ queryKey: adminQueryKeys.plans() }),
+      ]);
+    } catch (failure) {
+      setError(getApiErrorMessage(failure, t("error")));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function savePermissions(account: AdminAccount) {
+    setBusyId(account.id);
+    setError("");
+    setNotice("");
+    try {
+      await adminApi.updatePermissions(account.id, permsFor(account));
+      setDraftPerms((prev) => {
+        const next = { ...prev };
+        delete next[account.id];
+        return next;
+      });
+      setNotice(t("accounts.saved"));
+      await client.invalidateQueries({
+        queryKey: adminQueryKeys.accounts(search.trim()),
+      });
+    } catch (failure) {
+      setError(getApiErrorMessage(failure, t("error")));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const planOptions = [
+    { value: "__default__", label: t("accounts.defaultPlan") },
+    ...(plansQuery.data ?? []).map((p) => ({
+      value: String(p.id),
+      label: p.name,
+    })),
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-style-heading">{t("accounts.title")}</h3>
+        <div className="w-full max-w-xs">
+          <Input
+            placeholder={t("accounts.searchPlaceholder")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      </div>
+
+      {error && <Callout variant="danger" title={error} />}
+      {notice && <Callout variant="success" title={notice} />}
+
+      {accountsQuery.isPending ? (
+        <Loading className="min-h-40" />
+      ) : !(accountsQuery.data ?? []).length ? (
+        <Placeholder title={t("accounts.empty")} />
+      ) : (
+        <div className="space-y-3">
+          {(accountsQuery.data ?? []).map((account) => {
+            const currentPerms = permsFor(account);
+            const dirty = Boolean(draftPerms[account.id]);
+            const busy = busyId === account.id;
+            return (
+              <Card key={account.id} className="space-y-3 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="text-style-body-strong">{account.email}</p>
+                      {account.is_staff && (
+                        <Badge variant="info">{t("accounts.staffBadge")}</Badge>
+                      )}
+                    </div>
+                    <p className="text-style-caption text-color-muted-foreground">
+                      {account.full_name || account.email} ·{" "}
+                      {t("accounts.projects")}: {account.project_count}
+                    </p>
+                  </div>
+                  <div className="w-56">
+                    <Select
+                      label={t("accounts.plan")}
+                      value={
+                        account.plan_id != null
+                          ? String(account.plan_id)
+                          : "__default__"
+                      }
+                      disabled={busy}
+                      onChange={(val) => void assignPlan(account.id, val)}
+                      options={planOptions}
+                    />
+                  </div>
+                </div>
+                <div className="grid gap-2 border-t border-border pt-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {managedPermissionKeys.map((permKey) => (
+                    <Checkbox
+                      key={permKey}
+                      checked={currentPerms[permKey]}
+                      disabled={busy}
+                      onCheckedChange={(checked) =>
+                        togglePerm(account, permKey, checked)
+                      }
+                      label={t(`accounts.permLabels.${permKey}`)}
+                    />
+                  ))}
+                </div>
+                {dirty && (
+                  <div className="flex justify-end">
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={busy}
+                      onClick={() => void savePermissions(account)}
+                    >
+                      {t("accounts.savePermissions")}
+                    </Button>
+                  </div>
+                )}
+              </Card>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
