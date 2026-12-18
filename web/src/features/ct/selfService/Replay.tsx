@@ -37,6 +37,8 @@ import {
 import type { ConfigRevision, DatasetView } from "./types";
 import { automationApi } from "./automationApi";
 import { Candidate } from "./Candidate";
+import { CompareRuns } from "./CompareRuns";
+import { MatrixWorkspace } from "./MatrixWorkspace";
 import { ReplayReport } from "./ReplayReport";
 
 export function Replay({
@@ -53,6 +55,11 @@ export function Replay({
   const { t, number } = useCtFormatters();
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
+  const subviewParam = params.get("subview");
+  const subview: "single" | "matrix" | "compare" =
+    subviewParam === "matrix" || subviewParam === "compare"
+      ? subviewParam
+      : "single";
   const selected = params.get("session");
   const trial = candidateEnabled
     ? revisions.find(
@@ -161,11 +168,43 @@ export function Replay({
     });
   }
 
+  function switchSubview(nextView: "single" | "matrix" | "compare") {
+    const next = new URLSearchParams(params);
+    if (nextView === "single") next.delete("subview");
+    else next.set("subview", nextView);
+    setParams(next);
+  }
+
+  function openSessionFromMatrix(sessionId: string, openReport = false) {
+    const next = new URLSearchParams(params);
+    next.delete("subview");
+    next.set("session", sessionId);
+    if (openReport) next.set("view", "report");
+    else next.delete("view");
+    setParams(next);
+    setEditing(false);
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-style-section-title">{t("tabs.replay")}</h2>
-        {!readingReport && (
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-style-section-title">{t("tabs.replay")}</h2>
+          <div className="flex flex-wrap gap-1">
+            {(["single", "matrix", "compare"] as const).map((view) => (
+              <Button
+                key={view}
+                size="sm"
+                variant={subview === view ? "primary" : "secondary"}
+                data-testid={`replay-subview-${view}`}
+                onClick={() => switchSubview(view)}
+              >
+                {t(`r3.subviews.${view}`)}
+              </Button>
+            ))}
+          </div>
+        </div>
+        {subview === "single" && !readingReport && (
           <Button
             variant={editing ? "secondary" : "primary"}
             onClick={() => setEditing(!editing)}
@@ -174,6 +213,24 @@ export function Replay({
           </Button>
         )}
       </div>
+      {subview === "matrix" ? (
+        <MatrixWorkspace
+          projectId={projectId}
+          revisions={revisions}
+          candidateEnabled={candidateEnabled}
+          openSession={openSessionFromMatrix}
+        />
+      ) : subview === "compare" ? (
+        <CtContent query={sessions}>
+          {(rows) => (
+            <CompareRuns
+              sessions={rows}
+              openSession={openSessionFromMatrix}
+            />
+          )}
+        </CtContent>
+      ) : (
+        <>
       {editing && !readingReport && (
         <ScenarioForm
           projectId={projectId}
@@ -369,6 +426,8 @@ export function Replay({
           </CtContent>
         )}
       </CtContent>
+        </>
+      )}
     </div>
   );
 }

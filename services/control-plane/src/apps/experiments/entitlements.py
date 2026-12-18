@@ -3,6 +3,13 @@
 from .models import ReplayPlan
 
 DEFAULT_PLAN = "self-service"
+DEFAULT_MAX_MATRIX_CELLS = 18
+
+
+def max_matrix_cells(plan):
+    if plan is None:
+        return 0
+    return plan.max_matrix_cells if plan.max_matrix_cells is not None else DEFAULT_MAX_MATRIX_CELLS
 
 
 def for_account(account):
@@ -30,4 +37,23 @@ def limit_reason(plan, *, windows, predictions, candidate_seconds):
         return "The Replay exceeds this plan's prediction limit."
     if candidate_seconds is not None and not permits_candidates(plan, candidate_seconds):
         return "The Candidate exceeds this plan's compute limit."
+    return ""
+
+
+def matrix_limit_reason(plan, *, cell_count, total_windows, total_predictions, total_candidate_seconds):
+    if plan is None or not plan.replay_enabled:
+        return "Self-service Replay is unavailable for this account."
+    cap = max_matrix_cells(plan)
+    if cell_count > cap:
+        return f"The matrix has {cell_count} runs, exceeding this plan's limit of {cap} cells."
+    if plan.max_windows is not None and total_windows > plan.max_windows * cap:
+        return "The matrix exceeds this plan's total window limit."
+    if plan.max_predictions is not None and total_predictions > plan.max_predictions * cap:
+        return "The matrix exceeds this plan's total prediction limit."
+    if (
+        total_candidate_seconds
+        and plan.max_candidate_vcpu_seconds is not None
+        and total_candidate_seconds > plan.max_candidate_vcpu_seconds * cap
+    ):
+        return "The matrix exceeds this plan's total Candidate compute limit."
     return ""

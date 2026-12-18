@@ -10,6 +10,7 @@ class ReplayPlan(models.Model):
     max_windows = models.PositiveIntegerField(null=True, blank=True)
     max_predictions = models.PositiveIntegerField(null=True, blank=True)
     max_candidate_vcpu_seconds = models.PositiveBigIntegerField(null=True, blank=True)
+    max_matrix_cells = models.PositiveIntegerField(null=True, blank=True)
 
     def __str__(self):
         return self.name
@@ -187,3 +188,71 @@ class ReplaySession(models.Model):
 
     def __str__(self):
         return f"Replay {self.public_id}"
+
+
+MATRIX_TERMINAL = ("stopped", "completed", "failed")
+
+
+class ReplayMatrix(models.Model):
+    STATES = ("ready", "running", "pausing", "paused", "stopping", *MATRIX_TERMINAL)
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    project = models.ForeignKey("catalog.ModelProject", on_delete=models.CASCADE, related_name="replay_matrices")
+    title = models.CharField(max_length=160)
+    description = models.TextField(blank=True, default="")
+    state = models.CharField(max_length=16, choices=[(key, key) for key in STATES], default="ready")
+    version = models.PositiveBigIntegerField(default=1)
+    baseline_policy_revision_id = models.UUIDField()
+    spec = models.JSONField(default=dict)
+    checksum = models.CharField(max_length=64)
+    error = models.CharField(max_length=200, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["project"],
+                condition=~models.Q(state__in=MATRIX_TERMINAL),
+                name="one_active_matrix_per_project",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Matrix {self.public_id}"
+
+
+class ReplayMatrixCell(models.Model):
+    STATES = ("queued", "running", "completed", "failed", "stopped")
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    matrix = models.ForeignKey(ReplayMatrix, on_delete=models.CASCADE, related_name="cells")
+    ordinal = models.PositiveIntegerField()
+    policy_revision_id = models.UUIDField()
+    policy_title = models.CharField(max_length=160)
+    policy_revision_number = models.PositiveIntegerField()
+    scenario_key = models.CharField(max_length=64)
+    scenario_title = models.CharField(max_length=160)
+    seed = models.BigIntegerField()
+    scenario_input = models.ForeignKey(ReplayScenario, on_delete=models.PROTECT, related_name="matrix_cells")
+    session = models.ForeignKey(
+        ReplaySession, on_delete=models.SET_NULL, null=True, blank=True, related_name="matrix_cells"
+    )
+    state = models.CharField(max_length=16, choices=[(key, key) for key in STATES], default="queued")
+    error = models.CharField(max_length=200, blank=True, default="")
+    summary = models.JSONField(default=dict, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["matrix", "policy_revision_id", "scenario_key", "seed"],
+                name="unique_matrix_policy_scenario_seed",
+            ),
+        ]
+        ordering = ["ordinal", "pk"]
+
+    def __str__(self):
+        return f"MatrixCell {self.matrix_id}:{self.ordinal}"

@@ -19,6 +19,7 @@ export const ctQueryKeys = {
   datasetSchema: (id: string, version: string) =>
     [...project(id), "dataset-schema", version] as const,
   revisions: (id: string) => [...project(id), "revisions"] as const,
+  templates: (id: string) => [...project(id), "templates"] as const,
   revisionDiff: (id: string, from: string, to: string) =>
     [...project(id), "revision-diff", from, to] as const,
   baseline: (id: string, revision: string) =>
@@ -26,6 +27,9 @@ export const ctQueryKeys = {
   replayScenarios: (id: string) =>
     [...project(id), "replay-scenarios"] as const,
   replaySessions: (id: string) => [...project(id), "replay-sessions"] as const,
+  replayMatrices: (id: string) => [...project(id), "replay-matrices"] as const,
+  replayMatrixDetail: (id: string, matrixId: string, baseline?: string) =>
+    [...project(id), "replay-matrix", matrixId, baseline ?? "default"] as const,
   recipes: (id: string) => [...project(id), "recipes"] as const,
   candidate: (id: string, session: string) =>
     [...project(id), "candidate", session] as const,
