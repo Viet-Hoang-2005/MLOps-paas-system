@@ -1,4 +1,6 @@
 import { useTranslation } from "react-i18next";
+import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
+import { Divider } from "@/shared/components/ui/Divider";
 import { Input } from "@/shared/components/ui/Input";
 import { Select } from "@/shared/components/ui/Select";
 import { choices } from "./policy";
@@ -33,7 +35,7 @@ const gateNumbers = [
   "historical_max_brier_increase",
 ] as const;
 
-const group = "grid min-w-0 gap-4 border-t border-border pt-4 sm:grid-cols-2";
+const group = "grid min-w-0 gap-4 sm:grid-cols-2";
 const fileNamePattern = "(?!.*[.][.])[A-Za-z0-9_][A-Za-z0-9_.\\-]{0,63}";
 const configKeyPattern = "(?!.*[.][.])[A-Za-z0-9_][A-Za-z0-9_.\\-]{0,127}";
 
@@ -63,12 +65,20 @@ export function RecipeFields({
       ? ["raw_logit"]
       : ["decision_function", "predict_proba_logit"];
   const accelType = recipe.resources.accelerator_type ?? "none";
+  const hasFileMappingError = errors.some((issue) =>
+    /\/(workspace|inputs|outputs)\//.test(issue.path),
+  );
+
   return (
-    <>
+    <div className="space-y-5">
+      <Divider />
       <div className={group}>
-        <h3 className="col-span-full text-style-heading">{t("p4.setup")}</h3>
+        <h3 className="col-span-full text-style-heading text-color-foreground">
+          {t("p4.setup")}
+        </h3>
         <Input
           required
+          controlSize="lg"
           maxLength={80}
           label={t("self.params.title.name")}
           value={recipe.title}
@@ -79,6 +89,7 @@ export function RecipeFields({
         />
         <Input
           required
+          controlSize="lg"
           maxLength={64}
           pattern="[A-Za-z][A-Za-z0-9_]{0,63}"
           label={t("p4.algorithm")}
@@ -89,11 +100,12 @@ export function RecipeFields({
           }
         />
         <Select
+          controlSize="lg"
           label={t("p4.flavor")}
           value={recipe.flavor}
-          options={(capabilities?.supported_flavors ?? ["sklearn", "pytorch"]).map(
-            (flavor) => ({ value: flavor, label: flavor }),
-          )}
+          options={(
+            capabilities?.supported_flavors ?? ["sklearn", "pytorch"]
+          ).map((flavor) => ({ value: flavor, label: flavor }))}
           onChange={(value) => {
             const flavor = value as RecipeDocument["flavor"];
             const nextOutputs = {
@@ -121,6 +133,7 @@ export function RecipeFields({
           }}
         />
         <Select
+          controlSize="lg"
           label={t("p4.scoreSource")}
           value={recipe.calibration.score_source}
           options={scoreSources.map((source) => ({
@@ -138,100 +151,15 @@ export function RecipeFields({
             })
           }
         />
-        {workspaceFiles.map((key) => (
-          <Input
-            key={key}
-            required
-            pattern={fileNamePattern}
-            label={t(`p4.workspace.${key}`)}
-            value={recipe.workspace[key]}
-            error={fieldError(`/workspace/${key}`)}
-            onChange={(event) =>
-              changeRecipe({
-                ...recipe,
-                workspace: { ...recipe.workspace, [key]: event.target.value },
-              })
-            }
-          />
-        ))}
       </div>
+
+      <Divider />
       <div className={group}>
-        <h3 className="col-span-full text-style-heading">{t("p4.inputs")}</h3>
-        {recipe.inputs.map((input, index) => (
-          <div key={input.role} className="contents">
-            {(["file_name", "config_key"] as const).map((key) => (
-              <Input
-                key={key}
-                required
-                pattern={
-                  key === "file_name" ? fileNamePattern : configKeyPattern
-                }
-                label={t(key === "file_name" ? "p4.file" : "p4.configKey", {
-                  role: t(`p4.roles.${input.role}`),
-                })}
-                value={input[key]}
-                error={
-                  fieldError(`/inputs/${index}/${key}`) ??
-                  fieldError(`/inputs/${key}`)
-                }
-                onChange={(event) =>
-                  changeRecipe({
-                    ...recipe,
-                    inputs: recipe.inputs.map((row) =>
-                      row.role === input.role
-                        ? { ...row, [key]: event.target.value }
-                        : row,
-                    ),
-                  })
-                }
-              />
-            ))}
-          </div>
-        ))}
-      </div>
-      <div className={group}>
-        <h3 className="col-span-full text-style-heading">{t("p4.outputs")}</h3>
-        {requiredOutputRoles.map((role) => (
-          <Input
-            key={role}
-            required
-            pattern={fileNamePattern}
-            label={t(`p4.roles.${role}`)}
-            value={recipe.outputs[role]}
-            error={fieldError(`/outputs/${role}`)}
-            onChange={(event) =>
-              changeRecipe({
-                ...recipe,
-                outputs: { ...recipe.outputs, [role]: event.target.value },
-              })
-            }
-          />
-        ))}
-        <Input
-          required={recipe.flavor === "pytorch"}
-          pattern={fileNamePattern}
-          placeholder={t("p4.transformerPlaceholder")}
-          label={
-            recipe.flavor === "pytorch"
-              ? t("p4.roles.transformer")
-              : `${t("p4.roles.transformer")} (${t("setup.optional")})`
-          }
-          value={recipe.outputs.transformer ?? ""}
-          error={fieldError("/outputs/transformer")}
-          onChange={(event) => {
-            const value = event.target.value;
-            const nextOutputs = { ...recipe.outputs };
-            if (value.trim()) nextOutputs.transformer = value;
-            else delete nextOutputs.transformer;
-            changeRecipe({ ...recipe, outputs: nextOutputs });
-          }}
-        />
-      </div>
-      <div className={group}>
-        <h3 className="col-span-full text-style-heading">
+        <h3 className="col-span-full text-style-heading text-color-foreground">
           {t("p4.resources")}
         </h3>
         <Select
+          controlSize="lg"
           label={t("p4.profile")}
           value={recipe.resources.cpu_profile}
           options={cpuProfiles.map((profile) => ({
@@ -243,13 +171,15 @@ export function RecipeFields({
               ...recipe,
               resources: {
                 ...recipe.resources,
-                cpu_profile: value as RecipeDocument["resources"]["cpu_profile"],
+                cpu_profile:
+                  value as RecipeDocument["resources"]["cpu_profile"],
               },
             })
           }
         />
         <Input
           required
+          controlSize="lg"
           type="number"
           min={60}
           max={3600}
@@ -273,6 +203,7 @@ export function RecipeFields({
         {capabilities?.gpu_enabled && recipe.flavor === "pytorch" && (
           <>
             <Select
+              controlSize="lg"
               label={t("p4.accelerator")}
               value={accelType}
               options={[
@@ -295,6 +226,7 @@ export function RecipeFields({
             />
             {accelType === "gpu" && capabilities.gpu_models.length > 0 && (
               <Select
+                controlSize="lg"
                 label={t("p4.gpuModel")}
                 value={recipe.resources.accelerator_model ?? ""}
                 options={capabilities.gpu_models.map((gpu) => ({
@@ -315,7 +247,115 @@ export function RecipeFields({
           </>
         )}
       </div>
-    </>
+
+      <CollapsibleSection
+        title={t("ui.advancedFiles")}
+        description={t("ui.advancedFilesHint")}
+        defaultOpen={hasFileMappingError}
+        contentClassName="space-y-5"
+      >
+        <div className={group}>
+          {workspaceFiles.map((key) => (
+            <Input
+              key={key}
+              required
+              controlSize="lg"
+              pattern={fileNamePattern}
+              label={t(`p4.workspace.${key}`)}
+              value={recipe.workspace[key]}
+              error={fieldError(`/workspace/${key}`)}
+              onChange={(event) =>
+                changeRecipe({
+                  ...recipe,
+                  workspace: { ...recipe.workspace, [key]: event.target.value },
+                })
+              }
+            />
+          ))}
+        </div>
+        <Divider />
+        <div className={group}>
+          <h4 className="col-span-full text-style-body-strong text-color-foreground">
+            {t("p4.inputs")}
+          </h4>
+          {recipe.inputs.map((input, index) => (
+            <div key={input.role} className="contents">
+              {(["file_name", "config_key"] as const).map((key) => (
+                <Input
+                  key={key}
+                  required
+                  controlSize="lg"
+                  pattern={
+                    key === "file_name" ? fileNamePattern : configKeyPattern
+                  }
+                  label={t(key === "file_name" ? "p4.file" : "p4.configKey", {
+                    role: t(`p4.roles.${input.role}`),
+                  })}
+                  value={input[key]}
+                  error={
+                    fieldError(`/inputs/${index}/${key}`) ??
+                    fieldError(`/inputs/${key}`)
+                  }
+                  onChange={(event) =>
+                    changeRecipe({
+                      ...recipe,
+                      inputs: recipe.inputs.map((row) =>
+                        row.role === input.role
+                          ? { ...row, [key]: event.target.value }
+                          : row,
+                      ),
+                    })
+                  }
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+        <Divider />
+        <div className={group}>
+          <h4 className="col-span-full text-style-body-strong text-color-foreground">
+            {t("p4.outputs")}
+          </h4>
+          {requiredOutputRoles.map((role) => (
+            <Input
+              key={role}
+              required
+              controlSize="lg"
+              pattern={fileNamePattern}
+              label={t(`p4.roles.${role}`)}
+              value={recipe.outputs[role]}
+              error={fieldError(`/outputs/${role}`)}
+              onChange={(event) =>
+                changeRecipe({
+                  ...recipe,
+                  outputs: { ...recipe.outputs, [role]: event.target.value },
+                })
+              }
+            />
+          ))}
+          <Input
+            controlSize="lg"
+            required={recipe.flavor === "pytorch"}
+            pattern={fileNamePattern}
+            placeholder={t("p4.transformerPlaceholder")}
+            label={
+              recipe.flavor === "pytorch"
+                ? t("p4.roles.transformer")
+                : `${t("p4.roles.transformer")} (${t("setup.optional")})`
+            }
+            value={recipe.outputs.transformer ?? ""}
+            error={fieldError("/outputs/transformer")}
+            onChange={(event) => {
+              const value = event.target.value;
+              const nextOutputs = { ...recipe.outputs };
+              if (value.trim()) nextOutputs.transformer = value;
+              else delete nextOutputs.transformer;
+              changeRecipe({ ...recipe, outputs: nextOutputs });
+            }}
+          />
+        </div>
+      </CollapsibleSection>
+    </div>
   );
 }
 
@@ -330,35 +370,42 @@ export function GateFields({
 }) {
   const { t } = useTranslation("ct");
   return (
-    <div className={group}>
-      <h3 className="col-span-full text-style-heading">{t("runs.gate")}</h3>
-      <Select
-        label={t("self.params.gate_metric.name")}
-        disabled={disabled}
-        value={gate.metric}
-        options={choices["gate.metric"].map((value) => ({
-          value,
-          label: t(`self.options.${value}`),
-        }))}
-        onChange={(value) =>
-          changeGate({ ...gate, metric: value as typeof gate.metric })
-        }
-      />
-      {gateNumbers.map((key) => (
-        <Input
-          key={key}
-          required
-          type="number"
-          min={key.startsWith("min_") ? 1 : 0}
-          max={key.startsWith("min_") ? 1_000_000 : 1}
-          step={key.startsWith("min_") ? 1 : "any"}
-          label={t(`self.params.gate_${key}.name`)}
-          value={Number.isNaN(gate[key]) ? "" : gate[key]}
-          onChange={(event) =>
-            changeGate({ ...gate, [key]: event.target.valueAsNumber })
+    <div className="space-y-4">
+      <Divider />
+      <div className={group}>
+        <h3 className="col-span-full text-style-heading text-color-foreground">
+          {t("runs.gate")}
+        </h3>
+        <Select
+          controlSize="lg"
+          label={t("self.params.gate_metric.name")}
+          disabled={disabled}
+          value={gate.metric}
+          options={choices["gate.metric"].map((value) => ({
+            value,
+            label: t(`self.options.${value}`),
+          }))}
+          onChange={(value) =>
+            changeGate({ ...gate, metric: value as typeof gate.metric })
           }
         />
-      ))}
+        {gateNumbers.map((key) => (
+          <Input
+            key={key}
+            required
+            controlSize="lg"
+            type="number"
+            min={key.startsWith("min_") ? 1 : 0}
+            max={key.startsWith("min_") ? 1_000_000 : 1}
+            step={key.startsWith("min_") ? 1 : "any"}
+            label={t(`self.params.gate_${key}.name`)}
+            value={Number.isNaN(gate[key]) ? "" : gate[key]}
+            onChange={(event) =>
+              changeGate({ ...gate, [key]: event.target.valueAsNumber })
+            }
+          />
+        ))}
+      </div>
     </div>
   );
 }

@@ -1,20 +1,70 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
+import { BrainCircuit, Box, GitBranch, ShieldCheck } from "lucide-react";
 import {
   CtId,
   CtMetadata,
   CtStatusBadge,
 } from "@/features/ct/components/CtContent";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
+import type { CtStatus } from "@/features/ct/status";
 import type { StepName } from "@/features/ct/types";
 import { Table } from "@/shared/components/data-display/Table";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import {
+  ProgressLine,
+  type ProgressLineState,
+} from "@/shared/components/feedback/ProgressLine";
+import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
+import { Divider } from "@/shared/components/ui/Divider";
 import type { CandidateAction, CandidateView } from "./types";
 
-const stages: Record<string, StepName[]> = {
-  training: ["snapshot", "training"],
-  build: ["build", "staging"],
-  gate: ["gate"],
+const pipelineStages: {
+  id: string;
+  labelKey: string;
+  icon: typeof Box;
+  steps: StepName[];
+}[] = [
+  {
+    id: "training",
+    labelKey: "p4.stages.training",
+    icon: BrainCircuit,
+    steps: ["snapshot", "training"],
+  },
+  {
+    id: "build",
+    labelKey: "p4.stages.build",
+    icon: Box,
+    steps: ["build", "staging"],
+  },
+  {
+    id: "gate",
+    labelKey: "p4.stages.gate",
+    icon: ShieldCheck,
+    steps: ["gate"],
+  },
+  {
+    id: "deployment",
+    labelKey: "p4.stages.deployment",
+    icon: GitBranch,
+    steps: ["update", "verify_runtime"],
+  },
+];
+
+const toProgressState: Partial<Record<CtStatus, ProgressLineState>> = {
+  dispatched: "active",
+  running: "active",
+  verifying_cutover: "active",
+  succeeded: "completed",
+  pass: "completed",
+  applied: "completed",
+  skipped: "skipped",
+  hold: "skipped",
+  failed: "failed",
+  fail: "failed",
+  error: "failed",
+  rolled_back: "failed",
+  cancelled: "cancelled",
 };
 
 export function Candidate({
@@ -44,37 +94,55 @@ export function Candidate({
     champion?.id === confirmation.champion.id &&
     actions.includes(confirmation.action);
   const trigger = useRef<HTMLButtonElement>(null);
+
+  const progressSteps = pipelineStages.map((stage) => {
+    const attempt = stage.steps.map((step) => run.steps[step]).findLast(Boolean);
+    const status: CtStatus | undefined =
+      stage.id === "gate" && run.gate
+        ? run.gate.status
+        : stage.id === "deployment" &&
+            (run.state === "rolled_back" || run.state === "verifying_cutover")
+          ? run.state
+          : attempt;
+    return {
+      id: stage.id,
+      label: t(stage.labelKey),
+      icon: stage.icon,
+      state: (status ? toProgressState[status] : undefined) ?? "pending",
+      helper: status ? t(`status.${status}`, { defaultValue: status }) : undefined,
+    };
+  });
+
   return (
-    <section className="min-w-0 space-y-4 border-t border-border pt-5">
+    <section className="min-w-0 space-y-4">
+      <Divider />
       <div className="flex flex-wrap items-center gap-2" aria-live="polite">
-        <h3 tabIndex={-1} ref={heading} className="text-style-heading">
+        <h3
+          tabIndex={-1}
+          ref={heading}
+          className="text-style-heading text-color-foreground"
+        >
           {t("p4.candidate")}
         </h3>
         <CtStatusBadge status={run.state} />
       </div>
+      <ProgressLine
+        steps={progressSteps}
+        className="@container min-w-0 flex-wrap gap-y-3"
+      />
       <CtMetadata
         fields={[
-          ...Object.entries(stages).map(
-            ([stage, steps]): [string, ReactNode] => {
-              const attempt = steps
-                .map((step) => run.steps[step])
-                .findLast(Boolean);
-              const status =
-                stage === "gate" && run.gate ? run.gate.status : attempt;
-              return [
-                t(`p4.stages.${stage}`),
-                status ? <CtStatusBadge status={status} /> : "—",
-              ];
-            },
-          ),
-          [t("fields.candidate"), <CtId value={run.candidate_version_id} />],
+          [
+            t("fields.candidate"),
+            <CtId value={run.candidate_version_id} copyable />,
+          ],
           ...(champion
-            ? [[t("fields.champion"), champion.name] as [string, ReactNode]]
+            ? [[t("fields.champion"), champion.name] as [string, string]]
             : []),
         ]}
       />
       {run.reason && (
-        <p className="wrap-anywhere text-style-body">
+        <p className="wrap-anywhere text-style-body text-color-foreground">
           {t(`reasons.${run.reason}`, { defaultValue: run.reason })}
         </p>
       )}
@@ -85,7 +153,7 @@ export function Candidate({
             [
               t("p4.stages.deployment"),
               <span className="flex min-w-0 flex-wrap items-center gap-2">
-                <CtId value={run.deployment_id} />
+                <CtId value={run.deployment_id} copyable />
                 {run.steps.update && (
                   <CtStatusBadge status={run.steps.update} />
                 )}
@@ -118,6 +186,7 @@ export function Candidate({
               key={action}
               data-testid={`candidate-${action}`}
               variant={action === "approve" ? "primary" : "danger-outline"}
+              loading={busy}
               disabled={busy}
               onClick={(event) => {
                 trigger.current = event.currentTarget;
@@ -196,32 +265,41 @@ function GateResults({ gate }: { gate: CandidateView["gate"] }) {
   const after = gate.historical.candidate;
   const difference = (first?: number | null, second?: number | null) =>
     first == null || second == null ? null : first - second;
-  const comparisons = [
+  const comparisons: {
+    metric: string;
+    observed: number | null;
+    threshold: number | undefined;
+    direction: "min" | "max";
+  }[] = [
     {
       metric: "minimum_primary_improvement",
       observed: gate.delta,
       threshold: gate.limits.minimum_primary_improvement,
+      direction: "min",
     },
     {
       metric: "historical_max_primary_loss",
       observed: difference(before?.primary, after?.primary),
       threshold: gate.limits.historical_max_primary_loss,
+      direction: "max",
     },
     {
       metric: "historical_max_recall_loss",
       observed: difference(before?.recall, after?.recall),
       threshold: gate.limits.historical_max_recall_loss,
+      direction: "max",
     },
     {
       metric: "historical_max_brier_increase",
       observed: difference(after?.brier, before?.brier),
       threshold: gate.limits.historical_max_brier_increase,
+      direction: "max",
     },
   ];
   return (
     <div className="min-w-0 space-y-3">
       {gate.reason && (
-        <p className="wrap-anywhere text-style-body">
+        <p className="wrap-anywhere text-style-body text-color-foreground">
           {t(`reasons.${gate.reason}`, { defaultValue: gate.reason })}
         </p>
       )}
@@ -249,7 +327,27 @@ function GateResults({ gate }: { gate: CandidateView["gate"] }) {
           },
           {
             header: t("p4.threshold"),
-            accessorFn: (row) => number(row.threshold),
+            accessorFn: (row) =>
+              row.threshold == null
+                ? "—"
+                : `${row.direction === "min" ? "≥" : "≤"} ${number(row.threshold)}`,
+          },
+          {
+            id: "verdict",
+            header: t("ui.gateVerdict"),
+            cell: ({ row: { original } }) => {
+              if (original.observed == null || original.threshold == null)
+                return "—";
+              const passed =
+                original.direction === "min"
+                  ? original.observed >= original.threshold
+                  : original.observed <= original.threshold;
+              return (
+                <Badge variant={passed ? "success" : "danger"}>
+                  {t(passed ? "ui.gatePass" : "ui.gateFail")}
+                </Badge>
+              );
+            },
           },
         ]}
       />

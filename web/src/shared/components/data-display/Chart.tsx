@@ -11,11 +11,21 @@ export interface ChartSeries {
   data: ChartDataPoint[];
   color?: string;
   fillColor?: string;
+  strokeDasharray?: string;
+  showPoints?: boolean;
+}
+
+export interface ChartMarker {
+  timestamp: number;
+  label?: string;
 }
 
 export interface ChartProps {
   data?: ChartDataPoint[];
   series?: ChartSeries[];
+  markers?: ChartMarker[];
+  markerLegendLabel?: string;
+  showLegend?: boolean;
   valueFormatter?: (value: number) => string;
   timeFormatter?: (timestamp: number) => string;
   emptyText?: string;
@@ -36,6 +46,9 @@ const DEFAULT_SERIES_STYLES = [
 export function Chart({
   data,
   series,
+  markers = [],
+  markerLegendLabel,
+  showLegend = false,
   valueFormatter = (val: number) => String(val),
   timeFormatter = (ts: number) => String(ts),
   emptyText = "No data",
@@ -57,6 +70,8 @@ export function Chart({
         fillColor:
           s.fillColor ||
           DEFAULT_SERIES_STYLES[idx % DEFAULT_SERIES_STYLES.length].fillColor,
+        strokeDasharray: s.strokeDasharray,
+        showPoints: s.showPoints ?? false,
       }));
     }
     if (data && data.length > 0) {
@@ -66,6 +81,8 @@ export function Chart({
           data,
           color: "text-color-primary",
           fillColor: "fill-primary",
+          strokeDasharray: undefined,
+          showPoints: false,
         },
       ];
     }
@@ -142,11 +159,20 @@ export function Chart({
         name: s.name,
         color: s.color,
         fillColor: s.fillColor,
+        strokeDasharray: s.strokeDasharray,
+        showPoints: s.showPoints,
         coords,
         pathD,
         areaD,
       };
     });
+
+    const computedMarkers = markers
+      .filter((m) => m.timestamp >= minTime && m.timestamp <= maxTime)
+      .map((m) => ({
+        ...m,
+        x: padLeft + ((m.timestamp - minTime) / timeRange) * plotWidth,
+      }));
 
     const ticks = [
       { value: yMax, y: padTop },
@@ -162,11 +188,12 @@ export function Chart({
       padTop,
       padBottom,
       computedSeries,
+      computedMarkers,
       ticks,
       minTime,
       maxTime,
     };
-  }, [allValidPoints, seriesWithValidPoints, height, allowNegative]);
+  }, [allValidPoints, seriesWithValidPoints, markers, height, allowNegative]);
 
   if (!chartGeometry || allValidPoints.length < 2) {
     return (
@@ -190,6 +217,7 @@ export function Chart({
     padTop,
     padBottom,
     computedSeries,
+    computedMarkers,
     ticks,
     minTime,
     maxTime,
@@ -259,8 +287,59 @@ export function Chart({
 
   return (
     <div
-      className={cn("relative flex flex-col space-y-1 select-none", className)}
+      className={cn("relative flex flex-col space-y-2 select-none", className)}
     >
+      {showLegend && (computedSeries.some((s) => s.name) || (markerLegendLabel && computedMarkers.length > 0)) && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-style-caption text-color-muted-foreground">
+          {computedSeries
+            .filter((s) => s.name)
+            .map((s, idx) => (
+              <span key={idx} className="inline-flex items-center gap-2">
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="10"
+                  className={s.color}
+                >
+                  <line
+                    x1="0"
+                    x2="20"
+                    y1="5"
+                    y2="5"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeDasharray={s.strokeDasharray}
+                  />
+                  {s.showPoints && (
+                    <circle cx="10" cy="5" r="3" fill="currentColor" />
+                  )}
+                </svg>
+                <span className="text-color-foreground">{s.name}</span>
+              </span>
+            ))}
+          {markerLegendLabel && computedMarkers.length > 0 && (
+            <span className="inline-flex items-center gap-2">
+              <svg
+                aria-hidden="true"
+                width="16"
+                height="10"
+                className="text-color-muted-foreground"
+              >
+                <line
+                  x1="8"
+                  x2="8"
+                  y1="0"
+                  y2="10"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeDasharray="2 2"
+                />
+              </svg>
+              <span>{markerLegendLabel}</span>
+            </span>
+          )}
+        </div>
+      )}
       <div className="relative">
         <svg
           viewBox={`0 0 ${vbWidth} ${vbHeight}`}
@@ -326,18 +405,46 @@ export function Chart({
             />
           ))}
 
+          {/* Vertical event markers */}
+          {computedMarkers.map((marker, idx) => (
+            <line
+              key={`marker-${idx}`}
+              x1={marker.x}
+              y1={padTop}
+              x2={marker.x}
+              y2={vbHeight - padBottom}
+              stroke="currentColor"
+              strokeWidth={1.5}
+              strokeDasharray="3 3"
+              className="text-color-muted-foreground"
+            />
+          ))}
+
           {/* Line strokes */}
           {computedSeries.map((s, idx) => (
-            <path
-              key={`line-${idx}`}
-              d={s.pathD}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className={s.color}
-            />
+            <g key={`line-${idx}`}>
+              <path
+                d={s.pathD}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeDasharray={s.strokeDasharray}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={s.color}
+              />
+              {s.showPoints &&
+                s.coords.map((pt, pIdx) => (
+                  <circle
+                    key={pIdx}
+                    cx={pt.x}
+                    cy={pt.y}
+                    r={3}
+                    className={cn(s.fillColor, "stroke-surface")}
+                    strokeWidth={1.5}
+                  />
+                ))}
+            </g>
           ))}
 
           {/* Hover indicator vertical line */}
@@ -390,7 +497,7 @@ export function Chart({
               {timeFormatter(hoverTime)}
             </div>
             {activePoints.length === 1 && !activePoints[0].name ? (
-              <div className="text-style-caption font-semibold text-color-foreground">
+              <div className="text-style-caption-strong text-color-foreground">
                 {valueFormatter(activePoints[0].value)}
               </div>
             ) : (
@@ -411,7 +518,7 @@ export function Chart({
                         {pt.name}:
                       </span>
                     )}
-                    <span className="font-semibold text-color-foreground font-mono">
+                    <span className="font-mono text-style-caption-strong text-color-foreground">
                       {valueFormatter(pt.value)}
                     </span>
                   </div>

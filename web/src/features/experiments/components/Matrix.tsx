@@ -53,7 +53,7 @@ export function Matrix({
   return (
     <Table
       data={rows}
-      className="[&_tr>:first-child]:sticky [&_tr>:first-child]:left-0 [&_td:first-child]:bg-surface [&_th:first-child]:bg-muted"
+      stickyFirstColumn
       columns={[
         {
           header: t("scenario"),

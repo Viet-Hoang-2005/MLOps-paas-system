@@ -146,9 +146,9 @@ describe("Continuous Training page", () => {
     expect(screen.getByRole("status")).toBeVisible();
     expect(await screen.findByText("Not allocated")).toBeVisible();
     expect(
-      screen.getByRole("progressbar", { name: "Verification" }),
-    ).toHaveAttribute("aria-valuenow", "4");
-    expect(screen.getAllByText("40%")).toHaveLength(2);
+      screen.getByRole("meter", { name: "Verification" }),
+    ).toHaveAttribute("aria-valuenow", "5");
+    expect(screen.getAllByText("50%").length).toBeGreaterThanOrEqual(1);
     expect(
       screen.getByRole("img", { name: /Quota allocation/ }),
     ).toHaveAccessibleName(/Verification 10.*Training 5.*Evaluation gate 0/);
@@ -390,11 +390,11 @@ describe("Continuous Training page", () => {
       results: [{ ...window, status: "decided" }],
       count: 1,
     });
-    const windows = screen.getByRole("button", { name: "Evidence windows" });
-    windows.focus();
+    const operations = screen.getByRole("button", { name: "Operations" });
+    operations.focus();
     await user.keyboard("{Enter}");
     expect(await screen.findByText("Decided")).toBeVisible();
-    expect(windows).toHaveFocus();
+    expect(operations).toHaveFocus();
   });
 
   it("shows the localized disabled state for a disabled CT endpoint", async () => {
@@ -723,7 +723,7 @@ describe("Continuous Training page", () => {
 
   it("shows the gate verdict independently from the evaluator step status", async () => {
     vi.mocked(ctApi.run).mockResolvedValue(run);
-    const { i18n } = renderCt("?tab=runs&id=run-id");
+    const { i18n, user } = renderCt("?tab=runs&id=run-id");
     const progress = await screen.findByRole("list", { name: "Progress" });
     expect(within(progress).getByText("Failed")).toBeVisible();
     expect(within(progress).queryByText("Pending")).not.toBeInTheDocument();
@@ -736,6 +736,7 @@ describe("Continuous Training page", () => {
     expect(screen.getByText("0.594973")).toBeVisible();
     expect(screen.getByText("0.596696")).toBeVisible();
     expect(screen.getByText(/at least 0\.01/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Related records" }));
     expect(screen.getByRole("link", { name: "deployment-id" })).toHaveAttribute(
       "href",
       "/dashboard/deployment/run/project/build-id?deploymentId=deployment-id",

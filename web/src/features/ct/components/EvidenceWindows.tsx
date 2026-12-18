@@ -40,7 +40,7 @@ function Drift({ window }: { window: EvidenceWindow }) {
   if (status === "completed" && typeof has_drift === "boolean") {
     return (
       <Badge
-        className="text-color-foreground"
+        className="whitespace-nowrap"
         variant={has_drift ? "warning" : "success"}
       >
         {t(has_drift ? "windows.driftDetected" : "windows.noDrift")}
@@ -153,8 +153,14 @@ export function EvidenceWindowDetail({
                   [t("windows.estimator"), <Estimator window={window} />],
                   [t("windows.drift"), <Drift window={window} />],
                   [t("windows.driftScore"), number(window.drift.drift_score)],
-                  [t("fields.champion"), <CtId value={window.champion_id} />],
-                  [t("fields.checksum"), <CtId value={window.checksum} />],
+                  [
+                    t("fields.champion"),
+                    <CtId value={window.champion_id} copyable />,
+                  ],
+                  [
+                    t("fields.checksum"),
+                    <CtId value={window.checksum} copyable />,
+                  ],
                 ]}
               />
               {window.reason && (

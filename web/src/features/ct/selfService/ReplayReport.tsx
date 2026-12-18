@@ -1,8 +1,17 @@
-import { CtId, CtMetadata } from "@/features/ct/components/CtContent";
+import { useMemo } from "react";
+import {
+  CtId,
+  CtMetadata,
+  CtStatusBadge,
+} from "@/features/ct/components/CtContent";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
-import { Callout } from "@/shared/components/feedback/Callout";
+import type { CtStatus } from "@/features/ct/status";
+import { Chart } from "@/shared/components/data-display/Chart";
 import { Table } from "@/shared/components/data-display/Table";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
+import { Divider } from "@/shared/components/ui/Divider";
 import { Candidate } from "./Candidate";
 import type { ReplayReportView } from "./types";
 
@@ -17,38 +26,80 @@ export function ReplayReport({
 }) {
   const { t, date, number, percent } = useCtFormatters();
   const clock = details.label_clock;
-  const windowDetails = new Map(
-    details.windows.map((row) => [row.ordinal, row]),
+  const windowDetails = useMemo(
+    () => new Map(details.windows.map((row) => [row.ordinal, row])),
+    [details.windows],
   );
   const samples = report.windows.reduce((total, row) => total + row.samples, 0);
   const labels = report.windows.reduce(
     (total, row) => total + row.labels_observed,
     0,
   );
+
+  const errorChartSeries = useMemo(() => {
+    const observed = report.windows.map((row) => ({
+      timestamp: row.ordinal,
+      value: row.quality?.value ?? null,
+    }));
+    const cbpe = report.windows.map((row) => ({
+      timestamp: row.ordinal,
+      value: windowDetails.get(row.ordinal)?.cbpe_error ?? null,
+    }));
+    const atc = report.windows.map((row) => ({
+      timestamp: row.ordinal,
+      value: windowDetails.get(row.ordinal)?.atc_error ?? null,
+    }));
+    return [
+      {
+        name: t("p4.report.estimators.observed"),
+        color: "text-color-chart-4",
+        fillColor: "fill-chart-4",
+        showPoints: true,
+        data: observed,
+      },
+      {
+        name: t("p4.report.estimators.cbpe"),
+        color: "text-color-chart-2",
+        fillColor: "fill-chart-2",
+        data: cbpe,
+      },
+      {
+        name: t("p4.report.estimators.atc"),
+        color: "text-color-chart-3",
+        fillColor: "fill-chart-3",
+        strokeDasharray: "3 3",
+        data: atc,
+      },
+    ];
+  }, [report.windows, windowDetails, t]);
+
   return (
-    <section className="min-w-0 space-y-5" data-testid="replay-report">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-style-heading">{t("p4.report.title")}</h3>
-          <p className="text-style-body text-color-muted-foreground">
-            {t(`p4.report.origin.${report.origin}`)} ·{" "}
-            {date(report.generated_at)}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {(["json", "csv"] as const).map((format) => (
-            <Button
-              key={format}
-              variant="secondary"
-              disabled={exporting}
-              data-testid={`report-export-${format}`}
-              onClick={() => exportReport(format)}
-            >
-              {t(`p4.report.export.${format}`)}
-            </Button>
-          ))}
-        </div>
-      </div>
+    <section
+      className="min-w-0 space-y-5 tabular-nums"
+      data-testid="replay-report"
+    >
+      <Title
+        title={t("p4.report.title")}
+        description={`${t(`p4.report.origin.${report.origin}`)} · ${date(report.generated_at)}`}
+        className="mb-0"
+        action={
+          <div className="flex flex-wrap gap-2">
+            {(["json", "csv"] as const).map((format) => (
+              <Button
+                key={format}
+                variant="secondary"
+                loading={exporting}
+                disabled={exporting}
+                data-testid={`report-export-${format}`}
+                onClick={() => exportReport(format)}
+              >
+                {t(`p4.report.export.${format}`)}
+              </Button>
+            ))}
+          </div>
+        }
+      />
+
       {(report.recovery.status === "not_enough_windows" ||
         report.recovery.status === "censored" ||
         report.missing.length > 0) && (
@@ -71,6 +122,7 @@ export function ReplayReport({
           }
         />
       )}
+
       <CtMetadata
         fields={[
           [
@@ -117,20 +169,38 @@ export function ReplayReport({
           [t("p4.report.vcpu"), number(report.cost.vcpu_seconds)],
         ]}
       />
-      <div className="space-y-3 border-t border-border pt-4">
-        <h4 className="text-style-heading">{t("p4.report.pins")}</h4>
+
+      <Divider />
+      <div className="space-y-3">
+        <h4 className="text-style-heading text-color-foreground">
+          {t("p4.report.pins")}
+        </h4>
         <CtMetadata
           fields={[
-            [t("p4.report.pinPolicy"), <CtId value={report.pins.policy_checksum} />],
-            [t("p4.report.pinScenario"), <CtId value={report.pins.scenario_checksum} />],
-            [t("p4.report.pinDataset"), <CtId value={report.pins.dataset_digest} />],
-            [t("p4.report.pinVersion"), <CtId value={report.pins.version_id} />],
+            [
+              t("p4.report.pinPolicy"),
+              <CtId value={report.pins.policy_checksum} copyable />,
+            ],
+            [
+              t("p4.report.pinScenario"),
+              <CtId value={report.pins.scenario_checksum} copyable />,
+            ],
+            [
+              t("p4.report.pinDataset"),
+              <CtId value={report.pins.dataset_digest} copyable />,
+            ],
+            [
+              t("p4.report.pinVersion"),
+              <CtId value={report.pins.version_id} copyable />,
+            ],
             [t("p4.report.pinSeed"), number(report.pins.seed)],
           ]}
         />
       </div>
-      <div className="space-y-3 border-t border-border pt-4">
-        <h4 className="text-style-heading">
+
+      <Divider />
+      <div className="space-y-3">
+        <h4 className="text-style-heading text-color-foreground">
           {t("p4.report.labelCost")} ·{" "}
           {t("p4.report.labelsUsed", { count: details.label_units_used })}
         </h4>
@@ -144,18 +214,33 @@ export function ReplayReport({
           ])}
         />
       </div>
-      <div className="space-y-3">
-        <h4 className="text-style-heading">{t("p4.report.windowResults")}</h4>
+
+      <Divider />
+      <div className="space-y-4">
+        <h4 className="text-style-heading text-color-foreground">
+          {t("p4.report.windowResults")}
+        </h4>
+        {report.windows.length >= 2 && (
+          <Chart
+            series={errorChartSeries}
+            showLegend
+            height={180}
+            valueFormatter={(v) => percent(v)}
+            timeFormatter={(ts) => `#${number(Math.round(ts))}`}
+            emptyText={t("self.replayConsole.noWindows")}
+          />
+        )}
         <Table
           data={report.windows}
           getRowId={(row) => String(row.ordinal)}
           emptyMessage={t("self.replayConsole.noWindows")}
+          pageSize={report.windows.length > 20 ? 20 : undefined}
           columns={[
             {
               header: t("self.replayConsole.windowNumber"),
               cell: ({ row: { original } }) => (
                 <div className="min-w-35">
-                  <p className="text-style-body-strong">
+                  <p className="text-style-body-strong text-color-foreground">
                     {number(original.ordinal)}
                   </p>
                   <p className="text-style-caption text-color-muted-foreground">
@@ -230,15 +315,13 @@ export function ReplayReport({
                       ? decisions
                       : [{ action: original.decision, reason: original.reason }]
                     ).map(({ action, reason }, index) => (
-                      <li className="wrap-anywhere" key={index}>
-                        <span className="block text-style-body-strong">
-                          {t(`p4.report.decisions.${action}`, {
-                            defaultValue: t(`status.${action}`, {
-                              defaultValue: action,
-                            }),
-                          })}
+                      <li className="space-y-1 wrap-anywhere" key={index}>
+                        <div>
+                          <CtStatusBadge status={action as CtStatus} />
+                        </div>
+                        <span className="block text-style-caption text-color-muted-foreground">
+                          {t(`reasons.${reason}`, { defaultValue: reason })}
                         </span>
-                        {t(`reasons.${reason}`, { defaultValue: reason })}
                       </li>
                     ))}
                   </ul>
@@ -248,12 +331,16 @@ export function ReplayReport({
           ]}
         />
       </div>
+
       {details.candidates.length ? (
         details.candidates.map((run) => <Candidate key={run.id} run={run} />)
       ) : (
-        <p className="border-t border-border pt-4 text-style-body text-color-muted-foreground">
-          {t("p4.noCandidate")}
-        </p>
+        <>
+          <Divider />
+          <p className="text-style-body text-color-muted-foreground">
+            {t("p4.noCandidate")}
+          </p>
+        </>
       )}
     </section>
   );

@@ -123,13 +123,13 @@ export const experimentsEn = {
       step_attempt_id: "Step attempt",
     },
     operator: {
-      title: "Operator RQ2 Lab Runner",
+      title: "Fault-Injection Lab Runner",
       description:
-        "Execute approved fault-injection scenarios against an isolated rq2-resilience target with cooperative stop and cleanup verification.",
+        "Execute approved fault-injection scenarios against an isolated resilience target with cooperative stop and cleanup verification.",
       enabled: "Lab execution enabled",
       disabled: "Lab execution disabled",
       disabledHint:
-        "RQ2 Web execution is disabled on this environment (RQ2_OPERATOR_WEB_ENABLED=false).",
+        "Web fault-injection execution is disabled on this environment for safety.",
       noTargetTitle: "Isolated target project required",
       noTargetDescription:
         "Create a project named 'rq2-resilience' owned by your operator account before running fault cases.",
@@ -318,4 +318,18 @@ export const experimentsEn = {
   coverage: "{{done}}/{{total}} seeds",
   sampleSize: "(n = {{n}})",
   models: { "baf-mlp": "BAF-MLP", "diabetes-logreg": "Diabetes-LogReg" },
+  ui: {
+    selfServiceTitle: "Self-Service Continuous Training · {{project}}",
+    selfServiceDescription:
+      "Manage datasets, policy revisions, and tenant Replays for the selected project.",
+    resetFilters: "Reset filters",
+    confirmStopTitle: "Stop Replay session?",
+    confirmStopDescription:
+      "Stopping ends this Replay session immediately. Completed windows remain recorded.",
+    opensNewTab: "(opens in a new tab)",
+    errorTrajectory: "Error & estimator trajectory",
+    probeLatency: "Predict probe latency (ms)",
+    cellTitle: "{{policy}} · {{scenario}} / {{variant}} · Seed {{seed}}",
+    operatorLoadError: "Could not load fault-injection runner status.",
+  },
 } as const;

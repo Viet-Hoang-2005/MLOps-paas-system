@@ -13,18 +13,17 @@ export function CellLink({
   const next = new URLSearchParams(params);
   next.set("cell", cell.cell_id);
   const policy = policyName(cell.policy, cell.ablation);
+  const includesMeta = Boolean(children && children.includes(cell.scenario));
+  const parts = includesMeta
+    ? [cell.model, children]
+    : [cell.model, cell.scenario, cell.variant, cell.seed, policy, children].filter(
+        (part) => part !== undefined && part !== "",
+      );
   return (
     <Link
       to={`?${next}`}
-      className="text-color-primary underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring"
-      aria-label={[
-        cell.model,
-        cell.scenario,
-        cell.variant,
-        cell.seed,
-        policy,
-        children,
-      ].join(" ")}
+      className="rounded-compact text-color-primary underline underline-offset-4 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      aria-label={parts.join(" ")}
     >
       {children ?? policy}
     </Link>

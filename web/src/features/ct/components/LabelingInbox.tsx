@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
+import { useTranslation } from "react-i18next";
 import { ctApi } from "@/features/ct/api/ctApi";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
@@ -11,21 +12,19 @@ import type {
 } from "@/features/ct/types";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Table } from "@/shared/components/data-display/Table";
-import { Pagination } from "@/shared/components/data-display/Pagination";
 import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
-import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { FileDropzone } from "@/shared/components/files/FileDropzone";
-import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { Select } from "@/shared/components/ui/Select";
 import { toast } from "@/shared/lib/toastStore";
-import { CtId, CtMetadata } from "./CtContent";
+import { CtContent, CtId, CtMetadata, CtStatusBadge } from "./CtContent";
 
 export function LabelingInbox({ projectId }: { projectId: string }) {
   const { t, date, number } = useCtFormatters();
+  const { t: common } = useTranslation("common");
   const client = useQueryClient();
   const [status, setStatus] = useState("reserved");
   const [purpose, setPurpose] = useState("all");
@@ -34,10 +33,12 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [submittingItem, setSubmittingItem] = useState<string | null>(null);
-  const [uploadResult, setUploadResult] = useState<FeedbackUploadResponse | null>(
-    null,
-  );
+  const [submitting, setSubmitting] = useState<{
+    itemId: string;
+    label: BinaryLabel;
+  } | null>(null);
+  const [uploadResult, setUploadResult] =
+    useState<FeedbackUploadResponse | null>(null);
   const [uploadError, setUploadError] = useState("");
 
   const query = useQuery({
@@ -71,7 +72,7 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
   }
 
   async function labelOne(item: InboxItem, label: BinaryLabel) {
-    setSubmittingItem(item.item_id);
+    setSubmitting({ itemId: item.item_id, label });
     try {
       await ctApi.feedback(
         projectId,
@@ -80,12 +81,12 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
         label,
         crypto.randomUUID(),
       );
-      toast.success(t("labels.saved"));
+      toast.success(t("labels.feedbackSaved"));
       await refresh();
     } catch (failure) {
       toast.error(getApiErrorMessage(failure, t("self.error")));
     } finally {
-      setSubmittingItem(null);
+      setSubmitting(null);
     }
   }
 
@@ -109,11 +110,20 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
     }
   }
 
+  function closeUpload() {
+    if (uploading) return;
+    setUploadOpen(false);
+    setFile(null);
+    setUploadError("");
+  }
+
   const columns: ColumnDef<InboxItem>[] = [
     {
       id: "prediction_id",
       header: t("inbox.columns.predictionId"),
-      cell: ({ row: { original } }) => <CtId value={original.prediction_id} />,
+      cell: ({ row: { original } }) => (
+        <CtId value={original.prediction_id} copyable />
+      ),
     },
     {
       id: "purpose",
@@ -124,17 +134,7 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
       id: "status",
       header: t("fields.status"),
       cell: ({ row: { original } }) => (
-        <Badge
-          variant={
-            original.status === "revealed"
-              ? "success"
-              : original.status === "expired"
-                ? "danger"
-                : "info"
-          }
-        >
-          {t(`inbox.statuses.${original.status}`)}
-        </Badge>
+        <CtStatusBadge status={original.status} />
       ),
     },
     {
@@ -153,34 +153,45 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
       cell: ({ row: { original } }) => {
         if (original.status === "revealed") {
           const name = original.true_label
-            ? original.class_mapping[original.true_label] ?? original.true_label
+            ? (original.class_mapping[original.true_label] ??
+              original.true_label)
             : "—";
-          return <span className="font-medium">{name}</span>;
+          return (
+            <span className="text-style-body-strong text-color-foreground">
+              {name}
+            </span>
+          );
         }
         if (original.status !== "reserved") return "—";
-        const busy = submittingItem === original.item_id;
+        const rowBusy = submitting?.itemId === original.item_id;
         return (
           <div className="flex flex-wrap gap-1">
-            {(["0", "1"] as const).map((key) => (
-              <Button
-                key={key}
-                size="sm"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => void labelOne(original, key)}
-              >
-                {original.class_mapping[key] ?? key}
-              </Button>
-            ))}
+            {(["0", "1"] as const).map((key) => {
+              const display = original.class_mapping[key] ?? key;
+              return (
+                <Button
+                  key={key}
+                  size="sm"
+                  variant="secondary"
+                  loading={rowBusy && submitting?.label === key}
+                  disabled={rowBusy}
+                  aria-label={t("ui.labelItemAction", {
+                    label: display,
+                    prediction: original.prediction_id,
+                  })}
+                  onClick={() => void labelOne(original, key)}
+                >
+                  {display}
+                </Button>
+              );
+            })}
           </div>
         );
       },
     },
   ];
 
-  const totalPages = query.data
-    ? Math.max(1, Math.ceil(query.data.count / query.data.page_size))
-    : 1;
+  const isFiltered = status !== "all" || purpose !== "all";
 
   return (
     <div className="min-w-0 space-y-4">
@@ -188,7 +199,8 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap gap-3">
             <Select
-              wrapperClassName="min-w-44"
+              wrapperClassName="w-full sm:w-48"
+              controlSize="md"
               label={t("labels.filter")}
               value={status}
               onChange={(value) => {
@@ -203,7 +215,8 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
               ]}
             />
             <Select
-              wrapperClassName="min-w-44"
+              wrapperClassName="w-full sm:w-48"
+              controlSize="md"
               label={t("inbox.columns.purpose")}
               value={purpose}
               onChange={(value) => {
@@ -221,6 +234,7 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
           <div className="flex flex-wrap gap-2">
             <Button
               variant="secondary"
+              loading={exporting}
               disabled={exporting}
               onClick={() => void exportCsv()}
             >
@@ -228,6 +242,7 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
             </Button>
             <Button
               onClick={() => {
+                setFile(null);
                 setUploadResult(null);
                 setUploadError("");
                 setUploadOpen(true);
@@ -241,43 +256,76 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
           <CtMetadata
             fields={[
               [t("inbox.statuses.reserved"), number(query.data.counts.pending)],
-              [t("inbox.statuses.revealed"), number(query.data.counts.revealed)],
+              [
+                t("inbox.statuses.revealed"),
+                number(query.data.counts.revealed),
+              ],
               [t("inbox.statuses.expired"), number(query.data.counts.expired)],
             ]}
           />
         )}
       </Card>
 
-      {query.isPending && <Loading />}
-      {query.isError && (
-        <Placeholder
-          variant="error"
-          title={t("self.error")}
-          onRetry={() => void query.refetch()}
-        />
-      )}
-      {query.data && (
-        <>
-          <Table<InboxItem>
-            data={query.data.results}
-            columns={columns}
-            getRowId={(row) => row.item_id}
-            emptyMessage={t("inbox.empty")}
-          />
-          {totalPages > 1 && (
-            <Pagination
+      <CtContent query={query} onMissingPage={page > 1 ? () => setPage(1) : undefined}>
+        {(data) =>
+          data.results.length ? (
+            <Table<InboxItem>
+              data={data.results}
+              columns={columns}
+              getRowId={(row) => row.item_id}
+              emptyMessage={t("inbox.empty")}
               page={page}
-              totalPages={totalPages}
+              pageSize={
+                data.count > data.page_size ? data.page_size : undefined
+              }
+              totalCount={data.count}
               onPageChange={setPage}
             />
-          )}
-        </>
-      )}
+          ) : (
+            <Placeholder
+              title={t("inbox.empty")}
+              action={
+                isFiltered ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setStatus("all");
+                      setPurpose("all");
+                      setPage(1);
+                    }}
+                  >
+                    {t("ui.resetFilters")}
+                  </Button>
+                ) : undefined
+              }
+            />
+          )
+        }
+      </CtContent>
 
       {uploadOpen && (
         <BaseDialog
-          onClose={() => setUploadOpen(false)}
+          onClose={closeUpload}
+          disabled={uploading}
           title={t("inbox.uploadCsv")}
+          footer={
+            <>
+              <Button
+                variant="secondary"
+                disabled={uploading}
+                onClick={closeUpload}
+              >
+                {common("actions.close")}
+              </Button>
+              <Button
+                loading={uploading}
+                disabled={!file || uploading}
+                onClick={() => void uploadCsv()}
+              >
+                {t("inbox.submitCsv")}
+              </Button>
+            </>
+          }
         >
           <div className="space-y-4">
             <p className="text-style-body text-color-muted-foreground">
@@ -312,33 +360,17 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
                   })}
                 />
                 {uploadResult.errors.length > 0 && (
-                  <div className="max-h-48 overflow-auto rounded-surface border border-border p-3 text-style-caption text-color-danger">
-                    {uploadResult.errors.map((err, idx) => (
-                      <p key={idx}>
+                  <ul className="max-h-48 list-disc space-y-1 overflow-auto rounded-surface border border-danger-border bg-danger-subtle py-2.5 pr-3 pl-7 text-style-caption text-color-danger">
+                    {uploadResult.errors.map((err) => (
+                      <li key={`${err.row}-${err.prediction_id}-${err.message}`}>
                         {t("self.row", { value: number(err.row) })} ·{" "}
                         {err.prediction_id || "—"} · {err.message}
-                      </p>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
               </div>
             )}
-            <div className="flex justify-end gap-2">
-              <Button
-                variant="secondary"
-                disabled={uploading}
-                onClick={() => setUploadOpen(false)}
-              >
-                {t("common:actions.close")}
-              </Button>
-              <Button
-                loading={uploading}
-                disabled={!file || uploading}
-                onClick={() => void uploadCsv()}
-              >
-                {t("inbox.submitCsv")}
-              </Button>
-            </div>
           </div>
         </BaseDialog>
       )}

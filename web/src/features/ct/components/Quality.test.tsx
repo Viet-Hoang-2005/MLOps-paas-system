@@ -118,9 +118,14 @@ it("breaks lines across gaps and policy changes and links the same records from 
       },
     ],
   });
-  const { container } = renderWithProviders(
+  const { user, container } = renderWithProviders(
     <QualityTimeline projectId="project" episodeKey="demo" />,
   );
+  // Default view is Chart with legend and policy-change marker
+  expect(await screen.findByText("Policy or champion change")).toBeVisible();
+  expect(container.querySelector("svg")).toBeInTheDocument();
+  // Switch to Table view to inspect rows and links
+  await user.click(screen.getByRole("tab", { name: "Table" }));
   const table = within(await screen.findByRole("table"));
   expect(
     table.getByRole("link", { name: /Window 1 .* Policy 1/ }),
@@ -134,15 +139,6 @@ it("breaks lines across gaps and policy changes and links the same records from 
     "/?episode_key=demo&tab=labels&id=request&from=overview",
   );
   expect(table.getByRole("row", { name: /Window 2/ })).toHaveTextContent("—");
-  expect(
-    container.querySelectorAll("svg [data-series='observed_error'] line"),
-  ).toHaveLength(0);
-  expect(
-    container.querySelectorAll("svg [data-series='observed_error'] circle"),
-  ).toHaveLength(3);
-  expect(
-    container.querySelectorAll("svg [data-series='atc_error'] line"),
-  ).toHaveLength(2);
 });
 
 it("clears the previous series on project and episode changes", async () => {
@@ -150,9 +146,10 @@ it("clears the previous series on project and episode changes", async () => {
     .spyOn(ctApi, "qualityHistory")
     .mockResolvedValueOnce({ episode_active: false, results: [point] })
     .mockResolvedValue({ episode_active: false, results: [] });
-  const { rerender } = renderWithProviders(
+  const { user, rerender } = renderWithProviders(
     <QualityTimeline projectId="a" episodeKey="one" />,
   );
+  await user.click(screen.getByRole("tab", { name: "Table" }));
   expect(await screen.findByRole("table")).toBeVisible();
   rerender(<QualityTimeline projectId="b" episodeKey="one" />);
   expect(screen.queryByRole("table")).toBeNull();

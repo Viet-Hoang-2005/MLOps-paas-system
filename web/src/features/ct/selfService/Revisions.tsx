@@ -7,19 +7,25 @@ import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { CtContent } from "@/features/ct/components/CtContent";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Button } from "@/shared/components/ui/Button";
-import { Badge } from "@/shared/components/ui/Badge";
-import { Card } from "@/shared/components/ui/Card";
-import { Input } from "@/shared/components/ui/Input";
-import { TextArea } from "@/shared/components/ui/TextArea";
-import { Select } from "@/shared/components/ui/Select";
-import { Callout } from "@/shared/components/feedback/Callout";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
-import { Table } from "@/shared/components/data-display/Table";
+import { Title } from "@/shared/components/layout/Title";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Card } from "@/shared/components/ui/Card";
+import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
+import { Input } from "@/shared/components/ui/Input";
+import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
+import { Select } from "@/shared/components/ui/Select";
+import { TextArea } from "@/shared/components/ui/TextArea";
+import { CodeBlock } from "@/shared/components/viewers/CodeBlock";
 import { requestIssues, selfServiceApi, versionConflict } from "./api";
+import { ImportPolicyDialog } from "./ImportPolicyDialog";
+import { LiveCtBanner } from "./LiveCtBanner";
 import { matrixApi } from "./matrixApi";
 import { choices, groups, parsePolicy } from "./policy";
+import { PolicyDiffPanel } from "./PolicyDiffPanel";
 import type {
   ConfigRevision,
   ConfigValidateResponse,
@@ -27,6 +33,16 @@ import type {
   Issue,
   PolicyDocument,
 } from "./types";
+
+const ESSENTIAL_GROUPS = ["general", "bindings", "window", "cutover"] as const;
+const ADVANCED_GROUPS = [
+  "audit",
+  "thresholds",
+  "labels",
+  "compute",
+  "retrain",
+  "gate",
+] as const;
 
 function print(doc: PolicyDocument) {
   return JSON.stringify(doc, null, 2);
@@ -36,11 +52,13 @@ export function Revisions({
   projectId,
   revisions,
   snapshots,
+  snapshotsLoading = false,
   canComputeBaseline,
 }: {
   projectId: string;
   revisions: ConfigRevision[];
   snapshots: DatasetView[];
+  snapshotsLoading?: boolean;
   canComputeBaseline: boolean;
 }) {
   const { t, date, number } = useCtFormatters();
@@ -52,16 +70,14 @@ export function Revisions({
       revisions.find(({ id }) => id === params.get("revision")) ?? revisions[0],
   );
   const [text, setText] = useState(selected ? print(selected.document) : "");
-  const [json, setJson] = useState(false);
+  const [modeView, setModeView] = useState<"form" | "json">("form");
   const [validation, setValidation] = useState<ConfigValidateResponse>();
   const [conflict, setConflict] = useState(false);
   const [compare, setCompare] = useState("");
   const [importing, setImporting] = useState(false);
   const [imported, setImported] = useState<PolicyDocument>();
+  const [confirmPublish, setConfirmPublish] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [liveConfirm, setLiveConfirm] = useState<"activate" | "deactivate" | null>(
-    null,
-  );
   const [error, setError] = useState("");
   const [issues, setIssues] = useState<Issue[]>([]);
   const saveIntent = useRef<{ body: string; key: string }>(null);
@@ -85,11 +101,15 @@ export function Revisions({
   const prior = revisions.filter((r) => r.id !== selected?.id);
   const from = prior.find((r) => r.id === compare);
   const errors = validation?.errors.length ? validation.errors : issues;
-  const compared = useQuery({
-    queryKey: ctQueryKeys.revisionDiff(projectId, compare, selected?.id ?? ""),
-    queryFn: ({ signal }) =>
-      selfServiceApi.diff(projectId, compare, selected!.id, signal),
-    enabled: !!from && !!selected?.version,
+  const advancedPaths = new Set<string>(
+    ADVANCED_GROUPS.flatMap((key) => groups[key]),
+  );
+  const hasAdvancedError = errors.some((issue) => {
+    const clean = issue.path
+      .replace(/^\/document/, "")
+      .replace(/^\/+/, "")
+      .replaceAll("/", ".");
+    return advancedPaths.has(clean);
   });
 
   function load(revision: ConfigRevision) {
@@ -98,7 +118,7 @@ export function Revisions({
     setValidation(undefined);
     setConflict(false);
     setCompare("");
-    setJson(false);
+    setModeView("form");
     setImported(undefined);
     setImporting(false);
     setError("");
@@ -160,6 +180,7 @@ export function Revisions({
           await selfServiceApi.revisionCommand(projectId, selected, "publish"),
         );
         setValidation(undefined);
+        setConfirmPublish(false);
         return;
       }
       if (state === "validated") {
@@ -214,11 +235,12 @@ export function Revisions({
       link.click();
     });
   }
-  function field(path: string) {
+
+  function renderField(path: string) {
     if (!doc) return null;
     const value = get(doc, path);
     const pointer = "/" + path.replaceAll(".", "/");
-    const error = errors.find((e) =>
+    const fieldErr = errors.find((e) =>
       [
         pointer,
         "/document" + pointer,
@@ -226,8 +248,8 @@ export function Revisions({
       ].includes(e.path),
     )?.message;
     const key = "self.params." + path.replaceAll(".", "_");
-    const label = t(key + ".name"),
-      hint = t(key + ".hint");
+    const label = t(key + ".name");
+    const hint = t(key + ".hint");
     const options =
       {
         "bindings.champion_version_id": (versions.data ?? [])
@@ -240,33 +262,40 @@ export function Revisions({
             label: row.title + " · " + row.id.slice(0, 8),
           })),
         "bindings.recipe_id": value
-          ? [{ value: String(value), label: String(value) }]
+          ? [{ value: String(value), label: String(value).slice(0, 12) }]
           : [],
       }[path] ??
-      choices[path as keyof typeof choices]?.map((value) => ({
-        value,
-        label: t("self.options." + value),
+      choices[path as keyof typeof choices]?.map((choiceVal) => ({
+        value: choiceVal,
+        label: t("self.options." + choiceVal),
       }));
-    function change(value: unknown) {
+    function change(nextVal: unknown) {
       const next = JSON.parse(text);
-      set(next, path, value);
+      set(next, path, nextVal);
       edit(print(next));
     }
-    if (options)
+    if (options) {
       return (
         <Select
           key={path}
+          controlSize="lg"
           label={label}
           hint={
-            error ? (
+            fieldErr ? (
               <span role="alert" className="text-color-danger">
-                {error}
+                {fieldErr}
               </span>
+            ) : path === "bindings.dataset_id" && snapshotsLoading ? (
+              t("self.loading")
             ) : (
               hint
             )
           }
-          disabled={locked || busy}
+          disabled={
+            locked ||
+            busy ||
+            (path === "bindings.dataset_id" && snapshotsLoading)
+          }
           placeholder={t("self.choose")}
           options={
             path.startsWith("bindings.")
@@ -279,6 +308,7 @@ export function Revisions({
           }
         />
       );
+    }
     const numeric = ![
       "title",
       "description",
@@ -287,11 +317,11 @@ export function Revisions({
     return (
       <Input
         key={path}
-        className="h-12"
+        controlSize="lg"
         label={label}
         helperText={hint}
         disabled={locked || busy}
-        error={error}
+        error={fieldErr}
         type={numeric ? "number" : "text"}
         step={numeric ? "any" : undefined}
         value={
@@ -311,6 +341,29 @@ export function Revisions({
       />
     );
   }
+
+  function renderGroup(groupKey: keyof typeof groups) {
+    const paths = groups[groupKey].filter(
+      (path) =>
+        !path.startsWith("label_budget.quota.") ||
+        path.endsWith(".mode") ||
+        doc?.label_budget?.quota?.mode === "manual" ||
+        get(doc ?? {}, path) !== undefined,
+    );
+    return (
+      <fieldset
+        key={groupKey}
+        className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+        aria-label={t("self.sections." + groupKey)}
+      >
+        <h3 className="col-span-full text-style-heading text-color-foreground">
+          {t("self.sections." + groupKey)}
+        </h3>
+        {paths.map(renderField)}
+      </fieldset>
+    );
+  }
+
   function revisionLabel(r: ConfigRevision) {
     return (
       "#" +
@@ -321,51 +374,62 @@ export function Revisions({
       date(r.updated_at)
     );
   }
-  const controls = "flex flex-wrap items-center gap-2";
+
+  const canPublish = !dirty && selected?.state === "validated" && !conflict;
+
   return (
     <fieldset disabled={busy} className="min-w-0 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-style-section-title">{t("self.policy")}</h2>
-        <div className={controls}>
-          {templatesQuery.data && templatesQuery.data.templates.length > 0 && (
-            <Select
-              aria-label={t("r3.templateSelect")}
-              value={selectedTemplateId}
-              onChange={setSelectedTemplateId}
-              options={templatesQuery.data.templates.map((tpl) => ({
-                value: tpl.id,
-                label: tpl.name,
-              }))}
-            />
-          )}
-          <Button
-            size="md"
-            variant="secondary"
-            onClick={() => setImporting(!importing)}
-          >
-            {t("self.import")}
-          </Button>
-          <Button
-            size="md"
-            onClick={() =>
-              void perform(async () => {
-                const chosen = templatesQuery.data?.templates.find(
-                  (tpl) => tpl.id === selectedTemplateId,
-                );
-                if (chosen) {
-                  draft(chosen.document);
-                  return;
-                }
-                draft(await selfServiceApi.template(projectId));
-              })
-            }
-          >
-            {t("self.new")}
-          </Button>
-        </div>
-      </div>
+      <Title
+        title={t("self.policy")}
+        className="mb-0"
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            {templatesQuery.data && templatesQuery.data.templates.length > 0 && (
+              <div className="w-full sm:w-56">
+                <Select
+                  controlSize="md"
+                  aria-label={t("r3.templateSelect")}
+                  value={selectedTemplateId}
+                  onChange={setSelectedTemplateId}
+                  options={templatesQuery.data.templates.map((tpl) => ({
+                    value: tpl.id,
+                    label: tpl.name,
+                  }))}
+                />
+              </div>
+            )}
+            <Button
+              size="md"
+              variant="secondary"
+              onClick={() => setImporting(true)}
+            >
+              {t("self.import")}
+            </Button>
+            <Button
+              size="md"
+              loading={busy}
+              onClick={() =>
+                void perform(async () => {
+                  const chosen = templatesQuery.data?.templates.find(
+                    (tpl) => tpl.id === selectedTemplateId,
+                  );
+                  if (chosen) {
+                    draft(chosen.document);
+                    return;
+                  }
+                  draft(await selfServiceApi.template(projectId));
+                })
+              }
+            >
+              {t("self.new")}
+            </Button>
+          </div>
+        }
+      />
+
       {importing && (
-        <ImportPolicy
+        <ImportPolicyDialog
+          onClose={() => setImporting(false)}
           onImport={(value) => {
             const bindings = {
               champion_version_id: null,
@@ -377,82 +441,27 @@ export function Revisions({
           }}
         />
       )}
+
       {error && !conflict && (
         <Callout role="alert" variant="danger" title={error} />
       )}
+
       {live && (
-        <Card padding="md" className="min-w-0 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-style-heading">{t("liveCt.title")}</h3>
-              <Badge variant={live.active ? "success" : "neutral"}>
-                {t(live.active ? "liveCt.active" : "liveCt.inactive")}
-              </Badge>
-              {live.active && live.episode_key && (
-                <span className="text-style-caption text-color-muted-foreground">
-                  {live.episode_key}
-                </span>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {selected?.state === "published" &&
-                selected.document.mode === "live" &&
-                selected.baseline === "ready" &&
-                (!live.active || live.revision_id !== selected.id) && (
-                  <Button
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => setLiveConfirm("activate")}
-                  >
-                    {t("liveCt.activate")}
-                  </Button>
-                )}
-              {live.active && (
-                <Button
-                  size="sm"
-                  variant="danger-outline"
-                  disabled={busy}
-                  onClick={() => setLiveConfirm("deactivate")}
-                >
-                  {t("liveCt.deactivate")}
-                </Button>
-              )}
-            </div>
-          </div>
-          {live.baseline_stale && (
-            <Callout variant="warning" title={t("liveCt.baselineStale")} />
-          )}
-          {!live.active && live.deactivated_reason === "champion_changed" && (
-            <Callout variant="warning" title={t("liveCt.championChanged")} />
-          )}
-        </Card>
-      )}
-      {liveConfirm && selected && (
-        <ConfirmDialog
-          open
-          title={t(
-            liveConfirm === "activate" ? "liveCt.activate" : "liveCt.deactivate",
-          )}
-          confirmText={t(
-            liveConfirm === "activate" ? "liveCt.activate" : "liveCt.deactivate",
-          )}
-          description={t(
-            liveConfirm === "activate"
-              ? "liveCt.confirmActivate"
-              : "liveCt.confirmDeactivate",
-            { revision: number(selected.revision) },
-          )}
-          tone={liveConfirm === "deactivate" ? "danger" : "default"}
-          onCancel={() => setLiveConfirm(null)}
-          onConfirm={() => {
-            const action = liveConfirm;
-            setLiveConfirm(null);
-            void perform(async () => {
-              if (action === "activate") {
-                await selfServiceApi.activateLive(projectId, selected.id);
-              } else {
-                await selfServiceApi.deactivateLive(projectId);
-              }
+        <LiveCtBanner
+          live={live}
+          selected={selected}
+          busy={busy}
+          onActivate={async (revisionId) => {
+            await perform(async () => {
+              await selfServiceApi.activateLive(projectId, revisionId);
+              await client.invalidateQueries({
+                queryKey: ctQueryKeys.liveStatus(projectId),
+              });
+            });
+          }}
+          onDeactivate={async () => {
+            await perform(async () => {
+              await selfServiceApi.deactivateLive(projectId);
               await client.invalidateQueries({
                 queryKey: ctQueryKeys.liveStatus(projectId),
               });
@@ -460,18 +469,21 @@ export function Revisions({
           }}
         />
       )}
+
       {versions.isError && (
         <Callout
           variant="warning"
           title={getApiErrorMessage(versions.error, t("self.error"))}
         />
       )}
+
       {!selected ? (
         <Placeholder title={t("self.noRevisions")} />
       ) : (
         <>
           <div className="grid items-end gap-3 lg:grid-cols-2">
             <Select
+              controlSize="lg"
               label={t("self.revision")}
               value={selected.id}
               options={(selected.version
@@ -483,7 +495,7 @@ export function Revisions({
                 if (revision) load(revision);
               }}
             />
-            <div className={controls}>
+            <div className="flex flex-wrap items-center gap-2">
               {locked && (
                 <Button
                   size="md"
@@ -514,42 +526,22 @@ export function Revisions({
               )}
             </div>
           </div>
+
           {from && (
-            <>
-              <Select
-                label={t("self.compareFrom")}
-                value={from.id}
-                onChange={setCompare}
-                options={prior.map((r) => ({
-                  label: revisionLabel(r),
-                  value: r.id,
-                }))}
-              />
-              <CtContent query={compared}>
-                {(diff) => (
-                  <Table
-                    data={diff.changes}
-                    emptyMessage={t("self.identical")}
-                    columns={[
-                      { header: t("self.parameter"), accessorKey: "path" },
-                      {
-                        header: t("self.before"),
-                        accessorFn: (r) => JSON.stringify(r.before),
-                      },
-                      {
-                        header: t("self.after"),
-                        accessorFn: (r) => JSON.stringify(r.after),
-                      },
-                    ]}
-                  />
-                )}
-              </CtContent>
-            </>
+            <PolicyDiffPanel
+              projectId={projectId}
+              selectedId={selected.id}
+              fromId={from.id}
+              prior={prior}
+              revisionLabel={revisionLabel}
+              onSelectFrom={setCompare}
+            />
           )}
-          <Card as="section" className="divide-y divide-border">
-            <div className="space-y-3 p-4">
+
+          <Card as="section" padding="none" className="divide-y divide-border">
+            <div className="space-y-3 p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className={controls}>
+                <div className="flex flex-wrap items-center gap-3">
                   <Badge
                     variant={
                       locked
@@ -561,29 +553,25 @@ export function Revisions({
                   >
                     {t("self." + (dirty ? "draft" : selected.state))}
                   </Badge>
-                  <Button
-                    size="sm"
-                    variant={json ? "ghost" : "secondary"}
-                    aria-pressed={!json}
-                    disabled={!doc}
-                    onClick={() => setJson(false)}
-                  >
-                    {t("self.form")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={json ? "secondary" : "ghost"}
-                    aria-pressed={json}
-                    onClick={() => setJson(true)}
-                  >
-                    {t("self.json")}
-                  </Button>
+                  <SegmentedControl
+                    value={modeView}
+                    onChange={setModeView}
+                    options={[
+                      {
+                        value: "form",
+                        label: t("self.form"),
+                        disabled: !doc,
+                      },
+                      { value: "json", label: t("self.json") },
+                    ]}
+                  />
                 </div>
                 {!locked && (
-                  <div className={controls}>
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       size="md"
                       variant="secondary"
+                      loading={busy}
                       disabled={!doc || conflict}
                       onClick={() => save("draft")}
                     >
@@ -592,6 +580,7 @@ export function Revisions({
                     <Button
                       size="md"
                       variant="secondary"
+                      loading={busy}
                       disabled={!doc || conflict}
                       onClick={() => save("validated")}
                     >
@@ -599,10 +588,9 @@ export function Revisions({
                     </Button>
                     <Button
                       size="md"
-                      disabled={
-                        dirty || selected.state !== "validated" || conflict
-                      }
-                      onClick={() => save("published")}
+                      loading={busy}
+                      disabled={!canPublish}
+                      onClick={() => setConfirmPublish(true)}
                     >
                       {t("self.publish")}
                     </Button>
@@ -618,6 +606,11 @@ export function Revisions({
                       : "self.b4",
                 )}
               </p>
+              {!locked && !canPublish && (
+                <p className="text-style-caption text-color-muted-foreground">
+                  {t("ui.publishNeedsValidation")}
+                </p>
+              )}
               {conflict && (
                 <Callout
                   role="alert"
@@ -648,7 +641,7 @@ export function Revisions({
                   variant="danger"
                   title={t("self.invalid")}
                   description={errors.map((e, i) => (
-                    <span className="block break-all" key={i}>
+                    <span className="block wrap-anywhere" key={i}>
                       {e.path} · {e.message}
                     </span>
                   ))}
@@ -667,7 +660,7 @@ export function Revisions({
                           `${t("self.options." + feature)} · ${missing.join(", ")}`,
                       ),
                     ].map((line, index) => (
-                      <span className="block break-words" key={index}>
+                      <span className="block wrap-anywhere" key={index}>
                         {line}
                       </span>
                     ))}
@@ -682,41 +675,51 @@ export function Revisions({
                 />
               )}
             </div>
-            {json ? (
-              <div className="p-4">
-                <TextArea
-                  label={t("self.policyJson")}
-                  className="font-mono text-style-code-sm"
-                  rows={22}
-                  readOnly={locked || busy}
-                  value={text}
-                  error={!doc ? t("self.parse") : undefined}
-                  onChange={edit}
-                />
+
+            {modeView === "json" ? (
+              <div className="p-5">
+                {locked ? (
+                  <CodeBlock copyValue={text}>{text}</CodeBlock>
+                ) : (
+                  <TextArea
+                    label={t("self.policyJson")}
+                    className="font-mono text-style-code-sm"
+                    rows={20}
+                    readOnly={busy}
+                    value={text}
+                    error={!doc ? t("self.parse") : undefined}
+                    onChange={edit}
+                  />
+                )}
               </div>
             ) : (
-              Object.entries(groups).map(([key, paths]) => (
-                <fieldset
-                  key={key}
-                  className="grid min-w-0 gap-4 p-4 sm:grid-cols-2 xl:grid-cols-3"
-                  aria-label={t("self.sections." + key)}
+              <div className="space-y-6 p-5">
+                {ESSENTIAL_GROUPS.map((key) => renderGroup(key))}
+                <CollapsibleSection
+                  title={t("ui.advancedSettings")}
+                  description={t("ui.advancedSettingsHint")}
+                  defaultOpen={hasAdvancedError}
+                  contentClassName="space-y-6"
                 >
-                  <h3 className="col-span-full text-style-heading">
-                    {t("self.sections." + key)}
-                  </h3>
-                  {paths
-                    .filter(
-                      (path) =>
-                        !path.startsWith("label_budget.quota.") ||
-                        path.endsWith(".mode") ||
-                        doc?.label_budget?.quota?.mode === "manual" ||
-                        get(doc ?? {}, path) !== undefined,
-                    )
-                    .map(field)}
-                </fieldset>
-              ))
+                  {ADVANCED_GROUPS.map((key) => renderGroup(key))}
+                </CollapsibleSection>
+              </div>
             )}
           </Card>
+
+          <ConfirmDialog
+            open={confirmPublish}
+            title={t("ui.confirmPublishTitle")}
+            description={t("ui.confirmPublishDescription")}
+            confirmText={t("self.publish")}
+            loading={busy}
+            onCancel={() => {
+              if (!busy) setConfirmPublish(false);
+            }}
+            onConfirm={() => {
+              if (!busy) save("published");
+            }}
+          />
         </>
       )}
     </fieldset>
@@ -742,6 +745,7 @@ function Baseline({
     refetchInterval: ({ state }) =>
       state.data?.state === "computing" ? 2000 : false,
   });
+
   async function compute() {
     setBusy(true);
     setError("");
@@ -754,28 +758,34 @@ function Baseline({
       setBusy(false);
     }
   }
+
   return (
     <CtContent query={query}>
       {(baseline) => (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-style-body-strong">{t("self.baseline")}</span>
-            <Badge
-              variant={
-                baseline.state === "ready"
-                  ? "success"
-                  : baseline.state === "failed"
-                    ? "danger"
-                    : "neutral"
-              }
-            >
-              {t("self." + baseline.state)}
-            </Badge>
+        <div className="space-y-2 rounded-surface border border-border bg-muted p-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-style-body-strong text-color-foreground">
+                {t("self.baseline")}
+              </span>
+              <Badge
+                variant={
+                  baseline.state === "ready"
+                    ? "success"
+                    : baseline.state === "failed"
+                      ? "danger"
+                      : "neutral"
+                }
+              >
+                {t("self." + baseline.state)}
+              </Badge>
+            </div>
             {canCompute &&
               baseline.state !== "computing" &&
               baseline.state !== "ready" && (
                 <Button
                   size="sm"
+                  loading={busy}
                   disabled={busy}
                   onClick={() => void compute()}
                 >
@@ -784,48 +794,13 @@ function Baseline({
               )}
           </div>
           {baseline.reason && (
-            <p className="break-words text-style-body">{baseline.reason}</p>
+            <p className="wrap-anywhere text-style-body text-color-muted-foreground">
+              {baseline.reason}
+            </p>
           )}
           {error && <Callout role="alert" variant="danger" title={error} />}
         </div>
       )}
     </CtContent>
-  );
-}
-
-function ImportPolicy({
-  onImport,
-}: {
-  onImport: (value: PolicyDocument) => void;
-}) {
-  const { t } = useCtFormatters();
-  const [value, setValue] = useState("");
-  const [error, setError] = useState(false);
-  function submit() {
-    const doc = parsePolicy(value);
-    if (
-      doc?.schema_version !== 1 ||
-      doc.kind !== "ct.policy" ||
-      doc.template !== "b4"
-    ) {
-      setError(true);
-      return;
-    }
-    onImport(doc);
-  }
-  return (
-    <Card padding="md" className="space-y-3">
-      <TextArea
-        label={t("self.paste")}
-        rows={6}
-        maxLength={262144}
-        error={error ? t("self.parse") : undefined}
-        value={value}
-        onChange={setValue}
-      />
-      <Button size="md" onClick={submit}>
-        {t("self.mapImport")}
-      </Button>
-    </Card>
   );
 }

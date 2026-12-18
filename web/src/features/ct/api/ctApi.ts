@@ -31,6 +31,9 @@ type Collection =
 export const isCtNotFound = (error: unknown) =>
   isAxiosError(error) && error.response?.status === 404;
 
+export const isCtConflict = (error: unknown) =>
+  isAxiosError(error) && error.response?.status === 409;
+
 export class CtDisabledError extends Error {}
 
 const ctURL = (

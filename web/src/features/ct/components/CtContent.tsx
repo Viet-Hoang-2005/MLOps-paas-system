@@ -7,6 +7,7 @@ import { ctStatusTone, type CtStatus } from "@/features/ct/status";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
+import { CopyButton } from "@/shared/components/ui/CopyButton";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { InfoItem } from "@/shared/components/data-display/InfoItem";
 import { Loading } from "@/shared/components/feedback/Loading";
@@ -150,7 +151,7 @@ export function CtStatusBadge({ status }: { status: CtStatus }) {
   const { t } = useTranslation("ct");
   return (
     <Badge
-      className="whitespace-nowrap text-color-foreground"
+      className="whitespace-nowrap"
       variant={ctStatusTone[status] ?? "neutral"}
     >
       {t(`status.${status}`, { defaultValue: t("status.unknown") })}
@@ -169,7 +170,11 @@ export function CtHeading({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <h2 ref={ref} tabIndex={-1} className="text-style-heading">
+      <h2
+        ref={ref}
+        tabIndex={ref ? -1 : undefined}
+        className="text-style-heading text-color-foreground"
+      >
         {title}
       </h2>
       {status && <CtStatusBadge status={status} />}
@@ -185,12 +190,29 @@ export function WindowLink({ id }: { id: string }) {
   return <CtId value={id} to={`?${next}`} />;
 }
 
-export function CtId({ value, to }: { value: string | null; to?: string }) {
+export function CtId({
+  value,
+  to,
+  copyable = false,
+}: {
+  value: string | null;
+  to?: string;
+  copyable?: boolean;
+}) {
   if (!value) return "—";
   const code = (
-    <code className="wrap-anywhere text-style-code-sm">{value}</code>
+    <code className="font-mono wrap-anywhere text-style-code-sm text-color-foreground">
+      {value}
+    </code>
   );
-  return to ? <CtDetailLink to={to}>{code}</CtDetailLink> : code;
+  const content = to ? <CtDetailLink to={to}>{code}</CtDetailLink> : code;
+  if (!copyable) return content;
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1">
+      {content}
+      <CopyButton value={value} className="h-6 w-6 shrink-0" />
+    </span>
+  );
 }
 
 export function CtDetailLink({
@@ -204,12 +226,12 @@ export function CtDetailLink({
 }) {
   return (
     <Link
-      className="inline-block rounded-compact text-color-primary underline underline-offset-2 hover:no-underline focus-visible:ring-2 focus-visible:ring-ring"
+      className="inline-block rounded-compact text-color-primary underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       to={to}
     >
       {children}
       {id && (
-        <code className="block min-w-36 wrap-anywhere text-style-code-sm text-color-muted-foreground">
+        <code className="block min-w-36 font-mono wrap-anywhere text-style-code-sm text-color-muted-foreground">
           {id}
         </code>
       )}

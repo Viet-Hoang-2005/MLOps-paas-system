@@ -9,6 +9,7 @@ import type {
 } from "@/features/experiments/types";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
@@ -45,6 +46,7 @@ function CreateReplay({ bundles }: { bundles: ReplayBundle[] }) {
     <Card padding="md" className="space-y-4">
       <div className="grid gap-3 md:grid-cols-[1fr_2fr_1fr]">
         <Select
+          controlSize="lg"
           label={t("replay.project")}
           placeholder={t("replay.chooseProject")}
           wrapperClassName="min-w-0"
@@ -54,6 +56,7 @@ function CreateReplay({ bundles }: { bundles: ReplayBundle[] }) {
           options={Array.from(projects, ([value, label]) => ({ value, label }))}
         />
         <Select
+          controlSize="lg"
           label={t("replay.bundle")}
           placeholder={t("replay.chooseBundle")}
           wrapperClassName="min-w-0"
@@ -66,6 +69,7 @@ function CreateReplay({ bundles }: { bundles: ReplayBundle[] }) {
           }))}
         />
         <Select
+          controlSize="lg"
           label={t("replay.mode")}
           disabled={command.isPending}
           wrapperClassName="min-w-0"
@@ -119,43 +123,43 @@ function CreateReplay({ bundles }: { bundles: ReplayBundle[] }) {
 export function ReplayCatalogSection({ catalog }: { catalog: ReplayCatalog }) {
   const { t } = useTranslation("experiments");
   return (
-    <>
-      <h2 className="text-style-section-title">{t("replay.title")}</h2>
+    <div className="space-y-4">
+      <Title title={t("replay.title")} className="mb-0" />
       {catalog.bundles.length ? (
         <CreateReplay bundles={catalog.bundles} />
       ) : (
         <Placeholder compact title={t("replay.empty")} />
       )}
-      <h2 className="text-style-section-title">{t("replay.sessions")}</h2>
+      <Title title={t("replay.sessions")} className="mb-0" />
       {catalog.sessions.length ? (
-        <ul className="divide-y divide-border rounded-surface border border-border bg-surface">
-          {catalog.sessions.map((session) => (
-            <li key={session.id}>
-              <Link
-                to={routes.replay(session.id)}
-                className="flex flex-wrap items-center justify-between gap-3 p-4 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <div className="min-w-0 space-y-1 wrap-anywhere">
-                  <p className="text-style-body-strong text-color-primary underline underline-offset-4">
-                    {session.project_name} ·{" "}
-                    {t("models." + session.model, {
-                      defaultValue: session.model,
-                    })}
-                  </p>
-                  <p className="text-style-caption text-color-muted-foreground">
-                    {describe(session)} · {t("replay." + session.mode)}
-                  </p>
-                </div>
-                <ReplayStatus session={session} />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <Card padding="none">
+          <ul className="divide-y divide-border">
+            {catalog.sessions.map((session) => (
+              <li key={session.id}>
+                <Link
+                  to={routes.replay(session.id)}
+                  className="flex flex-wrap items-center justify-between gap-3 p-4 transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                >
+                  <div className="min-w-0 space-y-1 wrap-anywhere">
+                    <p className="text-style-body-strong text-color-primary underline underline-offset-4">
+                      {session.project_name} ·{" "}
+                      {t("models." + session.model, {
+                        defaultValue: session.model,
+                      })}
+                    </p>
+                    <p className="text-style-caption text-color-muted-foreground">
+                      {describe(session)} · {t("replay." + session.mode)}
+                    </p>
+                  </div>
+                  <ReplayStatus session={session} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
       ) : (
-        <p className="text-style-body text-color-muted-foreground">
-          {t("replay.noSessions")}
-        </p>
+        <Placeholder compact title={t("replay.noSessions")} />
       )}
-    </>
+    </div>
   );
 }

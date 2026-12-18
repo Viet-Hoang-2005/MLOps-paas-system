@@ -16,10 +16,27 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   helperText?: string;
   icon?: ReactNode;
   rightElement?: ReactNode;
+  controlSize?: "sm" | "md" | "lg";
 }
 
+const inputSizeClasses: Record<NonNullable<InputProps["controlSize"]>, string> = {
+  sm: "h-9 px-3",
+  md: "h-10 px-3",
+  lg: "h-12 px-4",
+};
+
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { label, error, helperText, icon, rightElement, className, id, ...props },
+  {
+    label,
+    error,
+    helperText,
+    icon,
+    rightElement,
+    controlSize,
+    className,
+    id,
+    ...props
+  },
   ref,
 ) {
   const generatedId = useId();
@@ -50,12 +67,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={error || helperText ? messageId : undefined}
           className={cn(
-            `h-14 w-full px-4 rounded-surface
+            `w-full rounded-surface
             border border-input bg-surface
             text-style-body text-color-foreground outline-none transition-colors
-            placeholder:text-color-muted-foreground hover:border-input-hover focus:border-input-hover
+            placeholder:text-color-muted-foreground hover:border-input-hover focus:border-input-hover focus-visible:ring-2 focus-visible:ring-ring/20
             disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-disabled disabled:text-color-foreground-disabled
             disabled:hover:border-border`,
+            controlSize ? inputSizeClasses[controlSize] : "h-14 px-4",
             icon && "pl-11",
             rightElement && "pr-12",
             error &&

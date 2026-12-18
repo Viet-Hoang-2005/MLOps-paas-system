@@ -25,6 +25,7 @@ export interface TableProps<T> {
   page?: number;
   totalCount?: number;
   onPageChange?: (page: number) => void;
+  stickyFirstColumn?: boolean;
 }
 
 export function Table<T>({
@@ -38,6 +39,7 @@ export function Table<T>({
   page,
   totalCount,
   onPageChange,
+  stickyFirstColumn = false,
 }: TableProps<T>) {
   const { t } = useTranslation("common");
   const resolvedEmptyMessage = emptyMessage || t("pagination.empty");
@@ -86,10 +88,14 @@ export function Table<T>({
             <thead className="border-b border-border bg-muted text-style-control text-color-foreground">
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => (
+                  {headerGroup.headers.map((header, headerIndex) => (
                     <th
                       key={header.id}
-                      className="whitespace-nowrap px-4 py-3"
+                      className={
+                        stickyFirstColumn && headerIndex === 0
+                          ? "sticky left-0 z-10 whitespace-nowrap border-r border-border bg-muted px-4 py-3"
+                          : "whitespace-nowrap px-4 py-3"
+                      }
                       scope="col"
                     >
                       {header.isPlaceholder ? null : header.column.getCanSort() ? (
@@ -139,12 +145,16 @@ export function Table<T>({
                 table.getRowModel().rows.map((row) => (
                   <tr
                     key={row.id}
-                    className="transition-colors hover:bg-surface-hover"
+                    className="group transition-colors hover:bg-surface-hover"
                   >
-                    {row.getVisibleCells().map((cell) => (
+                    {row.getVisibleCells().map((cell, cellIndex) => (
                       <td
                         key={cell.id}
-                        className="px-4 py-3.5 align-middle text-color-foreground"
+                        className={
+                          stickyFirstColumn && cellIndex === 0
+                            ? "sticky left-0 z-10 border-r border-border bg-surface px-4 py-3.5 align-middle text-color-foreground transition-colors group-hover:bg-surface-hover"
+                            : "px-4 py-3.5 align-middle text-color-foreground"
+                        }
                       >
                         {flexRender(
                           cell.column.columnDef.cell,

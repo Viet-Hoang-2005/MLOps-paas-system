@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   CtContent,
-  CtMetadata,
+  CtId,
   CtStatusBadge,
 } from "@/features/ct/components/CtContent";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
@@ -17,20 +17,21 @@ import { windowStatuses } from "@/features/ct/types";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Table } from "@/shared/components/data-display/Table";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
-import { Input } from "@/shared/components/ui/Input";
+import { Divider } from "@/shared/components/ui/Divider";
+import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { Select } from "@/shared/components/ui/Select";
 import {
   replayApi,
   replayFinished,
-  type ExecutionMode,
   type ReplayMode,
-  type ReplayPreview,
   type ReplaySession,
   type ScenarioDocument,
 } from "./replayApi";
@@ -40,6 +41,7 @@ import { Candidate } from "./Candidate";
 import { CompareRuns } from "./CompareRuns";
 import { MatrixWorkspace } from "./MatrixWorkspace";
 import { ReplayReport } from "./ReplayReport";
+import { ScenarioFormView } from "./ScenarioFormView";
 
 export function Replay({
   projectId,
@@ -100,6 +102,8 @@ export function Replay({
   const editing = editOverride ?? Boolean(trial);
   const [scenarioId, setScenarioId] = useState("");
   const [mode, setMode] = useState<ReplayMode>("step");
+  const [confirmStopSession, setConfirmStopSession] =
+    useState<ReplaySession | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const pendingStart = useRef<{ signature: string; key: string }>(null);
@@ -186,33 +190,24 @@ export function Replay({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-style-section-title">{t("tabs.replay")}</h2>
-          <div className="flex flex-wrap gap-1">
-            {(["single", "matrix", "compare"] as const).map((view) => (
-              <Button
-                key={view}
-                size="sm"
-                variant={subview === view ? "primary" : "secondary"}
-                data-testid={`replay-subview-${view}`}
-                onClick={() => switchSubview(view)}
-              >
-                {t(`r3.subviews.${view}`)}
-              </Button>
-            ))}
-          </div>
-        </div>
-        {subview === "single" && !readingReport && (
-          <Button
-            variant={editing ? "secondary" : "primary"}
-            onClick={() => setEditing(!editing)}
-          >
-            {t(editing ? "self.cancel" : "self.replayConsole.newScenario")}
+        <SegmentedControl
+          value={subview}
+          onChange={switchSubview}
+          options={(["single", "matrix", "compare"] as const).map((view) => ({
+            value: view,
+            label: t(`r3.subviews.${view}`),
+            testId: `replay-subview-${view}`,
+          }))}
+        />
+        {subview === "single" && !readingReport && !editing && (
+          <Button onClick={() => setEditing(true)}>
+            {t("self.replayConsole.newScenario")}
           </Button>
         )}
       </div>
+
       {subview === "matrix" ? (
         <MatrixWorkspace
           projectId={projectId}
@@ -225,19 +220,26 @@ export function Replay({
           {(rows) => (
             <CompareRuns
               sessions={rows}
+              scenarios={scenarios.data}
               openSession={openSessionFromMatrix}
             />
           )}
         </CtContent>
-      ) : (
-        <>
-      {editing && !readingReport && (
-        <ScenarioForm
+      ) : editing && !readingReport ? (
+        <ScenarioFormView
           projectId={projectId}
           snapshots={snapshots}
           revisions={revisions}
           candidateEnabled={candidateEnabled}
           trial={trial}
+          onCancel={() => {
+            setEditing(false);
+            if (trial) {
+              const next = new URLSearchParams(params);
+              next.delete("trial_revision");
+              setParams(next, { replace: true });
+            }
+          }}
           onSave={async (id) => {
             await scenarios.refetch();
             setScenarioId(id);
@@ -249,185 +251,225 @@ export function Replay({
             }
           }}
         />
-      )}
-      <CtContent query={scenarios}>
-        {(items) => (
-          <CtContent query={sessions}>
-            {(rows) => (
-              <>
-                {!readingReport && launchable.length > 0 && (
-                  <LaunchReplay
-                    scenarios={launchable}
-                    scenario={scenarioId}
-                    select={setScenarioId}
-                    mode={mode}
-                    setMode={setMode}
-                    disabled={busy || !!active}
-                    start={(id) => void start(id, null, mode)}
-                  />
-                )}
-                {error && (
-                  <Callout role="alert" variant="danger" title={error} />
-                )}
-                {!!rows.length && (
-                  <Select
-                    placeholder={t("self.choose")}
-                    label={t("self.replayConsole.history")}
-                    value={session?.id ?? ""}
-                    options={rows.map((row) => ({
-                      value: row.id,
-                      label: t("self.replayConsole.runLabel", {
-                        title:
-                          items.find((item) => item.id === row.scenario_id)
-                            ?.document.title ?? row.scenario_id,
-                        run: number(row.run_number),
-                      }),
-                    }))}
-                    onChange={choose}
-                  />
-                )}
-                {session && readingReport ? (
-                  <Card as="section" padding="md" className="min-w-0 space-y-5">
-                    <Button
-                      variant="secondary"
-                      onClick={() => showReport(session.id, false)}
-                    >
-                      {t("p4.report.back")}
-                    </Button>
-                    <SessionReport key={session.id} session={session} />
-                  </Card>
-                ) : session ? (
-                  <Card as="section" padding="md" className="min-w-0 space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <h3 className="text-style-heading">
-                        {t("self.replayConsole.progress")}
-                      </h3>
-                      <Badge
-                        variant={
-                          session.state === "failed"
-                            ? "danger"
-                            : session.state === "completed"
-                              ? "success"
-                              : "info"
-                        }
-                      >
-                        {t("self.replayConsole.states." + session.state)}
-                      </Badge>
-                    </div>
-                    <Loading
-                      variant="progress"
-                      showPercent={false}
-                      indicatorClassName="motion-reduce:transition-none"
-                      aria-label={t("self.replayConsole.progress")}
-                      value={session.cursor}
-                      max={session.total_windows || 1}
+      ) : (
+        <CtContent query={scenarios}>
+          {(items) => (
+            <CtContent query={sessions}>
+              {(rows) => (
+                <>
+                  {!readingReport && launchable.length > 0 && (
+                    <LaunchReplay
+                      scenarios={launchable}
+                      scenario={scenarioId}
+                      select={setScenarioId}
+                      mode={mode}
+                      setMode={setMode}
+                      busy={busy}
+                      disabled={busy || !!active}
+                      start={(id) => void start(id, null, mode)}
                     />
-                    <p className="text-style-body" aria-live="polite">
-                      {t("self.replayConsole.windowsDone", {
-                        current: number(session.cursor),
-                        total: number(session.total_windows),
-                      })}
-                    </p>
-                    {session.wait_reason && (
-                      <p className="text-style-body">{session.wait_reason}</p>
-                    )}
-                    {session.error && (
-                      <Callout variant="danger" title={session.error} />
-                    )}
-                    <div className="flex flex-wrap gap-2">
-                      {session.allowed_actions.map((action) => (
-                        <Button
-                          key={action}
-                          disabled={busy}
-                          variant={
-                            action === "stop" ? "danger-outline" : "secondary"
-                          }
-                          onClick={() =>
-                            void execute(async () => {
-                              await remember(
-                                await replayApi.command(session, action),
-                              );
-                            })
-                          }
-                        >
-                          {t("self.replayConsole.actions." + action)}
-                        </Button>
-                      ))}
-                      {replayFinished(session) && (
-                        <>
-                          <Button
-                            disabled={
-                              busy ||
-                              !!active ||
-                              (executionMode === "candidate_only" &&
-                                !candidateEnabled)
-                            }
-                            onClick={() =>
-                              void start(
-                                session.scenario_id,
-                                session.id,
-                                session.mode,
-                              )
-                            }
-                          >
-                            {t("self.replayConsole.runAgain")}
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            onClick={() => showReport(session.id, true)}
-                          >
-                            {t("p4.report.show")}
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                    {candidateEnabled && executionMode === "candidate_only" && (
-                      <SessionCandidate
-                        key={`candidate-${session.id}`}
-                        session={session}
+                  )}
+                  {error && (
+                    <Callout role="alert" variant="danger" title={error} />
+                  )}
+                  {!!rows.length && (
+                    <div className="max-w-xl">
+                      <Select
+                        controlSize="lg"
+                        placeholder={t("self.choose")}
+                        label={t("self.replayConsole.history")}
+                        value={session?.id ?? ""}
+                        options={rows.map((row) => ({
+                          value: row.id,
+                          label: t("self.replayConsole.runLabel", {
+                            title:
+                              items.find((item) => item.id === row.scenario_id)
+                                ?.document.title ?? row.scenario_id,
+                            run: number(row.run_number),
+                          }),
+                          hint: `${t("self.replayConsole.states." + row.state)} · ${number(row.cursor)}/${number(row.total_windows)}`,
+                        }))}
+                        onChange={choose}
                       />
-                    )}
-                    {session.execution.episode_key && (
-                      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3 text-style-caption">
-                        <span className="text-color-muted-foreground">
-                          {t("self.replayConsole.inspectEpisode")}
-                        </span>
-                        {(["overview", "windows", "runs"] as const).map(
-                          (targetTab) => (
+                    </div>
+                  )}
+                  {session && readingReport ? (
+                    <Card as="section" padding="md" className="min-w-0 space-y-5">
+                      <div>
+                        <Button
+                          variant="secondary"
+                          onClick={() => showReport(session.id, false)}
+                        >
+                          {t("p4.report.back")}
+                        </Button>
+                      </div>
+                      <SessionReport key={session.id} session={session} />
+                    </Card>
+                  ) : session ? (
+                    <Card as="section" padding="md" className="min-w-0 space-y-4">
+                      <Title
+                        title={t("self.replayConsole.progress")}
+                        className="mb-0"
+                        badge={
+                          <Badge
+                            variant={
+                              session.state === "failed"
+                                ? "danger"
+                                : session.state === "completed"
+                                  ? "success"
+                                  : "info"
+                            }
+                          >
+                            {t("self.replayConsole.states." + session.state)}
+                          </Badge>
+                        }
+                      />
+                      <Loading
+                        variant="progress"
+                        showPercent={false}
+                        indicatorClassName="motion-reduce:transition-none"
+                        aria-label={t("self.replayConsole.progress")}
+                        value={session.cursor}
+                        max={session.total_windows || 1}
+                      />
+                      <p
+                        className="text-style-body text-color-foreground"
+                        aria-live="polite"
+                      >
+                        {t("self.replayConsole.windowsDone", {
+                          current: number(session.cursor),
+                          total: number(session.total_windows),
+                        })}
+                      </p>
+                      {session.wait_reason && (
+                        <p className="text-style-body text-color-muted-foreground">
+                          {session.wait_reason}
+                        </p>
+                      )}
+                      {session.error && (
+                        <Callout variant="danger" title={session.error} />
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        {session.allowed_actions.map((action) => (
+                          <Button
+                            key={action}
+                            loading={busy}
+                            disabled={busy}
+                            variant={
+                              action === "stop" ? "danger-outline" : "secondary"
+                            }
+                            onClick={() => {
+                              if (action === "stop") {
+                                setConfirmStopSession(session);
+                                return;
+                              }
+                              void execute(async () => {
+                                await remember(
+                                  await replayApi.command(session, action),
+                                );
+                              });
+                            }}
+                          >
+                            {t("self.replayConsole.actions." + action)}
+                          </Button>
+                        ))}
+                        {replayFinished(session) && (
+                          <>
                             <Button
-                              key={targetTab}
-                              asChild
-                              size="inline"
-                              variant="link"
+                              loading={busy}
+                              disabled={
+                                busy ||
+                                !!active ||
+                                (executionMode === "candidate_only" &&
+                                  !candidateEnabled)
+                              }
+                              onClick={() =>
+                                void start(
+                                  session.scenario_id,
+                                  session.id,
+                                  session.mode,
+                                )
+                              }
                             >
-                              <Link
-                                to={`?tab=${targetTab}&episode_key=${encodeURIComponent(session.execution.episode_key)}`}
-                              >
-                                {t(`tabs.${targetTab}`)}
-                              </Link>
+                              {t("self.replayConsole.runAgain")}
                             </Button>
-                          ),
+                            <Button
+                              variant="secondary"
+                              onClick={() => showReport(session.id, true)}
+                            >
+                              {t("p4.report.show")}
+                            </Button>
+                          </>
                         )}
                       </div>
-                    )}
-                    <ReplayActivity
-                      key={session.id}
-                      projectId={projectId}
-                      session={session}
-                    />
-                  </Card>
-                ) : (
-                  !editing && (
+                      {candidateEnabled &&
+                        executionMode === "candidate_only" && (
+                          <SessionCandidate
+                            key={`candidate-${session.id}`}
+                            session={session}
+                          />
+                        )}
+                      {session.execution.episode_key && (
+                        <>
+                          <Divider />
+                          <div className="flex flex-wrap items-center gap-3 text-style-caption">
+                            <span className="text-color-muted-foreground">
+                              {t("self.replayConsole.inspectEpisode")}
+                            </span>
+                            {(["overview", "windows", "runs"] as const).map(
+                              (targetTab) => (
+                                <Button
+                                  key={targetTab}
+                                  asChild
+                                  size="inline"
+                                  variant="link"
+                                >
+                                  <Link
+                                    to={`?tab=${targetTab}&episode_key=${encodeURIComponent(session.execution.episode_key)}`}
+                                  >
+                                    {t(`tabs.${targetTab}`)}
+                                  </Link>
+                                </Button>
+                              ),
+                            )}
+                          </div>
+                        </>
+                      )}
+                      <ReplayActivity
+                        key={session.id}
+                        projectId={projectId}
+                        session={session}
+                      />
+                    </Card>
+                  ) : (
                     <Placeholder title={t("self.replayConsole.empty")} />
-                  )
-                )}
-              </>
-            )}
-          </CtContent>
-        )}
-      </CtContent>
-        </>
+                  )}
+                </>
+              )}
+            </CtContent>
+          )}
+        </CtContent>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmStopSession)}
+        title={t("ui.confirmStopReplayTitle")}
+        description={t("ui.confirmStopReplayDescription")}
+        confirmText={t("self.replayConsole.actions.stop")}
+        tone="danger"
+        loading={busy}
+        onCancel={() => {
+          if (!busy) setConfirmStopSession(null);
+        }}
+        onConfirm={() => {
+          if (!confirmStopSession || busy) return;
+          const target = confirmStopSession;
+          void execute(async () => {
+            await remember(await replayApi.command(target, "stop"));
+            setConfirmStopSession(null);
+          });
+        }}
+      />
     </div>
   );
 }
@@ -518,9 +560,12 @@ function SessionCandidate({ session }: { session: ReplaySession }) {
             {error && <Callout role="alert" variant="danger" title={error} />}
           </>
         ) : (
-          <p className="border-t border-border pt-4 text-style-body text-color-muted-foreground">
-            {t("p4.noCandidate")}
-          </p>
+          <>
+            <Divider />
+            <p className="text-style-body text-color-muted-foreground">
+              {t("p4.noCandidate")}
+            </p>
+          </>
         )
       }
     </CtContent>
@@ -576,6 +621,7 @@ function LaunchReplay({
   mode,
   setMode,
   start,
+  busy,
   disabled,
 }: {
   scenarios: { id: string; document: ScenarioDocument }[];
@@ -584,6 +630,7 @@ function LaunchReplay({
   mode: ReplayMode;
   setMode: (mode: ReplayMode) => void;
   start: (id: string) => void;
+  busy: boolean;
   disabled: boolean;
 }) {
   const { t } = useCtFormatters();
@@ -591,368 +638,44 @@ function LaunchReplay({
   const id = chosen.id;
   const isTrial = chosen.document.execution_mode === "candidate_only";
   return (
-    <div className="flex flex-wrap items-end gap-3">
-      <Select
-        placeholder={t("self.choose")}
-        label={t("self.replayConsole.scenario")}
-        value={id}
-        onChange={select}
-        options={scenarios.map((item) => ({
-          label: item.document.title,
-          value: item.id,
-        }))}
-      />
-      <Select
-        placeholder={t("self.choose")}
-        label={t("self.replayConsole.pace")}
-        value={mode}
-        onChange={(value) => setMode(value as ReplayMode)}
-        options={["step", "continuous"].map((value) => ({
-          label: t("self.replayConsole." + value),
-          value,
-        }))}
-      />
-      <Button
-        disabled={disabled}
-        onClick={() => start(id)}
-        data-testid={isTrial ? "automation-trial" : undefined}
-      >
-        {t(isTrial ? "p4.trial" : "self.replayConsole.createRun")}
-      </Button>
-      {disabled && (
+    <Card padding="md" className="space-y-3">
+      <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
+        <Select
+          controlSize="lg"
+          placeholder={t("self.choose")}
+          label={t("self.replayConsole.scenario")}
+          value={id}
+          onChange={select}
+          options={scenarios.map((item) => ({
+            label: item.document.title,
+            value: item.id,
+          }))}
+        />
+        <Select
+          controlSize="lg"
+          placeholder={t("self.choose")}
+          label={t("self.replayConsole.pace")}
+          value={mode}
+          onChange={(value) => setMode(value as ReplayMode)}
+          options={["step", "continuous"].map((value) => ({
+            label: t("self.replayConsole." + value),
+            value,
+          }))}
+        />
+        <Button
+          loading={busy}
+          disabled={disabled}
+          onClick={() => start(id)}
+          data-testid={isTrial ? "automation-trial" : undefined}
+        >
+          {t(isTrial ? "p4.trial" : "self.replayConsole.createRun")}
+        </Button>
+      </div>
+      {disabled && !busy && (
         <p className="text-style-caption text-color-muted-foreground">
           {t("self.replayConsole.active")}
         </p>
       )}
-    </div>
-  );
-}
-
-function ScenarioForm({
-  projectId,
-  snapshots,
-  revisions,
-  candidateEnabled,
-  trial,
-  onSave,
-}: {
-  projectId: string;
-  snapshots: DatasetView[];
-  revisions: ConfigRevision[];
-  candidateEnabled: boolean;
-  trial?: ConfigRevision;
-  onSave: (id: string) => Promise<void>;
-}) {
-  const { t, number, date } = useCtFormatters();
-  const [snapshot, setSnapshot] = useState(
-    trial?.document.bindings.dataset_id ?? "",
-  );
-  const [revisionId, setRevision] = useState(trial?.id ?? "");
-  const [title, setTitle] = useState(() => {
-    if (!trial) return "";
-    const name = t("p4.trialName", { title: trial.document.title });
-    return Array.from(name).length <= 80 ? name : trial.document.title;
-  });
-  const [executionMode, setExecutionMode] = useState<ExecutionMode>(
-    trial ? "candidate_only" : "record_only",
-  );
-  const [labelClock, setLabelClock] =
-    useState<ScenarioDocument["label_clock"]["mode"]>("fixed_delay");
-  const [limit, setLimit] = useState(128);
-  const [delay, setDelay] = useState(0.25);
-  const [result, setResult] = useState<{
-    document: ScenarioDocument;
-    preview: ReplayPreview;
-  }>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const eligible = revisions.filter(
-    (row) =>
-      row.immutable &&
-      row.document.mode === "replay" &&
-      !!row.document.bindings.champion_version_id,
-  );
-  const ready = snapshots.filter(
-    (row) =>
-      row.state === "ready" &&
-      eligible.some(
-        (revision) => revision.document.bindings.dataset_id === row.id,
-      ),
-  );
-  const compatible = eligible.filter(
-    (row) => row.document.bindings.dataset_id === snapshot,
-  );
-  const revision = compatible.find((row) => row.id === revisionId);
-  const dataset = ready.find((row) => row.id === snapshot);
-  async function act(save: boolean) {
-    if (!revision || !dataset || !title.trim() || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      if (save && result) {
-        const row = await replayApi.save(projectId, result.document);
-        await onSave(row.id);
-        return;
-      }
-      const { document } = revision;
-      const maxRows = Math.min(
-        dataset.rows ?? 0,
-        document.window.size_rows * limit,
-        2_560_000,
-      );
-      const scenario: ScenarioDocument = {
-        kind: "replay.scenario",
-        schema_version: 1,
-        title: title.trim(),
-        seed: document.seed,
-        bindings: {
-          policy_revision_id: revision.id,
-          dataset_id: snapshot,
-          champion_version_id: document.bindings.champion_version_id!,
-        },
-        scoring: {
-          source: "live_version",
-          batch_size: 100,
-          max_concurrency: 2,
-        },
-        event_clock: {
-          start_at: new Date(
-            Date.parse(dataset.created_at) - maxRows * 1000,
-          ).toISOString(),
-          seconds_per_sample: 1,
-        },
-        label_clock:
-          labelClock === "dataset_column"
-            ? { mode: labelClock }
-            : {
-                mode: labelClock,
-                delay_windows_min: delay,
-                delay_windows_max: delay,
-              },
-        pace: { mode: "step", window_wall_seconds: 600 },
-        limits: {
-          max_rows: maxRows,
-          max_predictions: maxRows,
-          max_windows: limit,
-          deadline_at: document.run_limits.deadline_at,
-          max_wall_seconds: document.run_limits.max_wall_seconds,
-        },
-        isolation: "isolated",
-        execution_mode: executionMode,
-      };
-      setResult({
-        document: scenario,
-        preview: await replayApi.preview(projectId, scenario),
-      });
-    } catch (failure) {
-      setError(getApiErrorMessage(failure, t("self.error")));
-    } finally {
-      setBusy(false);
-    }
-  }
-  const preview = result?.preview;
-  if (!ready.length)
-    return <Placeholder title={t("self.replayConsole.needsInputs")} />;
-
-  return (
-    <Card as="section" padding="md" className="min-w-0 space-y-4">
-      <h3 className="text-style-heading">
-        {t("self.replayConsole.newScenario")}
-      </h3>
-      <fieldset
-        disabled={busy}
-        className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3"
-      >
-        <Input
-          label={t("self.replayConsole.title")}
-          value={title}
-          onChange={(event) => {
-            setTitle(event.target.value);
-            setResult(undefined);
-          }}
-        />
-        <Select
-          placeholder={t("self.choose")}
-          label={t("self.snapshots")}
-          value={snapshot}
-          disabled={busy}
-          options={ready.map((row) => ({ value: row.id, label: row.title }))}
-          onChange={(id) => {
-            setSnapshot(id);
-            setRevision("");
-            setResult(undefined);
-          }}
-        />
-        <Select
-          placeholder={t("self.choose")}
-          label={t("self.revision")}
-          value={revisionId}
-          disabled={busy || !snapshot}
-          options={compatible.map((row) => ({
-            value: row.id,
-            label: `#${number(row.revision)} · ${row.document.title}`,
-          }))}
-          onChange={(id) => {
-            setRevision(id);
-            setResult(undefined);
-          }}
-        />
-        <Select
-          placeholder={t("self.choose")}
-          label={t("self.replayConsole.execution")}
-          value={executionMode}
-          disabled={busy}
-          options={(candidateEnabled
-            ? ["record_only", "candidate_only"]
-            : ["record_only"]
-          ).map((value) => ({
-            label: t("self.replayConsole." + value),
-            value,
-          }))}
-          onChange={(value) => {
-            setExecutionMode(value as ExecutionMode);
-            setResult(undefined);
-          }}
-        />
-        <Input
-          type="number"
-          label={t("self.replayConsole.maxWindows")}
-          value={Number.isFinite(limit) ? limit : ""}
-          onChange={(event) => {
-            setLimit(event.target.valueAsNumber);
-            setResult(undefined);
-          }}
-        />
-        <Select
-          placeholder={t("self.choose")}
-          label={t("self.arrival")}
-          value={labelClock}
-          disabled={busy}
-          options={["fixed_delay", "dataset_column"].map((value) => ({
-            label: t("self.replayConsole." + value),
-            value,
-          }))}
-          onChange={(value) => {
-            setLabelClock(value as typeof labelClock);
-            setResult(undefined);
-          }}
-        />
-        {labelClock === "fixed_delay" && (
-          <Input
-            type="number"
-            step="any"
-            label={t("self.replayConsole.delay")}
-            value={Number.isFinite(delay) ? delay : ""}
-            onChange={(event) => {
-              setDelay(event.target.valueAsNumber);
-              setResult(undefined);
-            }}
-          />
-        )}
-      </fieldset>
-      {error && <Callout role="alert" variant="danger" title={error} />}
-      {preview && (
-        <>
-          <CtMetadata
-            fields={[
-              [
-                t("self.replayConsole.windowCount"),
-                number(preview.windows?.count),
-              ],
-              [
-                t("self.replayConsole.fullWindows"),
-                number(preview.windows?.full),
-              ],
-              [
-                t("self.replayConsole.partialRows"),
-                number(preview.windows?.partial_rows),
-              ],
-              [
-                t("self.replayConsole.predictions"),
-                number(preview.predictions),
-              ],
-              [
-                t("self.replayConsole.verifyLabels"),
-                number(preview.label_quota?.verify),
-              ],
-              [
-                t("self.replayConsole.trainLabels"),
-                number(preview.label_quota?.train),
-              ],
-              [
-                t("self.replayConsole.gateLabels"),
-                number(preview.label_quota?.gate),
-              ],
-              [
-                t("self.replayConsole.wallEstimate"),
-                number(preview.estimate?.wall_seconds),
-              ],
-              [
-                t("self.replayConsole.cpuEstimate"),
-                number(preview.estimate?.vcpu_seconds),
-              ],
-              [
-                t("overview.deadline"),
-                date(result.document.limits.deadline_at),
-              ],
-              [
-                t("self.replayConsole.maxWallSeconds"),
-                number(result.document.limits.max_wall_seconds),
-              ],
-            ]}
-          />
-          {preview.errors.length > 0 && (
-            <Callout
-              role="alert"
-              variant="danger"
-              title={t("self.invalid")}
-              description={preview.errors.map((issue, index) => (
-                <span className="block break-words" key={index}>
-                  {issue.path} · {issue.message}
-                </span>
-              ))}
-            />
-          )}
-          {preview.blocked.length > 0 && (
-            <Callout
-              role="alert"
-              variant="warning"
-              title={t("self.replayConsole.blocked")}
-              description={preview.blocked.map(({ feature, missing }) => (
-                <span className="block break-words" key={feature}>
-                  {t("self.options." + feature)} · {missing.join(", ")}
-                </span>
-              ))}
-            />
-          )}
-        </>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="secondary"
-          disabled={
-            busy ||
-            !title.trim() ||
-            !revision ||
-            !Number.isFinite(limit) ||
-            (labelClock === "fixed_delay" && !Number.isFinite(delay))
-          }
-          onClick={() => void act(false)}
-        >
-          {t("self.preview")}
-        </Button>
-        <Button
-          disabled={
-            busy ||
-            !preview?.valid ||
-            !preview.checksum ||
-            !!preview.blocked.length
-          }
-          onClick={() => void act(true)}
-        >
-          {t("self.replayConsole.saveScenario")}
-        </Button>
-      </div>
     </Card>
   );
 }
@@ -982,7 +705,9 @@ function ReplayActivity({
   }, [running, refreshWindows, refreshRuns]);
   return (
     <div className="min-w-0 space-y-3">
-      <h4 className="text-style-heading">{t("tabs.windows")}</h4>
+      <h4 className="text-style-heading text-color-foreground">
+        {t("tabs.windows")}
+      </h4>
       <CtContent query={windows}>
         {(data) => (
           <Table
@@ -1025,7 +750,7 @@ function ReplayActivity({
           />
         )}
       </CtContent>
-      <h4 className="text-style-heading">
+      <h4 className="text-style-heading text-color-foreground">
         {t("self.replayConsole.childTasks")}
       </h4>
       <CtContent query={runs}>
@@ -1040,9 +765,7 @@ function ReplayActivity({
               {active.map((row) => (
                 <li key={row.id} className="flex flex-wrap items-center gap-2">
                   <CtStatusBadge status={row.state} />
-                  <code className="wrap-anywhere text-style-code-sm">
-                    {row.id}
-                  </code>
+                  <CtId value={row.id} copyable />
                 </li>
               ))}
             </ul>

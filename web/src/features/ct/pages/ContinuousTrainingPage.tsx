@@ -28,10 +28,12 @@ import type { LabelRequestStatus } from "@/features/ct/types";
 import { ProjectPageSelect } from "@/features/projects/components/ProjectPageSelect";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
 import { Loading } from "@/shared/components/feedback/Loading";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
-import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
+import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 
 const Workspace = lazy(() => import("@/features/ct/selfService/Workspace"));
 const tabs = [
@@ -46,7 +48,17 @@ const tabs = [
   "runs",
   "configuration",
 ] as const;
+type CtTab = (typeof tabs)[number];
+type CtPillar = "overview" | "operations" | "configuration" | "replay";
 const filters: readonly string[] = [...labelRequestStatuses, "all"];
+
+function pillarOf(tab: CtTab): CtPillar {
+  if (tab === "overview") return "overview";
+  if (tab === "windows" || tab === "labels" || tab === "runs")
+    return "operations";
+  if (tab === "replay") return "replay";
+  return "configuration";
+}
 
 export default function ContinuousTrainingPage() {
   const { modelId } = useParams();
@@ -97,9 +109,12 @@ function CtProject({ projectId }: { projectId: string }) {
   const [params, setParams] = useSearchParams();
   const tabValue = params.get("tab");
   const id = params.get("id");
-  const tab =
+  const tab: CtTab =
     tabs.find((item) => item === tabValue) ??
     (id || params.has("page") ? "windows" : "overview");
+  const pillar = pillarOf(tab);
+  const labelView: "requests" | "inbox" =
+    params.get("subview") === "inbox" ? "inbox" : "requests";
   const episode = params.get("episode_key") || undefined;
   const overview = useCtOverview(projectId, episode, tab === "overview");
   const isSelfService =
@@ -108,7 +123,7 @@ function CtProject({ projectId }: { projectId: string }) {
     tab === "revisions" ||
     tab === "replay" ||
     tab === "automation";
-  const configurationTab = access?.revisions
+  const configurationTab: CtTab | null = access?.revisions
     ? "revisions"
     : access?.research
       ? "configuration"
@@ -126,8 +141,19 @@ function CtProject({ projectId }: { projectId: string }) {
       ? (filterValue as LabelRequestStatus | "all")
       : "pending";
 
-  function tabParams(item: typeof tab, key = selected) {
+  const configSubtabs: CtTab[] = [
+    ...(access?.revisions || access?.datasets ? (["setup"] as const) : []),
+    ...(access?.datasets ? (["datasets"] as const) : []),
+    ...(access?.revisions ? (["revisions"] as const) : []),
+    ...(candidateEnabled ? (["automation"] as const) : []),
+    ...(access?.research ? (["configuration"] as const) : []),
+  ];
+  const hasConfiguration = configSubtabs.length > 0;
+  const hasReplay = Boolean(access?.replay);
+
+  function tabParams(item: CtTab, key = selected, subview?: string) {
     const next = new URLSearchParams({ tab: item });
+    if (subview) next.set("subview", subview);
     if (
       key &&
       item !== "configuration" &&
@@ -135,7 +161,8 @@ function CtProject({ projectId }: { projectId: string }) {
       item !== "datasets" &&
       item !== "revisions" &&
       item !== "automation" &&
-      item !== "replay"
+      item !== "replay" &&
+      subview !== "inbox"
     )
       next.set("episode_key", key);
     return next;
@@ -148,6 +175,13 @@ function CtProject({ projectId }: { projectId: string }) {
     return next;
   }
 
+  function clearEpisode() {
+    const next = new URLSearchParams(params);
+    next.delete("episode_key");
+    next.delete("page");
+    setParams(next);
+  }
+
   const listRoute = {
     episode,
     page,
@@ -157,13 +191,60 @@ function CtProject({ projectId }: { projectId: string }) {
       else next.set("page", String(number));
       setParams(next);
     },
-    detailLink: (id: string) => {
+    detailLink: (itemId: string) => {
       const next = listParams();
       if (tab === "windows") next.delete("tab");
-      next.set("id", id);
+      next.set("id", itemId);
       return `?${next}`;
     },
   };
+
+  const pillarTabs = [
+    {
+      label: t("ui.pillars.overview"),
+      isActive: pillar === "overview",
+      onClick: () => {
+        if (tab !== "overview" || id) setParams(tabParams("overview"));
+      },
+    },
+    {
+      label: t("ui.pillars.operations"),
+      isActive: pillar === "operations",
+      onClick: () => {
+        if (pillar !== "operations") setParams(tabParams("windows"));
+        else if (id) setParams(listParams());
+      },
+    },
+    ...(hasConfiguration
+      ? [
+          {
+            label: t("ui.pillars.configuration"),
+            isActive: pillar === "configuration",
+            onClick: () => {
+              const target =
+                pillar === "configuration"
+                  ? tab
+                  : (configSubtabs[0] ?? "revisions");
+              if (target !== tab || id) setParams(tabParams(target));
+            },
+          },
+        ]
+      : []),
+    ...(hasReplay
+      ? [
+          {
+            label: t("ui.pillars.replay"),
+            isActive: pillar === "replay",
+            onClick: () => {
+              if (tab !== "replay" || id) setParams(tabParams("replay"));
+            },
+          },
+        ]
+      : []),
+  ];
+
+  const opsValue =
+    tab === "labels" && labelView === "inbox" ? "inbox" : tab;
 
   return (
     <div className="min-w-0 space-y-6 tabular-nums">
@@ -179,31 +260,50 @@ function CtProject({ projectId }: { projectId: string }) {
           )
         }
       />
-      <PageTabs
-        bordered
-        tabClassName="max-sm:px-1"
-        tabs={tabs
-          .filter((item) => {
-            if (item === "configuration") return access?.research;
-            if (item === "setup") return Boolean(access?.revisions || access?.datasets);
-            if (item === "automation") return candidateEnabled;
-            if (
-              item === "datasets" ||
-              item === "revisions" ||
-              item === "replay"
-            )
-              return access?.[item];
-            return true;
-          })
-          .map((item) => ({
+      <PageTabs bordered tabs={pillarTabs} />
+
+      {pillar === "operations" && !id && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SegmentedControl
+            value={opsValue}
+            onChange={(next) => {
+              if (next === "inbox") {
+                setParams(tabParams("labels", undefined, "inbox"));
+              } else {
+                setParams(tabParams(next));
+              }
+            }}
+            options={[
+              { value: "windows", label: t("tabs.windows") },
+              { value: "labels", label: t("tabs.labels") },
+              { value: "inbox", label: t("inbox.title") },
+              { value: "runs", label: t("tabs.runs") },
+            ]}
+          />
+          {episode && opsValue !== "inbox" && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="info">
+                {t("ui.episodeFilter", { episode })}
+              </Badge>
+              <Button size="sm" variant="ghost" onClick={clearEpisode}>
+                {t("ui.clearEpisodeFilter")}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {pillar === "configuration" && configSubtabs.length > 1 && (
+        <SegmentedControl
+          value={tab}
+          onChange={(next) => setParams(tabParams(next))}
+          options={configSubtabs.map((item) => ({
+            value: item,
             label: t(`tabs.${item}`),
-            isActive: tab === item,
-            onClick: () => {
-              if (item !== tab) setParams(tabParams(item));
-              else if (id) setParams(listParams());
-            },
           }))}
-      />
+        />
+      )}
+
       {isSelfService &&
         (access &&
         (tab === "setup"
@@ -211,7 +311,7 @@ function CtProject({ projectId }: { projectId: string }) {
           : tab === "automation"
             ? candidateEnabled
             : access[tab]) ? (
-          <Suspense fallback={<Loading />}>
+          <Suspense fallback={<Loading className="min-h-64" />}>
             <Workspace
               key={tab}
               projectId={projectId}
@@ -222,7 +322,7 @@ function CtProject({ projectId }: { projectId: string }) {
           </Suspense>
         ) : query.isPending ||
           (tab === "automation" && canCheckAutomation && recipes.isPending) ? (
-          <Loading />
+          <Loading className="min-h-64" />
         ) : query.isError && !unavailable ? (
           denied ? (
             <Placeholder variant="error" title={t("self.denied")} />
@@ -230,24 +330,22 @@ function CtProject({ projectId }: { projectId: string }) {
             <Placeholder
               variant="error"
               title={t("self.error")}
-              action={
-                <Button onClick={() => void query.refetch()}>
-                  {t("self.retry")}
-                </Button>
-              }
+              onRetry={() => void query.refetch()}
             />
           )
         ) : (
           <Placeholder title={t("self.disabled")} />
         ))}
+
       {tab === "configuration" &&
         (query.isPending ? (
-          <Loading />
+          <Loading className="min-h-64" />
         ) : access?.research ? (
           <Configuration projectId={projectId} />
         ) : (
           <Placeholder title={t("self.disabled")} />
         ))}
+
       {tab === "overview" && (
         <CtContent query={overview}>
           {(data) =>
@@ -275,12 +373,14 @@ function CtProject({ projectId }: { projectId: string }) {
           }
         </CtContent>
       )}
+
       {tab === "windows" &&
         (id ? (
           <EvidenceWindowDetail key={id} projectId={projectId} id={id} />
         ) : (
           <EvidenceWindows projectId={projectId} {...listRoute} />
         ))}
+
       {tab === "labels" &&
         (id ? (
           <LabelRequestDetails key={id} projectId={projectId} id={id} />
@@ -288,14 +388,25 @@ function CtProject({ projectId }: { projectId: string }) {
           <LabelRequests
             projectId={projectId}
             {...listRoute}
+            view={labelView}
+            onViewChange={(nextView) =>
+              setParams(
+                tabParams(
+                  "labels",
+                  nextView === "inbox" ? undefined : selected,
+                  nextView === "inbox" ? "inbox" : undefined,
+                ),
+              )
+            }
             status={status}
-            setStatus={(status) => {
+            setStatus={(nextStatus) => {
               const next = tabParams(tab);
-              if (status !== "pending") next.set("status", status);
+              if (nextStatus !== "pending") next.set("status", nextStatus);
               setParams(next);
             }}
           />
         ))}
+
       {tab === "runs" &&
         (id ? (
           <MaintenanceRunDetails key={id} projectId={projectId} id={id} />

@@ -12,11 +12,14 @@ import { Table } from "@/shared/components/data-display/Table";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { Checkbox } from "@/shared/components/ui/Checkbox";
+import { Divider } from "@/shared/components/ui/Divider";
 import { Input } from "@/shared/components/ui/Input";
+import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { Select } from "@/shared/components/ui/Select";
 import {
   comparisonMetrics,
@@ -102,6 +105,9 @@ export function MatrixWorkspace({
   const [selectedMatrixId, setSelectedMatrixId] = useState<string>("");
   const [baselineOverride, setBaselineOverride] = useState<string>("");
   const [metric, setMetric] = useState<ComparisonMetric>("mean_observed_error");
+  const [detailTab, setDetailTab] = useState<"cells" | "summary" | "paired">(
+    "cells",
+  );
   const [confirmStop, setConfirmStop] = useState<MatrixView | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -347,29 +353,31 @@ export function MatrixWorkspace({
   const detail = detailQuery.data;
 
   return (
-    <div className="min-w-0 space-y-5" data-testid="matrix-workspace">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-style-heading">{t("r3.title")}</h3>
-          <p className="text-style-body text-color-muted-foreground">
-            {t("r3.description")}
-          </p>
-        </div>
-        <Button
-          variant={creating ? "secondary" : "primary"}
-          onClick={() => {
-            setCreating((prev) => !prev);
-            setError("");
-          }}
-        >
-          {creating ? t("r3.backToList") : t("r3.newMatrix")}
-        </Button>
-      </div>
+    <div
+      className="min-w-0 space-y-5 tabular-nums"
+      data-testid="matrix-workspace"
+    >
+      <Title
+        title={t("r3.title")}
+        description={t("r3.description")}
+        className="mb-0"
+        action={
+          <Button
+            variant={creating ? "secondary" : "primary"}
+            onClick={() => {
+              setCreating((prev) => !prev);
+              setError("");
+            }}
+          >
+            {creating ? t("r3.backToList") : t("r3.newMatrix")}
+          </Button>
+        }
+      />
 
       {error && <Callout variant="danger" title={error} />}
 
       {creating ? (
-        <Card className="space-y-5 p-5">
+        <Card padding="md" className="space-y-5">
           {eligible.length === 0 ? (
             <Placeholder
               title={t("r3.noEligibleRevisions")}
@@ -379,6 +387,7 @@ export function MatrixWorkspace({
             <>
               <div className="grid gap-4 md:grid-cols-2">
                 <Input
+                  controlSize="lg"
                   label={t("r3.matrixTitle")}
                   value={title}
                   onChange={(e) => {
@@ -387,6 +396,7 @@ export function MatrixWorkspace({
                   }}
                 />
                 <Input
+                  controlSize="lg"
                   label={t("r3.seeds")}
                   helperText={t("r3.seedsHint")}
                   value={seedsText}
@@ -398,12 +408,14 @@ export function MatrixWorkspace({
               </div>
 
               <div className="space-y-2">
-                <p className="text-style-body-strong">{t("r3.selectPolicies")}</p>
+                <p className="text-style-body-strong text-color-foreground">
+                  {t("r3.selectPolicies")}
+                </p>
                 <div className="grid gap-2 md:grid-cols-2">
                   {eligible.map((rev) => (
                     <div
                       key={rev.id}
-                      className="flex items-center justify-between gap-2 rounded-control border border-border p-3"
+                      className="flex items-center justify-between gap-2 rounded-surface border border-border p-3"
                     >
                       <Checkbox
                         checked={selectedPolicyIds.includes(rev.id)}
@@ -423,6 +435,7 @@ export function MatrixWorkspace({
                 {selectedPolicyIds.length > 0 && (
                   <div className="max-w-sm pt-2">
                     <Select
+                      controlSize="lg"
                       label={t("r3.baselinePolicy")}
                       value={baselinePolicyId}
                       onChange={(value) => {
@@ -440,9 +453,10 @@ export function MatrixWorkspace({
                 )}
               </div>
 
-              <div className="space-y-3 border-t border-border pt-4">
+              <Divider />
+              <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-style-body-strong">
+                  <p className="text-style-body-strong text-color-foreground">
                     {t("r3.scenarioVariants")}
                   </p>
                   <Button
@@ -457,10 +471,11 @@ export function MatrixWorkspace({
                 <div className="space-y-3">
                   {variants.map((v, idx) => (
                     <div
-                      key={idx}
-                      className="grid gap-3 rounded-control border border-border p-3 md:grid-cols-5"
+                      key={`${v.key}-${idx}`}
+                      className="grid gap-3 rounded-surface border border-border p-3 md:grid-cols-5"
                     >
                       <Input
+                        controlSize="lg"
                         label={t("r3.variantKey")}
                         value={v.key}
                         onChange={(e) =>
@@ -468,6 +483,7 @@ export function MatrixWorkspace({
                         }
                       />
                       <Input
+                        controlSize="lg"
                         label={t("r3.variantTitle")}
                         value={v.title}
                         onChange={(e) =>
@@ -475,7 +491,8 @@ export function MatrixWorkspace({
                         }
                       />
                       <Select
-                        label={t("self.replayConsole.labelClock")}
+                        controlSize="lg"
+                        label={t("self.labelClock")}
                         value={v.labelMode}
                         onChange={(val) =>
                           updateVariant(idx, {
@@ -493,12 +510,13 @@ export function MatrixWorkspace({
                           },
                           {
                             value: "never",
-                            label: t("self.replayConsole.never"),
+                            label: t("p4.report.noLabelArrivals"),
                           },
                         ]}
                       />
                       {v.labelMode === "fixed_delay" ? (
                         <Input
+                          controlSize="lg"
                           type="number"
                           min={0}
                           max={64}
@@ -527,8 +545,10 @@ export function MatrixWorkspace({
                 </div>
               </div>
 
-              <div className="grid gap-4 border-t border-border pt-4 md:grid-cols-3">
+              <Divider />
+              <div className="grid gap-4 md:grid-cols-3">
                 <Input
+                  controlSize="lg"
                   type="number"
                   min={16}
                   label={t("r3.maxRows")}
@@ -539,6 +559,7 @@ export function MatrixWorkspace({
                   }}
                 />
                 <Input
+                  controlSize="lg"
                   type="number"
                   min={1}
                   max={128}
@@ -550,6 +571,7 @@ export function MatrixWorkspace({
                   }}
                 />
                 <Input
+                  controlSize="lg"
                   type="number"
                   min={60}
                   label={t("r3.windowWallSeconds")}
@@ -566,6 +588,7 @@ export function MatrixWorkspace({
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="secondary"
+                  loading={busy}
                   disabled={busy || selectedPolicyIds.length === 0}
                   data-testid="matrix-preview-btn"
                   onClick={() => void runPreview()}
@@ -574,6 +597,7 @@ export function MatrixWorkspace({
                 </Button>
                 <Button
                   variant="primary"
+                  loading={busy}
                   disabled={busy || !preview?.valid}
                   data-testid="matrix-create-btn"
                   onClick={() => void runCreate()}
@@ -650,7 +674,7 @@ export function MatrixWorkspace({
               />
             ) : (
               <div className="space-y-5">
-                <Card className="p-4">
+                <Card padding="sm">
                   <Table
                     data={matrices}
                     getRowId={(row) => row.id}
@@ -664,6 +688,7 @@ export function MatrixWorkspace({
                             onClick={() => {
                               setSelectedMatrixId(original.id);
                               setBaselineOverride("");
+                              setDetailTab("cells");
                             }}
                           >
                             {original.title}
@@ -671,7 +696,7 @@ export function MatrixWorkspace({
                         ),
                       },
                       {
-                        header: t("self.datasets.status"),
+                        header: t("fields.status"),
                         cell: ({ row: { original } }) => (
                           <Badge variant={matrixBadgeVariant(original.state)}>
                             {t(`r3.states.${original.state}`)}
@@ -696,18 +721,18 @@ export function MatrixWorkspace({
                 </Card>
 
                 {detail && (
-                  <Card className="space-y-5 p-5" data-testid="matrix-detail">
+                  <Card padding="md" className="space-y-5" data-testid="matrix-detail">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h4 className="text-style-heading">{detail.title}</h4>
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h4 className="text-style-heading text-color-foreground">
+                            {detail.title}
+                          </h4>
                           <Badge variant={matrixBadgeVariant(detail.state)}>
                             {t(`r3.states.${detail.state}`)}
                           </Badge>
                         </div>
-                        <p className="text-style-caption text-color-muted-foreground">
-                          <CtId value={detail.checksum} />
-                        </p>
+                        <CtId value={detail.checksum} copyable />
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {detail.allowed_actions.map((action) => (
@@ -715,11 +740,12 @@ export function MatrixWorkspace({
                             key={action}
                             variant={
                               action === "stop"
-                                ? "danger"
+                                ? "danger-outline"
                                 : action === "start" || action === "resume"
                                   ? "primary"
                                   : "secondary"
                             }
+                            loading={busy}
                             disabled={busy}
                             onClick={() =>
                               action === "stop"
@@ -734,6 +760,7 @@ export function MatrixWorkspace({
                           <Button
                             key={format}
                             variant="secondary"
+                            loading={busy}
                             disabled={busy}
                             onClick={() => void runExport(detail.id, format)}
                           >
@@ -759,11 +786,74 @@ export function MatrixWorkspace({
                       ]}
                     />
 
-                    <div className="space-y-2">
-                      <h5 className="text-style-heading">{t("r3.cellsTitle")}</h5>
+                    <Divider />
+                    <div className="flex flex-wrap items-end justify-between gap-3">
+                      <SegmentedControl
+                        value={detailTab}
+                        onChange={setDetailTab}
+                        options={[
+                          { value: "cells", label: t("ui.matrixViews.cells") },
+                          {
+                            value: "summary",
+                            label: t("ui.matrixViews.summary"),
+                            disabled: !detail.comparison?.aggregated.length,
+                          },
+                          {
+                            value: "paired",
+                            label: t("ui.matrixViews.paired"),
+                            disabled: !detail.comparison?.paired.length,
+                          },
+                        ]}
+                      />
+                      {detailTab !== "cells" && detail.comparison && (
+                        <div className="flex flex-wrap gap-3">
+                          <div className="w-full sm:w-52">
+                            <Select
+                              controlSize="md"
+                              label={t("r3.metricSelect")}
+                              value={metric}
+                              onChange={(val) =>
+                                setMetric(val as ComparisonMetric)
+                              }
+                              options={comparisonMetrics.map((m) => ({
+                                value: m,
+                                label: t(`r3.metrics.${m}`),
+                              }))}
+                            />
+                          </div>
+                          <div className="w-full sm:w-56">
+                            <Select
+                              controlSize="md"
+                              label={t("r3.baselinePolicy")}
+                              value={
+                                baselineOverride ||
+                                detail.baseline_policy_revision_id
+                              }
+                              onChange={(val) => setBaselineOverride(val)}
+                              options={detail.spec.policy_revision_ids.map(
+                                (pid) => {
+                                  const sample = detail.cells?.find(
+                                    (c) => c.policy_revision_id === pid,
+                                  );
+                                  return {
+                                    value: pid,
+                                    label: sample
+                                      ? `v${sample.policy_revision_number} · ${sample.policy_title}`
+                                      : pid.slice(0, 8),
+                                  };
+                                },
+                              )}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {detailTab === "cells" && (
                       <Table
                         data={detail.cells ?? []}
                         getRowId={(row) => row.id}
+                        pageSize={(detail.cells?.length ?? 0) > 15 ? 15 : undefined}
                         columns={[
                           {
                             header: t("r3.colPolicy"),
@@ -779,7 +869,7 @@ export function MatrixWorkspace({
                             accessorFn: (row) => number(row.seed),
                           },
                           {
-                            header: t("self.datasets.status"),
+                            header: t("fields.status"),
                             cell: ({ row: { original } }) => (
                               <Badge variant={matrixBadgeVariant(original.state)}>
                                 {t(`r3.states.${original.state}`)}
@@ -826,121 +916,68 @@ export function MatrixWorkspace({
                           },
                         ]}
                       />
-                    </div>
+                    )}
 
-                    {detail.comparison &&
+                    {detailTab === "summary" &&
+                      detail.comparison &&
                       detail.comparison.aggregated.length > 0 && (
-                        <div className="space-y-4 border-t border-border pt-4">
-                          <div className="flex flex-wrap items-end justify-between gap-3">
-                            <h5 className="text-style-heading">
-                              {t("r3.comparisonTitle")}
-                            </h5>
-                            <div className="flex flex-wrap gap-3">
-                              <Select
-                                label={t("r3.metricSelect")}
-                                value={metric}
-                                onChange={(val) =>
-                                  setMetric(val as ComparisonMetric)
-                                }
-                                options={comparisonMetrics.map((m) => ({
-                                  value: m,
-                                  label: t(`r3.metrics.${m}`),
-                                }))}
-                              />
-                              <Select
-                                label={t("r3.baselinePolicy")}
-                                value={
-                                  baselineOverride ||
-                                  detail.baseline_policy_revision_id
-                                }
-                                onChange={(val) => setBaselineOverride(val)}
-                                options={detail.spec.policy_revision_ids.map(
-                                  (pid) => {
-                                    const sample = detail.cells?.find(
-                                      (c) => c.policy_revision_id === pid,
-                                    );
-                                    return {
-                                      value: pid,
-                                      label: sample
-                                        ? `v${sample.policy_revision_number} · ${sample.policy_title}`
-                                        : pid.slice(0, 8),
-                                    };
-                                  },
-                                )}
-                              />
-                            </div>
-                          </div>
+                        <Table
+                          data={detail.comparison.aggregated}
+                          columns={[
+                            {
+                              header: t("r3.colPolicy"),
+                              accessorFn: (row) =>
+                                row.policy_revision_number
+                                  ? `v${row.policy_revision_number} · ${row.policy_title}`
+                                  : row.policy_title,
+                            },
+                            {
+                              header: t("r3.colScenario"),
+                              accessorFn: (row) => row.scenario_title,
+                            },
+                            {
+                              header: t("r3.seedsCount"),
+                              accessorFn: (row) =>
+                                `${row.seed_count} (${row.seeds.join(", ")})`,
+                            },
+                            {
+                              header: t(`r3.metrics.${metric}`),
+                              accessorFn: (row) =>
+                                formatMeanSd(metric, row.metrics[metric]),
+                            },
+                          ]}
+                        />
+                      )}
 
-                          <div className="space-y-2">
-                            <p className="text-style-body-strong">
-                              {t("r3.aggregatedTitle")}
-                            </p>
-                            <Table
-                              data={detail.comparison.aggregated}
-                              columns={[
-                                {
-                                  header: t("r3.colPolicy"),
-                                  accessorFn: (row) =>
-                                    row.policy_revision_number
-                                      ? `v${row.policy_revision_number} · ${row.policy_title}`
-                                      : row.policy_title,
-                                },
-                                {
-                                  header: t("r3.colScenario"),
-                                  accessorFn: (row) => row.scenario_title,
-                                },
-                                {
-                                  header: t("r3.seedsCount"),
-                                  accessorFn: (row) =>
-                                    `${row.seed_count} (${row.seeds.join(", ")})`,
-                                },
-                                {
-                                  header: t(`r3.metrics.${metric}`),
-                                  accessorFn: (row) =>
-                                    formatMeanSd(metric, row.metrics[metric]),
-                                },
-                              ]}
-                            />
-                          </div>
-
-                          {detail.comparison.paired.length > 0 && (
-                            <div className="space-y-2">
-                              <p className="text-style-body-strong">
-                                {t("r3.pairedTitle")}
-                              </p>
-                              <Table
-                                data={detail.comparison.paired}
-                                columns={[
-                                  {
-                                    header: t("r3.colPolicy"),
-                                    accessorFn: (row) =>
-                                      row.policy_revision_number
-                                        ? `v${row.policy_revision_number} · ${row.policy_title}`
-                                        : row.policy_title,
-                                  },
-                                  {
-                                    header: t("r3.colScenario"),
-                                    accessorFn: (row) => row.scenario_title,
-                                  },
-                                  {
-                                    header: t("r3.pairedSeeds"),
-                                    accessorFn: (row) =>
-                                      row.paired_seeds.join(", "),
-                                  },
-                                  {
-                                    header: t("r3.deltaMeanSd"),
-                                    accessorFn: (row) =>
-                                      formatMeanSd(
-                                        metric,
-                                        row.deltas[metric],
-                                        true,
-                                      ),
-                                  },
-                                ]}
-                              />
-                            </div>
-                          )}
-                        </div>
+                    {detailTab === "paired" &&
+                      detail.comparison &&
+                      detail.comparison.paired.length > 0 && (
+                        <Table
+                          data={detail.comparison.paired}
+                          columns={[
+                            {
+                              header: t("r3.colPolicy"),
+                              accessorFn: (row) =>
+                                row.policy_revision_number
+                                  ? `v${row.policy_revision_number} · ${row.policy_title}`
+                                  : row.policy_title,
+                            },
+                            {
+                              header: t("r3.colScenario"),
+                              accessorFn: (row) => row.scenario_title,
+                            },
+                            {
+                              header: t("r3.pairedSeeds"),
+                              accessorFn: (row) =>
+                                row.paired_seeds.join(", "),
+                            },
+                            {
+                              header: t("r3.deltaMeanSd"),
+                              accessorFn: (row) =>
+                                formatMeanSd(metric, row.deltas[metric], true),
+                            },
+                          ]}
+                        />
                       )}
                   </Card>
                 )}

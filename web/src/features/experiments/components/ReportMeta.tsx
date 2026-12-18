@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { TriangleAlert } from "lucide-react";
 import { Badge } from "@/shared/components/ui/Badge";
+import { CopyButton } from "@/shared/components/ui/CopyButton";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { accessDenied } from "@/features/experiments/api/experimentsApi";
@@ -61,9 +62,12 @@ export function ReportMeta({ report }: { report: Benchmark }) {
           </span>
         )}
       </div>
-      <div className="text-style-caption text-color-muted-foreground">
-        {t("checksum")}{" "}
-        <code className="break-all text-style-code-sm">{report.checksum}</code>
+      <div className="flex flex-wrap items-center gap-2 text-style-caption text-color-muted-foreground">
+        <span>{t("checksum")}</span>
+        <code className="font-mono break-all text-style-code-sm text-color-foreground">
+          {report.checksum}
+        </code>
+        <CopyButton value={report.checksum} className="h-6 w-6" />
       </div>
     </div>
   );

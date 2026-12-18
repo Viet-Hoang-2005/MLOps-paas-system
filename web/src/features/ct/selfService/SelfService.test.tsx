@@ -140,7 +140,7 @@ it("reuses the data upload when replacing a separate label file", async () => {
     .mockResolvedValueOnce({ ...frozen, id: "labels" });
   try {
     put.mockResolvedValue({ data: frozen });
-    const { user, container } = open("datasets");
+    const { user } = open("datasets");
     await user.click(
       await screen.findByRole(
         "button",
@@ -155,7 +155,7 @@ it("reuses the data upload when replacing a separate label file", async () => {
     await pick("Champion Version", "1");
     await screen.findByText("Data file");
     await user.upload(
-      container.querySelectorAll<HTMLInputElement>('input[type="file"]')[0],
+      document.querySelectorAll<HTMLInputElement>('input[type="file"]')[0],
       new File(["id,age\na,30\nb,40"], "data.csv", { type: "text/csv" }),
     );
     for (const name of ["labels.csv", "labels-replacement.csv"]) {
@@ -163,7 +163,7 @@ it("reuses the data upload when replacing a separate label file", async () => {
         name: /Separate label file|labels.csv/,
       });
       await user.upload(
-        container.querySelectorAll<HTMLInputElement>('input[type="file"]')[1],
+        document.querySelectorAll<HTMLInputElement>('input[type="file"]')[1],
         new File(["id,label\na,1\nb,0"], name, { type: "text/csv" }),
       );
       await screen.findByText(name);
@@ -213,7 +213,7 @@ it("uses server validation pointers in both form and JSON modes", async () => {
   ).toBeVisible();
   expect(size).toHaveAttribute("aria-invalid", "true");
   expect(put).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "JSON" }));
+  await user.click(screen.getByRole("tab", { name: "JSON" }));
   expect(screen.getByLabelText("Policy JSON")).toBeVisible();
   expect(
     screen.getByText("/document/window/size_rows · Server row limit"),
