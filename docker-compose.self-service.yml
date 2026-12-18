@@ -1,0 +1,57 @@
+# Pure self-service local overlay: no static RQ1 catalog, no data/rq1-demo mounts.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.self-service.yml up -d
+x-self-service-env: &self-service-env
+  CT_ENABLED: "true"
+  CT_SELF_SERVICE_ENABLED: "true"
+  CT_CANDIDATE_ENABLED: "true"
+  SCORING_ENABLED: "true"
+  SELF_SERVICE_AUTO_ENROLL: "true"
+  RQ2_OPERATOR_WEB_ENABLED: "false"
+  RQ1_REPLAY_EVALUATOR_URL: ${RQ1_REPLAY_EVALUATOR_URL:-http://rq1-evaluator:8090/deliver}
+  RQ1_REPLAY_EVALUATOR_KEY: ${RQ1_REPLAY_EVALUATOR_KEY:-local-self-service-evaluator-key}
+
+services:
+  control-plane:
+    environment:
+      <<: *self-service-env
+    networks:
+      - self-service-feedback
+  celery-worker:
+    environment:
+      <<: *self-service-env
+    networks:
+      - self-service-feedback
+  celery-beat:
+    environment:
+      <<: *self-service-env
+  rq1-evaluator:
+    image: mlops-paas-control-plane
+    working_dir: /rq1
+    user: "65532:65532"
+    read_only: true
+    environment:
+      RQ1_REPLAY_EVALUATOR_KEY: ${RQ1_REPLAY_EVALUATOR_KEY:-local-self-service-evaluator-key}
+      CONTROL_PLANE_INTERNAL_URL: http://control-plane:8000
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-http://minio:9000}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-minioadmin}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-minioadmin}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+      TMPDIR: /tmp
+    volumes:
+      - ./replay:/rq1/replay:ro
+      - ./models/dataset_snapshot.py:/rq1/models/dataset_snapshot.py:ro
+      - ./services/control-plane/src/ct_statistics.py:/rq1/services/control-plane/src/ct_statistics.py:ro
+    tmpfs:
+      - /tmp:size=512M
+    command:
+      - python
+      - -m
+      - replay.ct_evaluator
+      - --self-service
+    networks:
+      - self-service-feedback
+      - mlops_paas_network
+
+networks:
+  self-service-feedback:
+    internal: true

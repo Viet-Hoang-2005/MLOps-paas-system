@@ -28,3 +28,8 @@ output "karpenter_interruption_queue_name" {
   description = "SQS queue name used by Karpenter interruption handling"
   value       = try(aws_sqs_queue.karpenter_interruption_queue[0].name, null)
 }
+
+output "evaluator_labels_policy_arn" {
+  description = "Least-privilege S3 policy ARN for the self-service Replay Evaluator"
+  value       = aws_iam_policy.evaluator_labels_policy.arn
+}

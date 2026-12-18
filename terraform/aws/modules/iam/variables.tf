@@ -62,3 +62,9 @@ variable "karpenter_k3s_token_secret_arn" {
   type        = string
   default     = ""
 }
+
+variable "secrets_name_prefix" {
+  description = "AWS Secrets Manager secret name prefix accessible to static worker nodes"
+  type        = string
+  default     = "mlops/"
+}
