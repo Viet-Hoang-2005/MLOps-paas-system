@@ -21,4 +21,5 @@ export const routes = {
   notifications: "/dashboard/notifications",
   profile: "/dashboard/settings/profile",
   apiKeys: "/dashboard/api-keys",
+  admin: "/dashboard/admin",
 } as const;

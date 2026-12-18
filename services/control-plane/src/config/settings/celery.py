@@ -128,6 +128,11 @@ if SCORING_ENABLED and CT_SELF_SERVICE_ENABLED:
         "schedule": 60,
         "options": {"expires": 60},
     }
+    CELERY_BEAT_SCHEDULE["platform-retention-cleanup"] = {
+        "task": "apps.experiments.tasks.run_scheduled_retention_cleanup",
+        "schedule": 86400,
+        "options": {"expires": 3600},
+    }
 
 if LOCAL_DEPLOYMENT_WATCH_ENABLED:
     CELERY_BEAT_SCHEDULE["local-execution-scan"] = {

@@ -2,6 +2,7 @@ import ts from "typescript";
 
 export const namespaces = [
   "common",
+  "admin",
   "apiKeys",
   "auth",
   "projects",

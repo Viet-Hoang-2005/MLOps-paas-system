@@ -96,6 +96,7 @@ const ApiTokensPage = lazy(
 const ApiKeyPage = lazy(
   () => import("@/features/api-keys/pages/CreateApiKeyPage"),
 );
+const AdminPage = lazy(() => import("@/features/admin/pages/AdminPage"));
 const NotFoundPage = lazy(() => import("./NotFoundPage"));
 const ProjectRouteBoundary = lazy(() => import("./ProjectRouteBoundary"));
 
@@ -197,6 +198,7 @@ const router = createBrowserRouter(
         <Route path="api-keys" element={<ApiTokensPage />} />
         <Route path="api-keys/new" element={<ApiKeyPage />} />
         <Route path="api-keys/:keyId" element={<ApiKeyPage />} />
+        <Route path="admin" element={<AdminPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/login" replace />} />

@@ -51,6 +51,7 @@ export const commonVi = {
     apiKeys: "Khóa API",
     notification: "Thông báo",
     setting: "Cài đặt",
+    admin: "Quản trị nền tảng",
   },
   modelSelector: {
     label: "Chọn mô hình",

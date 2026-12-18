@@ -297,3 +297,42 @@ export interface CellDetail {
   }[];
   ct_run_url: string | null;
 }
+
+export interface ResilienceApprovedVariant {
+  variant: string;
+  group: number;
+  kind: "mttr" | "invariant";
+  requires_cluster: boolean;
+  available: boolean;
+  fault: string;
+}
+
+export interface ResilienceExecution {
+  id: string;
+  project_id: string;
+  project_name: string;
+  operator_email: string;
+  variant: string;
+  seed: number;
+  revision: string;
+  warmup: boolean;
+  state: "queued" | "running" | "stopping" | "completed" | "failed" | "stopped";
+  stop_requested: boolean;
+  stop_requested_at: string | null;
+  cleanup_verified: boolean;
+  cleanup_confirmed_by: string | null;
+  cleanup_confirmed_at: string | null;
+  cleanup_note: string;
+  result_run_id: string | null;
+  error: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface ResilienceOperatorOverview {
+  enabled: boolean;
+  target_projects: { id: string; name: string }[];
+  approved_variants: ResilienceApprovedVariant[];
+  executions: ResilienceExecution[];
+}

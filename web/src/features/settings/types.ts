@@ -10,6 +10,9 @@ export interface UserProfile {
   tenant_id: string;
   auth_provider: string;
   date_joined: string;
+  is_staff?: boolean;
+  can_run_resilience?: boolean;
+  can_view_resilience?: boolean;
 }
 
 export interface UpdateProfileRequest {

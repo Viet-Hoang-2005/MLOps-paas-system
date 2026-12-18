@@ -50,6 +50,7 @@ export const commonEn = {
     apiKeys: "API Keys",
     notification: "Notification",
     setting: "Setting",
+    admin: "Platform Admin",
   },
   modelSelector: {
     label: "Select model",

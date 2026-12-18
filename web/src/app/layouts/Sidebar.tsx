@@ -1,8 +1,11 @@
+import { useQuery } from "@tanstack/react-query";
 import { routes } from "@/app/router/paths";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useBenchmarks } from "@/features/experiments/hooks/useBenchmarks";
 import { useReplays } from "@/features/experiments/hooks/useReplays";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
+import { getProfile } from "@/features/settings/api/profileApi";
+import { settingsQueryKeys } from "@/features/settings/queryKeys";
 import { Button } from "@/shared/components/ui/Button";
 import { cn } from "@/shared/lib/cn";
 import {
@@ -20,6 +23,7 @@ import {
   LogOut,
   Menu,
   Settings,
+  Shield,
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -66,6 +70,12 @@ const utilityItems = [
     to: routes.apiKeys,
     icon: KeyRound,
     match: routes.apiKeys,
+  },
+  {
+    key: "admin",
+    to: routes.admin,
+    icon: Shield,
+    match: routes.admin,
   },
 ] as const;
 
@@ -132,9 +142,17 @@ export default function Sidebar({
 
   const { isSuccess: canViewReports } = useBenchmarks();
   const { isSuccess: canReplay } = useReplays();
-  const systemItems = utilityItems.filter(
-    (item) => item.key !== "experiments" || canViewReports || canReplay,
-  );
+  const { data: profile } = useQuery({
+    queryKey: settingsQueryKeys.profile(),
+    queryFn: getProfile,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const systemItems = utilityItems.filter((item) => {
+    if (item.key === "experiments") return canViewReports || canReplay;
+    if (item.key === "admin") return Boolean(profile?.is_staff);
+    return true;
+  });
 
   const isItemActive = (key: string, section?: string, to?: string) => {
     if (key === "management") {

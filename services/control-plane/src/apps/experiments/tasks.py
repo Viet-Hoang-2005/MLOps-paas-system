@@ -449,3 +449,93 @@ def reconcile_matrix(matrix_id):
                 state="failed", error=str(exc)[:200], updated_at=timezone.now()
             )
             reconcile_matrix.delay(str(mid))
+
+
+@shared_task(ignore_result=True, soft_time_limit=180, time_limit=240)
+def run_scheduled_retention_cleanup():
+    if not settings.CT_SELF_SERVICE_ENABLED:
+        return
+    from . import admin_service
+
+    admin_service.run_retention_cleanup(None, dry_run=False)
+
+
+@shared_task(ignore_result=True, soft_time_limit=1800, time_limit=1860)
+def run_operator_resilience(execution_id):
+    import tempfile
+    from pathlib import Path
+
+    from . import resilience_lab
+    from .management.commands.import_resilience import publish
+    from .models import ResilienceExecution, ResilienceRun
+    from .resilience_k8s import Cluster
+    from .resilience_runner import Attempt, TargetBusy, seal, target_lock
+
+    with transaction.atomic():
+        execution = (
+            ResilienceExecution.objects.select_for_update()
+            .select_related("project", "operator")
+            .filter(public_id=execution_id)
+            .first()
+        )
+        if not execution or execution.state != "queued":
+            return
+        if execution.stop_requested:
+            execution.state = "stopped"
+            execution.finished_at = timezone.now()
+            execution.cleanup_verified = True
+            execution.cleanup_note = "Stopped before execution started."
+            execution.save(update_fields=["state", "finished_at", "cleanup_verified", "cleanup_note"])
+            return
+        execution.state = "running"
+        execution.started_at = timezone.now()
+        execution.save(update_fields=["state", "started_at"])
+
+    result_run = None
+    error = ""
+    cleanup_ok = False
+    final_state = "completed"
+    try:
+        with target_lock("rq2-lab"):
+            setup, scenario, probe = resilience_lab.drive(execution.variant, Cluster)
+            attempt = Attempt(
+                project=execution.project,
+                owner=execution.operator,
+                variant=execution.variant,
+                seed=execution.seed,
+                revision=execution.revision,
+                warmup=execution.warmup,
+                probe=probe,
+            )
+            document = attempt.run(scenario, setup)
+            with tempfile.TemporaryDirectory(prefix="rq2-operator-") as tmpdir:
+                path, checksum = seal(document, Path(tmpdir))
+                publish(path, checksum, execution.operator.public_id)
+            result_run = ResilienceRun.objects.filter(checksum=checksum).first()
+            residual = ModelProject.objects.filter(
+                owner=execution.operator, name__startswith="rq2-lab-"
+            ).exists()
+            cleanup_ok = bool(document.get("invariants", {}).get("cleanup")) and not residual
+            if document.get("outcome") != "passed":
+                error = document.get("reason", "")[:256]
+    except TargetBusy:
+        final_state = "failed"
+        error = "Another RQ2 case holds the rq2-lab target lock."
+    except Exception as exc:
+        final_state = "failed"
+        error = f"{type(exc).__name__}: {exc}"[:256]
+
+    with transaction.atomic():
+        execution = ResilienceExecution.objects.select_for_update().get(public_id=execution_id)
+        if execution.stop_requested and final_state == "completed":
+            final_state = "stopped"
+        execution.state = final_state
+        execution.result_run = result_run
+        execution.error = error
+        execution.cleanup_verified = cleanup_ok
+        if cleanup_ok:
+            execution.cleanup_note = "Verified automatically via Attempt cleanup invariant."
+        execution.finished_at = timezone.now()
+        execution.save(
+            update_fields=["state", "result_run", "error", "cleanup_verified", "cleanup_note", "finished_at"]
+        )

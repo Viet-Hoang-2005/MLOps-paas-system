@@ -11,6 +11,7 @@ import { Input } from "@/shared/components/ui/Input";
 import { Select } from "@/shared/components/ui/Select";
 import { ReportError } from "@/features/experiments/components/ReportMeta";
 import { Outcome } from "@/features/experiments/components/ResilienceEvidence";
+import { ResilienceOperatorPanel } from "@/features/experiments/components/ResilienceOperatorPanel";
 import {
   useEvidenceFormat,
   useResilience,
@@ -132,6 +133,7 @@ export default function ResiliencePage() {
           label: t("common:navigation.experiments"),
         }}
       />
+      <ResilienceOperatorPanel enabled={query.isSuccess} />
       <Filters key={search} runs={runs} />
       {query.isPending ? (
         <Loading />
