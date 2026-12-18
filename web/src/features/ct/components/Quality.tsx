@@ -1,25 +1,33 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import { Fragment, useState } from "react";
-import { Link } from "react-router-dom";
+import { useMemo, useState } from "react";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { useQualityHistory } from "@/features/ct/hooks/useCtQueries";
 import type { QualityPoint, WindowDecision } from "@/features/ct/types";
-import { Table } from "@/shared/components/data-display/Table";
+import { Chart } from "@/shared/components/data-display/Chart";
 import { Pagination } from "@/shared/components/data-display/Pagination";
+import { Table } from "@/shared/components/data-display/Table";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
-import { Card, CardContent } from "@/shared/components/ui/Card";
-import { CtContent, CtDetailLink, CtMetadata, CtStatusBadge } from "./CtContent";
+import { Card, CardContent, CardHeader } from "@/shared/components/ui/Card";
+import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
+import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
+import {
+  CtContent,
+  CtDetailLink,
+  CtHeading,
+  CtMetadata,
+  CtStatusBadge,
+} from "./CtContent";
 
 export interface QualityTimelineProps {
   projectId: string;
   episodeKey?: string;
 }
 
-const series = [
-  ["reference_error", "text-color-chart-1", "8 4"],
-  ["cbpe_error", "text-color-chart-2", ""],
-  ["atc_error", "text-color-chart-3", "2 3"],
-  ["observed_error", "text-color-chart-4", ""],
+const seriesConfig = [
+  ["reference_error", "text-color-chart-1", "fill-chart-1", "8 4", false],
+  ["cbpe_error", "text-color-chart-2", "fill-chart-2", "", false],
+  ["atc_error", "text-color-chart-3", "fill-chart-3", "2 3", false],
+  ["observed_error", "text-color-chart-4", "fill-chart-4", "", true],
 ] as const;
 
 function detail(point: QualityPoint, tab = "windows", id = point.id) {
@@ -82,154 +90,90 @@ function sameSegment(a: QualityPoint | undefined, b: QualityPoint) {
   );
 }
 
-function Plot({ points }: { points: QualityPoint[] }) {
+function QualityChart({ points }: { points: QualityPoint[] }) {
   const { t, number, percent } = useCtFormatters();
-  const max = Math.max(
-    0.1,
-    ...points.flatMap((point) => series.map(([key]) => point[key] ?? 0)),
+
+  const chartSeries = useMemo(
+    () =>
+      seriesConfig.map(([key, color, fillColor, strokeDasharray, showPoints]) => ({
+        name: t(`quality.${key}`),
+        color,
+        fillColor,
+        strokeDasharray: strokeDasharray || undefined,
+        showPoints,
+        data: points.map((point, index) => ({
+          timestamp: index + 1,
+          value: point[key],
+        })),
+      })),
+    [points, t],
   );
-  const ceiling = Math.ceil(max * 10) / 10;
-  const x = (index: number) => `${(100 * (index + 0.5)) / points.length}%`;
-  const y = (value: number) => `${100 * (1 - value / ceiling)}%`;
+
+  const markers = useMemo(
+    () =>
+      points
+        .map((point, index) =>
+          index > 0 && !sameSegment(points[index - 1], point)
+            ? {
+                timestamp: index + 1,
+                label: t("quality.policy", {
+                  version: number(point.policy_version),
+                }),
+              }
+            : null,
+        )
+        .filter((item): item is { timestamp: number; label: string } => item !== null),
+    [points, t, number],
+  );
+
   return (
-    <>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-style-body">
-        <span className="text-color-muted-foreground">{t("quality.rate")}</span>
-        {series.map(([key, color, dash]) => (
-          <span className="inline-flex items-center gap-2" key={key}>
-            <svg aria-hidden="true" width="28" height="12" className={color}>
-              <line
-                x1="0"
-                x2="28"
-                y1="6"
-                y2="6"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeDasharray={dash}
-              />
-              {key === "observed_error" && (
-                <circle cx="14" cy="6" r="4" fill="currentColor" />
-              )}
-            </svg>
-            {t(`quality.${key}`)}
-          </span>
-        ))}
-      </div>
-      <div className="flex gap-2 text-style-caption">
-        <div
-          aria-hidden="true"
-          className="mt-4 flex h-48 flex-col justify-between text-right text-color-muted-foreground"
-        >
-          {[4, 3, 2, 1, 0].map((i) => (
-            <span key={i} className="relative -top-2 h-0">
-              {percent((ceiling * i) / 4)}
-            </span>
-          ))}
-        </div>
-        <div className="min-w-0 flex-1 overflow-x-auto py-4">
-          <div style={{ minWidth: points.length * 96 }}>
-            <div className="relative h-48">
-              <svg aria-hidden="true" className="size-full overflow-visible">
-                {[0, 25, 50, 75, 100].map((tick) => (
-                  <line
-                    key={tick}
-                    x2="100%"
-                    y1={tick + "%"}
-                    y2={tick + "%"}
-                    className="stroke-border"
-                  />
-                ))}
-                {series.map(([key, color, dash]) => (
-                  <g
-                    key={key}
-                    data-series={key}
-                    className={color}
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  >
-                    {points.map((point, i) => {
-                      const value = point[key];
-                      if (value == null) return null;
-                      const previous = points[i - 1];
-                      const prior = previous?.[key];
-                      return (
-                        <Fragment key={point.id}>
-                          {prior != null && sameSegment(previous, point) && (
-                            <line
-                              x1={x(i - 1)}
-                              x2={x(i)}
-                              y1={y(prior)}
-                              y2={y(value)}
-                              strokeDasharray={dash}
-                            />
-                          )}
-                          <circle
-                            cx={x(i)}
-                            cy={y(value)}
-                            r={key === "observed_error" ? 4 : 2.5}
-                            className={
-                              key === "observed_error"
-                                ? "fill-current"
-                                : "fill-surface"
-                            }
-                          />
-                        </Fragment>
-                      );
-                    })}
-                  </g>
-                ))}
-              </svg>
-              <div className="absolute inset-0 flex">
-                {points.map((point, i) => (
-                  <Link
-                    key={point.id}
-                    to={detail(point)}
-                    tabIndex={-1}
-                    aria-hidden="true"
-                    title={[
-                      t("windows.withPolicy", {
-                        number: number(point.ordinal),
-                        policy: number(point.policy_version),
-                      }),
-                      ...series.map(
-                        ([key]) =>
-                          `${t(`quality.${key}`)} · ${percent(point[key])}`,
-                      ),
-                    ].join("\n")}
-                    className={`flex-1 hover:bg-muted/40 ${i && !sameSegment(points[i - 1], point) ? "border-l border-dashed border-foreground" : ""}`}
-                  />
-                ))}
+    <div className="space-y-3">
+      <Chart
+        series={chartSeries}
+        markers={markers}
+        markerLegendLabel={t("ui.policyChangeMarker")}
+        showLegend
+        height={200}
+        valueFormatter={(v) => percent(v)}
+        timeFormatter={(ts) => {
+          const point = points[Math.round(ts) - 1];
+          if (!point) return `#${number(Math.round(ts))}`;
+          return t("windows.withPolicy", {
+            number: number(point.ordinal),
+            policy: number(point.policy_version),
+          });
+        }}
+        emptyText={t("windows.emptyTitle")}
+      />
+      <div className="flex flex-wrap gap-2">
+        {points
+          .filter((p) => p.has_drift || p.events.length > 0)
+          .map((point) => (
+            <div
+              key={point.id}
+              className="rounded-surface border border-border bg-muted px-3 py-2 text-style-caption"
+            >
+              <CtDetailLink to={detail(point)}>
+                {t("windows.withPolicy", {
+                  number: number(point.ordinal),
+                  policy: number(point.policy_version),
+                })}
+              </CtDetailLink>
+              <div className="mt-1">
+                <Events point={point} compact />
               </div>
             </div>
-            <div className="mt-3 flex text-center">
-              {points.map((point) => (
-                <div
-                  key={point.id}
-                  className="min-w-0 flex-1 space-y-1 px-1 wrap-anywhere"
-                >
-                  <CtDetailLink to={detail(point)}>
-                    {t("windows.ordinal")} {number(point.ordinal)}
-                  </CtDetailLink>
-                  <div>
-                    {t("quality.policy", {
-                      version: number(point.policy_version),
-                    })}
-                  </div>
-                  <div className="text-color-muted-foreground">
-                    {t("quality.labels")} · {number(point.labels_observed)}
-                  </div>
-                  <Events point={point} compact />
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+          ))}
       </div>
-    </>
+    </div>
   );
 }
 
-function QualityPage({ projectId, episodeKey }: QualityTimelineProps) {
+function QualityPage({
+  projectId,
+  episodeKey,
+  view,
+}: QualityTimelineProps & { view: "chart" | "table" }) {
   const { t, number, percent } = useCtFormatters();
   const [page, setPage] = useState(1);
   const query = useQualityHistory(projectId, page, episodeKey);
@@ -247,16 +191,23 @@ function QualityPage({ projectId, episodeKey }: QualityTimelineProps) {
           </CtDetailLink>
           <div className="text-style-caption text-color-muted-foreground">
             {t("fields.champion")}{" "}
-            <code title={p.champion_id}>{p.champion_id.slice(0, 8)}</code>
+            <code
+              className="font-mono text-style-code-sm"
+              title={p.champion_id}
+            >
+              {p.champion_id.slice(0, 8)}
+            </code>
           </div>
         </div>
       ),
     },
-    ...series.map(([key]): ColumnDef<QualityPoint> => ({
-      id: key,
-      header: t(`quality.${key}`),
-      cell: ({ row }) => percent(row.original[key]),
-    })),
+    ...seriesConfig.map(
+      ([key]): ColumnDef<QualityPoint> => ({
+        id: key,
+        header: t(`quality.${key}`),
+        cell: ({ row }) => percent(row.original[key]),
+      }),
+    ),
     {
       id: "labels",
       header: t("quality.labels"),
@@ -278,12 +229,16 @@ function QualityPage({ projectId, episodeKey }: QualityTimelineProps) {
       {(data) =>
         data.results.length ? (
           <>
-            <Plot points={data.results} />
-            <Table
-              columns={columns}
-              data={data.results}
-              getRowId={(p) => p.id}
-            />
+            {view === "chart" ? (
+              <QualityChart points={data.results} />
+            ) : (
+              <Table
+                columns={columns}
+                data={data.results}
+                getRowId={(p) => p.id}
+                stickyFirstColumn
+              />
+            )}
             {(page > 1 || data.next) && (
               <Pagination
                 page={page}
@@ -305,12 +260,26 @@ function QualityPage({ projectId, episodeKey }: QualityTimelineProps) {
 
 export function QualityTimeline(props: QualityTimelineProps) {
   const { t } = useCtFormatters();
+  const [view, setView] = useState<"chart" | "table">("chart");
   return (
     <Card>
+      <CardHeader className="border-b border-border pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <CtHeading title={t("quality.title")} />
+          <SegmentedControl
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "chart", label: t("ui.chartView") },
+              { value: "table", label: t("ui.tableView") },
+            ]}
+          />
+        </div>
+      </CardHeader>
       <CardContent className="min-w-0 space-y-4">
-        <h2 className="text-style-heading">{t("quality.title")}</h2>
         <QualityPage
           key={JSON.stringify([props.projectId, props.episodeKey])}
+          view={view}
           {...props}
         />
       </CardContent>
@@ -335,16 +304,20 @@ export function DecisionEvidence({ decisions }: DecisionEvidenceProps) {
 
   return (
     <Card>
+      <CardHeader className="border-b border-border pb-4">
+        <CtHeading title={t("windows.decisions")} />
+      </CardHeader>
       <CardContent className="space-y-3">
-        <h2 className="text-style-heading">{t("windows.decisions")}</h2>
-        {!decisions.length && <p>{t("windows.noDecisions")}</p>}
+        {!decisions.length && (
+          <Placeholder compact title={t("windows.noDecisions")} />
+        )}
         <ol className="divide-y divide-border">
           {decisions.map(
             ({ id, action, reason, labels, decided_at, evidence }) => (
-              <li key={id} className="space-y-2 py-4 last:pb-0">
+              <li key={id} className="space-y-2 py-4 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <CtStatusBadge status={action} />
-                  <span className="text-style-body-strong">
+                  <span className="text-style-body-strong text-color-foreground">
                     {explanation(reason)}
                   </span>
                   <time
@@ -358,55 +331,56 @@ export function DecisionEvidence({ decisions }: DecisionEvidenceProps) {
                   {(["verify", "train", "gate"] as const).map((pool) => (
                     <span key={pool}>
                       {t(`purpose.${pool}`)}{" "}
-                      <strong className="text-color-foreground">
+                      <span className="text-style-body-strong text-color-foreground">
                         {number(labels[pool])}
-                      </strong>
+                      </span>
                     </span>
                   ))}
                 </div>
                 {evidence?.recorded ? (
-                  <details open={id === (confirmed ?? decisions.at(-1))?.id}>
-                    <summary className="w-fit cursor-pointer rounded-compact text-style-control text-color-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-                      {evidence.round
+                  <CollapsibleSection
+                    defaultOpen={id === (confirmed ?? decisions.at(-1))?.id}
+                    title={
+                      evidence.round
                         ? t("evidence.title", { round: number(evidence.round) })
-                        : t("evidence.initial")}
-                    </summary>
-                    <div className="mt-3 rounded-surface bg-muted p-4">
-                      <CtMetadata
-                        fields={[
-                          [
-                            t("evidence.triggers"),
-                            evidence.triggers
-                              .map((trigger) => t(`evidence.${trigger}`))
-                              .join(" · ") || "—",
-                          ],
-                          [t("evidence.sample"), number(evidence.sample_count)],
-                          [
-                            t("evidence.positive"),
-                            number(evidence.positive_labels),
-                          ],
-                          [
-                            t("quality.observed_error"),
-                            percent(evidence.observed_error),
-                          ],
-                          [
-                            t("evidence.interval"),
-                            evidence.interval?.map(percent).join(" … ") ?? "—",
-                          ],
-                          [t("evidence.delta"), percent(evidence.delta_harm)],
-                          [
-                            t("evidence.minimum"),
-                            number(evidence.min_positive_labels),
-                          ],
-                          [
-                            t("evidence.disagreement"),
-                            percent(evidence.disagreement),
-                          ],
-                          [t("evidence.tau"), percent(evidence.tau_disagree)],
-                        ]}
-                      />
-                    </div>
-                  </details>
+                        : t("evidence.initial")
+                    }
+                    contentClassName="bg-muted"
+                  >
+                    <CtMetadata
+                      fields={[
+                        [
+                          t("evidence.triggers"),
+                          evidence.triggers
+                            .map((trigger) => t(`evidence.${trigger}`))
+                            .join(" · ") || "—",
+                        ],
+                        [t("evidence.sample"), number(evidence.sample_count)],
+                        [
+                          t("evidence.positive"),
+                          number(evidence.positive_labels),
+                        ],
+                        [
+                          t("quality.observed_error"),
+                          percent(evidence.observed_error),
+                        ],
+                        [
+                          t("evidence.interval"),
+                          evidence.interval?.map(percent).join(" … ") ?? "—",
+                        ],
+                        [t("evidence.delta"), percent(evidence.delta_harm)],
+                        [
+                          t("evidence.minimum"),
+                          number(evidence.min_positive_labels),
+                        ],
+                        [
+                          t("evidence.disagreement"),
+                          percent(evidence.disagreement),
+                        ],
+                        [t("evidence.tau"), percent(evidence.tau_disagree)],
+                      ]}
+                    />
+                  </CollapsibleSection>
                 ) : (
                   <p className="text-style-caption text-color-muted-foreground">
                     {t("evidence.missing")}

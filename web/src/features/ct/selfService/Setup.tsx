@@ -1,18 +1,19 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { routes } from "@/app/router/paths";
+import { Link } from "react-router-dom";
 import { useProjectVersions } from "@/features/evolution/hooks/useProjectVersions";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
+import { getApiErrorMessage } from "@/shared/api/errors";
+import { Table } from "@/shared/components/data-display/Table";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { Select } from "@/shared/components/ui/Select";
-import { Callout } from "@/shared/components/feedback/Callout";
-import { Loading } from "@/shared/components/feedback/Loading";
-import { Placeholder } from "@/shared/components/feedback/Placeholder";
-import { Table } from "@/shared/components/data-display/Table";
+import { routes } from "@/app/router/paths";
 import { selfServiceApi } from "./api";
 import type { SetupCheck } from "./types";
 
@@ -25,51 +26,56 @@ export function Setup({ projectId }: { projectId: string }) {
     queryFn: ({ signal }) =>
       selfServiceApi.setup(projectId, versionId || undefined, signal),
     enabled: !!projectId,
+    retry: false,
   });
 
-  function actionLink(action: SetupCheck["action"]) {
-    if (action === "deployments") return routes.deployment;
-    if (action === "evolution") return routes.evolution;
-    if (action === "datasets") return `${routes.projectCt(projectId)}?tab=datasets`;
+  function actionLink(action: SetupCheck["action"]): string | null {
+    if (!action) return null;
+    if (action === "deployments")
+      return `${routes.projects}/${projectId}/deployment`;
+    if (action === "datasets") return "?tab=datasets";
+    if (action === "evolution")
+      return `${routes.projects}/${projectId}/evolution`;
     return null;
   }
 
   return (
-    <Card as="section" padding="md" className="min-w-0 space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0 space-y-1">
-          <h2 className="text-style-section-title">{t("setup.title")}</h2>
-          <p className="text-style-caption text-color-muted-foreground">
-            {t("setup.description")}
-          </p>
-        </div>
-        <div className="w-full sm:w-72">
-          <Select
-            label={t("setup.version")}
-            value={versionId}
-            disabled={versions.isPending}
-            options={[
-              { value: "", label: t("setup.activeChampion") },
-              ...(versions.data ?? [])
-                .filter((item) => !item.deletion_requested)
-                .map((item) => ({
-                  value: item.id,
-                  label: `${item.version} (${item.flavor || "model"})`,
-                })),
-            ]}
-            onChange={setVersionId}
-          />
-        </div>
-      </div>
+    <Card as="section" padding="md" className="min-w-0 space-y-5">
+      <Title
+        title={t("setup.title")}
+        description={t("setup.description")}
+        className="mb-0"
+        action={
+          <div className="w-full sm:w-72">
+            <Select
+              controlSize="md"
+              label={t("setup.version")}
+              value={versionId}
+              placeholder={t("setup.championDefault")}
+              disabled={versions.isPending}
+              options={[
+                { value: "", label: t("setup.championDefault") },
+                ...(versions.data ?? [])
+                  .filter((item) => !item.deletion_requested)
+                  .map((item) => ({
+                    value: item.id,
+                    label: item.version,
+                  })),
+              ]}
+              onChange={setVersionId}
+            />
+          </div>
+        }
+      />
 
-      {readiness.isPending && <Loading />}
+      {readiness.isPending && <Loading className="min-h-40" />}
       {readiness.isError && (
-        <Placeholder
-          variant="error"
-          title={t("self.error")}
-          onRetry={() => void readiness.refetch()}
+        <Callout
+          variant="danger"
+          title={getApiErrorMessage(readiness.error, t("self.error"))}
         />
       )}
+
       {readiness.data && (
         <>
           <Callout
@@ -86,6 +92,18 @@ export function Setup({ projectId }: { projectId: string }) {
                 ? t("setup.readyDescription")
                 : t("setup.notReadyDescription")
             }
+            action={
+              readiness.data.ready ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button asChild size="sm">
+                    <Link to="?tab=datasets">{t("ui.nextStepDatasets")}</Link>
+                  </Button>
+                  <Button asChild size="sm" variant="secondary">
+                    <Link to="?tab=revisions">{t("tabs.revisions")}</Link>
+                  </Button>
+                </div>
+              ) : undefined
+            }
           />
           <Table<SetupCheck>
             columns={[
@@ -93,7 +111,7 @@ export function Setup({ projectId }: { projectId: string }) {
                 id: "check",
                 header: t("setup.columns.check"),
                 cell: ({ row }) => (
-                  <span className="font-medium">
+                  <span className="text-style-body-strong text-color-foreground">
                     {t(`setup.checks.${row.original.key}`)}
                     {row.original.optional ? ` (${t("setup.optional")})` : ""}
                   </span>
@@ -138,11 +156,11 @@ export function Setup({ projectId }: { projectId: string }) {
                   const href = actionLink(row.original.action);
                   if (!href || !row.original.action) return "—";
                   return (
-                    <Link to={href}>
-                      <Button size="inline" variant="link">
+                    <Button asChild size="inline" variant="link">
+                      <Link to={href}>
                         {t(`setup.actions.${row.original.action}`)}
-                      </Button>
-                    </Link>
+                      </Link>
+                    </Button>
                   );
                 },
               },

@@ -2,10 +2,11 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { routes } from "@/app/router/paths";
-import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Table } from "@/shared/components/data-display/Table";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
-import { Table } from "@/shared/components/data-display/Table";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
 import { Input } from "@/shared/components/ui/Input";
 import { Select } from "@/shared/components/ui/Select";
@@ -16,14 +17,19 @@ import {
   useEvidenceFormat,
   useResilience,
 } from "@/features/experiments/hooks/useResilience";
-import type { ResilienceRun } from "@/features/experiments/types";
 
-function Filters({ runs }: { runs: ResilienceRun[] }) {
+function parseUtcIso(text: string): string | null {
+  const parsed = new Date(text.endsWith("Z") ? text : `${text}Z`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
+
+function Filters() {
   const { t } = useTranslation("experiments");
   const [params, setParams] = useSearchParams();
   const [scenario, setScenario] = useState(params.get("scenario") ?? "");
   const [outcome, setOutcome] = useState(params.get("outcome") ?? "");
   const all = { label: t("all"), value: "" };
+
   return (
     <form
       className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
@@ -34,20 +40,20 @@ function Filters({ runs }: { runs: ResilienceRun[] }) {
         if (outcome) next.set("outcome", outcome);
         new FormData(event.currentTarget).forEach((value, key) => {
           const text = String(value).trim();
-          if (text)
-            next.set(
-              key,
-              key === "from" || key === "to"
-                ? new Date(text + "Z").toISOString()
-                : text,
-            );
+          if (!text) return;
+          if (key === "from" || key === "to") {
+            const iso = parseUtcIso(text);
+            if (iso) next.set(key, iso);
+          } else {
+            next.set(key, text);
+          }
         });
         setParams(next);
       }}
     >
       <Select
+        controlSize="md"
         label={t("resilience.group")}
-        className="h-10"
         value={scenario}
         onChange={setScenario}
         options={[
@@ -59,25 +65,18 @@ function Filters({ runs }: { runs: ResilienceRun[] }) {
         ]}
       />
       {(["variant", "project_id"] as const).map((key) => (
-        <div key={key} className="min-w-0">
-          <Input
-            label={key === "variant" ? t("variant") : t("resilience.project")}
-            name={key}
-            list={key}
-            defaultValue={params.get(key) ?? ""}
-            placeholder={t("all")}
-            className="h-10 focus:ring-2 focus:ring-ring"
-          />
-          <datalist id={key}>
-            {[...new Set(runs.map((run) => run[key]))].map((value) => (
-              <option key={value} value={value} />
-            ))}
-          </datalist>
-        </div>
+        <Input
+          key={key}
+          controlSize="md"
+          label={key === "variant" ? t("variant") : t("resilience.project")}
+          name={key}
+          defaultValue={params.get(key) ?? ""}
+          placeholder={t("all")}
+        />
       ))}
       <Select
+        controlSize="md"
         label={t("resilience.outcome")}
-        className="h-10"
         value={outcome}
         onChange={setOutcome}
         options={[
@@ -88,15 +87,16 @@ function Filters({ runs }: { runs: ResilienceRun[] }) {
           })),
         ]}
       />
-      {["from", "to"].map((key) => (
+      {(["from", "to"] as const).map((key) => (
         <Input
           key={key}
+          controlSize="md"
           type="datetime-local"
           step="any"
           name={key}
           label={t("resilience." + key)}
           defaultValue={params.get(key)?.replace(/Z$/, "")}
-          className="h-10 min-w-0 focus:ring-2 focus:ring-ring"
+          className="min-w-0"
         />
       ))}
       <div className="flex items-end gap-2 sm:col-span-2">
@@ -124,6 +124,7 @@ export default function ResiliencePage() {
   const query = useResilience(params);
   const { seconds, utc } = useEvidenceFormat();
   const { runs, aggregates } = query.data ?? { runs: [], aggregates: [] };
+
   return (
     <div className="min-w-0 space-y-5 tabular-nums">
       <PageHeader
@@ -134,9 +135,9 @@ export default function ResiliencePage() {
         }}
       />
       <ResilienceOperatorPanel enabled={query.isSuccess} />
-      <Filters key={search} runs={runs} />
+      <Filters key={search} />
       {query.isPending ? (
-        <Loading />
+        <Loading className="min-h-64" />
       ) : query.isError ? (
         <ReportError
           title={t("resilience.error")}
@@ -148,18 +149,20 @@ export default function ResiliencePage() {
       ) : (
         <>
           {aggregates.length > 0 && (
-            <section className="space-y-2">
-              <h2 className="text-style-section-title">
-                {t("resilience.summary")}
-              </h2>
-              <p className="text-style-caption text-color-muted-foreground">
-                {t("resilience.uncertainty")}
-              </p>
+            <section className="space-y-3">
+              <Title
+                title={t("resilience.summary")}
+                description={t("resilience.uncertainty")}
+                className="mb-0"
+              />
               <Table
                 data={aggregates}
+                pageSize={aggregates.length > 15 ? 15 : undefined}
                 columns={[
                   {
+                    id: "variant",
                     header: t("variant"),
+                    accessorFn: (r) => `${r.scenario} · ${r.variant}`,
                     cell: ({ row: { original: r } }) => (
                       <span className="whitespace-nowrap">
                         {r.scenario} · {r.variant}
@@ -167,11 +170,15 @@ export default function ResiliencePage() {
                     ),
                   },
                   {
+                    id: "median_seconds",
                     header: t("resilience.median"),
+                    accessorFn: (r) => r.median_seconds ?? -1,
                     cell: ({ row }) => seconds(row.original.median_seconds),
                   },
                   {
+                    id: "p95_seconds",
                     header: t("resilience.p95"),
+                    accessorFn: (r) => r.p95_seconds ?? -1,
                     cell: ({ row }) => seconds(row.original.p95_seconds),
                   },
                   { header: t("resilience.n"), accessorKey: "n" },
@@ -189,47 +196,60 @@ export default function ResiliencePage() {
               />
             </section>
           )}
-          <section className="space-y-2">
-            <h2 className="text-style-section-title">
-              {t("resilience.runs", { count: runs.length })}
-            </h2>
+          <section className="space-y-3">
+            <Title
+              title={t("resilience.runs", { count: runs.length })}
+              className="mb-0"
+            />
             <Table
               data={runs}
               pageSize={10}
               columns={[
                 {
+                  id: "variant",
                   header: t("variant"),
+                  accessorFn: (r) => `${r.scenario} · ${r.variant}`,
                   cell: ({ row: { original: r } }) => (
                     <Link
                       to={routes.resilienceRun(r.id) + search}
-                      className="whitespace-nowrap text-color-primary underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-block rounded-compact whitespace-nowrap text-color-primary underline underline-offset-4 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      {r.scenario} · {r.variant}
-                      <span className="block text-style-code-sm">
-                        {r.id.slice(0, 8)}
+                      <span>
+                        {r.scenario} · {r.variant}
                       </span>
+                      <code className="block font-mono text-style-code-sm text-color-muted-foreground">
+                        {r.id.slice(0, 8)}
+                      </code>
                     </Link>
                   ),
                 },
                 {
+                  id: "outcome",
                   header: t("resilience.outcome"),
+                  accessorKey: "outcome",
                   cell: ({ row }) => <Outcome run={row.original} />,
                 },
                 {
+                  id: "recovery_seconds",
                   header: t("resilience.recovery_seconds"),
+                  accessorFn: (r) => r.recovery_seconds ?? -1,
                   cell: ({ row }) => seconds(row.original.recovery_seconds),
                 },
                 {
+                  id: "injected_at",
                   header: t("resilience.injected"),
+                  accessorKey: "injected_at",
                   cell: ({ row }) =>
                     row.original.injected_at
                       ? utc(row.original.injected_at)
                       : t("resilience.na"),
                 },
                 {
+                  id: "project_id",
                   header: t("resilience.project"),
+                  accessorKey: "project_id",
                   cell: ({ row }) => (
-                    <code className="text-style-code-sm">
+                    <code className="font-mono text-style-code-sm">
                       {row.original.project_id}
                     </code>
                   ),

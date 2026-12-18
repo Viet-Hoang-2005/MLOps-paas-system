@@ -125,13 +125,13 @@ export const experimentsVi = {
       step_attempt_id: "Lần thử bước",
     },
     operator: {
-      title: "Bảng điều khiển chạy RQ2 (Operator Lab)",
+      title: "Trình chạy thử nghiệm chịu lỗi (Operator Lab)",
       description:
-        "Thực thi các kịch bản gây lỗi đã duyệt trên mục tiêu cô lập rq2-resilience, có hỗ trợ dừng và xác nhận cleanup.",
+        "Thực thi các kịch bản gây lỗi đã duyệt trên mục tiêu cô lập, có hỗ trợ dừng và xác nhận dọn dẹp.",
       enabled: "Đã bật chạy Lab",
       disabled: "Đang tắt chạy Lab",
       disabledHint:
-        "Chạy RQ2 từ Web đang tắt trên môi trường này (RQ2_OPERATOR_WEB_ENABLED=false).",
+        "Thực thi thử nghiệm gây lỗi từ Web đang tắt trên môi trường này để bảo đảm an toàn.",
       noTargetTitle: "Cần dự án mục tiêu cô lập",
       noTargetDescription:
         "Hãy tạo một dự án tên 'rq2-resilience' thuộc tài khoản operator trước khi chạy kịch bản gây lỗi.",
@@ -320,4 +320,18 @@ export const experimentsVi = {
   coverage: "{{done}}/{{total}} seed",
   sampleSize: "(n = {{n}})",
   models: { "baf-mlp": "BAF-MLP", "diabetes-logreg": "Diabetes-LogReg" },
+  ui: {
+    selfServiceTitle: "Huấn luyện liên tục Self-Service · {{project}}",
+    selfServiceDescription:
+      "Quản lý dữ liệu, phiên bản chính sách và Replay cho dự án đang chọn.",
+    resetFilters: "Đặt lại bộ lọc",
+    confirmStopTitle: "Dừng phiên Replay?",
+    confirmStopDescription:
+      "Phiên Replay sẽ dừng ngay lập tức. Các cửa sổ đã hoàn tất vẫn được lưu lại.",
+    opensNewTab: "(mở trong tab mới)",
+    errorTrajectory: "Quỹ đạo sai số & bộ ước lượng",
+    probeLatency: "Độ trễ probe dự đoán (ms)",
+    cellTitle: "{{policy}} · {{scenario}} / {{variant}} · Seed {{seed}}",
+    operatorLoadError: "Không tải được trạng thái trình chạy thử nghiệm gây lỗi.",
+  },
 } as const;

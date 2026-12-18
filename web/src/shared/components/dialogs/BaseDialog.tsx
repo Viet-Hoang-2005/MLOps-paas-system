@@ -41,7 +41,13 @@ export function BaseDialog({
         <Dialog.Content
           onCloseAutoFocus={onCloseAutoFocus}
           onPointerDownOutside={(e) => {
-            if (disabled) e.preventDefault();
+            if (
+              disabled ||
+              (e.target instanceof Element &&
+                e.target.closest("[data-radix-popper-content-wrapper]"))
+            ) {
+              e.preventDefault();
+            }
           }}
           onEscapeKeyDown={(e) => {
             if (disabled) e.preventDefault();

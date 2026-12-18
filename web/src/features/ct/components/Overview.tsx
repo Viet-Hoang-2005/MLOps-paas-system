@@ -1,10 +1,11 @@
+import { useId } from "react";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { useLabelBudgets } from "@/features/ct/hooks/useCtQueries";
 import type { CtOverview, LabelBudget } from "@/features/ct/types";
 import { Callout } from "@/shared/components/feedback/Callout";
-import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Card } from "@/shared/components/ui/Card";
+import { Divider } from "@/shared/components/ui/Divider";
 import { Select } from "@/shared/components/ui/Select";
 import { QualityTimeline } from "./Quality";
 import {
@@ -48,7 +49,7 @@ export function Overview({
           <Select
             label={t("overview.episode")}
             wrapperClassName="w-full min-w-0 sm:w-72"
-            className="h-10"
+            controlSize="md"
             value={episode_key}
             onChange={selectEpisode}
             options={data.episode_keys.map((value) => ({
@@ -76,7 +77,8 @@ export function Overview({
             [t("overview.updated"), date(data.updated_at)],
           ]}
         />
-        <div className="flex flex-wrap gap-x-6 gap-y-3 border-t border-border pt-4 text-style-body text-color-muted-foreground">
+        <Divider />
+        <div className="flex flex-wrap gap-x-6 gap-y-3 text-style-body text-color-muted-foreground">
           {window ? (
             <div className="flex flex-wrap items-center gap-2">
               <CtDetailLink to={detail("windows", window.id)}>
@@ -124,6 +126,7 @@ export function Overview({
 
 function Budget({ budget }: { budget: LabelBudget }) {
   const { t, number } = useCtFormatters();
+  const allocationId = useId();
   const { pools, total, unallocated } = budget;
   const allocation = [
     [t("purpose.verify"), pools.verify, "bg-chart-1"],
@@ -163,7 +166,7 @@ function Budget({ budget }: { budget: LabelBudget }) {
       {total.quota > 0 && allocated <= total.quota && (
         <div className="space-y-2">
           <div
-            id="quota-allocation"
+            id={allocationId}
             className="flex flex-wrap items-center gap-x-4 gap-y-1 text-style-caption text-color-muted-foreground"
           >
             <span>{t("budget.allocation")}</span>
@@ -176,7 +179,7 @@ function Budget({ budget }: { budget: LabelBudget }) {
           </div>
           <div
             role="img"
-            aria-labelledby="quota-allocation"
+            aria-labelledby={allocationId}
             className="flex h-3 overflow-hidden rounded-full bg-muted"
           >
             {allocation.map(([label, row, color]) => (
@@ -190,45 +193,80 @@ function Budget({ budget }: { budget: LabelBudget }) {
         </div>
       )}
       <div className="@container divide-y divide-border">
-        {rows.map(([label, row, color]) => (
-          <div
-            key={label}
-            className="grid items-center gap-3 py-4 first:pt-0 last:pb-0 @2xl:grid-cols-2 @2xl:gap-8"
-          >
-            {row.quota > 0 ? (
-              <Loading
-                variant="progress"
-                size="sm"
-                text={label}
-                indicatorClassName={color}
-                formatValue={() =>
-                  `${number(Math.round((100 * row.used) / row.quota))}%`
-                }
-                value={row.used}
-                max={row.quota}
-              />
-            ) : (
-              <div className="flex flex-wrap justify-between gap-2 text-style-body-strong text-color-foreground">
-                {label}
-                <span className="text-style-body text-color-muted-foreground">
-                  {t("budget.none")}
-                </span>
-              </div>
-            )}
-            <dl className="grid grid-cols-4 gap-2 text-right">
-              {(["quota", "used", "held", "available"] as const).map((key) => (
-                <div key={key} className="min-w-0 wrap-anywhere">
-                  <dt className="text-style-caption text-color-muted-foreground">
-                    {t(`budget.${key}`)}
-                  </dt>
-                  <dd className="text-style-body-strong text-color-foreground">
-                    {number(row[key])}
-                  </dd>
+        {rows.map(([label, row, color]) => {
+          const usedPct =
+            row.quota > 0 ? Math.min(100, (100 * row.used) / row.quota) : 0;
+          const heldPct =
+            row.quota > 0
+              ? Math.min(100 - usedPct, (100 * row.held) / row.quota)
+              : 0;
+          const committedPct =
+            row.quota > 0
+              ? Math.round((100 * (row.used + row.held)) / row.quota)
+              : 0;
+          return (
+            <div
+              key={label}
+              className="grid items-center gap-3 py-4 first:pt-0 last:pb-0 @2xl:grid-cols-2 @2xl:gap-8"
+            >
+              {row.quota > 0 ? (
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-style-body-strong text-color-foreground">
+                    <span>{label}</span>
+                    <span className="text-style-caption text-color-muted-foreground">
+                      {number(committedPct)}%
+                    </span>
+                  </div>
+                  <div
+                    role="meter"
+                    aria-label={label}
+                    aria-valuemin={0}
+                    aria-valuemax={row.quota}
+                    aria-valuenow={row.used + row.held}
+                    aria-valuetext={t("ui.usedAndHeld", {
+                      used: number(row.used),
+                      held: number(row.held),
+                      quota: number(row.quota),
+                    })}
+                    className="flex h-2 w-full overflow-hidden rounded-full bg-muted"
+                  >
+                    {usedPct > 0 && (
+                      <span
+                        className={color}
+                        style={{ width: `${usedPct}%` }}
+                      />
+                    )}
+                    {heldPct > 0 && (
+                      <span
+                        className={`${color} opacity-45`}
+                        style={{ width: `${heldPct}%` }}
+                      />
+                    )}
+                  </div>
                 </div>
-              ))}
-            </dl>
-          </div>
-        ))}
+              ) : (
+                <div className="flex flex-wrap justify-between gap-2 text-style-body-strong text-color-foreground">
+                  {label}
+                  <span className="text-style-body text-color-muted-foreground">
+                    {t("budget.none")}
+                  </span>
+                </div>
+              )}
+              <dl className="grid grid-cols-2 gap-2 text-right sm:grid-cols-4">
+                {(["quota", "used", "held", "available"] as const).map((key) => (
+                  <div key={key} className="min-w-0 wrap-anywhere">
+                    <dt className="text-style-caption text-color-muted-foreground">
+                      {t(`budget.${key}`)}
+                    </dt>
+                    <dd className="text-style-body-strong text-color-foreground">
+                      {number(row[key])}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          );
+        })}
       </div>
     </Card>
   );

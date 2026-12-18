@@ -4,20 +4,25 @@ import { getApiErrorMessage } from "@/shared/api/errors";
 import { Table } from "@/shared/components/data-display/Table";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Title } from "@/shared/components/layout/Title";
+import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { Checkbox } from "@/shared/components/ui/Checkbox";
+import { matrixApi, type CompareRunsResponse } from "./matrixApi";
 import {
-  matrixApi,
-  type CompareRunsResponse,
-} from "./matrixApi";
-import { replayFinished, type ReplaySession } from "./replayApi";
+  replayFinished,
+  type ReplaySession,
+  type ScenarioDocument,
+} from "./replayApi";
 
 export function CompareRuns({
   sessions,
+  scenarios = [],
   openSession,
 }: {
   sessions: ReplaySession[];
+  scenarios?: { id: string; document: ScenarioDocument }[];
   openSession: (sessionId: string, openReport?: boolean) => void;
 }) {
   const { t, number, percent } = useCtFormatters();
@@ -60,51 +65,74 @@ export function CompareRuns({
   }
 
   return (
-    <div className="min-w-0 space-y-5" data-testid="compare-runs">
-      <Card className="space-y-4 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="text-style-heading">{t("r3.compare.title")}</h3>
-            <p className="text-style-body text-color-muted-foreground">
-              {t("r3.compare.description")}
-            </p>
-          </div>
-          <Button
-            variant="primary"
-            disabled={busy || selectedIds.length < 2}
-            onClick={() => void compare()}
-          >
-            {t("r3.compare.action", { count: selectedIds.length })}
-          </Button>
-        </div>
+    <div className="min-w-0 space-y-5 tabular-nums" data-testid="compare-runs">
+      <Card padding="md" className="space-y-4">
+        <Title
+          title={t("r3.compare.title")}
+          description={t("r3.compare.description")}
+          className="mb-0"
+          action={
+            <Button
+              variant="primary"
+              loading={busy}
+              disabled={busy || selectedIds.length < 2}
+              onClick={() => void compare()}
+            >
+              {t("r3.compare.action", { count: selectedIds.length })}
+            </Button>
+          }
+        />
 
         {error && <Callout variant="danger" title={error} />}
 
         <div className="grid gap-2 md:grid-cols-2">
-          {finished.map((s) => (
-            <div
-              key={s.id}
-              className="flex items-center justify-between gap-2 rounded-control border border-border p-3"
-            >
-              <Checkbox
-                checked={selectedIds.includes(s.id)}
-                onCheckedChange={(checked) => toggle(s.id, checked)}
-                label={`${s.id.slice(0, 8)} · #${s.run_number} (${s.cursor}/${s.total_windows})`}
-              />
-              <Button
-                variant="link"
-                size="inline"
-                onClick={() => openSession(s.id, true)}
+          {finished.map((s) => {
+            const scenarioTitle =
+              scenarios.find((item) => item.id === s.scenario_id)?.document
+                .title ?? s.id.slice(0, 8);
+            return (
+              <div
+                key={s.id}
+                className="flex items-center justify-between gap-2 rounded-surface border border-border p-3"
               >
-                {t("r3.openSession")}
-              </Button>
-            </div>
-          ))}
+                <div className="min-w-0 flex-1 space-y-1">
+                  <Checkbox
+                    checked={selectedIds.includes(s.id)}
+                    onCheckedChange={(checked) => toggle(s.id, checked)}
+                    label={`${scenarioTitle} · #${s.run_number}`}
+                  />
+                  <div className="flex flex-wrap items-center gap-2 pl-6 text-style-caption text-color-muted-foreground">
+                    <Badge
+                      variant={
+                        s.state === "completed"
+                          ? "success"
+                          : s.state === "failed"
+                            ? "danger"
+                            : "neutral"
+                      }
+                    >
+                      {t("self.replayConsole.states." + s.state)}
+                    </Badge>
+                    <span>
+                      {number(s.cursor)}/{number(s.total_windows)}
+                    </span>
+                  </div>
+                </div>
+                <Button
+                  variant="link"
+                  size="inline"
+                  onClick={() => openSession(s.id, true)}
+                >
+                  {t("r3.openSession")}
+                </Button>
+              </div>
+            );
+          })}
         </div>
       </Card>
 
       {result && (
-        <Card className="space-y-4 p-5">
+        <Card padding="md" className="space-y-4">
           {!result.compatibility.compatible && (
             <Callout
               variant="warning"
@@ -122,6 +150,7 @@ export function CompareRuns({
           <Table
             data={result.sessions}
             getRowId={(row) => row.session_id}
+            stickyFirstColumn
             columns={[
               {
                 header: t("r3.colPolicy"),

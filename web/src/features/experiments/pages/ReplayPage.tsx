@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import { routes } from "@/app/router/paths";
@@ -11,6 +12,7 @@ import {
   useReplayCommand,
 } from "@/features/experiments/hooks/useReplays";
 import { replayActions } from "@/features/experiments/types";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
@@ -39,7 +41,9 @@ function ReplayConsole({ id }: { id: string }) {
   const { t, i18n } = useTranslation("experiments");
   const query = useReplay(id);
   const command = useReplayCommand();
-  if (query.isPending) return <Loading />;
+  const [confirmStop, setConfirmStop] = useState(false);
+
+  if (query.isPending) return <Loading className="min-h-64" />;
   if (query.isError)
     return <ReplayError error={query.error} retry={query.refetch} />;
   const session = query.data;
@@ -53,7 +57,9 @@ function ReplayConsole({ id }: { id: string }) {
       <Card padding="md" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 wrap-anywhere">
-            <h2 className="text-style-section-title">{session.project_name}</h2>
+            <h2 className="text-style-section-title text-color-foreground">
+              {session.project_name}
+            </h2>
             <p className="text-style-body text-color-muted-foreground">
               {t("replay." + session.mode)}
             </p>
@@ -82,7 +88,7 @@ function ReplayConsole({ id }: { id: string }) {
           />
         )}
         {session.deadline_at && (
-          <p className="text-style-body-strong">
+          <p className="text-style-body-strong text-color-foreground">
             {t("replay.deadline")}{" "}
             <time dateTime={session.deadline_at}>
               {formatDateTime(session.deadline_at, i18n.language, {
@@ -114,7 +120,12 @@ function ReplayConsole({ id }: { id: string }) {
                   command.variables.action === action
                 }
                 onClick={(event) => {
-                  if (event.detail <= 1) command.mutate({ session, action });
+                  if (event.detail > 1) return;
+                  if (action === "stop") {
+                    setConfirmStop(true);
+                    return;
+                  }
+                  command.mutate({ session, action });
                 }}
               >
                 {t(`replay.action.${action}`)}
@@ -132,6 +143,24 @@ function ReplayConsole({ id }: { id: string }) {
       <Card padding="md" className="space-y-4">
         <ReplayDetails source={session} />
       </Card>
+      <ConfirmDialog
+        open={confirmStop}
+        title={t("ui.confirmStopTitle")}
+        description={t("ui.confirmStopDescription")}
+        confirmText={t("replay.action.stop")}
+        tone="danger"
+        loading={command.isPending}
+        onCancel={() => {
+          if (!command.isPending) setConfirmStop(false);
+        }}
+        onConfirm={() => {
+          if (command.isPending) return;
+          command.mutate(
+            { session, action: "stop" },
+            { onSettled: () => setConfirmStop(false) },
+          );
+        }}
+      />
     </>
   );
 }

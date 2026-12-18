@@ -1,9 +1,17 @@
-import { ExternalLink } from "lucide-react";
+import { useMemo } from "react";
+import {
+  Activity,
+  CheckCircle2,
+  ExternalLink,
+  RotateCcw,
+  Zap,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { routes } from "@/app/router/paths";
 import { deploymentDetailOptions } from "@/features/deployments/queryOptions";
+import { runDeploymentPath } from "@/features/deployments/navigation";
 import { ReportError } from "@/features/experiments/components/ReportMeta";
 import { Outcome } from "@/features/experiments/components/ResilienceEvidence";
 import {
@@ -11,34 +19,45 @@ import {
   useResilienceRun,
 } from "@/features/experiments/hooks/useResilience";
 import type { ResilienceDetail } from "@/features/experiments/types";
-import { Loading } from "@/shared/components/feedback/Loading";
-import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Chart } from "@/shared/components/data-display/Chart";
+import { InfoItem } from "@/shared/components/data-display/InfoItem";
 import { Table } from "@/shared/components/data-display/Table";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import {
+  ProgressLine,
+  type ProgressLineStep,
+} from "@/shared/components/feedback/ProgressLine";
+import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
-import { Card } from "@/shared/components/ui/Card";
+import { Card, CardSummary } from "@/shared/components/ui/Card";
+import { CopyButton } from "@/shared/components/ui/CopyButton";
 
 const grafanaBase =
+  import.meta.env.VITE_GRAFANA_URL ||
   "https://grafana.mlops-nids-nt114.id.vn/d/ct-resilience/ct-resilience";
-const stamps = [
-  "injected_at",
-  "detected_at",
-  "restored_at",
-  "recovered_at",
+
+const stampStages = [
+  { key: "injected_at", icon: Zap },
+  { key: "detected_at", icon: Activity },
+  { key: "restored_at", icon: RotateCcw },
+  { key: "recovered_at", icon: CheckCircle2 },
 ] as const;
-const linkClass =
-  "text-color-primary underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring";
 
 function Section({
   title,
+  description,
   children,
 }: {
   title: string;
+  description?: string;
   children: React.ReactNode;
 }) {
   return (
     <Card as="section" padding="md" className="min-w-0 space-y-3">
-      <h2 className="text-style-section-title">{title}</h2>
+      <Title title={title} description={description} className="mb-0" />
       {children}
     </Card>
   );
@@ -47,50 +66,57 @@ function Section({
 function DeploymentId({ id, project }: { id: string; project: string }) {
   const build = useQuery({ ...deploymentDetailOptions(id), retry: false });
   return build.data ? (
-    <Link
-      className={linkClass}
-      to={`/dashboard/deployment/run/${project}/${build.data.build_id}?deploymentId=${id}`}
-    >
-      {id}
-    </Link>
+    <Button asChild variant="link" size="inline">
+      <Link
+        className="font-mono text-style-code-sm"
+        to={runDeploymentPath(project, build.data.build_id, id)}
+      >
+        {id}
+      </Link>
+    </Button>
   ) : (
-    <code>{id}</code>
+    <code className="font-mono text-style-code-sm">{id}</code>
   );
 }
 
 function BusinessIds({ run }: { run: ResilienceDetail }) {
   const { t } = useTranslation("experiments");
-  const project = encodeURIComponent(run.project_id);
   const entries = Object.entries(run.business_ids);
   if (!entries.length) return null;
   return (
     <Section title={t("resilience.ids")}>
-      <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[max-content_1fr]">
+      <div className="grid gap-3 sm:grid-cols-2">
         {entries.map(([key, id]) => {
           const to = {
-            maintenance_run_id: `/dashboard/projects/${project}/ct?tab=runs&id=${encodeURIComponent(id)}`,
-            version_id: `/dashboard/projects/${project}/evolution?versionId=${encodeURIComponent(id)}`,
+            maintenance_run_id: `${routes.projectCt(run.project_id)}?tab=runs&id=${encodeURIComponent(id)}`,
+            version_id: `${routes.projects}/${encodeURIComponent(run.project_id)}/evolution?versionId=${encodeURIComponent(id)}`,
           }[key];
           return (
-            <div key={key} className="contents">
-              <dt className="text-color-muted-foreground">
-                {t(`resilience.idLabels.${key}`, { defaultValue: key })}
-              </dt>
-              <dd className="min-w-0 break-all text-style-code-sm">
-                {to ? (
-                  <Link className={linkClass} to={to}>
-                    <span>{id}</span>
-                  </Link>
-                ) : key === "deployment_id" ? (
-                  <DeploymentId id={id} project={run.project_id} />
-                ) : (
-                  <code>{id}</code>
-                )}
-              </dd>
-            </div>
+            <InfoItem
+              key={key}
+              label={t(`resilience.idLabels.${key}`, { defaultValue: key })}
+              value={
+                <span className="inline-flex min-w-0 items-center gap-1">
+                  {to ? (
+                    <Button asChild variant="link" size="inline">
+                      <Link className="font-mono break-all text-style-code-sm" to={to}>
+                        {id}
+                      </Link>
+                    </Button>
+                  ) : key === "deployment_id" ? (
+                    <DeploymentId id={id} project={run.project_id} />
+                  ) : (
+                    <code className="font-mono break-all text-style-code-sm">
+                      {id}
+                    </code>
+                  )}
+                  <CopyButton value={id} className="h-6 w-6 shrink-0" />
+                </span>
+              }
+            />
           );
         })}
-      </dl>
+      </div>
     </Section>
   );
 }
@@ -107,7 +133,30 @@ function Detail({ run }: { run: ResilienceDetail }) {
     ["handling", run.handling_seconds],
   ] as const;
   const invariants = Object.entries(run.invariants);
+  const hasBusinessIds = Object.keys(run.business_ids).length > 0;
   const grafana = `${grafanaBase}?from=${run.grafana_range.from}&to=${run.grafana_range.to}`;
+
+  const progressSteps: ProgressLineStep[] = stampStages.map(({ key, icon }) => {
+    const at = run[key];
+    return {
+      id: key,
+      label: t(`resilience.stamps.${key}`),
+      icon,
+      state: at ? "completed" : run.outcome === "failed" ? "failed" : "pending",
+      timestamp: at ? utc(at) : undefined,
+      helper: at ? undefined : seconds(null, run.reason),
+    };
+  });
+
+  const probeChartData = useMemo(
+    () =>
+      run.probes.map((probe, idx) => ({
+        timestamp: Date.parse(probe.at) || idx,
+        value: probe.latency_ms,
+      })),
+    [run.probes],
+  );
+
   return (
     <div className="min-w-0 space-y-5 tabular-nums">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -129,73 +178,65 @@ function Detail({ run }: { run: ResilienceDetail }) {
             rel="noreferrer"
             lang={i18n.language}
           >
-            <ExternalLink aria-hidden className="size-4" />
+            <ExternalLink aria-hidden="true" className="size-4" />
             {t("resilience.grafana")}
+            <span className="sr-only"> {t("ui.opensNewTab")}</span>
           </a>
         </Button>
       </div>
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Section title={t("resilience.timeline")}>
-          <ol className="space-y-2">
-            {stamps.map((key) => (
-              <li key={key} className="flex flex-wrap justify-between gap-2">
-                <span className="text-color-muted-foreground">
-                  {t(`resilience.stamps.${key}`)}
-                </span>
-                {run[key] ? (
-                  <time dateTime={run[key]}>{utc(run[key])}</time>
-                ) : (
-                  <span>{seconds(null, run.reason)}</span>
-                )}
-              </li>
-            ))}
-          </ol>
-          {run.timeline.length > 0 && (
-            <>
-              <h3 className="text-style-body-strong">
-                {t("resilience.steps")}
-              </h3>
-              <ol className="space-y-1">
-                {run.timeline.map((step, i) => (
-                  <li
-                    key={i}
-                    className="flex flex-wrap justify-between gap-2 text-style-caption"
-                  >
-                    <code>{step.step}</code>
-                    <time dateTime={step.at}>{utc(step.at)}</time>
-                  </li>
-                ))}
-              </ol>
-            </>
-          )}
-        </Section>
-        <Section title={t("resilience.measures")}>
-          <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2">
-            {measures.map(([key, value]) => (
-              <div key={key} className="contents">
-                <dt className="text-color-muted-foreground">
-                  {t(`resilience.${key}`)}
-                </dt>
-                <dd className="text-right">{na(value)}</dd>
-              </div>
-            ))}
-          </dl>
-        </Section>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {measures.map(([key, value]) => (
+          <CardSummary
+            key={key}
+            label={t(`resilience.${key}`)}
+            value={na(value)}
+          />
+        ))}
       </div>
-      <div className="grid gap-5 lg:grid-cols-2">
+
+      <Section title={t("resilience.timeline")}>
+        <div className="overflow-x-auto">
+          <ProgressLine steps={progressSteps} className="@container min-w-0" />
+        </div>
+        {run.timeline.length > 0 && (
+          <div className="space-y-2 pt-2">
+            <h3 className="text-style-body-strong text-color-foreground">
+              {t("resilience.steps")}
+            </h3>
+            <ol className="space-y-1">
+              {run.timeline.map((step, i) => (
+                <li
+                  key={i}
+                  className="flex flex-wrap justify-between gap-2 text-style-caption text-color-muted-foreground"
+                >
+                  <code className="font-mono text-style-code-sm text-color-foreground">
+                    {step.step}
+                  </code>
+                  <time dateTime={step.at}>{utc(step.at)}</time>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+      </Section>
+
+      <div className={hasBusinessIds ? "grid gap-5 lg:grid-cols-2" : "space-y-5"}>
         <Section title={t("resilience.invariants")}>
           {invariants.length === 0 ? (
-            <p>{t("resilience.na")}</p>
+            <Placeholder compact title={t("resilience.na")} />
           ) : (
             <ul className="space-y-2">
               {invariants.map(([name, ok]) => (
                 <li key={name} className="flex flex-wrap items-center gap-2">
-                  <code>{name}</code>
+                  <code className="font-mono text-style-code-sm text-color-foreground">
+                    {name}
+                  </code>
                   <Badge variant={ok ? "success" : "danger"}>
                     {t(ok ? "resilience.held" : "resilience.violated")}
                   </Badge>
                   {run.invariant_reasons[name] && (
-                    <span className="break-all text-style-caption text-color-muted-foreground">
+                    <span className="wrap-anywhere text-style-caption text-color-muted-foreground">
                       {run.invariant_reasons[name]}
                     </span>
                   )}
@@ -206,57 +247,83 @@ function Detail({ run }: { run: ResilienceDetail }) {
         </Section>
         <BusinessIds run={run} />
       </div>
-      <Section title={t("resilience.probes")}>
-        <p className="text-style-caption text-color-muted-foreground">
-          {t("resilience.probeNote", {
-            count: run.probes.length,
-            seconds: run.probe_seconds,
-          })}
-        </p>
+
+      <Section
+        title={t("resilience.probes")}
+        description={t("resilience.probeNote", {
+          count: run.probes.length,
+          seconds: run.probe_seconds,
+        })}
+      >
         {run.probes.length === 0 ? (
-          <p>
-            {t("resilience.na")} · {run.reason}
-          </p>
-        ) : (
-          <Table
-            data={run.probes}
-            pageSize={10}
-            columns={[
-              {
-                header: t("resilience.probeTime"),
-                cell: ({ row }) => utc(row.original.at),
-              },
-              {
-                header: t("resilience.probeOk"),
-                cell: ({ row }) => (
-                  <Badge variant={row.original.ok ? "success" : "danger"}>
-                    {t(
-                      row.original.ok
-                        ? "resilience.ok"
-                        : "resilience.probeError",
-                    )}
-                  </Badge>
-                ),
-              },
-              {
-                header: t("resilience.version"),
-                cell: ({ row }) => row.original.version ?? t("resilience.na"),
-              },
-              {
-                header: t("resilience.latency"),
-                cell: ({ row }) =>
-                  t("resilience.ms", { value: row.original.latency_ms }),
-              },
-            ]}
+          <Placeholder
+            compact
+            title={`${t("resilience.na")} · ${run.reason ?? ""}`}
           />
+        ) : (
+          <div className="space-y-4">
+            {probeChartData.length >= 2 && (
+              <Chart
+                data={probeChartData}
+                height={160}
+                valueFormatter={(v) => t("resilience.ms", { value: Math.round(v) })}
+                timeFormatter={(ts) => utc(new Date(ts).toISOString())}
+              />
+            )}
+            <Table
+              data={run.probes}
+              pageSize={10}
+              columns={[
+                {
+                  id: "at",
+                  header: t("resilience.probeTime"),
+                  accessorKey: "at",
+                  cell: ({ row }) => utc(row.original.at),
+                },
+                {
+                  id: "ok",
+                  header: t("resilience.probeOk"),
+                  accessorKey: "ok",
+                  cell: ({ row }) => (
+                    <Badge variant={row.original.ok ? "success" : "danger"}>
+                      {t(
+                        row.original.ok
+                          ? "resilience.ok"
+                          : "resilience.probeError",
+                      )}
+                    </Badge>
+                  ),
+                },
+                {
+                  id: "version",
+                  header: t("resilience.version"),
+                  cell: ({ row }) => row.original.version ?? t("resilience.na"),
+                },
+                {
+                  id: "latency_ms",
+                  header: t("resilience.latency"),
+                  accessorKey: "latency_ms",
+                  cell: ({ row }) =>
+                    t("resilience.ms", { value: row.original.latency_ms }),
+                },
+              ]}
+            />
+          </div>
         )}
       </Section>
+
       {run.log_refs.length > 0 && (
         <Section title={t("resilience.logs")}>
-          <ul className="space-y-1">
+          <ul className="space-y-1.5">
             {run.log_refs.map((ref) => (
-              <li key={ref} className="break-all">
-                <code className="text-style-code-sm">{ref}</code>
+              <li
+                key={ref}
+                className="flex flex-wrap items-center gap-2 wrap-anywhere"
+              >
+                <code className="font-mono text-style-code-sm text-color-foreground">
+                  {ref}
+                </code>
+                <CopyButton value={ref} className="h-6 w-6 shrink-0" />
               </li>
             ))}
           </ul>
@@ -271,19 +338,28 @@ export default function ResilienceRunPage() {
   const { search } = useLocation();
   const { runId = "" } = useParams();
   const query = useResilienceRun(runId);
+  const headerTitle = query.data
+    ? `${query.data.scenario} · ${query.data.variant}`
+    : t("resilience.title");
+
   return (
     <div className="min-w-0 space-y-5">
       <PageHeader
-        title={t("resilience.title")}
+        title={headerTitle}
         backLink={{
           to: routes.resilience + search,
           label: t("resilience.title"),
         }}
       >
-        <code className="break-all text-style-code-sm">{runId}</code>
+        <span className="inline-flex items-center gap-1">
+          <code className="font-mono break-all text-style-code-sm text-color-muted-foreground">
+            {runId}
+          </code>
+          {runId && <CopyButton value={runId} className="h-6 w-6 shrink-0" />}
+        </span>
       </PageHeader>
       {query.isPending ? (
-        <Loading />
+        <Loading className="min-h-64" />
       ) : query.isError ? (
         <ReportError
           title={t("resilience.missing")}

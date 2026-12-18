@@ -8,8 +8,10 @@ import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { useRecipes } from "./useSelfService";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { Select } from "@/shared/components/ui/Select";
@@ -88,17 +90,17 @@ export function Automation({
     base?.baseline === "ready" && Boolean(base.document.bindings.recipe_id);
   return (
     <section className="min-w-0 space-y-4">
-      <div>
-        <h2 className="text-style-section-title">{t("p4.automation")}</h2>
-        <p className="max-w-prose text-style-body text-color-muted-foreground">
-          {t("p4.intro")}
-        </p>
-      </div>
+      <Title
+        title={t("p4.automation")}
+        description={t("p4.intro")}
+        className="mb-0"
+      />
       {base ? (
         <>
           <div className="flex flex-wrap items-end gap-3">
             <div className="w-full max-w-lg">
               <Select
+                controlSize="lg"
                 label={t("p4.baseRevision")}
                 value={base.id}
                 onChange={setBase}
@@ -174,6 +176,7 @@ function AutomationDraft({
   const [busy, setBusy] = useState(false);
   const [validating, setValidating] = useState(false);
   const [dryRunning, setDryRunning] = useState(false);
+  const [confirmDryRun, setConfirmDryRun] = useState(false);
   const [validationNotice, setValidationNotice] = useState("");
   const [dryRunJob, setDryRunJob] = useState<{
     job_id: string;
@@ -284,6 +287,7 @@ function AutomationDraft({
         <fieldset className="min-w-0 space-y-5" disabled={busy}>
           <div className="grid items-end gap-4 sm:grid-cols-2">
             <Select
+              controlSize="lg"
               label={t("p4.source")}
               value={source}
               disabled={busy}
@@ -298,6 +302,7 @@ function AutomationDraft({
               ]}
             />
             <Select
+              controlSize="lg"
               label={t("p4.deploymentMode")}
               value={cutover}
               disabled={busy}
@@ -412,7 +417,7 @@ function AutomationDraft({
               variant="secondary"
               loading={dryRunning}
               disabled={busy || (source === "snapshot" && !recipe.workspace.snapshot_id)}
-              onClick={() => void runDryRun()}
+              onClick={() => setConfirmDryRun(true)}
             >
               {t("p4.dryRun")}
             </Button>
@@ -426,6 +431,26 @@ function AutomationDraft({
           </Button>
         </div>
       </form>
+      <ConfirmDialog
+        open={confirmDryRun}
+        title={t("ui.confirmDryRunTitle")}
+        description={t("ui.confirmDryRunDescription", {
+          flavor: source === "snapshot" ? recipe.flavor : "sklearn",
+          profile: source === "snapshot" ? recipe.resources.cpu_profile : "small",
+        })}
+        confirmText={t("p4.dryRun")}
+        loading={dryRunning}
+        onCancel={() => {
+          if (!dryRunning) setConfirmDryRun(false);
+        }}
+        onConfirm={() => {
+          if (dryRunning) return;
+          void (async () => {
+            await runDryRun();
+            setConfirmDryRun(false);
+          })();
+        }}
+      />
     </Card>
   );
 }
@@ -456,6 +481,7 @@ function Snapshots({
         );
         return options.length ? (
           <Select
+            controlSize="lg"
             label={t("p4.snapshot")}
             value={value}
             placeholder={t("self.choose")}

@@ -75,9 +75,9 @@ export function ProgressLine({ steps, className }: ProgressLineProps) {
                 {step.label}
               </span>
               {step.timestamp && (
-                <span className="mt-1 block text-style-caption text-color-muted-foreground">
+                <time className="mt-1 block text-style-caption text-color-muted-foreground">
                   {step.timestamp}
-                </span>
+                </time>
               )}
               {step.helper && (
                 <span className="mt-1 block text-style-caption text-color-muted-foreground">

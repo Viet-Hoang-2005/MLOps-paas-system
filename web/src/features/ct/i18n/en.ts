@@ -1088,4 +1088,81 @@ export const ctEn = {
         "Mismatched measurement conditions detected: {{fields}}. Results are shown for reference only.",
     },
   },
+  ui: {
+    pillars: {
+      overview: "Overview",
+      operations: "Operations",
+      configuration: "Configuration",
+      replay: "Replay Lab",
+    },
+    episodeFilter: "Filtered by episode: {{episode}}",
+    clearEpisodeFilter: "Show all episodes",
+    chartView: "Chart",
+    tableView: "Table",
+    policyChangeMarker: "Policy or champion change",
+    usedAndHeld: "Used {{used}} · Held {{held}} of {{quota}}",
+    expiredRequestNotice:
+      "This label request has expired. Actions are disabled and remaining reserved samples can no longer be labeled.",
+    tokenIntro:
+      "Issue a one-time evaluator token so an external labeling script or reviewer can submit feedback for this request.",
+    episodePatternHint:
+      "Use letters, numbers, dots, hyphens, or underscores.",
+    sectionEpisodeSchedule: "Episode & schedule",
+    sectionWindowTiming: "Window timing",
+    sectionLabelQuotas: "Label quotas",
+    workflowSteps: {
+      setup: "Setup",
+      datasets: "Datasets",
+      policy: "Policy & baseline",
+      replay: "Replay",
+      automation: "Automation / Live",
+    },
+    nextStepDatasets: "Go to Datasets",
+    nextStepRevisions: "Use in Policy revisions",
+    basicSettings: "Essential configuration",
+    advancedSettings: "Advanced policy parameters",
+    advancedSettingsHint:
+      "Audit sampling, harm thresholds, label budgets, retrain/gate rules, and runtime limits.",
+    advancedFiles: "Advanced file mappings",
+    advancedFilesHint:
+      "Customize workspace entrypoint, input CSV filenames, and output artifact names if your script differs from defaults.",
+    confirmPublishTitle: "Publish policy revision?",
+    confirmPublishDescription:
+      "Publishing locks this revision as immutable so it can compute a baseline and be used in Replay or Live CT.",
+    confirmStopReplayTitle: "Stop Replay session?",
+    confirmStopReplayDescription:
+      "Stopping ends this Replay run immediately. Windows already processed remain recorded, and no further windows will execute.",
+    confirmDeleteSnapshotTitle: "Delete dataset snapshot?",
+    confirmDeleteSnapshotDescription:
+      "This permanently removes the snapshot and its stored files. Snapshots referenced by policies cannot be deleted.",
+    confirmDryRunTitle: "Start Dry-run training job?",
+    confirmDryRunDescription:
+      "This launches a short real training job ({{flavor}} · {{profile}}) to verify your recipe produces valid artifacts.",
+    artifactPreviewMissing:
+      "Select an artifact and fill in title, label column, and class values (with split percentages summing to 100%) to continue.",
+    uploadPreviewMissing:
+      "Upload a CSV file and map required columns to continue.",
+    publishNeedsValidation:
+      "Save your draft and run Validate before publishing.",
+    liveEligibilityHint:
+      "Select a published Live-mode revision with a ready baseline to activate Live CT.",
+    invalidSeedsHint:
+      "Ignored invalid seed tokens: {{tokens}}. Enter non-negative integers separated by commas.",
+    gateVerdict: "Result",
+    gatePass: "Pass",
+    gateFail: "Fail",
+    matrixViews: {
+      cells: "Cells",
+      summary: "Summary (mean ± SD)",
+      paired: "Paired delta",
+    },
+    backToList: "Back to list",
+    backToReplay: "Back to Replay",
+    importJsonFileHint: "Drop a policy .json file or paste JSON below",
+    hashWithSeed: "Deterministic hash split (seed {{seed}})",
+    labelItemAction: "Assign {{label}} to {{prediction}}",
+    resetFilters: "Reset filters",
+    inboxEpisodeNote:
+      "Labeling Inbox shows live project-wide predictions across all episodes.",
+  },
 };

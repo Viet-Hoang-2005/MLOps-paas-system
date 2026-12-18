@@ -1,5 +1,5 @@
-import { isAxiosError } from "axios";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import { isCtConflict } from "@/features/ct/api/ctApi";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { useConfiguration } from "@/features/ct/hooks/useCtQueries";
 import type { ConfigurationInput, CtConfiguration } from "@/features/ct/types";
@@ -7,6 +7,8 @@ import { getApiErrorMessage } from "@/shared/api/errors";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
+import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
+import { Divider } from "@/shared/components/ui/Divider";
 import { Input } from "@/shared/components/ui/Input";
 import { Select } from "@/shared/components/ui/Select";
 import {
@@ -23,8 +25,7 @@ export function Configuration({ projectId }: { projectId: string }) {
   const { t, date, number } = useCtFormatters();
   const { query, save } = useConfiguration(projectId);
   const [revision, reset] = useState(0);
-  const conflict =
-    isAxiosError(save.error) && save.error.response?.status === 409;
+  const conflict = isCtConflict(save.error);
   const reload = async () => {
     const result = await query.refetch();
     if (result.isSuccess) {
@@ -45,6 +46,7 @@ export function Configuration({ projectId }: { projectId: string }) {
                 <Button
                   variant="secondary"
                   size="sm"
+                  loading={query.isFetching}
                   onClick={reload}
                   disabled={save.isPending || query.isFetching}
                 >
@@ -57,7 +59,7 @@ export function Configuration({ projectId }: { projectId: string }) {
                     t("fields.champion"),
                     <span>
                       {data.champion_version && `${data.champion_version} · `}
-                      <CtId value={champion_id} />
+                      <CtId value={champion_id} copyable />
                     </span>,
                   ],
                   [t("overview.policy"), current ? number(data.version) : "—"],
@@ -73,57 +75,52 @@ export function Configuration({ projectId }: { projectId: string }) {
                       "—"
                     ),
                   ],
+                  ...(current
+                    ? ([
+                        [t("overview.mode"), t(`overview.${current.mode}`)],
+                        [t("overview.deadline"), date(current.deadline)],
+                        [
+                          t("configuration.automation"),
+                          current.recipe_id
+                            ? t("configuration.b4")
+                            : t("configuration.observe"),
+                        ],
+                      ] as [string, React.ReactNode][])
+                    : []),
                 ]}
               />
               {current && (
-                <>
-                  <CtMetadata
-                    fields={[
-                      [t("overview.mode"), t(`overview.${current.mode}`)],
-                      [t("overview.deadline"), date(current.deadline)],
-                      [
-                        t("configuration.automation"),
-                        current.recipe_id
-                          ? t("configuration.b4")
-                          : t("configuration.observe"),
-                      ],
-                    ]}
-                  />
-                  <details>
-                    <summary className="cursor-pointer text-style-control text-color-primary">
-                      {t("configuration.savedSettings")}
-                    </summary>
-                    <div className="mt-4 space-y-4">
-                      <CtMetadata
-                        fields={[
-                          [
-                            t("fields.champion"),
-                            <CtId value={current.champion_id} />,
-                          ],
-                          [t("configuration.seed"), number(current.seed)],
-                          [
-                            t("configuration.window_seconds"),
-                            number(current.window_seconds),
-                          ],
-                          [
-                            t("configuration.grace_seconds"),
-                            number(current.grace_seconds),
-                          ],
-                          ...pools.map((k): [string, string] => [
-                            t(`purpose.${k}`),
-                            number(current.quota[k]),
-                          ]),
-                        ]}
-                      />
-                      <ResourceFields
-                        choice={current}
-                        pair={current}
-                        cpu={current.training_cpu_profile}
-                      />
-                      {current.pilot && <PilotFields choice={current} />}
-                    </div>
-                  </details>
-                </>
+                <CollapsibleSection title={t("configuration.savedSettings")}>
+                  <div className="space-y-4">
+                    <CtMetadata
+                      fields={[
+                        [
+                          t("fields.champion"),
+                          <CtId value={current.champion_id} copyable />,
+                        ],
+                        [t("configuration.seed"), number(current.seed)],
+                        [
+                          t("configuration.window_seconds"),
+                          number(current.window_seconds),
+                        ],
+                        [
+                          t("configuration.grace_seconds"),
+                          number(current.grace_seconds),
+                        ],
+                        ...pools.map((k): [string, string] => [
+                          t(`purpose.${k}`),
+                          number(current.quota[k]),
+                        ]),
+                      ]}
+                    />
+                    <ResourceFields
+                      choice={current}
+                      pair={current}
+                      cpu={current.training_cpu_profile}
+                    />
+                    {current.pilot && <PilotFields choice={current} />}
+                  </div>
+                </CollapsibleSection>
               )}
             </Card>
             {save.isSuccess &&
@@ -290,13 +287,29 @@ function EpisodeForm({
   const [profile, setProfile] = useState(
     profiles.find((p) => p === current?.training_cpu_profile) ?? profiles[0],
   );
+  const initialFingerprint = useMemo(
+    () =>
+      JSON.stringify({
+        choices,
+        profiles,
+        automation_missing,
+      }),
+    [choices, profiles, automation_missing],
+  );
+  const currentFingerprint = useMemo(
+    () =>
+      JSON.stringify({
+        choices: data.choices,
+        profiles: data.profiles,
+        automation_missing: data.automation_missing,
+      }),
+    [data.choices, data.profiles, data.automation_missing],
+  );
   const ready = !!choice.automation && !automation_missing.length;
   const stale =
     data.version !== version ||
     data.champion_id !== champion_id ||
-    data.choices !== choices ||
-    data.profiles !== profiles ||
-    data.automation_missing !== automation_missing;
+    currentFingerprint !== initialFingerprint;
   const locked = pending || stale || conflict;
 
   function activate(event: FormEvent<HTMLFormElement>) {
@@ -330,8 +343,9 @@ function EpisodeForm({
       <fieldset disabled={locked} className="min-w-0 space-y-5">
         <Card as="section" padding="md" className="space-y-4">
           <CtHeading title={t("configuration.resources")} />
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             <Select
+              controlSize="lg"
               label={t("configuration.selection")}
               value={String(selected)}
               onChange={(value) => {
@@ -340,17 +354,18 @@ function EpisodeForm({
               }}
               options={choices.map((c, i) => ({
                 value: String(i),
-                label: [
-                  c.model,
-                  c.bundle_id.slice(0, 10),
-                  c.lock_id.slice(0, 10),
-                  c.automation?.recipe_id.slice(0, 10),
+                label: c.model,
+                hint: [
+                  c.bundle_id.slice(0, 8),
+                  c.lock_id.slice(0, 8),
+                  c.automation?.recipe_id.slice(0, 8),
                 ]
                   .filter(Boolean)
                   .join(" · "),
               }))}
             />
             <Select
+              controlSize="lg"
               label={t("configuration.automation")}
               value={ready && automate ? "b4" : "observe"}
               onChange={(value) => setAutomate(value === "b4")}
@@ -359,6 +374,15 @@ function EpisodeForm({
                 { value: "b4", label: t("configuration.b4"), disabled: !ready },
               ]}
             />
+            {ready && automate && (
+              <Select
+                controlSize="lg"
+                label={t("configuration.cpu")}
+                value={profile}
+                onChange={setProfile}
+                options={profiles.map((value) => ({ value, label: value }))}
+              />
+            )}
           </div>
           {!ready && (
             <Callout
@@ -375,107 +399,117 @@ function EpisodeForm({
           <ResourceFields
             choice={choice}
             pair={choice.automation}
-            cpu={
-              ready && automate ? (
-                <Select
-                  aria-label={t("configuration.cpu")}
-                  value={profile}
-                  onChange={setProfile}
-                  options={profiles.map((value) => ({ value, label: value }))}
-                />
-              ) : null
-            }
+            cpu={ready && automate ? profile : null}
           />
-          <details className="border-t border-border pt-4">
-            <summary className="cursor-pointer text-style-control text-color-primary">
-              {t("configuration.pilot")}
-            </summary>
-            <div className="mt-4">
-              <PilotFields choice={choice} />
-            </div>
-          </details>
+          <CollapsibleSection title={t("configuration.pilot")}>
+            <PilotFields choice={choice} />
+          </CollapsibleSection>
         </Card>
-        <Card as="section" padding="md" className="space-y-4">
+        <Card as="section" padding="md" className="space-y-5">
           <CtHeading title={t("configuration.settings")} />
           {current && (
             <p className="text-style-body text-color-muted-foreground">
               {t("configuration.history")}
             </p>
           )}
-          <div className="grid gap-4 md:grid-cols-3">
-            <Input
-              name="episode"
-              required
-              maxLength={160}
-              pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]*"
-              className="h-12"
-              label={t("overview.episode")}
-              defaultValue={current?.episode}
-            />
-            <Select
-              label={t("overview.mode")}
-              value={mode}
-              onChange={(value) =>
-                setMode(value === "live" ? "live" : "replay")
-              }
-              options={["live", "replay"].map((value) => ({
-                value,
-                label: t(`overview.${value}`),
-              }))}
-            />
-            <Input
-              name="deadline"
-              required
-              className="h-12"
-              label={t("configuration.deadline")}
-              placeholder={t("configuration.example")}
-              defaultValue={current?.deadline}
-            />
-            <Input
-              name="seed"
-              required
-              type="number"
-              className="h-12"
-              label={t("configuration.seed")}
-              min={0}
-              max={Number.MAX_SAFE_INTEGER}
-              defaultValue={current?.seed ?? 1701}
-            />
-            <Input
-              name="window_seconds"
-              required
-              type="number"
-              className="h-12"
-              label={t("configuration.window_seconds")}
-              min={60}
-              max={86400}
-              defaultValue={current?.window_seconds ?? 900}
-            />
-            <Input
-              name="grace_seconds"
-              required
-              type="number"
-              className="h-12"
-              label={t("configuration.grace_seconds")}
-              min={0}
-              max={3600}
-              defaultValue={current?.grace_seconds ?? 120}
-            />
-            {pools.map((name) => (
+          <div className="space-y-3">
+            <p className="text-style-overline uppercase text-color-muted-foreground">
+              {t("ui.sectionEpisodeSchedule")}
+            </p>
+            <div className="grid gap-4 md:grid-cols-3">
               <Input
-                key={name}
-                type="number"
-                name={name}
+                name="episode"
                 required
-                className="h-12"
-                min={0}
-                max={2147483647}
-                label={t("configuration.quota", {
-                  purpose: t(`purpose.${name}`),
-                })}
-                defaultValue={current?.quota[name]}
+                maxLength={160}
+                pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]*"
+                controlSize="lg"
+                label={t("overview.episode")}
+                helperText={t("ui.episodePatternHint")}
+                defaultValue={current?.episode}
               />
-            ))}
+              <Select
+                controlSize="lg"
+                label={t("overview.mode")}
+                value={mode}
+                onChange={(value) =>
+                  setMode(value === "live" ? "live" : "replay")
+                }
+                options={["live", "replay"].map((value) => ({
+                  value,
+                  label: t(`overview.${value}`),
+                }))}
+              />
+              <Input
+                name="deadline"
+                required
+                controlSize="lg"
+                label={t("configuration.deadline")}
+                placeholder={t("configuration.example")}
+                helperText={t("configuration.example")}
+                defaultValue={current?.deadline}
+              />
+            </div>
+          </div>
+          <Divider />
+          <div className="space-y-3">
+            <p className="text-style-overline uppercase text-color-muted-foreground">
+              {t("ui.sectionWindowTiming")}
+            </p>
+            <div className="grid gap-4 md:grid-cols-3">
+              <Input
+                name="seed"
+                required
+                type="number"
+                controlSize="lg"
+                label={t("configuration.seed")}
+                min={0}
+                max={Number.MAX_SAFE_INTEGER}
+                defaultValue={current?.seed ?? 1701}
+              />
+              <Input
+                name="window_seconds"
+                required
+                type="number"
+                controlSize="lg"
+                label={t("configuration.window_seconds")}
+                min={60}
+                max={86400}
+                defaultValue={current?.window_seconds ?? 900}
+              />
+              <Input
+                name="grace_seconds"
+                required
+                type="number"
+                controlSize="lg"
+                label={t("configuration.grace_seconds")}
+                min={0}
+                max={3600}
+                defaultValue={current?.grace_seconds ?? 120}
+              />
+            </div>
+          </div>
+          <Divider />
+          <div className="space-y-3">
+            <p className="text-style-overline uppercase text-color-muted-foreground">
+              {t("ui.sectionLabelQuotas")}
+            </p>
+            <div className="grid gap-4 md:grid-cols-3">
+              {pools.map((name) => (
+                <Input
+                  key={name}
+                  type="number"
+                  name={name}
+                  required
+                  controlSize="lg"
+                  min={0}
+                  max={2147483647}
+                  label={t("configuration.quota", {
+                    purpose: t(`purpose.${name}`),
+                  })}
+                  defaultValue={current?.quota[name]}
+                />
+              ))}
+            </div>
           </div>
           <div className="flex justify-end">
             <Button type="submit" loading={pending} disabled={disabled}>

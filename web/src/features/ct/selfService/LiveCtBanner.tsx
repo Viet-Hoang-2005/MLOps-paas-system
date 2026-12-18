@@ -1,0 +1,125 @@
+import { useState } from "react";
+import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Card } from "@/shared/components/ui/Card";
+import type { ConfigRevision, LiveCtStatus } from "./types";
+
+export function LiveCtBanner({
+  live,
+  selected,
+  busy,
+  onActivate,
+  onDeactivate,
+}: {
+  live: LiveCtStatus;
+  selected?: ConfigRevision;
+  busy: boolean;
+  onActivate: (revisionId: string) => Promise<void>;
+  onDeactivate: () => Promise<void>;
+}) {
+  const { t, number } = useCtFormatters();
+  const [confirmAction, setConfirmAction] = useState<
+    "activate" | "deactivate" | null
+  >(null);
+
+  const canActivate =
+    selected?.state === "published" &&
+    selected.document.mode === "live" &&
+    selected.baseline === "ready" &&
+    (!live.active || live.revision_id !== selected.id);
+
+  return (
+    <>
+      <Card padding="md" className="min-w-0 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-style-heading text-color-foreground">
+              {t("liveCt.title")}
+            </h3>
+            <Badge variant={live.active ? "success" : "neutral"}>
+              {t(live.active ? "liveCt.active" : "liveCt.inactive")}
+            </Badge>
+            {live.active && live.episode_key && (
+              <span className="font-mono text-style-code-sm text-color-muted-foreground">
+                {live.episode_key}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {canActivate && (
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() => setConfirmAction("activate")}
+              >
+                {t("liveCt.activate")}
+              </Button>
+            )}
+            {live.active && (
+              <Button
+                size="sm"
+                variant="danger-outline"
+                disabled={busy}
+                onClick={() => setConfirmAction("deactivate")}
+              >
+                {t("liveCt.deactivate")}
+              </Button>
+            )}
+          </div>
+        </div>
+        {!live.active && !canActivate && (
+          <p className="text-style-caption text-color-muted-foreground">
+            {t("ui.liveEligibilityHint")}
+          </p>
+        )}
+        {live.baseline_stale && (
+          <Callout variant="warning" title={t("liveCt.baselineStale")} />
+        )}
+        {!live.active && live.deactivated_reason === "champion_changed" && (
+          <Callout variant="warning" title={t("liveCt.championChanged")} />
+        )}
+      </Card>
+
+      {confirmAction && selected && (
+        <ConfirmDialog
+          open
+          title={t(
+            confirmAction === "activate"
+              ? "liveCt.activate"
+              : "liveCt.deactivate",
+          )}
+          confirmText={t(
+            confirmAction === "activate"
+              ? "liveCt.activate"
+              : "liveCt.deactivate",
+          )}
+          description={t(
+            confirmAction === "activate"
+              ? "liveCt.confirmActivate"
+              : "liveCt.confirmDeactivate",
+            { revision: number(selected.revision) },
+          )}
+          tone={confirmAction === "deactivate" ? "danger" : "default"}
+          loading={busy}
+          onCancel={() => {
+            if (!busy) setConfirmAction(null);
+          }}
+          onConfirm={() => {
+            if (busy) return;
+            void (async () => {
+              if (confirmAction === "activate") {
+                await onActivate(selected.id);
+              } else {
+                await onDeactivate();
+              }
+              setConfirmAction(null);
+            })();
+          }}
+        />
+      )}
+    </>
+  );
+}

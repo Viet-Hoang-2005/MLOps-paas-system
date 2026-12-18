@@ -21,6 +21,7 @@ import { Button } from "@/shared/components/ui/Button";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Card, CardContent, CardHeader } from "@/shared/components/ui/Card";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { Select } from "@/shared/components/ui/Select";
 import { Table } from "@/shared/components/data-display/Table";
 import { toast } from "@/shared/lib/toastStore";
@@ -44,14 +45,22 @@ export function LabelRequests({
   projectId,
   status,
   setStatus,
+  view: controlledView,
+  onViewChange,
   ...route
 }: CtListRoute & {
   projectId: string;
   status: Filter;
   setStatus: (status: Filter) => void;
+  view?: "requests" | "inbox";
+  onViewChange?: (view: "requests" | "inbox") => void;
 }) {
   const { t, date, number } = useCtFormatters();
-  const [view, setView] = useState<"requests" | "inbox">("requests");
+  const [internalView, setInternalView] = useState<"requests" | "inbox">(
+    "requests",
+  );
+  const view = controlledView ?? internalView;
+  const setView = onViewChange ?? setInternalView;
   const query = useLabelRequests(projectId, route.page, status, route.episode);
   const columns: ColumnDef<LabelRequestRow>[] = [
     {
@@ -82,30 +91,32 @@ export function LabelRequests({
 
   return (
     <>
-      {!route.episode && (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            variant={view === "requests" ? "primary" : "secondary"}
-            onClick={() => setView("requests")}
-          >
-            {t("inbox.requestsView")}
-          </Button>
-          <Button
-            size="sm"
-            variant={view === "inbox" ? "primary" : "secondary"}
-            onClick={() => setView("inbox")}
-          >
-            {t("inbox.title")}
-          </Button>
-        </div>
+      {!controlledView && (
+        <SegmentedControl
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "requests", label: t("inbox.requestsView") },
+            { value: "inbox", label: t("inbox.title") },
+          ]}
+        />
       )}
-      {!route.episode && view === "inbox" ? (
-        <LabelingInbox projectId={projectId} />
+      {view === "inbox" ? (
+        <>
+          {route.episode && (
+            <Callout
+              role="status"
+              variant="info"
+              description={t("ui.inboxEpisodeNote")}
+            />
+          )}
+          <LabelingInbox projectId={projectId} />
+        </>
       ) : (
         <>
           <Select
-            wrapperClassName="max-w-56"
+            wrapperClassName="w-full sm:w-56"
+            controlSize="md"
             label={t("labels.filter")}
             value={status}
             onChange={(value) => setStatus(value as Filter)}
@@ -280,6 +291,13 @@ function RequestItems({
               [t("labels.requested"), number(request.items.length)],
             ]}
           />
+          {request.status === "pending" && !active && (
+            <Callout
+              role="status"
+              variant="warning"
+              description={t("ui.expiredRequestNotice")}
+            />
+          )}
           {request.status === "pending" && (
             <div className="flex flex-wrap gap-2">
               <Button
@@ -293,7 +311,7 @@ function RequestItems({
                 {t("labels.issueToken")}
               </Button>
               <Button
-                variant="danger"
+                variant="danger-outline"
                 disabled={!active || busy}
                 onClick={(event) => {
                   rememberTrigger(event);
@@ -307,8 +325,10 @@ function RequestItems({
         </CardContent>
       </Card>
       <Card>
-        <CardContent className="space-y-3">
-          <h2 className="text-style-heading">{t("labels.items")}</h2>
+        <CardHeader className="border-b border-border pb-4">
+          <CtHeading title={t("labels.items")} />
+        </CardHeader>
+        <CardContent>
           <Table
             data={request.items.slice((page - 1) * pageSize, page * pageSize)}
             getRowId={(item) => item.id}
@@ -330,8 +350,24 @@ function RequestItems({
           onClose={closeLabel}
           onCloseAutoFocus={restoreFocus}
           disabled={feedback.isPending}
+          footer={
+            <>
+              <Button variant="secondary" onClick={closeLabel} disabled={busy}>
+                {common("actions.close")}
+              </Button>
+              <Button
+                type="submit"
+                form="ct-add-label-form"
+                loading={feedback.isPending}
+                disabled={!label || !active || selected.status !== "reserved"}
+              >
+                {t("labels.submit")}
+              </Button>
+            </>
+          }
         >
           <form
+            id="ct-add-label-form"
             className="space-y-4"
             onSubmit={(event) => {
               event.preventDefault();
@@ -358,6 +394,7 @@ function RequestItems({
               />
             )}
             <Select
+              controlSize="lg"
               label={t("labels.label")}
               placeholder={t("labels.pickLabel")}
               value={label}
@@ -368,18 +405,6 @@ function RequestItems({
                 { value: "1", label: t("labels.one") },
               ]}
             />
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={closeLabel} disabled={busy}>
-                {common("actions.close")}
-              </Button>
-              <Button
-                type="submit"
-                loading={feedback.isPending}
-                disabled={!label || !active || selected.status !== "reserved"}
-              >
-                {t("labels.submit")}
-              </Button>
-            </div>
           </form>
         </BaseDialog>
       )}

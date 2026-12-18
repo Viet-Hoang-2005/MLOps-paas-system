@@ -5,9 +5,9 @@ import type { EvaluatorToken } from "@/features/ct/types";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
 import { Button } from "@/shared/components/ui/Button";
+import { CopyButton } from "@/shared/components/ui/CopyButton";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { formatDateTime } from "@/shared/i18n/formatters";
-import { toast } from "@/shared/lib/toastStore";
 
 export function EvaluatorTokenDialog({
   projectId,
@@ -44,15 +44,6 @@ export function EvaluatorTokenDialog({
     }
   }
 
-  async function copy(token: string) {
-    try {
-      await navigator.clipboard.writeText(token);
-      toast.success(t("labels.tokenCopied"));
-    } catch {
-      toast.error(t("labels.copyFailed"));
-    }
-  }
-
   return (
     <BaseDialog
       title={t("labels.tokenTitle")}
@@ -66,9 +57,14 @@ export function EvaluatorTokenDialog({
             {common("actions.close")}
           </Button>
           {result ? (
-            <Button onClick={() => void copy(result.token)}>
-              {common("actions.copy")}
-            </Button>
+            <CopyButton
+              variant="primary"
+              size="lg"
+              value={result.token}
+              label={common("actions.copy")}
+              toastMessage={t("labels.tokenCopied")}
+              errorToastMessage={t("labels.copyFailed")}
+            />
           ) : (
             <Button
               onClick={() => void issue()}
@@ -83,9 +79,14 @@ export function EvaluatorTokenDialog({
     >
       <div className="space-y-4">
         {error && <Callout variant="danger" description={error} />}
+        {!result && !error && (
+          <p className="text-style-body text-color-muted-foreground">
+            {t("ui.tokenIntro")}
+          </p>
+        )}
         {result && (
           <>
-            <code className="block break-all rounded-surface border border-border bg-muted p-3 text-style-code-sm text-color-foreground">
+            <code className="block break-all rounded-surface border border-border bg-muted p-3 font-mono text-style-code-sm text-color-foreground">
               {result.token}
             </code>
             <p className="text-style-body text-color-muted-foreground">

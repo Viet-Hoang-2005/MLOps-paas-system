@@ -1,6 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { Table } from "@/shared/components/data-display/Table";
+import { Callout } from "@/shared/components/feedback/Callout";
 import { Badge } from "@/shared/components/ui/Badge";
+import { Card } from "@/shared/components/ui/Card";
+import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
+import { Divider } from "@/shared/components/ui/Divider";
 import { formatNumber } from "@/shared/i18n/formatters";
 import {
   measured,
@@ -55,8 +59,9 @@ export function CandidateDetail({ cell }: { cell: Cell }) {
       </ol>
       <p className="text-style-body-strong">{t("evidence.counts", recovery)}</p>
       {recovery.segments.map((s) => (
-        <div key={s.onset} className="space-y-1 border-t border-border pt-3">
-          <p className="flex flex-wrap items-center gap-2">
+        <div key={s.onset} className="space-y-1 pt-2">
+          <Divider className="mb-2" />
+          <p className="flex flex-wrap items-center gap-2 text-style-body text-color-foreground">
             <Badge variant={s.recovery === null ? "neutral" : "success"}>
               {t("evidence." + s.status)}
             </Badge>
@@ -116,11 +121,8 @@ export function Updates({
           </p>
         ))}
       {scored.map((cell) => (
-        <article
-          key={cell.cell_id}
-          className="space-y-3 rounded-surface border border-border bg-surface p-4"
-        >
-          <h3 className="text-style-heading">
+        <Card key={cell.cell_id} as="article" padding="sm" className="space-y-3">
+          <h3 className="text-style-heading text-color-foreground">
             <CellLink cell={cell}>
               {policyName(cell.policy, cell.ablation) +
                 " · " +
@@ -134,15 +136,14 @@ export function Updates({
             </CellLink>
           </h3>
           <CandidateDetail cell={cell} />
-        </article>
+        </Card>
       ))}
       {absent.length > 0 && (
-        <details open={!scored.length}>
-          <summary className="cursor-pointer text-style-body-strong">
-            {t("recovery")} ({absent.length})
-          </summary>
+        <CollapsibleSection
+          title={`${t("recovery")} (${absent.length})`}
+          defaultOpen={!scored.length}
+        >
           <Table
-            className="mt-3"
             data={absent}
             pageSize={10}
             columns={[
@@ -162,7 +163,7 @@ export function Updates({
               },
             ]}
           />
-        </details>
+        </CollapsibleSection>
       )}
     </>
   );
@@ -178,7 +179,7 @@ export function GroupTable({ cells }: { cells: Cell[] }) {
   return (
     <>
       {data.some((row) => row.small_n_threshold === null) && (
-        <p>{t("evidence.noCutoff")}</p>
+        <Callout role="status" variant="info" description={t("evidence.noCutoff")} />
       )}
       <Table
         data={data}

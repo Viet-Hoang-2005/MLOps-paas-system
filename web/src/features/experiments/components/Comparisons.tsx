@@ -17,24 +17,28 @@ export function Comparisons({
       : metric === "triggers" || metric === "ready_for_retrain"
         ? "neutral"
         : "lower";
+  const filtered = pairs.filter((pair) => pair.metric === metric);
   return (
     <div className="space-y-3">
-      <p className="text-style-body">
+      <p className="text-style-body text-color-muted-foreground">
         {t("delta", { metric: t("metrics." + metric) })} · {t(direction)}
       </p>
       <Table
-        data={pairs.filter((pair) => pair.metric === metric)}
+        data={filtered}
+        pageSize={filtered.length > 20 ? 20 : undefined}
         emptyMessage={t("noPairs")}
         columns={[
           { header: t("scenario"), accessorKey: "scenario" },
           { header: t("variant"), accessorKey: "variant" },
           {
+            id: "control",
             header: t("control"),
-            cell: ({ row: { original: p } }) =>
-              policyName(p.comparison, p.ablation),
+            accessorFn: (p) => policyName(p.comparison, p.ablation),
           },
           {
+            id: "mean",
             header: t("mean"),
+            accessorFn: (p) => p.mean_b4_minus_comparison ?? Number.NEGATIVE_INFINITY,
             cell: ({ row: { original: p } }) =>
               numberText(
                 p.mean_b4_minus_comparison,
@@ -44,7 +48,9 @@ export function Comparisons({
               ),
           },
           {
+            id: "sd",
             header: t("sd"),
+            accessorFn: (p) => p.sd_b4_minus_comparison ?? Number.NEGATIVE_INFINITY,
             cell: ({ row: { original: p } }) =>
               numberText(
                 p.sd_b4_minus_comparison,
@@ -53,10 +59,12 @@ export function Comparisons({
               ),
           },
           {
+            id: "pairs",
             header: t("pairs"),
-            cell: ({ row }) => row.original.paired_seeds.length,
+            accessorFn: (p) => p.paired_seeds.length,
           },
           {
+            id: "pairSeeds",
             header: t("pairSeeds"),
             cell: ({ row }) => row.original.paired_seeds.join(", "),
           },

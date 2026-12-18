@@ -18,6 +18,7 @@ import type {
   MaintenanceStep,
   StepName,
 } from "@/features/ct/types";
+import { routes } from "@/app/router/paths";
 import {
   buildDeploymentPath,
   runDeploymentPath,
@@ -26,6 +27,8 @@ import { Callout } from "@/shared/components/feedback/Callout";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Button } from "@/shared/components/ui/Button";
 import { Card, CardContent, CardHeader } from "@/shared/components/ui/Card";
+import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
+import { Divider } from "@/shared/components/ui/Divider";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { toast } from "@/shared/lib/toastStore";
 import {
@@ -149,6 +152,7 @@ function RunDetails({
     try {
       await ctApi.runCommand(projectId, run.id, action);
       toast.success(t(`p4.${action}`));
+      setConfirmAction(null);
       await client.invalidateQueries({
         queryKey: ctQueryKeys.project(projectId),
       });
@@ -265,25 +269,32 @@ function RunDetails({
                 ? [
                     [
                       t("self.params.cutover_mode.name"),
-                      run.cutover_mode,
+                      t(`self.options.${run.cutover_mode}`, {
+                        defaultValue: run.cutover_mode,
+                      }),
                     ] as [string, string],
                   ]
                 : []),
             ]}
           />
           {liveActions.length > 0 && (
-            <div className="flex flex-wrap gap-2 border-t border-border pt-3">
-              {liveActions.map((action) => (
-                <Button
-                  key={action}
-                  variant={action === "approve" ? "primary" : "danger-outline"}
-                  disabled={actionBusy}
-                  onClick={() => setConfirmAction(action)}
-                >
-                  {t(`p4.${action}`)}
-                </Button>
-              ))}
-            </div>
+            <>
+              <Divider />
+              <div className="flex flex-wrap gap-2">
+                {liveActions.map((action) => (
+                  <Button
+                    key={action}
+                    variant={
+                      action === "approve" ? "primary" : "danger-outline"
+                    }
+                    disabled={actionBusy}
+                    onClick={() => setConfirmAction(action)}
+                  >
+                    {t(`p4.${action}`)}
+                  </Button>
+                ))}
+              </div>
+            </>
           )}
           {confirmAction && (
             <ConfirmDialog
@@ -304,19 +315,22 @@ function RunDetails({
                 },
               )}
               tone={confirmAction === "approve" ? "default" : "danger"}
-              onCancel={() => setConfirmAction(null)}
+              loading={actionBusy}
+              onCancel={() => {
+                if (!actionBusy) setConfirmAction(null);
+              }}
               onConfirm={() => {
-                const chosen = confirmAction;
-                setConfirmAction(null);
-                void executeAction(chosen);
+                if (!actionBusy) void executeAction(confirmAction);
               }}
             />
           )}
         </CardContent>
       </Card>
       <Card>
-        <CardContent className="space-y-4">
+        <CardHeader className="border-b border-border pb-4">
           <CtHeading title={t("runs.gate")} status={gate?.status} />
+        </CardHeader>
+        <CardContent className="space-y-4">
           {gate ? (
             <>
               {gate.reason && gate.reason !== run.reason && (
@@ -326,7 +340,14 @@ function RunDetails({
               )}
               <CtMetadata
                 fields={[
-                  [t("runs.metric"), gate.metric || "—"],
+                  [
+                    t("runs.metric"),
+                    gate.metric
+                      ? t(`self.options.${gate.metric}`, {
+                          defaultValue: gate.metric,
+                        })
+                      : "—",
+                  ],
                   [t("fields.candidate"), number(gate.candidate)],
                   [t("fields.champion"), number(gate.champion)],
                   [t("runs.margin"), number(gate.margin)],
@@ -349,8 +370,10 @@ function RunDetails({
         </CardContent>
       </Card>
       <Card>
-        <CardContent className="space-y-3">
-          <h2 className="text-style-heading">{t("runs.pipeline")}</h2>
+        <CardHeader className="border-b border-border pb-4">
+          <CtHeading title={t("runs.pipeline")} />
+        </CardHeader>
+        <CardContent>
           <Table
             data={run.steps}
             getRowId={(row) => row.public_id}
@@ -359,77 +382,78 @@ function RunDetails({
           />
         </CardContent>
       </Card>
-      <Card>
-        <CardContent className="space-y-4">
-          <h2 className="text-style-heading">{t("runs.references")}</h2>
-          <CtMetadata
-            fields={[
-              [t("fields.id"), <CtId value={run.id} />],
-              [
-                t("labels.window"),
-                <WindowLink id={run.window_id} />,
-              ],
-              [t("fields.candidate"), <CtId value={run.candidate_id} />],
-              [
-                t("runs.job"),
-                <CtId
-                  value={run.training_job_id}
-                  to={
-                    job.data?.workspace_id
-                      ? `/dashboard/training/workspaces/${job.data.workspace_id}/job/${job.data.id}`
-                      : undefined
-                  }
-                />,
-              ],
-              [
-                t("runs.build"),
-                <CtId
-                  value={run.build_id}
-                  to={
-                    run.build_id
-                      ? buildDeploymentPath({
-                          projectId,
-                          buildId: run.build_id,
-                        })
-                      : undefined
-                  }
-                />,
-              ],
-              [
-                t("runs.deployment"),
-                <CtId
-                  value={run.deployment_id}
-                  to={
-                    run.deployment_id && run.build_id
-                      ? runDeploymentPath(
-                          projectId,
-                          run.build_id,
-                          run.deployment_id,
-                        )
-                      : undefined
-                  }
-                />,
-              ],
-              [
-                t("runs.previous"),
-                <CtId
-                  value={run.previous_deployment_id}
-                  to={
-                    previous.data?.build_id
-                      ? runDeploymentPath(
-                          projectId,
-                          previous.data.build_id,
-                          previous.data.id,
-                        )
-                      : undefined
-                  }
-                />,
-              ],
-              [t("runs.gateChecksum"), <CtId value={gate?.checksum ?? null} />],
-            ]}
-          />
-        </CardContent>
-      </Card>
+      <CollapsibleSection title={t("runs.references")}>
+        <CtMetadata
+          fields={[
+            [t("fields.id"), <CtId value={run.id} copyable />],
+            [t("labels.window"), <WindowLink id={run.window_id} />],
+            [t("fields.candidate"), <CtId value={run.candidate_id} copyable />],
+            [
+              t("runs.job"),
+              <CtId
+                value={run.training_job_id}
+                copyable
+                to={
+                  job.data?.workspace_id
+                    ? routes.trainingJob(job.data.workspace_id, job.data.id)
+                    : undefined
+                }
+              />,
+            ],
+            [
+              t("runs.build"),
+              <CtId
+                value={run.build_id}
+                copyable
+                to={
+                  run.build_id
+                    ? buildDeploymentPath({
+                        projectId,
+                        buildId: run.build_id,
+                      })
+                    : undefined
+                }
+              />,
+            ],
+            [
+              t("runs.deployment"),
+              <CtId
+                value={run.deployment_id}
+                copyable
+                to={
+                  run.deployment_id && run.build_id
+                    ? runDeploymentPath(
+                        projectId,
+                        run.build_id,
+                        run.deployment_id,
+                      )
+                    : undefined
+                }
+              />,
+            ],
+            [
+              t("runs.previous"),
+              <CtId
+                value={run.previous_deployment_id}
+                copyable
+                to={
+                  previous.data?.build_id
+                    ? runDeploymentPath(
+                        projectId,
+                        previous.data.build_id,
+                        previous.data.id,
+                      )
+                    : undefined
+                }
+              />,
+            ],
+            [
+              t("runs.gateChecksum"),
+              <CtId value={gate?.checksum ?? null} copyable />,
+            ],
+          ]}
+        />
+      </CollapsibleSection>
     </>
   );
 }

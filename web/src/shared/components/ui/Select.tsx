@@ -23,9 +23,19 @@ export interface SelectProps {
   placeholder?: string;
   className?: string;
   wrapperClassName?: string;
+  controlSize?: "sm" | "md" | "lg";
   disabled?: boolean;
   "aria-label"?: string;
 }
+
+const selectSizeClasses: Record<
+  NonNullable<SelectProps["controlSize"]>,
+  string
+> = {
+  sm: "h-9 px-3",
+  md: "h-10 px-3",
+  lg: "h-12 px-4",
+};
 
 export function Select({
   id,
@@ -38,6 +48,7 @@ export function Select({
   placeholder = "Select an option",
   className,
   wrapperClassName,
+  controlSize,
   disabled = false,
   "aria-label": ariaLabel,
 }: SelectProps) {
@@ -59,7 +70,8 @@ export function Select({
             ariaLabel || (typeof label === "string" ? label : undefined)
           }
           className={cn(
-            "flex h-12 w-full items-center justify-between gap-3 rounded-surface border bg-surface px-4 text-left text-style-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20",
+            "flex w-full items-center justify-between gap-3 rounded-surface border bg-surface text-left text-style-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20",
+            controlSize ? selectSizeClasses[controlSize] : "h-12 px-4",
             open ? "border-ring" : "border-input hover:border-input-hover",
             !selectedOption
               ? "text-color-muted-foreground"

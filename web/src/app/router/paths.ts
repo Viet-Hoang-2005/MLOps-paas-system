@@ -7,6 +7,8 @@ export const routes = {
   deployment: "/dashboard/deployment",
   monitoring: "/dashboard/monitoring",
   training: "/dashboard/training",
+  trainingJob: (workspaceId: string, jobId: string) =>
+    `/dashboard/training/workspaces/${encodeURIComponent(workspaceId)}/job/${encodeURIComponent(jobId)}`,
   evolution: "/dashboard/evolution",
   ct: "/dashboard/ct",
   projectCt: (id: string) => `/dashboard/projects/${encodeURIComponent(id)}/ct`,

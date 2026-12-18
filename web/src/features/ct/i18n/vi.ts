@@ -1086,4 +1086,81 @@ export const ctVi = {
         "Phát hiện điều kiện đo khác nhau ở: {{fields}}. Kết quả chỉ mang tính tham khảo.",
     },
   },
+  ui: {
+    pillars: {
+      overview: "Tổng quan",
+      operations: "Vận hành",
+      configuration: "Cấu hình",
+      replay: "Phòng thí nghiệm Replay",
+    },
+    episodeFilter: "Đang lọc theo đợt (episode): {{episode}}",
+    clearEpisodeFilter: "Xem tất cả đợt",
+    chartView: "Biểu đồ",
+    tableView: "Bảng số liệu",
+    policyChangeMarker: "Mốc đổi chính sách hoặc mô hình",
+    usedAndHeld: "Đã dùng {{used}} · Đang giữ {{held}} / {{quota}}",
+    expiredRequestNotice:
+      "Yêu cầu gán nhãn này đã hết hạn. Các thao tác đã bị khóa và các mẫu đang giữ chỗ không thể gán nhãn nữa.",
+    tokenIntro:
+      "Cấp token đánh giá dùng một lần để script gán nhãn hoặc người đánh giá gửi nhãn phản hồi cho yêu cầu này.",
+    episodePatternHint:
+      "Chỉ dùng chữ cái, chữ số, dấu chấm, gạch ngang hoặc gạch dưới.",
+    sectionEpisodeSchedule: "Đợt chạy & lịch trình",
+    sectionWindowTiming: "Thời lượng cửa sổ",
+    sectionLabelQuotas: "Hạn mức nhãn",
+    workflowSteps: {
+      setup: "Thiết lập",
+      datasets: "Dữ liệu",
+      policy: "Chính sách & Baseline",
+      replay: "Replay",
+      automation: "Tự động hóa / Live",
+    },
+    nextStepDatasets: "Đi tới Dữ liệu",
+    nextStepRevisions: "Dùng trong Chính sách",
+    basicSettings: "Cấu hình cơ bản",
+    advancedSettings: "Tham số chính sách nâng cao",
+    advancedSettingsHint:
+      "Lấy mẫu kiểm định, ngưỡng suy giảm, hạn mức nhãn, quy tắc huấn luyện lại/cổng kiểm định và giới hạn chạy.",
+    advancedFiles: "Ánh xạ tên tệp nâng cao",
+    advancedFilesHint:
+      "Chỉ chỉnh sửa nếu script huấn luyện dùng tên tệp đầu vào/đầu ra khác với mặc định.",
+    confirmPublishTitle: "Phát hành phiên bản chính sách?",
+    confirmPublishDescription:
+      "Sau khi phát hành, phiên bản sẽ bị khóa bất biến để tính Baseline và dùng cho Replay hoặc Live CT.",
+    confirmStopReplayTitle: "Dừng phiên Replay?",
+    confirmStopReplayDescription:
+      "Phiên Replay sẽ dừng ngay lập tức. Các cửa sổ đã xử lý vẫn được lưu lại và không chạy thêm cửa sổ mới.",
+    confirmDeleteSnapshotTitle: "Xóa bản chụp dữ liệu?",
+    confirmDeleteSnapshotDescription:
+      "Thao tác này xóa vĩnh viễn bản chụp và tệp lưu trữ liên quan. Bản chụp đang được chính sách tham chiếu không thể xóa.",
+    confirmDryRunTitle: "Chạy thử tác vụ huấn luyện (Dry-run)?",
+    confirmDryRunDescription:
+      "Hệ thống sẽ gửi một tác vụ huấn luyện ngắn ({{flavor}} · {{profile}}) để kiểm tra công thức tạo ra đúng bộ artifact.",
+    artifactPreviewMissing:
+      "Chọn artifact và điền tên, cột nhãn, giá trị lớp (tổng tỷ lệ chia bằng 100%) để tiếp tục.",
+    uploadPreviewMissing:
+      "Tải tệp CSV và ánh xạ đủ các cột bắt buộc để tiếp tục.",
+    publishNeedsValidation:
+      "Lưu bản nháp và chạy Kiểm tra (Validate) thành công trước khi phát hành.",
+    liveEligibilityHint:
+      "Chọn một phiên bản chính sách chế độ Live đã phát hành và có Baseline sẵn sàng để kích hoạt Live CT.",
+    invalidSeedsHint:
+      "Đã bỏ qua các giá trị seed không hợp lệ: {{tokens}}. Nhập các số nguyên không âm cách nhau bằng dấu phẩy.",
+    gateVerdict: "Kết quả",
+    gatePass: "Đạt",
+    gateFail: "Chưa đạt",
+    matrixViews: {
+      cells: "Các lượt chạy",
+      summary: "Tổng hợp (mean ± SD)",
+      paired: "Chênh lệch ghép cặp",
+    },
+    backToList: "Quay lại danh sách",
+    backToReplay: "Quay lại Replay",
+    importJsonFileHint: "Kéo thả tệp chính sách .json hoặc dán JSON bên dưới",
+    hashWithSeed: "Chia theo hàm băm cố định (seed {{seed}})",
+    labelItemAction: "Gán nhãn {{label}} cho {{prediction}}",
+    resetFilters: "Đặt lại bộ lọc",
+    inboxEpisodeNote:
+      "Hộp thư gán nhãn hiển thị các dự đoán Live trên toàn dự án (không lọc theo đợt).",
+  },
 };

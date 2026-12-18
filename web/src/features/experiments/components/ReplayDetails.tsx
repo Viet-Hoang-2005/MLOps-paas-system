@@ -5,10 +5,13 @@ import { accessDenied } from "@/features/experiments/api/experimentsApi";
 import { replayStatus } from "@/features/experiments/api/replayApi";
 import type { ReplayBundle, ReplaySession } from "@/features/experiments/types";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import { InfoItem } from "@/shared/components/data-display/InfoItem";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
+import { CopyButton } from "@/shared/components/ui/CopyButton";
+import { Divider } from "@/shared/components/ui/Divider";
 import { formatNumber } from "@/shared/i18n/formatters";
 
 export function ReplayError({
@@ -73,7 +76,7 @@ export function ReplayStatus({ session }: { session: ReplaySession }) {
       <Badge variant={tones[session.state]}>
         {t(`replay.state.${session.state}`)}
       </Badge>
-      <span className="text-style-body-strong">
+      <span className="text-style-body-strong text-color-foreground">
         {t("replay.progress", {
           done: formatNumber(session.cursor, i18n.language),
           total: formatNumber(session.total_windows, i18n.language),
@@ -90,6 +93,7 @@ export function ReplayDetails({
 }) {
   const { t, i18n } = useTranslation("experiments");
   const session = "bundle_id" in source ? source : undefined;
+  const bundleId = session?.bundle_id ?? source.id;
   function ct(tab: string, id?: string) {
     const params = new URLSearchParams({
       episode_key: source.episode_key,
@@ -122,35 +126,64 @@ export function ReplayDetails({
           </Button>
         )}
       </div>
-      <dl className="grid grid-cols-2 gap-3 border-t border-border pt-4 text-style-body sm:grid-cols-4">
-        {[
-          [
-            t("model"),
-            t("models." + source.model, { defaultValue: source.model }),
-          ],
-          [t("scenario"), source.scenario],
-          [t("variant"), source.variant],
-          [t("seed"), source.seed],
-          [t("replay.bundle"), session?.bundle_id ?? source.id],
-          [t("episode"), source.episode_key],
-          [t("policy"), t("version", { version: source.policy_version })],
-          [
-            t("replay.windows"),
-            formatNumber(source.total_windows, i18n.language),
-          ],
-        ].map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-color-muted-foreground">{label}</dt>
-            <dd className="mt-1 text-style-body-strong wrap-anywhere">
-              {value}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <p className="text-style-caption text-color-muted-foreground">
-        {t("checksum")}{" "}
-        <code className="break-all text-style-code-sm">{source.checksum}</code>
-      </p>
+      <Divider />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <InfoItem
+          label={t("model")}
+          value={t("models." + source.model, { defaultValue: source.model })}
+          valueClassName="text-style-body-strong"
+        />
+        <InfoItem
+          label={t("scenario")}
+          value={source.scenario}
+          valueClassName="text-style-body-strong"
+        />
+        <InfoItem
+          label={t("variant")}
+          value={source.variant}
+          valueClassName="text-style-body-strong"
+        />
+        <InfoItem
+          label={t("seed")}
+          value={source.seed}
+          valueClassName="text-style-body-strong"
+        />
+        <InfoItem
+          label={t("replay.bundle")}
+          value={
+            <code className="font-mono wrap-anywhere text-style-code-sm">
+              {bundleId}
+            </code>
+          }
+          valueClassName="text-style-code-sm"
+        />
+        <InfoItem
+          label={t("episode")}
+          value={
+            <code className="font-mono wrap-anywhere text-style-code-sm">
+              {source.episode_key}
+            </code>
+          }
+          valueClassName="text-style-code-sm"
+        />
+        <InfoItem
+          label={t("policy")}
+          value={t("version", { version: source.policy_version })}
+          valueClassName="text-style-body-strong"
+        />
+        <InfoItem
+          label={t("replay.windows")}
+          value={formatNumber(source.total_windows, i18n.language)}
+          valueClassName="text-style-body-strong"
+        />
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-style-caption text-color-muted-foreground">
+        <span>{t("checksum")}</span>
+        <code className="font-mono break-all text-style-code-sm text-color-foreground">
+          {source.checksum}
+        </code>
+        <CopyButton value={source.checksum} className="h-6 w-6" />
+      </div>
     </>
   );
 }

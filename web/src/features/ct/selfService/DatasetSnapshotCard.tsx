@@ -1,0 +1,194 @@
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
+import { ctQueryKeys } from "@/features/ct/queryKeys";
+import { getApiErrorMessage } from "@/shared/api/errors";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { selfServiceApi } from "./api";
+import type { DatasetView } from "./types";
+
+export function DatasetSnapshotCard({
+  projectId,
+  snapshot,
+}: {
+  projectId: string;
+  snapshot: DatasetView;
+}) {
+  const { t, date, number } = useCtFormatters();
+  const client = useQueryClient();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const [error, setError] = useState("");
+  const [showErrors, setShowErrors] = useState(false);
+  const rowErrors = useQuery({
+    queryKey: ctQueryKeys.datasetErrors(projectId, snapshot.id),
+    queryFn: ({ signal }) =>
+      selfServiceApi.rowErrors(projectId, snapshot.id, signal),
+    enabled: showErrors,
+  });
+
+  async function retry() {
+    setRetrying(true);
+    setError("");
+    try {
+      await selfServiceApi.retryDataset(projectId, snapshot.id, snapshot.version);
+    } catch (failure) {
+      setError(getApiErrorMessage(failure, t("self.error")));
+    } finally {
+      await client.invalidateQueries({
+        queryKey: ctQueryKeys.datasets(projectId),
+      });
+      setRetrying(false);
+    }
+  }
+
+  async function remove() {
+    setDeleting(true);
+    setError("");
+    try {
+      await selfServiceApi.deleteDataset(projectId, snapshot.id);
+      setConfirmOpen(false);
+    } catch (failure) {
+      setError(getApiErrorMessage(failure, t("self.error")));
+    } finally {
+      await client.invalidateQueries({
+        queryKey: ctQueryKeys.datasets(projectId),
+      });
+      setDeleting(false);
+    }
+  }
+
+  const active =
+    snapshot.state === "deleting" ||
+    (snapshot.state === "validating" && !snapshot.expires_at);
+  const cannotDelete =
+    active || snapshot.read_only || snapshot.referenced_by > 0;
+
+  return (
+    <li className="space-y-3 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="wrap-anywhere text-style-heading text-color-foreground">
+              {snapshot.title}
+            </h3>
+            <Badge
+              variant={
+                snapshot.state === "ready"
+                  ? "success"
+                  : snapshot.state === "failed"
+                    ? "danger"
+                    : "info"
+              }
+            >
+              {t(
+                snapshot.state === "validating" && snapshot.expires_at
+                  ? "self.awaitingMapping"
+                  : "self." + snapshot.state,
+              )}
+            </Badge>
+          </div>
+          <p className="wrap-anywhere text-style-caption text-color-muted-foreground">
+            {snapshot.file_name} · {date(snapshot.created_at)}
+          </p>
+          {snapshot.rows != null && (
+            <p className="text-style-body text-color-foreground">
+              {t("self.rows", { value: number(snapshot.rows) })} ·{" "}
+              {t("self.positive", { value: number(snapshot.positive_rows) })}
+            </p>
+          )}
+          {snapshot.referenced_by > 0 && (
+            <p className="text-style-caption text-color-muted-foreground">
+              {t("self.referenced", { value: number(snapshot.referenced_by) })}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {snapshot.state === "ready" && (
+            <Button asChild size="sm" variant="secondary">
+              <Link to="?tab=revisions">{t("ui.nextStepRevisions")}</Link>
+            </Button>
+          )}
+          {snapshot.state === "failed" && (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={retrying}
+                disabled={retrying}
+                onClick={() => void retry()}
+              >
+                {t("self.retryValidation")}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-expanded={showErrors}
+                onClick={() => setShowErrors(!showErrors)}
+              >
+                {t("self.rowErrors")}
+              </Button>
+            </>
+          )}
+          <Button
+            size="sm"
+            variant="danger-outline"
+            disabled={cannotDelete}
+            onClick={() => setConfirmOpen(true)}
+          >
+            {t("self.delete")}
+          </Button>
+        </div>
+      </div>
+      {error && <Callout role="alert" variant="danger" title={error} />}
+      {snapshot.error_summary.map((issue) => (
+        <p key={issue.code} className="text-style-body text-color-danger">
+          {number(issue.count)} ·{" "}
+          {t("self.hints." + issue.code, { defaultValue: issue.hint })}
+        </p>
+      ))}
+      {showErrors && (
+        <div
+          className="max-h-60 overflow-auto rounded-surface border border-danger-border bg-danger-subtle p-3 text-style-caption text-color-danger"
+          aria-live="polite"
+        >
+          {rowErrors.isPending && t("self.loading")}
+          {rowErrors.isError && (
+            <Button size="sm" onClick={() => void rowErrors.refetch()}>
+              {t("self.retry")}
+            </Button>
+          )}
+          {rowErrors.data && (
+            <ul className="list-disc space-y-1 pl-4">
+              {rowErrors.data.map((issue, index) => (
+                <li key={`${issue.row}-${issue.column}-${index}`}>
+                  {t("self.row", { value: number(issue.row) })} · {issue.column}{" "}
+                  · {issue.message}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      <ConfirmDialog
+        open={confirmOpen}
+        title={t("ui.confirmDeleteSnapshotTitle")}
+        description={t("ui.confirmDeleteSnapshotDescription")}
+        confirmText={t("self.delete")}
+        tone="danger"
+        loading={deleting}
+        onCancel={() => {
+          if (!deleting) setConfirmOpen(false);
+        }}
+        onConfirm={() => {
+          if (!deleting) void remove();
+        }}
+      />
+    </li>
+  );
+}
