@@ -34,6 +34,7 @@ export interface Build {
 
 export interface Deployment {
   deployed_at?: string | null;
+  stopped_at?: string | null;
   id: ResourceId;
   version_id: ResourceId;
   build_id: ResourceId;

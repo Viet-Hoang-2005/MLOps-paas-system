@@ -41,6 +41,8 @@ export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
     stringLogs,
     predictions,
     summary,
+    accuracy,
+    compared,
     running,
     testFinished,
     handleFileChange,
@@ -89,11 +91,6 @@ export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
     link.click();
     document.body.removeChild(link);
   };
-
-  const accuracy =
-    summary.withExpected > 0
-      ? Math.round((summary.correct / summary.withExpected) * 100)
-      : null;
 
   return (
     <>
@@ -273,12 +270,12 @@ export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
                         : "success"
                   }
                   helper={
-                    summary.withExpected
+                    compared
                       ? t("testingPage.correctHelper", {
                           correct: summary.correct,
-                          total: summary.withExpected,
+                          total: compared,
                         })
-                      : t("testingPage.noLabels")
+                      : t("testingPage.noComparedPredictions")
                   }
                   icon={<Percent className="h-4 w-4" />}
                 />

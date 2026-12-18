@@ -1,22 +1,25 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ModelProject } from "@/features/projects/types";
 import { predictWithModelProject } from "@/features/overview/api/predictionApi";
 import { useModelPrediction } from "./useModelPrediction";
 
-const demo = resolve(
-  import.meta.dirname,
-  "../../../../../demo/diabetes-logreg",
-);
-const schema = JSON.parse(
-  readFileSync(
-    resolve(demo, "01-champion-artifacts/input_schema.json"),
-    "utf8",
-  ),
-);
-const smoke = readFileSync(resolve(demo, "04-smoke-test/smoke.csv"), "utf8");
+const properties = {
+  time_in_hospital: { type: "number" },
+  age: { type: "string" },
+  admission_source_id: { type: "string" },
+  medical_specialty: { type: "string" },
+  primary_diagnosis: { type: "string" },
+  A1Cresult: { type: "string" },
+};
+const schema = {
+  properties,
+  required: Object.keys(properties),
+  additionalProperties: false,
+};
+const header = [...schema.required, "probability"].join(",");
+const row = "6,Over 60 years,Referral,Other,Musculoskeletal,Missing,0.06";
+const smoke = [header, ...Array<string>(20).fill(row)].join("\n");
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -105,4 +108,45 @@ it("rejects inconsistent row widths", async () => {
   expect(result.current.rows).toHaveLength(0);
   expect(result.current.fileError).toBe("testingPage.invalidCsv");
   expect(predict).not.toHaveBeenCalled();
+});
+
+it("calculates accuracy only from successful predictions with non-blank labels", async () => {
+  predict.mockImplementationOnce(() => Promise.reject(new Error("HTTP 400")));
+  const csv = [
+    `${header},label`,
+    `${row},yes`, // Failed request.
+    `${row},YES`, // Correct.
+    `${row},no`, // Mismatch.
+    `${row},"   "`, // Missing label.
+  ].join("\n");
+  const { result } = renderHook(() => useModelPrediction(model));
+
+  await act(() => result.current.handleFileChange(csvFile(csv)));
+  await act(() => result.current.runTesting());
+
+  expect(result.current.accuracy).toBe(50);
+  expect(result.current.compared).toBe(2);
+  expect(result.current.summary).toMatchObject({
+    total: 4,
+    success: 3,
+    failed: 1,
+    correct: 1,
+    mismatch: 1,
+  });
+  expect(predict).toHaveBeenCalledTimes(4);
+  expect(predict.mock.calls.every(([, input]) => !("label" in input))).toBe(true);
+});
+
+it("leaves accuracy unavailable if every labeled request fails", async () => {
+  predict.mockRejectedValueOnce(new Error("HTTP 503"));
+  const { result } = renderHook(() => useModelPrediction(model));
+
+  await act(() =>
+    result.current.handleFileChange(csvFile(`${header},label\n${row},yes`)),
+  );
+  await act(() => result.current.runTesting());
+
+  expect(result.current.accuracy).toBeNull();
+  expect(result.current.compared).toBe(0);
+  expect(result.current.summary.failed).toBe(1);
 });

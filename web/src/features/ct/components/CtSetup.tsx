@@ -40,7 +40,7 @@ export function CtSetup({ projectId }: { projectId: string }) {
   }
 
   return (
-    <Card as="section" padding="md" className="min-w-0 space-y-5">
+    <Card as="section" padding="md" className="min-w-0 space-y-6">
       <Title
         title={t("setup.title")}
         description={t("setup.description")}
@@ -77,21 +77,6 @@ export function CtSetup({ projectId }: { projectId: string }) {
 
       {readiness.data && (
         <>
-          <Callout
-            variant={readiness.data.ready ? "success" : "warning"}
-            title={
-              readiness.data.ready
-                ? t("setup.readyTitle", {
-                    version: readiness.data.version?.version ?? "",
-                  })
-                : t("setup.notReadyTitle")
-            }
-            description={
-              readiness.data.ready
-                ? t("setup.readyDescription")
-                : t("setup.notReadyDescription")
-            }
-          />
           <Table<SetupCheck>
             columns={[
               {
@@ -153,6 +138,22 @@ export function CtSetup({ projectId }: { projectId: string }) {
               },
             ]}
             data={readiness.data.checks}
+          />
+
+          <Callout
+            variant={readiness.data.ready ? "success" : "warning"}
+            title={
+              readiness.data.ready
+                ? t("setup.readyTitle", {
+                    version: readiness.data.version?.version ?? "",
+                  })
+                : t("setup.notReadyTitle")
+            }
+            description={
+              readiness.data.ready
+                ? t("setup.readyDescription")
+                : t("setup.notReadyDescription")
+            }
           />
         </>
       )}

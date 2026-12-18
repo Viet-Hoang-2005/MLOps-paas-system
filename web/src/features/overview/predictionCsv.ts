@@ -86,7 +86,7 @@ export function predictionRow(
     const knownFeature =
       contract.properties.has(name) || contract.required.has(name);
     if (isPredictionTarget(name, contract)) {
-      expectedLabel ??= raw.trim();
+      expectedLabel ??= raw.trim() || undefined;
       return [];
     }
     if (!knownFeature && contract.strict) return [];

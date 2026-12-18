@@ -1,5 +1,6 @@
 import { useProjectActions } from "@/features/projects/hooks/useProjectActions";
 import { useProjectOverview } from "@/features/overview/hooks/useProjectOverview";
+import { ProjectServingAction } from "@/features/overview/components/ProjectServingAction";
 import { invalidatePreview } from "@/features/projects/cache";
 import { routes } from "@/app/router/paths";
 import { RouteFallback } from "@/app/router/RouteFallback";
@@ -158,6 +159,7 @@ export default function ProjectOverviewPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <ProjectServingAction key={model.id} model={model} />
             <Button
               size="icon"
               variant="secondary"
