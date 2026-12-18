@@ -1,8 +1,8 @@
 ### Delivery Summary
 | Component | Image Tag | Delivery |
 | :--- | :--- | :--- |
-| **Frontend Web** (`mlops-paas-web`) | `registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-web:58dd409f503d79574d23fd22d5a255f7e9e2253d` | GitOps promotion |
-| **Control Plane** (`mlops-paas-control-plane`) | `registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-control-plane:58dd409f503d79574d23fd22d5a255f7e9e2253d` | GitOps promotion |
+| **Frontend Web** (`mlops-paas-web`) | `registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-web:7d89a64bb28de0246a2d0375080d3a90de0601a3` | GitOps promotion |
+| **Control Plane** (`mlops-paas-control-plane`) | `no change` | GitOps promotion |
 | **Redpanda Consumer** (`mlops-paas-consumer`) | `no change` | GitOps promotion |
 | **Model Packager** (`mlops-paas-model-packager`) | `no change` | GitOps promotion |
 | **Evidently Drift** (`mlops-paas-evidently`) | `no change` | GitOps promotion |
