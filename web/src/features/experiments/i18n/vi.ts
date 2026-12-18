@@ -321,6 +321,7 @@ export const experimentsVi = {
   sampleSize: "(n = {{n}})",
   models: { "baf-mlp": "BAF-MLP", "diabetes-logreg": "Diabetes-LogReg" },
   ui: {
+    selfServiceTab: "CT Self-Service",
     selfServiceTitle: "Huấn luyện liên tục Self-Service · {{project}}",
     selfServiceDescription:
       "Quản lý dữ liệu, phiên bản chính sách và Replay cho dự án đang chọn.",

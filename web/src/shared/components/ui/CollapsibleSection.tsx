@@ -4,7 +4,6 @@ import { cn } from "@/shared/lib/cn";
 
 export interface CollapsibleSectionProps {
   title: ReactNode;
-  description?: ReactNode;
   badge?: ReactNode;
   defaultOpen?: boolean;
   open?: boolean;
@@ -16,7 +15,6 @@ export interface CollapsibleSectionProps {
 
 export function CollapsibleSection({
   title,
-  description,
   badge,
   defaultOpen = false,
   open: controlledOpen,
@@ -56,11 +54,6 @@ export function CollapsibleSection({
             <span>{title}</span>
             {badge}
           </div>
-          {description && (
-            <p className="mt-0.5 text-style-caption text-color-muted-foreground">
-              {description}
-            </p>
-          )}
         </div>
         <ChevronDown
           aria-hidden="true"

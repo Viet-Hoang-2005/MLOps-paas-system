@@ -1,6 +1,6 @@
 import { apiClient } from "@/shared/api/client";
 import { controlPlaneURL } from "@/shared/api/config";
-import type { BlockedFeature, Issue, ReplayLabelClock } from "./types";
+import type { BlockedFeature, Issue, ReplayLabelClock } from "@/features/ct/workspaceTypes";
 
 export type ReplayMode = "step" | "continuous";
 export type ReplayAction = "start" | "advance" | "pause" | "resume" | "stop";

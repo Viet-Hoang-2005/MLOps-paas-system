@@ -1125,7 +1125,6 @@ export const ctVi = {
       replay: "Replay",
       automation: "Tự động hóa / Live",
     },
-    nextStepDatasets: "Đi tới Dữ liệu",
     nextStepRevisions: "Dùng trong Chính sách",
     basicSettings: "Cấu hình cơ bản",
     advancedSettings: "Tham số chính sách nâng cao",

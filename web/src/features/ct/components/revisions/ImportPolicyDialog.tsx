@@ -4,8 +4,8 @@ import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
 import { FileDropzone } from "@/shared/components/files/FileDropzone";
 import { Button } from "@/shared/components/ui/Button";
 import { TextArea } from "@/shared/components/ui/TextArea";
-import { parsePolicy } from "./policy";
-import type { PolicyDocument } from "./types";
+import { parsePolicy } from "@/features/ct/lib/policy";
+import type { PolicyDocument } from "@/features/ct/workspaceTypes";
 
 export function ImportPolicyDialog({
   onClose,

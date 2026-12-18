@@ -377,7 +377,6 @@ export function ModelArtifactFields({
           <div className="space-y-4">
             <CollapsibleSection
               title={t("inputContractSection")}
-              description={t("inputContractDescription")}
               defaultOpen={hasInputContractAssets}
               contentClassName="space-y-4"
             >
@@ -421,7 +420,6 @@ export function ModelArtifactFields({
 
             <CollapsibleSection
               title={t("calibrationContractSection")}
-              description={t("calibrationContractDescription")}
               defaultOpen={hasCalibrationContractAssets}
               contentClassName="space-y-4"
             >
@@ -491,7 +489,6 @@ export function ModelArtifactFields({
 
             <CollapsibleSection
               title={t("evaluationSection")}
-              description={t("evaluationDescription")}
               defaultOpen={hasEvaluationAssets}
             >
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

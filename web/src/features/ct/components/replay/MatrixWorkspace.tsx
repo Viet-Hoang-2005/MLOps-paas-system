@@ -31,9 +31,9 @@ import {
   type MatrixScenarioVariant,
   type MatrixView,
   type MeanSd,
-} from "./matrixApi";
-import type { ExecutionMode } from "./replayApi";
-import type { ConfigRevision } from "./types";
+} from "@/features/ct/api/matrixApi";
+import type { ExecutionMode } from "@/features/ct/api/replayApi";
+import type { ConfigRevision } from "@/features/ct/workspaceTypes";
 
 interface VariantDraft {
   key: string;

@@ -18,8 +18,8 @@ import type {
 } from "@/features/ct/types";
 import ContinuousTrainingPage from "./ContinuousTrainingPage";
 
-vi.mock("@/features/ct/selfService/useSelfService", () => ({
-  useSelfService: () => ({ data: {} }),
+vi.mock("@/features/ct/hooks/useCtWorkspaceQueries", () => ({
+  useCtConfigurationAccess: () => ({ data: {} }),
   useRecipes: () => ({}),
 }));
 vi.mock("@/features/projects/components/ProjectPageSelect", () => ({

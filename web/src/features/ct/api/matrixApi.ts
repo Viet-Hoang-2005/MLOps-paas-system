@@ -5,7 +5,7 @@ import type {
   Issue,
   PolicyDocument,
   ReplayLabelClock,
-} from "./types";
+} from "@/features/ct/workspaceTypes";
 import type { ExecutionMode, ReplayMode } from "./replayApi";
 
 export type MatrixState =

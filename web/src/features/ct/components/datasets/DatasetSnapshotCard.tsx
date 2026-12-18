@@ -8,8 +8,8 @@ import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
-import { selfServiceApi } from "./api";
-import type { DatasetView } from "./types";
+import { ctWorkspaceApi } from "@/features/ct/api/ctWorkspaceApi";
+import type { DatasetView } from "@/features/ct/workspaceTypes";
 
 export function DatasetSnapshotCard({
   projectId,
@@ -28,7 +28,7 @@ export function DatasetSnapshotCard({
   const rowErrors = useQuery({
     queryKey: ctQueryKeys.datasetErrors(projectId, snapshot.id),
     queryFn: ({ signal }) =>
-      selfServiceApi.rowErrors(projectId, snapshot.id, signal),
+      ctWorkspaceApi.rowErrors(projectId, snapshot.id, signal),
     enabled: showErrors,
   });
 
@@ -36,7 +36,7 @@ export function DatasetSnapshotCard({
     setRetrying(true);
     setError("");
     try {
-      await selfServiceApi.retryDataset(projectId, snapshot.id, snapshot.version);
+      await ctWorkspaceApi.retryDataset(projectId, snapshot.id, snapshot.version);
     } catch (failure) {
       setError(getApiErrorMessage(failure, t("self.error")));
     } finally {
@@ -51,7 +51,7 @@ export function DatasetSnapshotCard({
     setDeleting(true);
     setError("");
     try {
-      await selfServiceApi.deleteDataset(projectId, snapshot.id);
+      await ctWorkspaceApi.deleteDataset(projectId, snapshot.id);
       setConfirmOpen(false);
     } catch (failure) {
       setError(getApiErrorMessage(failure, t("self.error")));

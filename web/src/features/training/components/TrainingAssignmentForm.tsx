@@ -497,7 +497,6 @@ function AssignmentArtifactsSection({ form }: SectionProps) {
             <CollapsibleSection
               key={group.key}
               title={t(group.titleKey)}
-              description={t(group.descriptionKey)}
               defaultOpen={group.defaultOpen}
               badge={
                 selected > 0 ? (

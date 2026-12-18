@@ -1,6 +1,7 @@
 """Bounded resource-scoped log pages; clients never supply LogQL."""
 
 import json
+import re
 from collections import Counter
 from datetime import timedelta
 from uuid import UUID
@@ -15,6 +16,10 @@ from common.telemetry.logging import runtime_line
 
 PAGE_SIZE = 500
 CURSOR_SALT = "runtime-logs-v1"
+TERMINAL_PROGRESS_PREFIX = "TERMINAL_PROGRESS "
+TRAINING_CONSOLE_PROGRESS = re.compile(
+    r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z \[INFO\]: TERMINAL_PROGRESS "
+)
 NAMESPACES = {
     "build": "mlops-paas-execution|mlops-paas-core",
     "deployment": "mlops-paas-execution|mlops-paas-core",
@@ -32,6 +37,22 @@ def uses_loki(backend):
 def emit_tenant_log(logger, kind, task_id, message):
     """Write a curated progress line; Alloy forwards only `audience=tenant` control-plane records."""
     logger.info(message, extra={"task_id": str(task_id), "task_kind": kind, "audience": "tenant"})
+
+
+def _training_loki_line(line):
+    """Restore a progress event escaped by the runner's single-line console formatter."""
+    match = TRAINING_CONSOLE_PROGRESS.match(line)
+    if match and len(line) <= 4096:
+        try:
+            encoded = json.loads(f'"{line[match.end():]}"')
+            event = json.loads(encoded)
+        except (ValueError, RecursionError):
+            pass
+        else:
+            if isinstance(event, dict) and isinstance(event.get("text"), str) and type(event.get("done")) is bool:
+                payload = {"text": runtime_line(event["text"]), "done": event["done"]}
+                return TERMINAL_PROGRESS_PREFIX + json.dumps(payload, ensure_ascii=False)
+    return runtime_line(line)
 
 
 def _cursor(value, resource, kind):
@@ -131,6 +152,7 @@ def runtime_log_page(request, resource, kind, fallback):
         state = {**state, "ns": last_ns, "skip": count}
         result["next_cursor"] = signing.dumps(state, salt=CURSOR_SALT, compress=True)
         result["next_offset"] = offset + len(page)
-        result["logs"] = [runtime_line(entry[2]) for entry in page]
+        format_line = _training_loki_line if kind == "training" else runtime_line
+        result["logs"] = [format_line(entry[2]) for entry in page]
         result["has_more"] = len(page) == PAGE_SIZE
     return result

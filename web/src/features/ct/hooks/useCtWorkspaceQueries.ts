@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
-import { selfServiceApi } from "./api";
-import { automationApi } from "./automationApi";
+import { ctWorkspaceApi } from "@/features/ct/api/ctWorkspaceApi";
+import { automationApi } from "@/features/ct/api/automationApi";
 
-export function useSelfService(projectId: string) {
+export function useCtConfigurationAccess(projectId: string) {
   return useQuery({
     queryKey: ctQueryKeys.configurationAccess(projectId),
-    queryFn: ({ signal }) => selfServiceApi.access(projectId, signal),
+    queryFn: ({ signal }) => ctWorkspaceApi.access(projectId, signal),
     enabled: !!projectId,
     retry: false,
   });
@@ -15,7 +15,7 @@ export function useSelfService(projectId: string) {
 export function useDatasetSnapshots(projectId: string, enabled: boolean) {
   return useQuery({
     queryKey: ctQueryKeys.datasets(projectId),
-    queryFn: ({ signal }) => selfServiceApi.datasets(projectId, signal),
+    queryFn: ({ signal }) => ctWorkspaceApi.datasets(projectId, signal),
     enabled,
     refetchInterval: ({ state }) =>
       state.data?.some(
@@ -30,7 +30,7 @@ export function useDatasetSnapshots(projectId: string, enabled: boolean) {
 export function useRevisions(projectId: string, enabled: boolean) {
   return useQuery({
     queryKey: ctQueryKeys.revisions(projectId),
-    queryFn: ({ signal }) => selfServiceApi.revisions(projectId, signal),
+    queryFn: ({ signal }) => ctWorkspaceApi.revisions(projectId, signal),
     enabled,
   });
 }

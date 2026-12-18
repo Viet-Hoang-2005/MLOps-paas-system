@@ -6,7 +6,7 @@ import { useBuildTrainingSources } from "@/features/training/hooks/useBuildTrain
 import { CtContent } from "@/features/ct/components/CtContent";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
-import { useRecipes } from "./useSelfService";
+import { useRecipes } from "@/features/ct/hooks/useCtWorkspaceQueries";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
@@ -15,15 +15,15 @@ import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { Select } from "@/shared/components/ui/Select";
-import { requestIssues, selfServiceApi } from "./api";
-import { automationApi } from "./automationApi";
+import { requestIssues, ctWorkspaceApi } from "@/features/ct/api/ctWorkspaceApi";
+import { automationApi } from "@/features/ct/api/automationApi";
 import { GateFields, RecipeFields } from "./RecipeFields";
 import type {
   ConfigRevision,
   DatasetView,
   Issue,
   RecipeDocument,
-} from "./types";
+} from "@/features/ct/workspaceTypes";
 
 const snapshotRecipe: RecipeDocument = {
   kind: "training.recipe",
@@ -263,7 +263,7 @@ function AutomationDraft({
       const body = JSON.stringify(document);
       if (intent.current?.body !== body)
         intent.current = { body, key: crypto.randomUUID() };
-      const draft = await selfServiceApi.draft(
+      const draft = await ctWorkspaceApi.draft(
         projectId,
         document,
         base.id,

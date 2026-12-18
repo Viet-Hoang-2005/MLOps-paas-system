@@ -5,8 +5,8 @@ import { renderWithProviders } from "test/renderWithProviders";
 import { published } from "test/fixtures/selfService";
 import ContinuousTrainingPage from "@/features/ct/pages/ContinuousTrainingPage";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
-import { selfServiceApi } from "./api";
-import type { DatasetView } from "./types";
+import { ctWorkspaceApi } from "@/features/ct/api/ctWorkspaceApi";
+import type { DatasetView } from "@/features/ct/workspaceTypes";
 
 const { get, put, post, remove } = vi.hoisted(() => ({
   get: vi.fn(),
@@ -133,7 +133,7 @@ it("reuses the data upload when replacing a separate label file", async () => {
     expires_at: "2026-12-16T00:00:00Z",
   };
   const upload = vi
-    .spyOn(selfServiceApi, "upload")
+    .spyOn(ctWorkspaceApi, "upload")
     .mockResolvedValueOnce(frozen)
     .mockRejectedValueOnce(new Error("Label upload interrupted"))
     .mockResolvedValueOnce(frozen)
@@ -175,7 +175,11 @@ it("reuses the data upload when replacing a separate label file", async () => {
       );
       if (name === "labels.csv") {
         await screen.findByText("Label upload interrupted");
-        await user.click(screen.getByRole("button", { name: "Back" }));
+        await user.click(
+          within(screen.getByRole("dialog")).getByRole("button", {
+            name: "Back",
+          }),
+        );
       }
     }
     const keys = upload.mock.calls.map(([, , , key]) => key);

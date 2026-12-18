@@ -13,7 +13,7 @@ import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
 import { Divider } from "@/shared/components/ui/Divider";
 import { Candidate } from "./Candidate";
-import type { ReplayReportView } from "./types";
+import type { ReplayReportView } from "@/features/ct/workspaceTypes";
 
 export function ReplayReport({
   payload: { report, details },

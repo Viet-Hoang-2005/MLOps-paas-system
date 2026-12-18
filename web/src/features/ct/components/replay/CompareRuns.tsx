@@ -9,12 +9,12 @@ import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { Checkbox } from "@/shared/components/ui/Checkbox";
-import { matrixApi, type CompareRunsResponse } from "./matrixApi";
+import { matrixApi, type CompareRunsResponse } from "@/features/ct/api/matrixApi";
 import {
   replayFinished,
   type ReplaySession,
   type ScenarioDocument,
-} from "./replayApi";
+} from "@/features/ct/api/replayApi";
 
 export function CompareRuns({
   sessions,

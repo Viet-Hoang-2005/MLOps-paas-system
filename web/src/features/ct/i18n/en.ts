@@ -1127,7 +1127,6 @@ export const ctEn = {
       replay: "Replay",
       automation: "Automation / Live",
     },
-    nextStepDatasets: "Go to Datasets",
     nextStepRevisions: "Use in Policy revisions",
     basicSettings: "Essential configuration",
     advancedSettings: "Advanced policy parameters",

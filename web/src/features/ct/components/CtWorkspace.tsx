@@ -1,3 +1,5 @@
+import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import {
   CheckCircle2,
   Database,
@@ -7,20 +9,28 @@ import {
 } from "lucide-react";
 import { CtContent } from "@/features/ct/components/CtContent";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
+import { ctQueryKeys } from "@/features/ct/queryKeys";
 import {
-  ProgressLine,
-  type ProgressLineStep,
-} from "@/shared/components/feedback/ProgressLine";
+  StepLine,
+  type StepLineStep,
+} from "@/shared/components/feedback/StepLine";
+import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
-import { Setup } from "./Setup";
-import { Datasets } from "./Datasets";
-import { Revisions } from "./Revisions";
-import { Replay } from "./Replay";
-import { Automation } from "./Automation";
-import { useDatasetSnapshots, useRevisions } from "./useSelfService";
-import type { ConfigurationAccess } from "./api";
+import { CtSetup } from "./CtSetup";
+import { Datasets } from "@/features/ct/components/datasets/Datasets";
+import { Revisions } from "@/features/ct/components/revisions/Revisions";
+import { Replay } from "@/features/ct/components/replay/Replay";
+import { Automation } from "@/features/ct/components/automation/Automation";
+import {
+  ctWorkspaceApi,
+  type ConfigurationAccess,
+} from "@/features/ct/api/ctWorkspaceApi";
+import {
+  useDatasetSnapshots,
+  useRevisions,
+} from "@/features/ct/hooks/useCtWorkspaceQueries";
 
-export default function Workspace({
+export default function CtWorkspace({
   projectId,
   access,
   tab,
@@ -32,6 +42,14 @@ export default function Workspace({
   candidateEnabled: boolean;
 }) {
   const { t } = useCtFormatters();
+  const [, setParams] = useSearchParams();
+  const setupReadiness = useQuery({
+    queryKey: ctQueryKeys.setup(projectId, undefined),
+    queryFn: ({ signal }) =>
+      ctWorkspaceApi.setup(projectId, undefined, signal),
+    enabled: tab === "setup" && Boolean(projectId),
+    retry: false,
+  });
   const datasets = useDatasetSnapshots(
     projectId,
     access.datasets || access.replay,
@@ -41,6 +59,7 @@ export default function Workspace({
     tab !== "setup" && tab !== "datasets" && access.revisions,
   );
 
+  const setupReady = Boolean(setupReadiness.data?.ready);
   const hasReadyDataset = Boolean(
     datasets.data?.some((item) => item.state === "ready"),
   );
@@ -53,7 +72,7 @@ export default function Workspace({
     revisions.data?.some((item) => Boolean(item.document.bindings.recipe_id)),
   );
 
-  const workflowSteps: ProgressLineStep[] = [
+  const workflowSteps: StepLineStep[] = [
     {
       id: "setup",
       label: t("ui.workflowSteps.setup"),
@@ -61,7 +80,7 @@ export default function Workspace({
       state:
         tab === "setup"
           ? "active"
-          : hasReadyDataset || hasPublishedPolicy
+          : setupReady || hasReadyDataset || hasPublishedPolicy
             ? "completed"
             : "pending",
     },
@@ -87,12 +106,6 @@ export default function Workspace({
             ? "completed"
             : "pending",
     },
-    {
-      id: "replay",
-      label: t("ui.workflowSteps.replay"),
-      icon: Play,
-      state: tab === "replay" ? "active" : "pending",
-    },
     ...(candidateEnabled
       ? [
           {
@@ -108,27 +121,88 @@ export default function Workspace({
           },
         ]
       : []),
+    {
+      id: "replay",
+      label: t("ui.workflowSteps.replay"),
+      icon: Play,
+      state: tab === "replay" ? "active" : "pending",
+    },
   ];
 
+  const activeStepIndex = workflowSteps.findIndex((step) => step.id === tab);
+
+  function canNavigateToStep(step: StepLineStep, index: number): boolean {
+    if (index <= activeStepIndex) return true;
+    if (step.id === "datasets") return setupReady || hasReadyDataset;
+    if (step.id === "revisions") return hasReadyDataset || hasPublishedPolicy;
+    if (step.id === "automation") return hasReadyDataset || hasAutomation;
+    if (step.id === "replay") return hasPublishedPolicy;
+    return false;
+  }
+
   const showGuide = tab !== "replay";
+  const prevStep =
+    activeStepIndex > 0 ? workflowSteps[activeStepIndex - 1] : undefined;
+  const nextStep =
+    activeStepIndex >= 0 && activeStepIndex < workflowSteps.length - 1
+      ? workflowSteps[activeStepIndex + 1]
+      : undefined;
+  const canGoNext = Boolean(
+    nextStep && canNavigateToStep(nextStep, activeStepIndex + 1),
+  );
+
+  const stepLineNode = (
+    <Card padding="sm" className="overflow-x-auto">
+      <StepLine
+        steps={workflowSteps}
+        color="primary"
+        interactive
+        canClickStep={(step, index) => canNavigateToStep(step, index)}
+        onStepClick={(step) => setParams({ tab: step.id })}
+        className="@container min-w-0"
+      />
+    </Card>
+  );
+
+  const stepFooterNode = (
+    <div className="grid grid-cols-2 gap-4">
+      <Button
+        type="button"
+        variant="secondary"
+        fullWidth
+        disabled={!prevStep}
+        onClick={() => {
+          if (prevStep) setParams({ tab: prevStep.id });
+        }}
+      >
+        {t("actions.back", { ns: "common" })}
+      </Button>
+      <Button
+        type="button"
+        variant="primary"
+        fullWidth
+        disabled={!canGoNext}
+        onClick={() => {
+          if (nextStep && canGoNext) setParams({ tab: nextStep.id });
+        }}
+      >
+        {t("actions.next", { ns: "common" })}
+      </Button>
+    </div>
+  );
 
   if (tab === "setup") {
     return (
       <section className="min-w-0 space-y-4">
-        <Card padding="sm" className="overflow-x-auto">
-          <ProgressLine steps={workflowSteps} className="@container min-w-0" />
-        </Card>
-        <Setup projectId={projectId} />
+        {stepLineNode}
+        <CtSetup projectId={projectId} />
+        {stepFooterNode}
       </section>
     );
   }
   return (
     <section className="min-w-0 space-y-4">
-      {showGuide && (
-        <Card padding="sm" className="overflow-x-auto">
-          <ProgressLine steps={workflowSteps} className="@container min-w-0" />
-        </Card>
-      )}
+      {showGuide && stepLineNode}
       {tab === "datasets" ? (
         <CtContent query={datasets}>
           {(data) => <Datasets projectId={projectId} snapshots={data} />}
@@ -169,6 +243,7 @@ export default function Workspace({
           )}
         </CtContent>
       )}
+      {showGuide && stepFooterNode}
     </section>
   );
 }

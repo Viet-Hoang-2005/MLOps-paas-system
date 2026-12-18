@@ -14,17 +14,17 @@ import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { Select } from "@/shared/components/ui/Select";
 import { routes } from "@/app/router/paths";
-import { selfServiceApi } from "./api";
-import type { SetupCheck } from "./types";
+import { ctWorkspaceApi } from "@/features/ct/api/ctWorkspaceApi";
+import type { SetupCheck } from "@/features/ct/workspaceTypes";
 
-export function Setup({ projectId }: { projectId: string }) {
+export function CtSetup({ projectId }: { projectId: string }) {
   const { t } = useCtFormatters();
   const versions = useProjectVersions(projectId);
   const [versionId, setVersionId] = useState("");
   const readiness = useQuery({
     queryKey: ctQueryKeys.setup(projectId, versionId || undefined),
     queryFn: ({ signal }) =>
-      selfServiceApi.setup(projectId, versionId || undefined, signal),
+      ctWorkspaceApi.setup(projectId, versionId || undefined, signal),
     enabled: !!projectId,
     retry: false,
   });
@@ -49,12 +49,11 @@ export function Setup({ projectId }: { projectId: string }) {
           <div className="w-full sm:w-72">
             <Select
               size="md"
-              label={t("setup.version")}
               value={versionId}
-              placeholder={t("setup.championDefault")}
+              placeholder={t("setup.activeChampion")}
               disabled={versions.isPending}
               options={[
-                { value: "", label: t("setup.championDefault") },
+                { value: "", label: t("setup.activeChampion") },
                 ...(versions.data ?? [])
                   .filter((item) => !item.deletion_requested)
                   .map((item) => ({
@@ -91,18 +90,6 @@ export function Setup({ projectId }: { projectId: string }) {
               readiness.data.ready
                 ? t("setup.readyDescription")
                 : t("setup.notReadyDescription")
-            }
-            action={
-              readiness.data.ready ? (
-                <div className="flex flex-wrap gap-2">
-                  <Button asChild size="sm">
-                    <Link to="?tab=datasets">{t("ui.nextStepDatasets")}</Link>
-                  </Button>
-                  <Button asChild size="sm" variant="secondary">
-                    <Link to="?tab=revisions">{t("tabs.revisions")}</Link>
-                  </Button>
-                </div>
-              ) : undefined
             }
           />
           <Table<SetupCheck>

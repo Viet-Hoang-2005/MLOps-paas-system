@@ -1,3 +1,4 @@
+import json
 import uuid
 from datetime import timedelta
 from types import SimpleNamespace
@@ -57,6 +58,38 @@ def test_log_outage_keeps_cursor_and_leaves_status_polling_available(resource, m
         SimpleNamespace(query_params={"cursor": page["next_cursor"]}), resource, "deployment", Mock()
     )
     assert again["next_cursor"] == page["next_cursor"]
+
+
+def test_training_loki_restores_console_progress_with_ansi_and_redaction(resource, monkeypatch):
+    ns = int((timezone.now() - timedelta(seconds=20)).timestamp() * 1_000_000_000)
+    timestamp = "2026-12-18T11:33:23.096Z [INFO]: "
+    prefix = "TERMINAL_PROGRESS "
+    color_text = '\x1b[90m━━━\x1b[0m 2.1/2.1 MB "wheel"'
+    monkeypatch.setenv("TRAINING_TEST_SECRET", "training-secret-value")
+
+    def console_progress(text, done):
+        event = prefix + json.dumps({"text": text, "done": done}, ensure_ascii=False)
+        return timestamp + json.dumps(event, ensure_ascii=False)[1:-1]
+
+    malformed = timestamp + prefix + "{invalid}"
+    ordinary = timestamp + "Installing collected packages"
+    values = [
+        console_progress(color_text, False),
+        console_progress(color_text + " training-secret-value", True),
+        malformed,
+        ordinary,
+    ]
+    get = Mock(return_value=response([[str(ns + i), line] for i, line in enumerate(values)]))
+    monkeypatch.setattr("infrastructure.telemetry.runtime_logs.requests.get", get)
+
+    page = runtime_log_page(SimpleNamespace(query_params={}), resource, "training", Mock())
+
+    assert page["next_offset"] == 4
+    first, second, *plain = page["logs"]
+    assert first.startswith(prefix) and second.startswith(prefix)
+    assert json.loads(first.removeprefix(prefix)) == {"text": color_text, "done": False}
+    assert json.loads(second.removeprefix(prefix)) == {"text": color_text + " [REDACTED]", "done": True}
+    assert plain == [malformed, ordinary]
 
 
 def test_tampered_cursor_never_reaches_log_backend(resource, monkeypatch):

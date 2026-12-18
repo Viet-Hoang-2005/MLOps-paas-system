@@ -15,7 +15,7 @@ import type {
   ReferenceArtifact,
   SetupReadiness,
   BaselineState,
-} from "./types";
+} from "@/features/ct/workspaceTypes";
 
 interface Page<T> {
   items: T[];
@@ -75,7 +75,7 @@ export function accessStatus(error: unknown) {
   return isAxiosError(error) ? error.response?.status : undefined;
 }
 
-export const selfServiceApi = {
+export const ctWorkspaceApi = {
   access: async (id: string, signal: AbortSignal) =>
     (
       await apiClient.get<ConfigurationAccess>(
