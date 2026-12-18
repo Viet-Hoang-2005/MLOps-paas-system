@@ -20,7 +20,7 @@ from common.contracts import validator
 
 from . import baseline, bindings, execution, revisions
 from .revisions import RevisionError
-from .template import B4
+from .template import B4, TEMPLATE_VERSION, list_templates
 
 
 class InvalidRequest(RevisionError):
@@ -219,6 +219,12 @@ class TemplateEndpoint(ConfigEndpoint):
     def get(self, request, project_id):
         self.project(request, project_id)
         return Response(B4)
+
+
+class TemplateListEndpoint(ConfigEndpoint):
+    def get(self, request, project_id):
+        self.project(request, project_id)
+        return Response({"version": TEMPLATE_VERSION, "templates": list_templates()})
 
 
 class DraftEndpoint(ConfigEndpoint):

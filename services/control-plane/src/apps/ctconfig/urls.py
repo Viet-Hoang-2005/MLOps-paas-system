@@ -9,6 +9,7 @@ urlpatterns = [
     path("live/", api.LiveStatusEndpoint.as_view()),
     path("live/deactivate/", api.LiveDeactivateEndpoint.as_view()),
     path("<uuid:revision_id>/activate-live/", api.LiveActivateEndpoint.as_view()),
+    path("templates/", api.TemplateListEndpoint.as_view()),
     path("templates/b4/", api.TemplateEndpoint.as_view()),
     path("recipes/", api.RecipeEndpoint.as_view()),
     path("recipes/validate/", api.RecipeValidateEndpoint.as_view()),

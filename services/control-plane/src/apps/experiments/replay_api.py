@@ -18,9 +18,9 @@ from apps.ctconfig.revisions import RevisionError
 from apps.scoring.service import Stop
 from common.contracts.validator import Issue
 
-from . import dataset_replay, entitlements, replay_report, scenarios
+from . import dataset_replay, entitlements, matrix as matrix_service, replay_report, scenarios
 from . import replay_sessions as sessions
-from .models import REPLAY_TERMINAL, ReplaySession
+from .models import REPLAY_TERMINAL, ReplayMatrix, ReplaySession
 
 SELF_SERVICE_PERMISSIONS = ("ctconfig.use_self_service", "scoring.run_scoring", "catalog.add_dataset")
 
@@ -197,3 +197,97 @@ class ReplayScenarios(ReplayEndpoint):
             {"id": str(row.public_id), "document": row.manifest["document"], "checksum": row.checksum}
             for row in project.replay_scenarios.order_by("-pk")
         ])
+
+
+class ReplayMatrices(ReplayEndpoint):
+    parser_classes = (ContractJSONParser,)
+
+    def project(self, request, project_id):
+        project = get_object_or_404(sessions.projects(request.user), public_id=project_id)
+        if not scenarios.allowed(project):
+            raise NotFound()
+        return project
+
+    def get(self, request, project_id, preview=False):
+        if preview:
+            raise NotFound()
+        project = self.project(request, project_id)
+        rows = project.replay_matrices.select_related("project").prefetch_related("cells").order_by("-pk")
+        return Response([matrix_service.render_matrix(row, include_cells=False) for row in rows])
+
+    def post(self, request, project_id, preview=False):
+        project = self.project(request, project_id)
+        if preview:
+            response, _ = matrix_service.preview_matrix(project, request.data)
+            return Response(response)
+        return Response(
+            matrix_service.create_matrix(request.user, project, request.data, idempotency_key(request)),
+            status=201,
+        )
+
+
+class ReplayMatrixDetail(ReplayEndpoint):
+    def get_matrix(self, request, matrix_id):
+        owned = sessions.projects(request.user).filter(access_mode="private")
+        if not (
+            settings.CT_ENABLED and settings.CT_SELF_SERVICE_ENABLED and settings.SCORING_ENABLED
+            and request.user.has_perms(SELF_SERVICE_PERMISSIONS) and entitlements.permits_replay(request.user)
+        ):
+            raise NotFound()
+        return get_object_or_404(
+            ReplayMatrix.objects.select_related("project"),
+            project__in=owned,
+            public_id=matrix_id,
+        )
+
+    def get(self, request, matrix_id):
+        matrix = self.get_matrix(request, matrix_id)
+        baseline_id = request.query_params.get("baseline_policy_id") or None
+        payload = matrix_service.render_matrix(matrix, baseline_policy_id=baseline_id, include_cells=True)
+        download = request.query_params.get("download")
+        filename = f"matrix-{matrix.public_id}"
+        if download == "csv":
+            return HttpResponse(
+                matrix_service.export_matrix_csv(payload),
+                content_type="text/csv",
+                headers={"Content-Disposition": f'attachment; filename="{filename}.csv"'},
+            )
+        response = Response(payload)
+        if download == "json":
+            response["Content-Disposition"] = f'attachment; filename="{filename}.json"'
+        return response
+
+
+class ReplayMatrixAction(ReplayEndpoint):
+    def post(self, request, matrix_id, action):
+        if action not in {"start", "pause", "resume", "stop", "retry_failed"}:
+            raise NotFound()
+        body = Command(data=request.data)
+        body.is_valid(raise_exception=True)
+        return Response(
+            matrix_service.command_matrix(
+                request.user, matrix_id, action, body.validated_data["expected_version"], idempotency_key(request)
+            )
+        )
+
+
+class ReplayCompare(ReplayEndpoint):
+    class CompareRequest(serializers.Serializer):
+        session_ids = serializers.ListField(
+            child=serializers.UUIDField(), min_length=2, max_length=20
+        )
+        baseline_policy_id = serializers.UUIDField(required=False, allow_null=True)
+
+    def post(self, request):
+        body = self.CompareRequest(data=request.data)
+        body.is_valid(raise_exception=True)
+        session_ids = body.validated_data["session_ids"]
+        baseline_id = body.validated_data.get("baseline_policy_id")
+        qs = self.rows().filter(public_id__in=session_ids, scenario_input__isnull=False)
+        if qs.count() != len(set(session_ids)):
+            raise NotFound()
+        return Response(
+            matrix_service.compare_ad_hoc_sessions(
+                qs, baseline_policy_id=str(baseline_id) if baseline_id else None
+            )
+        )

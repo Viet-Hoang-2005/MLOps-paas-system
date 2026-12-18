@@ -18,6 +18,7 @@ import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Table } from "@/shared/components/data-display/Table";
 import { requestIssues, selfServiceApi, versionConflict } from "./api";
+import { matrixApi } from "./matrixApi";
 import { choices, groups, parsePolicy } from "./policy";
 import type {
   ConfigRevision,
@@ -70,6 +71,13 @@ export function Revisions({
     enabled: !!projectId,
     retry: false,
   });
+  const templatesQuery = useQuery({
+    queryKey: ctQueryKeys.templates(projectId),
+    queryFn: ({ signal }) => matrixApi.templates(projectId, signal),
+    enabled: !!projectId,
+    retry: false,
+  });
+  const [selectedTemplateId, setSelectedTemplateId] = useState("b4-default");
   const live = liveQuery.data;
   const doc = parsePolicy(text);
   const locked = selected?.immutable;
@@ -319,6 +327,17 @@ export function Revisions({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-style-section-title">{t("self.policy")}</h2>
         <div className={controls}>
+          {templatesQuery.data && templatesQuery.data.templates.length > 0 && (
+            <Select
+              aria-label={t("r3.templateSelect")}
+              value={selectedTemplateId}
+              onChange={setSelectedTemplateId}
+              options={templatesQuery.data.templates.map((tpl) => ({
+                value: tpl.id,
+                label: tpl.name,
+              }))}
+            />
+          )}
           <Button
             size="md"
             variant="secondary"
@@ -329,9 +348,16 @@ export function Revisions({
           <Button
             size="md"
             onClick={() =>
-              void perform(async () =>
-                draft(await selfServiceApi.template(projectId)),
-              )
+              void perform(async () => {
+                const chosen = templatesQuery.data?.templates.find(
+                  (tpl) => tpl.id === selectedTemplateId,
+                );
+                if (chosen) {
+                  draft(chosen.document);
+                  return;
+                }
+                draft(await selfServiceApi.template(projectId));
+              })
             }
           >
             {t("self.new")}

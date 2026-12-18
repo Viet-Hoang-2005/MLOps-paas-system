@@ -13,9 +13,9 @@ from apps.ct.labeling import release
 from apps.ct.models import MaintenanceRun
 from apps.scoring.tasks import score_session
 
-from . import dataset_replay
-from .models import REPLAY_TERMINAL, ReplaySession
-from .replay_sessions import cancel_requests, check_selection, pending_requests, snapshot
+from . import dataset_replay, matrix as matrix_service
+from .models import MATRIX_TERMINAL, REPLAY_TERMINAL, ReplayMatrix, ReplayMatrixCell, ReplaySession
+from .replay_sessions import cancel_requests, check_selection, command as session_command, pending_requests, snapshot
 
 INVALID_INPUT = "The pinned input, policy, Champion or budget is no longer valid."
 
@@ -34,6 +34,16 @@ def scan_replays():
     )
     for session_id in list(due.values_list("public_id", flat=True)[:50]):
         reconcile_replay.delay(str(session_id))
+    due_matrices = (
+        ReplayMatrix.objects.filter(
+            state__in=("running", "pausing", "stopping"),
+            project__is_active=True,
+            project__deletion_state="active",
+        )
+        .order_by("updated_at", "pk")
+    )
+    for matrix_id in list(due_matrices.values_list("public_id", flat=True)[:25]):
+        reconcile_matrix.delay(str(matrix_id))
 
 
 @transaction.atomic
@@ -257,6 +267,14 @@ def settle(session, window, now):
         if session.scenario_input_id:
             session.budget.status = "closed"
             session.budget.save(update_fields=["status", "updated_at"])
+            matrix_ids = list(
+                ReplayMatrixCell.objects.filter(session_id=session.pk)
+                .exclude(matrix__state__in=MATRIX_TERMINAL)
+                .values_list("matrix__public_id", flat=True)
+            )
+            for mid in matrix_ids:
+                mid_str = str(mid)
+                transaction.on_commit(lambda m=mid_str: reconcile_matrix.delay(m))
 
 
 @transaction.atomic
@@ -319,3 +337,115 @@ def reconcile_replay(session_id):
         if updates:
             claimed.filter(version=session.version).update(**updates, version=session.version + 1)
         claimed.update(feedback_until=None)
+
+
+@shared_task(ignore_result=True, soft_time_limit=90, time_limit=110)
+def reconcile_matrix(matrix_id):
+    if not settings.CT_ENABLED:
+        return
+    next_cell_payload = None
+    stop_session_payload = None
+    with transaction.atomic():
+        project = (
+            ModelProject.objects.select_for_update(no_key=True, of=("self",))
+            .filter(
+                replay_matrices__public_id=matrix_id,
+                is_active=True,
+                deletion_state="active",
+            )
+            .first()
+        )
+        if not project:
+            return
+        matrix = project.replay_matrices.select_for_update().get(public_id=matrix_id)
+        if matrix.state in MATRIX_TERMINAL:
+            return
+
+        now = timezone.now()
+        running_cells = list(matrix.cells.select_related("session", "scenario_input").filter(state="running"))
+        for cell in running_cells:
+            if not cell.session_id:
+                cell.state = "failed"
+                cell.error = "Replay session was removed."
+                cell.save(update_fields=["state", "error", "updated_at"])
+                continue
+            sess = cell.session
+            if sess.state in REPLAY_TERMINAL:
+                cell.state = "completed" if sess.state == "completed" else ("stopped" if sess.state == "stopped" else "failed")
+                cell.error = sess.error or ("" if sess.state == "completed" else f"Replay ended with state '{sess.state}'.")
+                if sess.state == "completed":
+                    try:
+                        cell.summary = matrix_service.summarize_session(sess)
+                    except Exception:
+                        cell.summary = {}
+                cell.save(update_fields=["state", "error", "summary", "updated_at"])
+
+        still_running = matrix.cells.select_related("session").filter(state="running").first()
+        if matrix.state == "stopping":
+            if still_running and still_running.session_id and still_running.session.state not in REPLAY_TERMINAL:
+                if still_running.session.state != "stopping":
+                    stop_session_payload = (
+                        project.owner,
+                        still_running.session.public_id,
+                        still_running.session.version,
+                        f"matrix-stop-{matrix.public_id}-{still_running.session.public_id}",
+                    )
+            else:
+                matrix.cells.filter(state="queued").update(state="stopped", updated_at=now)
+                matrix.state = "stopped"
+                matrix.finished_at = now
+                matrix.version += 1
+                matrix.save(update_fields=["state", "finished_at", "version", "updated_at"])
+        elif matrix.state == "pausing":
+            if not still_running:
+                matrix.state = "paused"
+                matrix.version += 1
+                matrix.save(update_fields=["state", "version", "updated_at"])
+        elif matrix.state == "running" and not still_running:
+            queued = matrix.cells.select_related("scenario_input").filter(state="queued").order_by("ordinal", "pk").first()
+            if not queued:
+                has_completed = matrix.cells.filter(state="completed").exists()
+                has_failed = matrix.cells.filter(state="failed").exists()
+                matrix.state = "completed" if has_completed or not has_failed else "failed"
+                if matrix.state == "failed":
+                    matrix.error = "All matrix cells failed."
+                matrix.finished_at = now
+                matrix.version += 1
+                matrix.save(update_fields=["state", "error", "finished_at", "version", "updated_at"])
+            elif not project.replay_sessions.exclude(state__in=REPLAY_TERMINAL).exists():
+                next_cell_payload = (
+                    project.owner, matrix.public_id, matrix.version, queued.public_id, queued.scenario_input.public_id
+                )
+
+    if stop_session_payload:
+        owner, sid, sver, skey = stop_session_payload
+        try:
+            session_command(owner, sid, "stop", sver, skey)
+        except Exception:
+            pass
+        return
+
+    if next_cell_payload:
+        owner, mid, mver, cell_id, scenario_id = next_cell_payload
+        try:
+            created = dataset_replay.create(
+                owner,
+                {"scenario_id": str(scenario_id), "mode": "continuous", "rerun_of_session_id": None},
+                f"matrix-create-{mid}-{cell_id}-v{mver}",
+            )
+            session_obj = ReplaySession.objects.get(public_id=created["id"])
+            session_command(
+                owner,
+                session_obj.public_id,
+                "start",
+                created["version"],
+                f"matrix-start-{mid}-{cell_id}-{session_obj.public_id}",
+            )
+            ReplayMatrixCell.objects.filter(public_id=cell_id, state="queued").update(
+                session=session_obj, state="running", error="", updated_at=timezone.now()
+            )
+        except Exception as exc:
+            ReplayMatrixCell.objects.filter(public_id=cell_id, state="queued").update(
+                state="failed", error=str(exc)[:200], updated_at=timezone.now()
+            )
+            reconcile_matrix.delay(str(mid))
