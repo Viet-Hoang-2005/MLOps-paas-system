@@ -1,5 +1,6 @@
 """Recover replay progress from CT records, including after lost Celery deliveries."""
 
+import logging
 from datetime import timedelta
 
 from celery import shared_task
@@ -16,6 +17,8 @@ from apps.scoring.tasks import score_session
 from . import dataset_replay, matrix as matrix_service
 from .models import MATRIX_TERMINAL, REPLAY_TERMINAL, ReplayMatrix, ReplayMatrixCell, ReplaySession
 from .replay_sessions import cancel_requests, check_selection, command as session_command, pending_requests, snapshot
+
+logger = logging.getLogger(__name__)
 
 INVALID_INPUT = "The pinned input, policy, Champion or budget is no longer valid."
 
@@ -377,7 +380,9 @@ def reconcile_matrix(matrix_id):
                     try:
                         cell.summary = matrix_service.summarize_session(sess)
                     except Exception:
+                        logger.exception("Matrix summary failed for session %s", sess.public_id)
                         cell.summary = {}
+                        cell.error = "Replay summary unavailable. Reopen the matrix to retry."
                 cell.save(update_fields=["state", "error", "summary", "updated_at"])
 
         still_running = matrix.cells.select_related("session").filter(state="running").first()
@@ -428,22 +433,27 @@ def reconcile_matrix(matrix_id):
     if next_cell_payload:
         owner, mid, mver, cell_id, scenario_id = next_cell_payload
         try:
-            created = dataset_replay.create(
-                owner,
-                {"scenario_id": str(scenario_id), "mode": "continuous", "rerun_of_session_id": None},
-                f"matrix-create-{mid}-{cell_id}-v{mver}",
-            )
-            session_obj = ReplaySession.objects.get(public_id=created["id"])
-            session_command(
-                owner,
-                session_obj.public_id,
-                "start",
-                created["version"],
-                f"matrix-start-{mid}-{cell_id}-{session_obj.public_id}",
-            )
-            ReplayMatrixCell.objects.filter(public_id=cell_id, state="queued").update(
-                session=session_obj, state="running", error="", updated_at=timezone.now()
-            )
+            with transaction.atomic():
+                project = ModelProject.objects.select_for_update(no_key=True, of=("self",)).filter(
+                    replay_matrices__public_id=mid, is_active=True, deletion_state="active",
+                ).first()
+                if not project:
+                    return
+                cell = ReplayMatrixCell.objects.filter(
+                    public_id=cell_id, state="queued", matrix__project=project,
+                    matrix__state="running", matrix__version=mver,
+                ).first()
+                if not cell:
+                    return
+                created = dataset_replay.create(
+                    owner,
+                    {"scenario_id": str(scenario_id), "mode": "continuous", "rerun_of_session_id": None},
+                    f"matrix-create-{mid}-{cell_id}-v{mver}",
+                )
+                session_obj = ReplaySession.objects.get(public_id=created["id"])
+                session_command(owner, session_obj.public_id, "start", created["version"], f"matrix-start-{session_obj.public_id}")
+                cell.session, cell.state, cell.error = session_obj, "running", ""
+                cell.save(update_fields=["session", "state", "error", "updated_at"])
         except Exception as exc:
             ReplayMatrixCell.objects.filter(public_id=cell_id, state="queued").update(
                 state="failed", error=str(exc)[:200], updated_at=timezone.now()

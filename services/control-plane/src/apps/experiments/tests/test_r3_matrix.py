@@ -156,7 +156,7 @@ def test_matrix_sequential_orchestration_comparison_export_and_isolation(world, 
     reconcile_matrix(matrix_id)
     matrix_obj = ReplayMatrix.objects.get(public_id=matrix_id)
     cells = list(matrix_obj.cells.order_by("ordinal"))
-    assert cells[0].state == "running" and cells[0].session_id is not None
+    assert cells[0].state == "running" and cells[0].session_id is not None, cells[0].error
     assert all(c.state == "queued" for c in cells[1:])
     assert ReplaySession.objects.filter(project=world.project).count() == 1
 
@@ -170,6 +170,7 @@ def test_matrix_sequential_orchestration_comparison_export_and_isolation(world, 
         sess.state = "completed"
         sess.save(update_fields=["state"])
         real_summary = matrix_service.summarize_session(sess)
+        real_summary["window_count"] = real_summary["total_windows"]
         real_summary["mean_observed_error"] = fake_errors[idx]
         real_summary["total_labels_used"] = fake_labels[idx]
         real_summary["retrain_triggers"] = idx % 2

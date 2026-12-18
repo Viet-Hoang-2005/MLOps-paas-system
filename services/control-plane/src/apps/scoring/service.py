@@ -13,6 +13,7 @@ from uuid import uuid4, uuid5
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from apps.ct.labeling import project_lock
@@ -250,6 +251,12 @@ def run(session_id):
                 return "retry"
             if current is None:
                 break
+            dispatch = ScoringSession.objects.filter(
+                pk=current.session.pk, lease_token=current.lease, state="running",
+                lease_expires_at__gt=timezone.now(),
+            )
+            if not dispatch.update(batch_dispatches=F("batch_dispatches") + 1):
+                return "done"
             try:
                 results = score_batch(current.session, [(sample.key, sample.features) for sample in current.samples])
             except Retryable:

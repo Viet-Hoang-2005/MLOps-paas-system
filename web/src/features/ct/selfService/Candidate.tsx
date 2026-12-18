@@ -95,7 +95,19 @@ export function Candidate({
     actions.includes(confirmation.action);
   const trigger = useRef<HTMLButtonElement>(null);
 
-  const progressSteps = pipelineStages.map((stage) => {
+  const stages = run.steps.baseline
+    ? [
+        ...pipelineStages.slice(0, 3),
+        {
+          id: "baseline",
+          labelKey: "step.baseline",
+          icon: ShieldCheck,
+          steps: ["baseline"] as StepName[],
+        },
+        ...pipelineStages.slice(3),
+      ]
+    : pipelineStages;
+  const progressSteps = stages.map((stage) => {
     const attempt = stage.steps.map((step) => run.steps[step]).findLast(Boolean);
     const status: CtStatus | undefined =
       stage.id === "gate" && run.gate

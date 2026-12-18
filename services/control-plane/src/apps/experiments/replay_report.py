@@ -75,6 +75,7 @@ def render(session):
         "windows": details,
         "label_clock": scenario["label_clock"],
         "label_units_used": sum(row["used"] for row in ledger.values()),
+        "batch_dispatches": scoring.batch_dispatches if scoring else None,
         "candidates": [candidate.view(run) for run in runs],
         "recovery_note": "recovery not measured",
     }}

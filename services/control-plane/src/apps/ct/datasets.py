@@ -233,6 +233,19 @@ def prepare_candidate_gate(run, storage):
     return {**gate, "rows": len(rows)}, store(storage, prefix, "historical_holdout.csv", historical, "text/csv")
 
 
+def prepare_candidate_baseline(run, storage):
+    snapshot = candidate_snapshot(run)
+    config = run.decision.policy.config
+    prefix = f"{project_prefix(run.project.owner.tenant_id, run.project.public_id)}/ct/runs/{run.public_id}"
+    return {
+        role: store(
+            storage, prefix, f"{role}.csv",
+            snapshot_csv(snapshot, role, [*config["features"], "Label"], config["class_mapping"]), "text/csv",
+        )
+        for role in ("reference", "calibration")
+    }
+
+
 def prepare_run(run, job, storage):
     policy = run.decision.policy.config
     features = policy["features"]

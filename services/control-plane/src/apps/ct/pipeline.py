@@ -137,7 +137,7 @@ def prepare_training(event, run, storage):
     else:
         matched_id = next((name for name, pair in PROFILE_RESOURCES.items() if pair == (job.vcpu, job.memory_mb)), "")
         profile = {"id": matched_id, "vcpu": job.vcpu, "memory_mb": job.memory_mb}
-    if publication.manual(run):
+    if publication.self_service(run):
         if profile["id"] != preferred:
             return fail(event, run, "candidate_cpu_profile_unavailable")
         if job.max_runtime_seconds * profile["vcpu"] > run.decision.policy.config["compute_budget"]["max_vcpu_seconds"]:
@@ -262,7 +262,7 @@ def assign_outputs(run, model, selection):
 
 def build_candidate(event, run, storage):
     job = select_training_outputs(run)
-    options = {"maintenance_run_id": run.pk} if publication.manual(run) else {}
+    options = {"maintenance_run_id": run.pk} if publication.self_service(run) else {}
     build, _ = request_training_build(
         job=job, backend=settings.BUILD_BACKEND, output_revision=job.output_revision, storage=storage, **options,
     )
@@ -353,9 +353,9 @@ def observe_gate(event, run, storage):
             review.historical_result = result["historical_holdout"]
         review.save()
         if review.status == "pass":
-            if publication.manual(run):
-                if run.decision.policy.config["cutover_mode"] != "manual_approval":
-                    return publication.finish(run, "held", "gate_passed_candidate_only")
+            if publication.stops_at_candidate(run):
+                return publication.finish(run, "held", "gate_passed_candidate_only")
+            if run.recipe.get("session_id"):
                 run.state = "awaiting_update"
                 run.save(update_fields=["state", "updated_at"])
                 return False
@@ -384,7 +384,7 @@ def advance(event):
     try:
         return advance_run(event, observed)
     except (NotFound, Conflict) as exc:
-        if not publication.manual(observed):
+        if not publication.self_service(observed):
             raise
         return fail(event, observed, str(exc.get_codes())[:80])
     except (ValueError, ValidationError, KeyError) as exc:
@@ -398,11 +398,15 @@ def advance_run(event, run):
         current = MaintenanceRun.objects.select_for_update().get(pk=run.pk)
         if not valid(project, current, event):
             return True
-        if publication.manual(current) and current.state != "verifying_cutover":
+        if publication.self_service(current) and current.state != "verifying_cutover":
             if not recipes.enabled(project):
                 return publication.finish(current, "held", "candidate_execution_disabled")
             if not plan_allows(project, current.decision.policy):
                 return publication.finish(current, "held", "candidate_plan_limit_exceeded")
+            if publication.live_self_service(current) and not publication.revision_current(project, current):
+                return publication.finish(current, "superseded", "revision_changed")
+            if publication.self_service_live_auto(current) and not project.owner.has_perm("ct.auto_cutover"):
+                return publication.finish(current, "held", "auto_cutover_permission_revoked")
         if current.state != "verifying_cutover":
             if not publication.expected(project, current):
                 return publication.finish(current, "superseded", "expected_champion_changed")
@@ -415,7 +419,7 @@ def advance_run(event, run):
             stage_candidate(project, current)
             return False
         if current.state == "awaiting_gate" and current.deployment.status == "succeeded" and not EvaluationGate.objects.filter(run=current).exists():
-            if not publication.manual(current):
+            if not publication.self_service(current):
                 start_gate(current)
                 return False
     if run.state == "verifying_cutover":
@@ -452,13 +456,15 @@ def advance_run(event, run):
     if run.deployment.status in {"failed", "stopped", "unconfirmed"}:
         return fail(event, run, "candidate_readiness_failed")
     if run.deployment.status == "succeeded":
-        if publication.manual(run) and not EvaluationGate.objects.filter(run=run).exists():
+        if publication.self_service(run) and not EvaluationGate.objects.filter(run=run).exists():
             ref, historical = datasets.prepare_candidate_gate(run, storage)
+            baseline_inputs = datasets.prepare_candidate_baseline(run, storage) if publication.live_self_service(run) else {}
             with transaction.atomic():
                 project = project_lock(run.project_id)
                 current = MaintenanceRun.objects.select_for_update().get(pk=run.pk)
                 if valid(project, current, event) and publication.expected(project, current):
                     if not EvaluationGate.objects.filter(run=current).exists():
+                        current.recipe = {**current.recipe, "prepared": {**current.recipe["prepared"], **baseline_inputs}}
                         start_gate(current, ref, historical)
             return False
         return observe_gate(event, run, storage)
@@ -469,7 +475,7 @@ def cleanup(event):
     run = run_query().filter(project_id=event.project_id, public_id=event.aggregate_id).first()
     if not run or run.state in MaintenanceRun.ACTIVE_STATES:
         return True
-    if publication.manual(run) and run.project.ct_outbox_events.filter(
+    if publication.self_service(run) and run.project.ct_outbox_events.filter(
         kind="maintenance", aggregate_id=run.public_id, lease_until__gt=timezone.now(),
     ).exists():
         return False
@@ -497,12 +503,12 @@ def cleanup(event):
         stopped = True
         if run.training_job_id:
             builds = run.training_job.builds
-            if publication.manual(run):
+            if publication.self_service(run):
                 for build_id in builds.filter(status="cancelled", completed_at__isnull=True).values_list("public_id", flat=True):
                     transaction.on_commit(lambda public_id=build_id: cancel_build.delay(str(public_id)))
             for build in builds.exclude(status__in=("ready", "failed", "cancelled")):
                 request_cancel(build)
-            if publication.manual(run):
+            if publication.self_service(run):
                 stopped = not builds.filter(status="cancelled", completed_at__isnull=True).exists()
                 stopped = stopped and not training_reserved(run.training_job.public_id)
         run.step_attempts.filter(status="running").update(status="cancelled", completed_at=timezone.now())

@@ -451,6 +451,7 @@ export interface ReplayReportView {
     }[];
     label_clock: ReplayLabelClock;
     label_units_used: number;
+    batch_dispatches?: number | null;
     candidates: CandidateView[];
     recovery_note: string | null;
   };

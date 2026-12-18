@@ -165,6 +165,12 @@ export function ReplayReport({
           ],
           [t("p4.report.runtime"), number(report.cost.wall_seconds)],
           [t("p4.report.predictCalls"), number(report.cost.predict_calls)],
+          [
+            t("p4.report.batchDispatches"),
+            details.batch_dispatches == null
+              ? t("p4.report.unmeasured")
+              : number(details.batch_dispatches),
+          ],
           [t("p4.report.trainingJobs"), number(report.cost.training_jobs)],
           [t("p4.report.vcpu"), number(report.cost.vcpu_seconds)],
         ]}

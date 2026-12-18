@@ -20,7 +20,7 @@ from common.contracts import validator
 from ct_statistics import POOLS
 
 from . import entitlements, replay_report, scenarios
-from .models import MATRIX_TERMINAL, REPLAY_TERMINAL, ReplayMatrix, ReplayMatrixCell, ReplaySession
+from .models import MATRIX_TERMINAL, REPLAY_TERMINAL, ReplayMatrix, ReplayMatrixCell
 
 COMPARISON_METRICS = (
     "mean_observed_error",
@@ -512,6 +512,9 @@ def summarize_session(session):
     atc_errors = [d["atc_error"] for d in window_details if d.get("atc_error") is not None]
     delays = [d["mean_label_delay_seconds"] for d in window_details if d.get("mean_label_delay_seconds") is not None]
     candidates = details["candidates"]
+    gate_states = [(row.get("gate") or {}).get("status") for row in candidates]
+    manifest = session.scenario_input.manifest
+    scenario = manifest["document"]
     return {
         "session_id": str(session.public_id),
         "state": session.state,
@@ -533,14 +536,30 @@ def summarize_session(session):
         "hold_decisions": sum(1 for w in windows if w["decision"] == "hold"),
         "keep_decisions": sum(1 for w in windows if w["decision"] not in ("retrain", "hold", "pending")),
         "candidates_total": len(candidates),
-        "candidates_passed": sum(1 for c in candidates if c.get("gate", {}).get("verdict") == "pass"),
-        "candidates_rejected": sum(1 for c in candidates if c.get("gate", {}).get("verdict") == "fail"),
+        "summary_version": 2,
+        "comparison_conditions": {
+            **comparison_conditions(scenario),
+            "window_size": manifest.get("window_size"),
+            "planned_samples": manifest.get("total"),
+        },
+        "candidates_passed": gate_states.count("pass"),
+        "candidates_rejected": gate_states.count("fail"),
+        "candidates_gate_held": gate_states.count("hold"),
+        "candidates_gate_errors": gate_states.count("error"),
+        "candidates_not_evaluated": sum(state not in ("pass", "fail", "hold", "error") for state in gate_states),
         "wall_seconds": report["cost"]["wall_seconds"],
         "predict_calls": report["cost"]["predict_calls"],
+        "batch_dispatches": details.get("batch_dispatches"),
         "training_jobs": report["cost"]["training_jobs"],
         "vcpu_seconds": report["cost"]["vcpu_seconds"],
         "recovery_status": report["recovery"]["status"],
     }
+
+
+def comparison_conditions(document):
+    return {key: document.get(key) for key in (
+        "label_clock", "event_clock", "execution_mode", "limits", "scoring", "window",
+    )}
 
 
 def _compatibility_check(entries):
@@ -555,6 +574,9 @@ def _compatibility_check(entries):
         "image_digest": ref_pins.get("image_digest"),
         "score_source": ref["summary"].get("score_source"),
         "total_windows": ref["summary"].get("total_windows"),
+        "window_count": ref["summary"].get("window_count"),
+        "samples": ref["summary"].get("samples"),
+        "conditions": ref["summary"].get("comparison_conditions"),
     }
     issues = []
     for item in entries[1:]:
@@ -565,6 +587,9 @@ def _compatibility_check(entries):
             "image_digest": pins.get("image_digest"),
             "score_source": item["summary"].get("score_source"),
             "total_windows": item["summary"].get("total_windows"),
+            "window_count": item["summary"].get("window_count"),
+            "samples": item["summary"].get("samples"),
+            "conditions": item["summary"].get("comparison_conditions"),
         }
         for field, val in checks.items():
             if val != ref_sig[field]:
@@ -579,7 +604,15 @@ def _compatibility_check(entries):
 
 def compare_summaries(entries, *, baseline_policy_id=None):
     """Aggregate completed cell/session summaries by policy × scenario and compute paired seed deltas."""
-    compatibility = _compatibility_check(entries)
+    scenarios_by_key = {}
+    for entry in entries:
+        scenarios_by_key.setdefault(entry["scenario_key"], []).append(entry)
+    checks = [_compatibility_check(group) for group in scenarios_by_key.values()]
+    compatibility = {
+        "compatible": all(check["compatible"] for check in checks),
+        "incompatibilities": [issue for check in checks for issue in check["incompatibilities"]],
+        "pins": checks[0]["pins"] if len(checks) == 1 else None,
+    }
     if not entries:
         return {"compatibility": compatibility, "baseline_policy_id": baseline_policy_id, "aggregated": [], "paired": []}
 
@@ -613,7 +646,30 @@ def compare_summaries(entries, *, baseline_policy_id=None):
         })
 
     baseline_id = baseline_policy_id or entries[0]["policy_revision_id"]
-    by_key = {(e["policy_revision_id"], e["scenario_key"], e["seed"]): e for e in entries}
+    by_key = {}
+    duplicates = set()
+    for entry in entries:
+        key = entry["policy_revision_id"], entry["scenario_key"], entry["seed"]
+        if key in by_key:
+            duplicates.add(key)
+        else:
+            by_key[key] = entry
+    for key in sorted(duplicates):
+        by_key.pop(key)
+        compatibility["compatible"] = False
+        compatibility["incompatibilities"].append({
+            "session_id": "", "field": "duplicate_policy_scenario_seed", "expected": 1, "actual": list(key),
+        })
+
+    def pairable(left, right):
+        if left is None or right is None:
+            return False
+        for entry in (left, right):
+            summary = entry["summary"]
+            if (summary["state"] != "completed" or not summary.get("comparison_conditions")
+                    or summary["window_count"] != summary["total_windows"]):
+                return False
+        return _compatibility_check([left, right])["compatible"]
     other_policies = []
     seen_p = set()
     for e in entries:
@@ -636,7 +692,7 @@ def compare_summaries(entries, *, baseline_policy_id=None):
         for sk, stitle in scenario_list:
             matched_seeds = [
                 seed for seed in all_seeds
-                if (baseline_id, sk, seed) in by_key and (pid, sk, seed) in by_key
+                if pairable(by_key.get((baseline_id, sk, seed)), by_key.get((pid, sk, seed)))
             ]
             if not matched_seeds:
                 continue
@@ -700,8 +756,13 @@ def render_matrix(matrix, *, baseline_policy_id=None, include_cells=True):
     completed_entries = []
     for cell in cells:
         summary = cell.summary or None
-        if not summary and cell.state == "completed" and cell.session_id and cell.session.state in REPLAY_TERMINAL:
-            summary = summarize_session(cell.session)
+        if cell.state == "completed" and cell.session_id and (not summary or summary.get("summary_version") != 2):
+            try:
+                summary = summarize_session(cell.session)
+            except (KeyError, TypeError, ValueError):
+                summary = None
+        elif summary and summary.get("summary_version") != 2:
+            summary = None
         cell_views.append({
             "id": str(cell.public_id),
             "ordinal": cell.ordinal,
@@ -757,7 +818,7 @@ def compare_ad_hoc_sessions(sessions_qs, *, baseline_policy_id=None):
             "policy_revision_id": policy_id,
             "policy_title": policy_title,
             "policy_revision_number": policy_num,
-            "scenario_key": doc.get("label_clock", {}).get("mode", "scenario"),
+            "scenario_key": validator.checksum(comparison_conditions(doc)),
             "scenario_title": doc.get("title", session.scenario),
             "seed": session.seed,
             "summary": summary,
@@ -774,6 +835,8 @@ def compare_ad_hoc_sessions(sessions_qs, *, baseline_policy_id=None):
             "summary": summary,
         })
     comparison = compare_summaries(entries, baseline_policy_id=baseline_policy_id)
+    if comparison["compatibility"]["compatible"]:
+        comparison["compatibility"] = _compatibility_check(entries)
     return {"sessions": session_views, **comparison}
 
 

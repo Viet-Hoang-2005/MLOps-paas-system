@@ -68,7 +68,8 @@ def specification(run, attempt, storage):
         historical = run.recipe["prepared" if document else "inputs"]["historical_holdout"]
         inputs = {"gate": run.recipe["prepared"]["gate"], "historical_holdout": historical}
     else:
-        inputs = {role: run.recipe["inputs"][role] for role in ("reference", "calibration")}
+        source = run.recipe["prepared"] if document else run.recipe["inputs"]
+        inputs = {role: source[role] for role in ("reference", "calibration")}
     for role, ref in inputs.items():
         spec[role] = {"url": storage.presigned_get(ref["uri"], expires_in=3600), "sha256": ref["sha256"]}
     return spec

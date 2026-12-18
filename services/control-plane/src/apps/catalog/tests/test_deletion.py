@@ -22,6 +22,37 @@ class FakeStorage:
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("state", ["ready", "running", "paused", "completed", "failed"])
+def test_project_cleanup_removes_protected_matrix_scenarios(monkeypatch, state):
+    from uuid import uuid4
+
+    from apps.catalog.projects.deletion import stop_project_replay
+    from apps.experiments.models import MATRIX_TERMINAL
+
+    owner = get_user_model().objects.create_user("matrix-delete@example.test")
+    project = ModelProject.objects.create(owner=owner, name="Delete", deletion_state="deleting", is_active=False)
+    scenario = project.replay_scenarios.create(checksum="a" * 64, manifest={})
+    revision = uuid4()
+    matrix = project.replay_matrices.create(baseline_policy_revision_id=revision, state=state)
+    cell = matrix.cells.create(
+        ordinal=1, policy_revision_id=revision, policy_revision_number=1, scenario_input=scenario, seed=1,
+    )
+    monkeypatch.setattr("infrastructure.redis.redis_client", lambda: SimpleNamespace(delete=lambda *keys: None))
+
+    assert stop_project_replay(project)
+    matrix.refresh_from_db()
+    cell.refresh_from_db()
+    assert matrix.state == (state if state in MATRIX_TERMINAL else "stopped")
+    if state not in MATRIX_TERMINAL:
+        assert cell.state == "stopped"
+    storage = FakeStorage()
+    project_pk = project.pk
+    finalize_project_deletion(project, storage=storage)
+    assert len(storage.prefixes) == 2
+    assert not ModelProject.objects.filter(pk=project_pk).exists()
+
+
+@pytest.mark.django_db
 def test_project_cleanup_removes_project_notifications_and_rejects_late_reports(monkeypatch):
     from apps.notifications.delivery import create_notification
     from apps.notifications.models import Notification
