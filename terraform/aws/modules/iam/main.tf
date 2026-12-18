@@ -49,7 +49,9 @@ resource "aws_iam_role_policy_attachment" "worker_s3_attach" {
   policy_arn = aws_iam_policy.worker_s3_policy.arn
 }
 
-# Tạo Policy cho phép Worker Node đọc Secrets Manager
+# Tạo Policy cho phép Worker Node đọc Secrets Manager trong phạm vi prefix dự án (không dùng wildcard '*')
+data "aws_region" "current" {}
+
 data "aws_iam_policy_document" "secrets_read_policy" {
   statement {
     effect = "Allow"
@@ -57,14 +59,35 @@ data "aws_iam_policy_document" "secrets_read_policy" {
       "secretsmanager:GetSecretValue",
       "secretsmanager:DescribeSecret"
     ]
-    resources = ["*"]
+    resources = [
+      "arn:aws:secretsmanager:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:secret:${var.secrets_name_prefix}*"
+    ]
   }
 }
 
 resource "aws_iam_policy" "worker_secrets_policy" {
   name        = "mlops-worker-secrets-policy"
-  description = "Allow K3s worker nodes to read secrets from AWS Secrets Manager"
+  description = "Allow K3s worker nodes to read project-scoped secrets from AWS Secrets Manager"
   policy      = data.aws_iam_policy_document.secrets_read_policy.json
+}
+
+# Policy phạm vi hẹp chỉ đọc nhãn Replay tự phục vụ cho Evaluator (dùng cho Pod-level identity)
+data "aws_iam_policy_document" "evaluator_labels_policy_doc" {
+  statement {
+    effect = "Allow"
+    actions = [
+      "s3:GetObject"
+    ]
+    resources = [
+      "${var.artifacts_bucket_arn}/datasets/*"
+    ]
+  }
+}
+
+resource "aws_iam_policy" "evaluator_labels_policy" {
+  name        = "mlops-evaluator-labels-policy"
+  description = "Least-privilege S3 read-only policy for the self-service Replay Evaluator"
+  policy      = data.aws_iam_policy_document.evaluator_labels_policy_doc.json
 }
 
 # Gắn quyền đọc secrets cho Worker Nodes

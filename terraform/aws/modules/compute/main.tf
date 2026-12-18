@@ -21,6 +21,12 @@ resource "aws_instance" "master_node" {
     volume_type = "gp3"
   }
 
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+  }
+
   lifecycle {
     ignore_changes = [ami]
   }
@@ -50,6 +56,12 @@ resource "aws_instance" "worker_nodes" {
   }
   iam_instance_profile = var.worker_profile_name
   tags                 = { Name = "mlops-worker-${count.index + 1}" }
+
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = var.worker_imds_hop_limit
+  }
 
   lifecycle {
     ignore_changes = [ami]

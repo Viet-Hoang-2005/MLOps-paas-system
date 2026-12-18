@@ -47,3 +47,14 @@ variable "worker_volume_size" {
   type    = number
   default = 40
 }
+
+variable "worker_imds_hop_limit" {
+  description = "IMDSv2 hop limit on static worker nodes (2 while core pods use instance profile; lower to 1 once all core pods use Pod-level credentials)."
+  type        = number
+  default     = 2
+
+  validation {
+    condition     = contains([1, 2], var.worker_imds_hop_limit)
+    error_message = "worker_imds_hop_limit must be 1 or 2."
+  }
+}

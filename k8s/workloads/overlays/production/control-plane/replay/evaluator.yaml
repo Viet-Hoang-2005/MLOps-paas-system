@@ -23,45 +23,15 @@ spec:
         runAsGroup: 10001
         fsGroup: 10001
         seccompProfile: {type: RuntimeDefault}
-      initContainers:
-      - name: public-bundle
-        image: mlops-paas-rq1-replay
-        command: [sh, -ec]
-        args:
-        - |
-          mkdir -p /rq1/tmp /rq1/restricted /rq1/restricted-baf
-          python -m replay.production_bundle fetch public /rq1/public --baf-s3
-          cp /run/rq1-labels/manifest.json /run/rq1-labels/labels.csv /rq1/restricted/
-        env:
-        - name: PYTHONPATH
-          value: /app/src:/opt/rq1
-        - name: TMPDIR
-          value: /rq1/tmp
-        envFrom:
-        - configMapRef: {name: rq1-bundle-source}
-        securityContext:
-          allowPrivilegeEscalation: false
-          readOnlyRootFilesystem: true
-          capabilities: {drop: [ALL]}
-        resources:
-          requests: {cpu: 50m, memory: 96Mi, ephemeral-storage: 32Mi}
-          limits: {cpu: 250m, memory: 192Mi, ephemeral-storage: 320Mi}
-        volumeMounts:
-        - {name: rq1, mountPath: /rq1}
-        - {name: labels, mountPath: /run/rq1-labels, readOnly: true}
       containers:
       - name: evaluator
         image: mlops-paas-rq1-replay
         command: [python, -m, replay.ct_evaluator]
         args:
         - --self-service
-        - --bundle
-        - /rq1/public/diabetes-logreg/1701/S0/base
-        - /rq1/restricted
-        - --bundle
-        - /rq1/public/baf-mlp/1701/S3/age
-        - /rq1/restricted-baf
         env:
+        - name: AWS_DEFAULT_REGION
+          value: ap-southeast-1
         - name: RQ1_REPLAY_EVALUATOR_KEY
           valueFrom:
             secretKeyRef: {name: rq1-replay-hmac, key: RQ1_REPLAY_EVALUATOR_KEY}
@@ -86,18 +56,10 @@ spec:
           requests: {cpu: 100m, memory: 256Mi, ephemeral-storage: 32Mi}
           limits: {cpu: 500m, memory: 512Mi, ephemeral-storage: 2560Mi}
         volumeMounts:
-        - {name: rq1, mountPath: /rq1, readOnly: true}
         - {name: tmp, mountPath: /tmp}
-        - {name: labels-baf, mountPath: /rq1/restricted-baf, subPath: age, readOnly: true}
       volumes:
-      - name: rq1
-        emptyDir: {sizeLimit: 256Mi}
       - name: tmp
         emptyDir: {sizeLimit: 2Gi}
-      - name: labels
-        secret: {secretName: rq1-diabetes-s0-labels}
-      - name: labels-baf
-        persistentVolumeClaim: {claimName: rq1-baf-s3-restricted, readOnly: true}
 ---
 apiVersion: v1
 kind: Service
