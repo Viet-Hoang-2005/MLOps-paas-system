@@ -14,10 +14,11 @@ resources:
 images:
 - name: mlops-paas-control-plane
   newName: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-control-plane
-  newTag: 70984e209d1b92da5016e499d2b7bd941ff87ce6
+  newTag: 9610346c74705bcfa93a79c2edc8fe258f1350a9
 
       # Self-service stays off in Production until the rollout runbook enables the cohort.
       # Self-service stays off in Production until the rollout runbook enables the cohort.
+      # Multi-tenant self-service CT, Replay, Matrix, and GPU Candidate training enabled in Production.
 patches:
 - patch: |-
     apiVersion: v1
