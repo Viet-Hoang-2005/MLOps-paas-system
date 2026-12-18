@@ -14,3 +14,7 @@ export const listDeployments = (): Promise<Deployment[]> =>
 export const getDeployment = async (id: string) =>
   (await apiClient.get<Deployment>(controlPlaneURL(`/deployments/${id}/`)))
     .data;
+
+export const stopDeployment = async (id: string) =>
+  (await apiClient.post<Deployment>(controlPlaneURL(`/deployments/${id}/stop/`)))
+    .data;

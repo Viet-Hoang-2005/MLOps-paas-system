@@ -16,7 +16,6 @@ type TestSummary = {
   total: number;
   success: number;
   failed: number;
-  withExpected: number;
   correct: number;
   mismatch: number;
 };
@@ -112,7 +111,6 @@ export function useModelPrediction(model: ModelProject) {
     total: 0,
     success: 0,
     failed: 0,
-    withExpected: 0,
     correct: 0,
     mismatch: 0,
   });
@@ -179,7 +177,6 @@ export function useModelPrediction(model: ModelProject) {
       total: 0,
       success: 0,
       failed: 0,
-      withExpected: 0,
       correct: 0,
       mismatch: 0,
     });
@@ -232,7 +229,6 @@ export function useModelPrediction(model: ModelProject) {
         total: 0,
         success: 0,
         failed: 0,
-        withExpected: 0,
         correct: 0,
         mismatch: 0,
       });
@@ -266,7 +262,6 @@ export function useModelPrediction(model: ModelProject) {
         total: 0,
         success: 0,
         failed: 0,
-        withExpected: 0,
         correct: 0,
         mismatch: 0,
       };
@@ -292,7 +287,6 @@ export function useModelPrediction(model: ModelProject) {
       const rowNumber = i + 1;
 
       currentSummary.total += 1;
-      if (expectedLabel !== undefined) currentSummary.withExpected += 1;
 
       try {
         const response = await predictWithModelProject(endpointUrl, features);
@@ -362,6 +356,7 @@ export function useModelPrediction(model: ModelProject) {
     }
 
     if (isRunningRef.current) {
+      const compared = currentSummary.correct + currentSummary.mismatch;
       pushLog(
         makeLog(
           currentSummary.failed > 0 ? "warning" : "success",
@@ -370,10 +365,10 @@ export function useModelPrediction(model: ModelProject) {
             total: currentSummary.total,
             failed: currentSummary.failed,
           }),
-          currentSummary.withExpected > 0
+          compared > 0
             ? t("testingPage.comparison", {
                 correct: currentSummary.correct,
-                total: currentSummary.withExpected,
+                total: compared,
                 mismatch: currentSummary.mismatch,
               })
             : undefined,
@@ -385,6 +380,11 @@ export function useModelPrediction(model: ModelProject) {
     }
     setRunning(false);
   };
+
+  const compared = summary.correct + summary.mismatch;
+  const accuracy = compared
+    ? Math.round((summary.correct / compared) * 100)
+    : null;
 
   return {
     rows,
@@ -399,6 +399,8 @@ export function useModelPrediction(model: ModelProject) {
     stringLogs,
     predictions,
     summary,
+    accuracy,
+    compared,
     running,
     testFinished,
     handleFileChange,

@@ -1,11 +1,13 @@
 import { RouteFallback } from "@/app/router/RouteFallback";
 import { deploymentStatuses } from "@/features/deployments/buildHistoryStatus";
 import { useRunDeployment } from "@/features/deployments/hooks/useRunDeployment";
+import { useStopDeployment } from "@/features/deployments/hooks/useStopDeployment";
 import {
   buildDeploymentPath,
   runDeploymentPath,
 } from "@/features/deployments/navigation";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Callout } from "@/shared/components/feedback/Callout";
@@ -13,7 +15,7 @@ import { CardSummary } from "@/shared/components/ui/Card";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { TerminalViewer } from "@/shared/components/viewers/TerminalViewer";
 import { useRuntimeLogStream } from "@/shared/hooks/useRuntimeLogStream";
-import { Play } from "lucide-react";
+import { Play, Square } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
@@ -39,6 +41,15 @@ function RunDeploymentContent({
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const run = useRunDeployment(projectId, buildId, params.get("deploymentId"));
+  const activeId = run.running
+    ? run.project.data?.active_endpoint?.deployment_id
+    : undefined;
+  const stop = useStopDeployment(projectId, activeId);
+  const stopping =
+    stop.stopping ||
+    (!activeId &&
+      run.selected?.status === "stopped" &&
+      run.selected.stopped_at === null);
   const logs = useRuntimeLogStream({
     source:
       run.eligible && !run.mismatch && run.selected
@@ -48,9 +59,13 @@ function RunDeploymentContent({
   });
   const attemptStatus =
     deploymentStatuses[run.selected?.status ?? "not_deployed"];
+  const attemptLabel = stopping
+    ? t("workflow.stoppingDeployment")
+    : t(attemptStatus.label);
+  const attemptTone = stopping ? "warning" : attemptStatus.tone;
   const error = run.error || run.deploy.error;
   const isDeploySuccess = Boolean(
-    run.running || run.selected?.status === "succeeded",
+    !stopping && (run.running || run.selected?.status === "succeeded"),
   );
   const modelLifecycleStatus = run.project.data?.lifecycle_status;
   const modelStatusTone =
@@ -72,7 +87,9 @@ function RunDeploymentContent({
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => navigate(buildDeploymentPath({ projectId, buildId }))}
+              onClick={() =>
+                navigate(buildDeploymentPath({ projectId, buildId }))
+              }
             >
               {t("workflow.openBuild")}
             </Button>
@@ -105,7 +122,9 @@ function RunDeploymentContent({
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => navigate(buildDeploymentPath({ projectId, buildId }))}
+              onClick={() =>
+                navigate(buildDeploymentPath({ projectId, buildId }))
+              }
             >
               {t("workflow.openBuild")}
             </Button>
@@ -117,6 +136,7 @@ function RunDeploymentContent({
   return (
     <div className="flex min-h-full w-full flex-1 flex-col space-y-6">
       <PageHeader title={t("workflow.runDeployment")} back />
+      <ConfirmDialog {...stop.dialog} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <CardSummary
@@ -142,7 +162,7 @@ function RunDeploymentContent({
         <CardSummary
           label={t("workflow.deploymentStatus")}
           value={
-            <Badge variant={attemptStatus.tone}>{t(attemptStatus.label)}</Badge>
+            <Badge variant={attemptTone}>{attemptLabel}</Badge>
           }
         />
       </div>
@@ -152,31 +172,52 @@ function RunDeploymentContent({
           bodyClassName="h-96 max-h-[45vh] min-h-72"
           logs={logs.logs}
           badge={
-            <Badge variant={attemptStatus.tone}>{t(attemptStatus.label)}</Badge>
+            <Badge variant={attemptTone}>{attemptLabel}</Badge>
           }
-          actionButtons={[
-            {
-              label: t("workflow.deploy"),
-              icon: <Play className="h-4 w-4" />,
-              type: "primary",
-              loading:
-                run.deploy.isPending ||
-                Boolean(
-                  run.selected &&
-                  ["pending", "deploying"].includes(run.selected.status),
-                ),
-              disabled: !run.canDeploy || run.deploy.isPending,
-              onClick: () =>
-                run.deploy.mutate(undefined, {
-                  onSuccess: (deployment) => {
-                    void navigate(
-                      runDeploymentPath(projectId, buildId, deployment.id),
-                      { replace: true },
-                    );
+          actionButtons={
+            activeId || stopping
+              ? [
+                  {
+                    label: t(
+                      stopping
+                        ? "workflow.stoppingDeployment"
+                        : "workflow.stopDeployment",
+                    ),
+                    icon: <Square className="h-4 w-4" />,
+                    type: "danger",
+                    loading: stopping,
+                    disabled: stopping,
+                    onClick: stop.openDialog,
                   },
-                }),
-            },
-          ]}
+                ]
+              : [
+                  {
+                    label: t("workflow.deploy"),
+                    icon: <Play className="h-4 w-4" />,
+                    type: "primary",
+                    loading:
+                      run.deploy.isPending ||
+                      Boolean(
+                        run.selected &&
+                        ["pending", "deploying"].includes(run.selected.status),
+                      ),
+                    disabled: !run.canDeploy || run.deploy.isPending,
+                    onClick: () =>
+                      run.deploy.mutate(undefined, {
+                        onSuccess: (deployment) => {
+                          void navigate(
+                            runDeploymentPath(
+                              projectId,
+                              buildId,
+                              deployment.id,
+                            ),
+                            { replace: true },
+                          );
+                        },
+                      }),
+                  },
+                ]
+          }
         />
         {run.busy && run.selected?.status !== "unconfirmed" && (
           <Callout
@@ -185,7 +226,7 @@ function RunDeploymentContent({
             description={t("workflow.deploymentBusyHint")}
           />
         )}
-        {run.running && (
+        {run.running && !stopping && (
           <Callout
             variant="success"
             title={t("workflow.running")}

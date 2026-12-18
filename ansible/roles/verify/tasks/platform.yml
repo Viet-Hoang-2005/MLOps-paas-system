@@ -148,6 +148,30 @@
         wait: true
         wait_timeout: 300
   always:
+    - name: Read the EBS validation claim before cleanup
+      kubernetes.core.k8s_info:
+        api_version: v1
+        kind: PersistentVolumeClaim
+        name: ebs-smoke
+        namespace: ansible-storage-validation
+        kubeconfig: "{{ k3s_remote_kubeconfig }}"
+      register: verified_ebs_smoke_pvc
+
+    - name: Switch the validation PV reclaim policy to Delete before cleanup
+      when:
+        - verified_ebs_smoke_pvc.resources | length > 0
+        - verified_ebs_smoke_pvc.resources[0].spec.volumeName | default('') | length > 0
+      kubernetes.core.k8s:
+        state: present
+        kubeconfig: "{{ k3s_remote_kubeconfig }}"
+        definition:
+          apiVersion: v1
+          kind: PersistentVolume
+          metadata:
+            name: "{{ verified_ebs_smoke_pvc.resources[0].spec.volumeName }}"
+          spec:
+            persistentVolumeReclaimPolicy: Delete
+
     - name: Remove the storage validation namespace and volume
       kubernetes.core.k8s:
         state: absent
@@ -157,6 +181,20 @@
         kubeconfig: "{{ k3s_remote_kubeconfig }}"
         wait: true
         wait_timeout: 300
+
+    - name: Wait for the reclaimed validation PV to be deleted
+      when:
+        - verified_ebs_smoke_pvc.resources | length > 0
+        - verified_ebs_smoke_pvc.resources[0].spec.volumeName | default('') | length > 0
+      kubernetes.core.k8s_info:
+        api_version: v1
+        kind: PersistentVolume
+        name: "{{ verified_ebs_smoke_pvc.resources[0].spec.volumeName }}"
+        kubeconfig: "{{ k3s_remote_kubeconfig }}"
+      register: verified_ebs_smoke_pv
+      until: verified_ebs_smoke_pv.resources | length == 0
+      retries: 24
+      delay: 5
 
 # --- Shared Data Stores (Postgres HA, Redis HA, Redpanda) ---
 - name: Read the CloudNativePG cluster state
