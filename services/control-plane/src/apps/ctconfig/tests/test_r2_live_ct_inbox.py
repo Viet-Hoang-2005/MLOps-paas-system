@@ -7,12 +7,9 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 
 from apps.ct.models import (
-    EvidenceWindow,
     EvidenceWindowSample,
-    LabelBudget,
     LabelRequest,
     LabelRequestItem,
-    MaintenancePolicy,
 )
 from apps.deployment.models import Build, Deployment, Endpoint
 from apps.deployment.serving.rollout_tasks import _sync_ct_champion
@@ -32,6 +29,51 @@ def _make_live_revision(case, *, cutover_mode="manual_approval"):
     job.inputs["revision_sha256"] = revision.checksum
     job.save(update_fields=["inputs"])
     return revision
+
+
+@pytest.mark.django_db
+def test_live_baseline_can_advance_through_two_champions(candidate_world):  # noqa: F811
+    from types import SimpleNamespace
+
+    from apps.ct import publication
+    from apps.ctconfig import baseline
+
+    case = candidate_world
+    original = _make_live_revision(case)
+    case.session.state = "stopped"
+    case.session.save(update_fields=["state"])
+    root = f"/api/projects/{case.project.public_id}/ct/configurations/"
+    assert case.client.post(f"{root}{original.public_id}/activate-live/", {}, format="json").status_code == 200
+    project = case.project
+    prior_policy = project.maintenance_policies.get(is_active=True)
+    episode = prior_policy.config["episode"]
+    prepared = {
+        "reference": {"uri": "s3://test/ref.csv", "sha256": "r" * 64, "rows": 6},
+        "calibration": {"uri": "s3://test/cal.csv", "sha256": "c" * 64, "rows": 6},
+        "reference_errors": {"rows": 6, "errors": 1}, "threshold": 0.5,
+        "calibration_version": "candidate-calibration", "atc_threshold": 0.7,
+    }
+    for index in (1, 2):
+        next_version = project.versions.create(version=f"live-candidate-{index}")
+        for artifact in case.version.artifacts.all():
+            next_version.artifacts.create(
+                kind=artifact.kind, name=artifact.name, uri=artifact.uri, checksum=artifact.checksum,
+            )
+        build = Build.objects.create(project=project, version=next_version, status="ready", backend="docker")
+        deployment = Deployment.objects.create(version=next_version, build=build, status="succeeded", backend="docker")
+        project.active_deployment = deployment
+        project.save(update_fields=["active_deployment"])
+        publication.activate_baseline(project, SimpleNamespace(
+            decision=SimpleNamespace(policy=prior_policy), candidate=next_version, candidate_id=next_version.pk,
+            deployment_id=deployment.pk, candidate_baseline=prepared,
+        ))
+        current = project.maintenance_policies.get(is_active=True)
+        row = project.config_revisions.get(state="published")
+        assert row.document["bindings"]["champion_version_id"] == str(next_version.public_id)
+        assert current.config["episode"] == episode
+        assert not baseline.invalid(row.baselines.get(), project)
+        assert project.label_budgets.filter(episode_key=episode).count() == 1
+        prior_policy = current
 
 
 @pytest.mark.django_db

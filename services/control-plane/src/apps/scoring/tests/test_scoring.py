@@ -98,6 +98,7 @@ def test_run_scores_every_sample_once_in_batches_and_completes(case):
     assert (case.session.state, case.session.cursor, case.session.stop_reason) == ("completed", 5, "completed")
     assert stored(case) == [f"s{i}" for i in range(5)]
     assert case.gateway.calls == [["s0", "s1"], ["s2", "s3"], ["s4"]]
+    assert case.session.batch_dispatches == 3
     row = case.session.samples.get(sample_key="s3")
     assert row.prediction_id == uuid5(case.session.public_id, "s3")
     assert (row.ok, row.prediction, row.calibration_version) == (True, "pos", CALIBRATION["calibration_version"])

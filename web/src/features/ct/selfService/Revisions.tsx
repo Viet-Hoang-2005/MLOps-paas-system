@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { get, set } from "react-hook-form";
 import { useSearchParams } from "react-router-dom";
 import { useProjectVersions } from "@/features/evolution/hooks/useProjectVersions";
+import { projectQueryKeys } from "@/features/projects/queryKeys";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { CtContent } from "@/features/ct/components/CtContent";
@@ -81,11 +82,13 @@ export function Revisions({
   const [error, setError] = useState("");
   const [issues, setIssues] = useState<Issue[]>([]);
   const saveIntent = useRef<{ body: string; key: string }>(null);
+  const liveRevision = useRef<{ projectId: string; revision: string | null }>(null);
   const liveQuery = useQuery({
     queryKey: ctQueryKeys.liveStatus(projectId),
     queryFn: ({ signal }) => selfServiceApi.liveStatus(projectId, signal),
     enabled: !!projectId,
     retry: false,
+    refetchInterval: (query) => (query.state.data?.active ? 5000 : false),
   });
   const templatesQuery = useQuery({
     queryKey: ctQueryKeys.templates(projectId),
@@ -95,6 +98,16 @@ export function Revisions({
   });
   const [selectedTemplateId, setSelectedTemplateId] = useState("b4-default");
   const live = liveQuery.data;
+  useEffect(() => {
+    if (!live) return;
+    const previous = liveRevision.current;
+    liveRevision.current = { projectId, revision: live.revision_id };
+    if (previous?.projectId === projectId && previous.revision !== live.revision_id) {
+      void client.invalidateQueries({ queryKey: ctQueryKeys.revisions(projectId) });
+      void client.invalidateQueries({ queryKey: ctQueryKeys.setup(projectId) });
+      void client.invalidateQueries({ queryKey: projectQueryKeys.detail(projectId) });
+    }
+  }, [client, live, projectId]);
   const doc = parsePolicy(text);
   const locked = selected?.immutable;
   const dirty = selected && print(selected.document) !== text;

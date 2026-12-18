@@ -24,7 +24,7 @@ def lock_heavy_admission():
 
 def reserved_runs():
     cleanup = CTOutboxEvent.objects.filter(kind="cleanup-maintenance", completed_at__isnull=True).values("aggregate_id")
-    return MaintenanceRun.objects.filter(decision__policy__config__execution_mode="candidate_only").filter(
+    return MaintenanceRun.objects.filter(decision__policy__config__execution_mode__in=("candidate_only", "live_automation")).filter(
         Q(state__in=HEAVY_STATES) | Q(public_id__in=cleanup)
     )
 
@@ -43,14 +43,18 @@ def admission_reason(project, policy):
     required_seconds = recipes.required_seconds(recipe)
     if not entitlements.permits_candidates(entitlements.for_account(project.owner), required_seconds):
         return "candidate_plan_limit_exceeded"
-    if (
-        budget["max_training_jobs"] < 1
-        or required_seconds > budget["max_vcpu_seconds"]
-        or MaintenanceRun.objects.filter(decision__policy=policy).exists()
-    ):
-        return "compute_quota_exceeded"
     # The transaction publishes the reservation as the new MaintenanceRun.
     lock_heavy_admission()
+    prior = MaintenanceRun.objects.filter(
+        project=project, decision__window__budget__episode_key=policy.config["episode"],
+    ).select_related("training_job")
+    jobs = [run.training_job for run in prior if run.training_job_id]
+    used_seconds = sum(
+        job.vcpu * (job.runtime_seconds if job.completed_at else (job.max_runtime_seconds or 0))
+        for job in jobs
+    )
+    if len(jobs) >= budget["max_training_jobs"] or used_seconds + required_seconds > budget["max_vcpu_seconds"]:
+        return "compute_quota_exceeded"
     if MaintenanceRun.objects.filter(state__in=HEAVY_STATES).exists() or training_reserved() or (
         project.training_jobs.filter(status__in=ACTIVE_STATUSES).exists()
     ):
@@ -87,8 +91,8 @@ def view(run):
                  "champion": gate.champion_value, "candidate": gate.candidate_value, "delta": gate.delta,
                  "historical": gate.historical_result, "limits": config.get("gate_limits", {})} if gate else None,
         "steps": dict(run.step_attempts.values_list("step", "status")),
-        "can_approve": bool(pending and gate and gate.status == "pass"),
-        "can_reject": pending,
+        "can_approve": bool(publication.manual(run) and pending and gate and gate.status == "pass"),
+        "can_reject": publication.manual(run) and pending,
         "can_rollback": bool(instant_rollback or redeploy_rollback),
         "rollback_mode": "instant" if instant_rollback else ("redeploy" if redeploy_rollback else None),
         "previous_version_id": str(previous_dep.version.public_id) if previous_dep else None,
@@ -106,7 +110,7 @@ def decide(session, run_id, actor, *, approved):
     if project.owner_id != actor.pk or not recipes.enabled(project):
         raise NotFound()
     session.refresh_from_db()
-    run = runs(session).select_for_update().filter(public_id=run_id).first()
+    run = runs(session).select_for_update(of=("self",)).filter(public_id=run_id).first()
     config = session.policy.config
     if not run or config.get("execution_mode") != "candidate_only" or config["cutover_mode"] != "manual_approval":
         raise RevisionError("feature_blocked", "This session has no Candidate eligible for manual approval.")
@@ -147,7 +151,7 @@ def rollback(session, run_id, actor):
     session.refresh_from_db()
     run = (
         runs(session)
-        .select_for_update()
+        .select_for_update(of=("self",))
         .select_related("deployment", "previous_deployment__build", "previous_deployment__version")
         .filter(public_id=run_id)
         .first()
@@ -164,7 +168,7 @@ def rollback(session, run_id, actor):
     if run.state == "verifying_cutover":
         if previous.status != "succeeded" or not publication.runtime_healthy(previous):
             raise RevisionError("version_conflict", "Previous Champion deployment is no longer healthy for instant rollback.")
-        publication.point(project, previous)
+        publication.point(project, previous, invalidate_baselines=False)
         claim_deployment_stop(project, run.deployment)
         publication.enqueue(project.pk, "invalidate-rollback", run.public_id)
         run.recipe = {
@@ -202,14 +206,16 @@ def decide_live_run(project, run_id, actor, *, approved):
     project = project_lock(project.pk)
     if project.owner_id != actor.pk or not recipes.enabled(project):
         raise NotFound()
-    run = project.maintenance_runs.select_for_update().select_related(
+    run = project.maintenance_runs.select_for_update(of=("self",)).select_related(
         "decision__policy", "deployment", "evaluation_gate",
     ).filter(public_id=run_id).first()
     if not run:
         raise NotFound()
     config = run.decision.policy.config
-    if not publication.manual(run):
+    if not publication.live_self_service(run) or not publication.manual(run):
         raise RevisionError("feature_blocked", "This maintenance run does not require manual approval.")
+    if approved and not plan_allows(project, run.decision.policy):
+        raise RevisionError("feature_blocked", "The account plan no longer allows this Candidate.")
     if run.recipe.get("approval") or run.error_message == "candidate_rejected":
         if approved == bool(run.recipe.get("approval")):
             return view(run)
@@ -246,7 +252,7 @@ def rollback_live_run(project, run_id, actor):
     if project.owner_id != actor.pk:
         raise NotFound()
     run = (
-        project.maintenance_runs.select_for_update()
+        project.maintenance_runs.select_for_update(of=("self",))
         .select_related("deployment", "previous_deployment__build", "previous_deployment__version")
         .filter(public_id=run_id)
         .first()
@@ -263,7 +269,7 @@ def rollback_live_run(project, run_id, actor):
     if run.state == "verifying_cutover":
         if previous.status != "succeeded" or not publication.runtime_healthy(previous):
             raise RevisionError("version_conflict", "Previous Champion deployment is no longer healthy for instant rollback.")
-        publication.point(project, previous)
+        publication.point(project, previous, invalidate_baselines=False)
         claim_deployment_stop(project, run.deployment)
         publication.enqueue(project.pk, "invalidate-rollback", run.public_id)
         run.recipe = {
@@ -304,7 +310,7 @@ def plan_allows(project, policy):
 def cancel(session):
     if not session.scenario_input_id or session.policy.config.get("execution_mode") != "candidate_only":
         return
-    for run in runs(session).select_for_update().filter(state__in=(*HEAVY_STATES, "awaiting_update")):
+    for run in runs(session).select_for_update(of=("self",)).filter(state__in=(*HEAVY_STATES, "awaiting_update")):
         EvaluationGate.objects.filter(run=run, status="running").update(
             status="hold", reason="replay_cancelled", evaluated_at=timezone.now(),
         )

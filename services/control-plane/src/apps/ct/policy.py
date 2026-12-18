@@ -115,7 +115,7 @@ def collect(project, window, now):
         return terminal(window)
     candidate_only = config.get("execution_mode") == "candidate_only"
     if all(support(labels[pool], policy[key]) for pool, key in (("train", "retrain"), ("gate", "gate"))):
-        if candidate_only:
+        if candidate_only or config.get("execution_mode") == "live_automation":
             from apps.ct import candidate
 
             reason = candidate.admission_reason(project, window.policy)

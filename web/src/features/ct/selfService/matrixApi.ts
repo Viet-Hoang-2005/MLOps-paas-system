@@ -166,8 +166,12 @@ export interface SessionSummary {
   candidates_total: number;
   candidates_passed: number;
   candidates_rejected: number;
+  candidates_gate_held?: number;
+  candidates_gate_errors?: number;
+  candidates_not_evaluated?: number;
   wall_seconds: number;
   predict_calls: number;
+  batch_dispatches?: number | null;
   training_jobs: number;
   vcpu_seconds: number;
   recovery_status: string;

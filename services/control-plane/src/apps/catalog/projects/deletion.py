@@ -89,10 +89,49 @@ def _ct_writes_in_progress(project):
     )
 
 
+@transaction.atomic
+def stop_project_replay(project):
+    from apps.ct.labeling import release
+    from apps.ct.models import LabelRequest
+    from apps.experiments.models import MATRIX_TERMINAL, REPLAY_TERMINAL
+    from apps.scoring.models import TERMINAL_STATES
+
+    project = ModelProject.objects.select_for_update().get(pk=project.pk)
+    if _ct_writes_in_progress(project):
+        return False
+    now = timezone.now()
+    if project.replay_sessions.filter(feedback_until__gt=now).exists():
+        return False
+    for request in LabelRequest.objects.filter(window__project=project, status="pending"):
+        release(request, key=f"project-delete:{project.public_id}")
+    project.replay_sessions.exclude(state__in=REPLAY_TERMINAL).update(
+        state="stopped", wait_reason="", checked_at=now,
+    )
+    matrices = project.replay_matrices.exclude(state__in=MATRIX_TERMINAL)
+    from apps.experiments.models import ReplayMatrixCell
+
+    ReplayMatrixCell.objects.filter(matrix__in=matrices, state__in=("queued", "running")).update(
+        state="stopped", updated_at=now,
+    )
+    matrices.update(state="stopped", finished_at=now, updated_at=now)
+    project.scoring_sessions.exclude(state__in=TERMINAL_STATES).update(
+        state="stopped", stop_reason="project_deleting", lease_token=None, lease_expires_at=None, updated_at=now,
+    )
+    return True
+
+
+def check_replay_protection(project):
+    from apps.experiments.models import ReplayMatrixCell
+
+    if ReplayMatrixCell.objects.filter(scenario_input__project=project).exclude(matrix__project=project).exists():
+        raise ValidationError({"project": "Replay scenario is referenced by another Project."})
+
+
 def run_project_cleanup(project):
     if project.deletion_state != "deleting":
         raise ValidationError({"project": "Project deletion is not active."})
-    if _ct_writes_in_progress(project):
+    check_replay_protection(project)
+    if not stop_project_replay(project):
         return {"dispatched": True, "waiting_for_stop": True}
     if not _stop_project_jobs(project):
         return {"dispatched": True, "waiting_for_stop": True}
@@ -179,9 +218,10 @@ def finalize_project_deletion(project, *, storage=None):
     from apps.training.resources.local_capacity import release as release_local_training
     from apps.training.workspace.models import TrainingWorkspace
 
+    check_replay_protection(project)
     storage = storage or S3Storage()
     candidate_jobs = list(project.training_jobs.filter(
-        maintenance_decisions__policy__config__execution_mode="candidate_only",
+        maintenance_decisions__policy__config__execution_mode__in=("candidate_only", "live_automation"),
     ).select_related("owner"))
     for job in candidate_jobs:
         storage.delete_prefix(f"{training_prefix_for(job)}/")
@@ -222,6 +262,7 @@ def finalize_project_deletion(project, *, storage=None):
             redis.delete(*keys)
         for version_id in project.versions.values_list("public_id", flat=True):
             invalidate_model_server_cache(str(version_id))
+        project.replay_matrices.all().delete()
         ct.EvaluationGate.objects.filter(run__project=project).delete()
         ct.MaintenanceRun.objects.filter(project=project).delete()
         ct.MaintenanceDecision.objects.filter(window__project=project).delete()

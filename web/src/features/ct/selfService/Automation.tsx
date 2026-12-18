@@ -167,10 +167,10 @@ function AutomationDraft({
   }));
   const [gate, setGate] = useState(base.document.gate);
   const [cutover, setCutover] = useState<
-    "manual_approval" | "stop_at_candidate"
+    ConfigRevision["document"]["cutover"]["mode"]
   >(
-    base.document.cutover.mode === "manual_approval"
-      ? "manual_approval"
+    base.document.mode === "live" || base.document.cutover.mode !== "automatic"
+      ? base.document.cutover.mode
       : "stop_at_candidate",
   );
   const [busy, setBusy] = useState(false);
@@ -307,7 +307,10 @@ function AutomationDraft({
               value={cutover}
               disabled={busy}
               onChange={(value) => setCutover(value as typeof cutover)}
-              options={["stop_at_candidate", "manual_approval"].map(
+              options={(base.document.mode === "live"
+                ? ["stop_at_candidate", "manual_approval", "automatic"]
+                : ["stop_at_candidate", "manual_approval"]
+              ).map(
                 (value) => ({
                   value,
                   label: t(`self.options.${value}`),
