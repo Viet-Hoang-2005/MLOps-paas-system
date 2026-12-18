@@ -17,7 +17,7 @@ import {
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Divider } from "@/shared/components/ui/Divider";
-import type { CandidateAction, CandidateView } from "./types";
+import type { CandidateAction, CandidateView } from "@/features/ct/workspaceTypes";
 
 const pipelineStages: {
   id: string;

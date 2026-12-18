@@ -1,4 +1,4 @@
-import type { ConfigRevision } from "@/features/ct/selfService/types";
+import type { ConfigRevision } from "@/features/ct/workspaceTypes";
 
 // Bank Marketing examples from common/contracts/examples/v1/dto/valid.json.
 export const published: ConfigRevision = {

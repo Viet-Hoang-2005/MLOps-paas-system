@@ -3,13 +3,13 @@ import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
 import { Divider } from "@/shared/components/ui/Divider";
 import { Input } from "@/shared/components/ui/Input";
 import { Select } from "@/shared/components/ui/Select";
-import { choices } from "./policy";
+import { choices } from "@/features/ct/lib/policy";
 import type {
   Issue,
   PolicyDocument,
   RecipeCapabilities,
   RecipeDocument,
-} from "./types";
+} from "@/features/ct/workspaceTypes";
 
 const workspaceFiles = [
   "entrypoint",
@@ -250,7 +250,6 @@ export function RecipeFields({
 
       <CollapsibleSection
         title={t("ui.advancedFiles")}
-        description={t("ui.advancedFilesHint")}
         defaultOpen={hasFileMappingError}
         contentClassName="space-y-5"
       >

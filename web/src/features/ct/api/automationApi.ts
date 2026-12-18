@@ -9,7 +9,7 @@ import type {
   RecipeDryRunResponse,
   RecipeValidationResponse,
   ReplayReportView,
-} from "./types";
+} from "@/features/ct/workspaceTypes";
 
 const recipes = (id: string) =>
   controlPlaneURL(`/projects/${id}/ct/configurations/recipes/`);

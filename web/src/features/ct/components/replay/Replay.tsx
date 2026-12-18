@@ -34,9 +34,9 @@ import {
   type ReplayMode,
   type ReplaySession,
   type ScenarioDocument,
-} from "./replayApi";
-import type { ConfigRevision, DatasetView } from "./types";
-import { automationApi } from "./automationApi";
+} from "@/features/ct/api/replayApi";
+import type { ConfigRevision, DatasetView } from "@/features/ct/workspaceTypes";
+import { automationApi } from "@/features/ct/api/automationApi";
 import { Candidate } from "./Candidate";
 import { CompareRuns } from "./CompareRuns";
 import { MatrixWorkspace } from "./MatrixWorkspace";

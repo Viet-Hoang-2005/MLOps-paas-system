@@ -5,7 +5,7 @@ import { Callout } from "@/shared/components/feedback/Callout";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
-import type { ConfigRevision, LiveCtStatus } from "./types";
+import type { ConfigRevision, LiveCtStatus } from "@/features/ct/workspaceTypes";
 
 export function LiveCtBanner({
   live,

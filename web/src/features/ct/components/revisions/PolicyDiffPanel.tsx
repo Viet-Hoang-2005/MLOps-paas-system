@@ -5,8 +5,8 @@ import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { Table } from "@/shared/components/data-display/Table";
 import { Card } from "@/shared/components/ui/Card";
 import { Select } from "@/shared/components/ui/Select";
-import { selfServiceApi } from "./api";
-import type { ConfigRevision } from "./types";
+import { ctWorkspaceApi } from "@/features/ct/api/ctWorkspaceApi";
+import type { ConfigRevision } from "@/features/ct/workspaceTypes";
 
 export function PolicyDiffPanel({
   projectId,
@@ -27,7 +27,7 @@ export function PolicyDiffPanel({
   const compared = useQuery({
     queryKey: ctQueryKeys.revisionDiff(projectId, fromId, selectedId),
     queryFn: ({ signal }) =>
-      selfServiceApi.diff(projectId, fromId, selectedId, signal),
+      ctWorkspaceApi.diff(projectId, fromId, selectedId, signal),
     enabled: !!fromId && !!selectedId,
   });
 

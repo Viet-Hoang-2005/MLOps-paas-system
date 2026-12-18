@@ -12,20 +12,20 @@ import { FileDropzone } from "@/shared/components/files/FileDropzone";
 import { Button } from "@/shared/components/ui/Button";
 import { Input } from "@/shared/components/ui/Input";
 import { Select } from "@/shared/components/ui/Select";
-import { requestIssues, selfServiceApi } from "./api";
+import { requestIssues, ctWorkspaceApi } from "@/features/ct/api/ctWorkspaceApi";
 import {
   buildHashSplits,
   defaultSplitPercents,
   featureColumns,
   maxDatasetBytes,
   previewCsv,
-} from "./csv";
+} from "@/features/ct/lib/datasetCsv";
 import {
   splitPurposes,
   type DatasetDocument,
   type Issue,
   type SplitPurpose,
-} from "./types";
+} from "@/features/ct/workspaceTypes";
 
 type Selection = Awaited<ReturnType<typeof previewCsv>> & { file: File };
 const grid = "grid gap-4 sm:grid-cols-2 xl:grid-cols-3";
@@ -44,7 +44,7 @@ export function DatasetUploadDialog({
   const schema = useQuery({
     queryKey: ctQueryKeys.datasetSchema(projectId, version),
     queryFn: ({ signal }) =>
-      selfServiceApi.versionSchema(projectId, version, signal),
+      ctWorkspaceApi.versionSchema(projectId, version, signal),
     enabled: !!version,
     retry: false,
   });
@@ -146,13 +146,13 @@ export function DatasetUploadDialog({
     try {
       const upload =
         sourceMode === "artifact" && selectedArtifact
-          ? await selfServiceApi.createArtifactSession(
+          ? await ctWorkspaceApi.createArtifactSession(
               projectId,
               version,
               selectedArtifact,
               uploadKey,
             )
-          : await selfServiceApi.upload(
+          : await ctWorkspaceApi.upload(
               projectId,
               version,
               data!.file,
@@ -169,7 +169,7 @@ export function DatasetUploadDialog({
       if (needsMapping) {
         const privateLabels =
           sourceMode === "upload" && labels
-            ? await selfServiceApi.upload(
+            ? await ctWorkspaceApi.upload(
                 projectId,
                 version,
                 labels.file,
@@ -232,7 +232,7 @@ export function DatasetUploadDialog({
         if (mappingIntent.current?.body !== body) {
           mappingIntent.current = { body, key: crypto.randomUUID() };
         }
-        await selfServiceApi.map(
+        await ctWorkspaceApi.map(
           projectId,
           upload.id,
           mapping,

@@ -167,7 +167,6 @@ export function ResilienceOperatorPanel({
     <div data-testid="resilience-operator-panel">
       <CollapsibleSection
         title={t("resilience.operator.title")}
-        description={t("resilience.operator.description")}
         defaultOpen={hasActive || data.enabled}
         badge={
           <Badge variant={data.enabled ? "warning" : "neutral"}>

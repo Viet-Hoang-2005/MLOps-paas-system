@@ -21,11 +21,15 @@ import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { Select } from "@/shared/components/ui/Select";
 import { TextArea } from "@/shared/components/ui/TextArea";
 import { CodeBlock } from "@/shared/components/viewers/CodeBlock";
-import { requestIssues, selfServiceApi, versionConflict } from "./api";
+import {
+  requestIssues,
+  ctWorkspaceApi,
+  versionConflict,
+} from "@/features/ct/api/ctWorkspaceApi";
 import { ImportPolicyDialog } from "./ImportPolicyDialog";
 import { LiveCtBanner } from "./LiveCtBanner";
-import { matrixApi } from "./matrixApi";
-import { choices, groups, parsePolicy } from "./policy";
+import { matrixApi } from "@/features/ct/api/matrixApi";
+import { choices, groups, parsePolicy } from "@/features/ct/lib/policy";
 import { PolicyDiffPanel } from "./PolicyDiffPanel";
 import type {
   ConfigRevision,
@@ -33,7 +37,7 @@ import type {
   DatasetView,
   Issue,
   PolicyDocument,
-} from "./types";
+} from "@/features/ct/workspaceTypes";
 
 const ESSENTIAL_GROUPS = ["general", "bindings", "window", "cutover"] as const;
 const ADVANCED_GROUPS = [
@@ -85,7 +89,7 @@ export function Revisions({
   const liveRevision = useRef<{ projectId: string; revision: string | null }>(null);
   const liveQuery = useQuery({
     queryKey: ctQueryKeys.liveStatus(projectId),
-    queryFn: ({ signal }) => selfServiceApi.liveStatus(projectId, signal),
+    queryFn: ({ signal }) => ctWorkspaceApi.liveStatus(projectId, signal),
     enabled: !!projectId,
     retry: false,
     refetchInterval: (query) => (query.state.data?.active ? 5000 : false),
@@ -190,14 +194,14 @@ export function Revisions({
       setValidation(undefined);
       if (state === "published") {
         await updateRevision(
-          await selfServiceApi.revisionCommand(projectId, selected, "publish"),
+          await ctWorkspaceApi.revisionCommand(projectId, selected, "publish"),
         );
         setValidation(undefined);
         setConfirmPublish(false);
         return;
       }
       if (state === "validated") {
-        const result = await selfServiceApi.validate(projectId, doc);
+        const result = await ctWorkspaceApi.validate(projectId, doc);
         setValidation(result);
         if (!result.valid) return;
       }
@@ -208,7 +212,7 @@ export function Revisions({
       const { key } = saveIntent.current;
       const saved = selected.version
         ? dirty
-          ? await selfServiceApi.update(
+          ? await ctWorkspaceApi.update(
               projectId,
               selected.id,
               doc,
@@ -217,13 +221,13 @@ export function Revisions({
             )
           : selected
         : imported
-          ? await selfServiceApi.import(
+          ? await ctWorkspaceApi.import(
               projectId,
               { ...doc, bindings: imported.bindings },
               doc.bindings,
               key,
             )
-          : await selfServiceApi.draft(
+          : await ctWorkspaceApi.draft(
               projectId,
               doc,
               selected.parent_revision_id,
@@ -232,14 +236,14 @@ export function Revisions({
       await updateRevision(saved);
       if (state === "validated") {
         await updateRevision(
-          await selfServiceApi.revisionCommand(projectId, saved, "validate"),
+          await ctWorkspaceApi.revisionCommand(projectId, saved, "validate"),
         );
       }
     });
   }
   function exportPolicy(row: ConfigRevision) {
     void perform(async () => {
-      const value = await selfServiceApi.export(projectId, row.id);
+      const value = await ctWorkspaceApi.export(projectId, row.id);
       const link = document.createElement("a");
       link.download = `ct-b4-${row.revision}.json`;
       link.href =
@@ -430,7 +434,7 @@ export function Revisions({
                     draft(chosen.document);
                     return;
                   }
-                  draft(await selfServiceApi.template(projectId));
+                  draft(await ctWorkspaceApi.template(projectId));
                 })
               }
             >
@@ -466,7 +470,7 @@ export function Revisions({
           busy={busy}
           onActivate={async (revisionId) => {
             await perform(async () => {
-              await selfServiceApi.activateLive(projectId, revisionId);
+              await ctWorkspaceApi.activateLive(projectId, revisionId);
               await client.invalidateQueries({
                 queryKey: ctQueryKeys.liveStatus(projectId),
               });
@@ -474,7 +478,7 @@ export function Revisions({
           }}
           onDeactivate={async () => {
             await perform(async () => {
-              await selfServiceApi.deactivateLive(projectId);
+              await ctWorkspaceApi.deactivateLive(projectId);
               await client.invalidateQueries({
                 queryKey: ctQueryKeys.liveStatus(projectId),
               });
@@ -635,7 +639,7 @@ export function Revisions({
                       onClick={() =>
                         void perform(async () =>
                           load(
-                            await selfServiceApi.revision(
+                            await ctWorkspaceApi.revision(
                               projectId,
                               selected.id,
                             ),
@@ -710,7 +714,6 @@ export function Revisions({
                 {ESSENTIAL_GROUPS.map((key) => renderGroup(key))}
                 <CollapsibleSection
                   title={t("ui.advancedSettings")}
-                  description={t("ui.advancedSettingsHint")}
                   defaultOpen={hasAdvancedError}
                   contentClassName="space-y-6"
                 >
@@ -754,7 +757,7 @@ function Baseline({
   const query = useQuery({
     queryKey: ctQueryKeys.baseline(projectId, revision),
     queryFn: ({ signal }) =>
-      selfServiceApi.baseline(projectId, revision, signal),
+      ctWorkspaceApi.baseline(projectId, revision, signal),
     refetchInterval: ({ state }) =>
       state.data?.state === "computing" ? 2000 : false,
   });
@@ -763,7 +766,7 @@ function Baseline({
     setBusy(true);
     setError("");
     try {
-      await selfServiceApi.computeBaseline(projectId, revision);
+      await ctWorkspaceApi.computeBaseline(projectId, revision);
       await query.refetch();
     } catch (failure) {
       setError(getApiErrorMessage(failure, t("self.error")));

@@ -12,6 +12,7 @@ export const commonVi = {
   },
   actions: {
     back: "Quay lại",
+    next: "Tiếp theo",
     close: "Đóng",
     cancel: "Hủy",
     save: "Lưu",

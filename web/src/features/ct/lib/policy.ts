@@ -1,4 +1,4 @@
-import type { PolicyDocument } from "./types";
+import type { PolicyDocument } from "@/features/ct/workspaceTypes";
 
 export const choices = {
   mode: ["live", "replay"],

@@ -5,7 +5,7 @@ import type {
   CandidateView,
   ConfigRevision,
   ReplayReportView,
-} from "../src/features/ct/selfService/types";
+} from "../src/features/ct/workspaceTypes";
 import { expect, isLiveMode, test } from "./fixtures/auth";
 
 const root = "/dashboard/projects/project-diabetes/ct";

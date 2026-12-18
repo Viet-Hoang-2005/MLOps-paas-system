@@ -1,6 +1,6 @@
 import Papa from "papaparse";
-import { splitPurposes, type DatasetDocument } from "./types";
-import type { VersionSchema } from "./api";
+import { splitPurposes, type DatasetDocument } from "@/features/ct/workspaceTypes";
+import type { VersionSchema } from "@/features/ct/api/ctWorkspaceApi";
 
 export const maxDatasetBytes = 512 * 1024 ** 2;
 

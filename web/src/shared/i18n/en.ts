@@ -11,6 +11,7 @@ export const commonEn = {
   },
   actions: {
     back: "Back",
+    next: "Next",
     close: "Close",
     cancel: "Cancel",
     save: "Save",

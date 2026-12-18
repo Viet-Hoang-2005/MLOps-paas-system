@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { selfServiceApi } from "./api";
+import { ctWorkspaceApi } from "./ctWorkspaceApi";
 
 const { post, upload } = vi.hoisted(() => ({ post: vi.fn(), upload: vi.fn() }));
 vi.mock("@/shared/api/client", () => ({ apiClient: { post } }));
@@ -24,7 +24,7 @@ it("hashes the original CSV, uploads it directly, and completes its server sessi
   const progress = vi.fn();
 
   expect(
-    await selfServiceApi.upload("project", "version", file, "intent", progress),
+    await ctWorkspaceApi.upload("project", "version", file, "intent", progress),
   ).toEqual(frozen);
   expect(post).toHaveBeenNthCalledWith(
     1,
@@ -50,7 +50,7 @@ it("hashes the original CSV, uploads it directly, and completes its server sessi
 
   post.mockResolvedValueOnce({ data: frozen });
   expect(
-    await selfServiceApi.upload("project", "version", file, "intent"),
+    await ctWorkspaceApi.upload("project", "version", file, "intent"),
   ).toEqual(frozen);
   expect(upload).toHaveBeenCalledTimes(1);
 });

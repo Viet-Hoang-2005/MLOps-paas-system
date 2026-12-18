@@ -319,6 +319,7 @@ export const experimentsEn = {
   sampleSize: "(n = {{n}})",
   models: { "baf-mlp": "BAF-MLP", "diabetes-logreg": "Diabetes-LogReg" },
   ui: {
+    selfServiceTab: "Self-Service CT",
     selfServiceTitle: "Self-Service Continuous Training · {{project}}",
     selfServiceDescription:
       "Manage datasets, policy revisions, and tenant Replays for the selected project.",

@@ -14,8 +14,8 @@ import {
   type ExecutionMode,
   type ReplayPreview,
   type ScenarioDocument,
-} from "./replayApi";
-import type { ConfigRevision, DatasetView } from "./types";
+} from "@/features/ct/api/replayApi";
+import type { ConfigRevision, DatasetView } from "@/features/ct/workspaceTypes";
 
 export function ScenarioFormView({
   projectId,

@@ -6,7 +6,7 @@ import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { DatasetSnapshotCard } from "./DatasetSnapshotCard";
 import { DatasetUploadDialog } from "./DatasetUploadDialog";
-import type { DatasetView } from "./types";
+import type { DatasetView } from "@/features/ct/workspaceTypes";
 
 export function Datasets({
   projectId,
@@ -24,7 +24,7 @@ export function Datasets({
         title={t("self.snapshots")}
         className="mb-0"
         action={
-          <Button onClick={() => setOpen(true)}>{t("self.upload")}</Button>
+          <Button size="md" onClick={() => setOpen(true)}>{t("self.upload")}</Button>
         }
       />
       {open && (
