@@ -184,7 +184,8 @@ export default function DeveloperSettingPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="w-full sm:w-64">
           <Select
-            className="h-10 text-style-body"
+            size="md"
+            className="text-style-body"
             value={scopeFilter}
             onChange={setScopeFilter}
             options={scopeOptions}

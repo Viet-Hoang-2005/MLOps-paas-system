@@ -14,7 +14,7 @@ export function ProjectPageSelect() {
         placeholder={t("modelSelector.empty")}
         aria-label={t("modelSelector.label")}
         disabled={loading || models.length === 0}
-        className="h-10"
+        size="md"
       />
     </div>
   );

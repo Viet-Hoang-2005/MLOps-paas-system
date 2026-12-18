@@ -275,7 +275,7 @@ export function Replay({
                   {!!rows.length && (
                     <div className="max-w-xl">
                       <Select
-                        controlSize="lg"
+                        size="lg"
                         placeholder={t("self.choose")}
                         label={t("self.replayConsole.history")}
                         value={session?.id ?? ""}
@@ -641,7 +641,7 @@ function LaunchReplay({
     <Card padding="md" className="space-y-3">
       <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
         <Select
-          controlSize="lg"
+          size="lg"
           placeholder={t("self.choose")}
           label={t("self.replayConsole.scenario")}
           value={id}
@@ -652,7 +652,7 @@ function LaunchReplay({
           }))}
         />
         <Select
-          controlSize="lg"
+          size="lg"
           placeholder={t("self.choose")}
           label={t("self.replayConsole.pace")}
           value={mode}

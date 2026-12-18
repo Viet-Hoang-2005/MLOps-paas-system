@@ -201,7 +201,7 @@ export function ResilienceOperatorPanel({
               <>
                 <div className="grid gap-3 md:grid-cols-4">
                   <Select
-                    controlSize="lg"
+                    size="lg"
                     label={t("resilience.operator.targetProject")}
                     value={effectiveProjectId}
                     onChange={setProjectId}
@@ -211,7 +211,7 @@ export function ResilienceOperatorPanel({
                     }))}
                   />
                   <Select
-                    controlSize="lg"
+                    size="lg"
                     label={t("resilience.operator.approvedVariant")}
                     value={effectiveVariant}
                     onChange={setVariant}

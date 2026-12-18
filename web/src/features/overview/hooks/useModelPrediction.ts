@@ -1,18 +1,16 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ModelProject } from "@/features/projects/types";
+import { useRunningAttributes } from "@/features/projects/hooks/useProjectAssets";
 import { predictWithModelProject } from "@/features/overview/api/predictionApi";
+import {
+  isPredictionTarget,
+  parsePredictionCsv,
+  predictionInputContract,
+  predictionRow,
+} from "@/features/overview/predictionCsv";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { toast } from "@/shared/lib/toastStore";
-const TARGET_COLUMN_NAMES = new Set([
-  "label",
-  "target",
-  "y",
-  "class",
-  "output",
-  "result",
-  "category",
-]);
 
 type TestSummary = {
   total: number;
@@ -37,45 +35,6 @@ type PredictionErrorPayload = {
   hint?: string;
   received_features?: string[];
   detail?: PredictionErrorPayload | string;
-};
-
-const isTargetColumn = (name: string) =>
-  TARGET_COLUMN_NAMES.has(name.toLowerCase());
-
-const parseCSV = (text: string) => {
-  const lines = text.trim().split(/\r?\n/).filter(Boolean);
-  const headers =
-    lines[0]?.split(",").map((header) => header.trim().replace(/^"|"$/g, "")) ??
-    [];
-  return lines.slice(1).map((line) => {
-    const values = line
-      .split(",")
-      .map((value) => value.trim().replace(/^"|"$/g, ""));
-    return headers.reduce<Record<string, unknown>>((record, header, index) => {
-      const rawValue = values[index] ?? "";
-      const numericValue = Number(rawValue);
-      record[header] =
-        rawValue !== "" && Number.isFinite(numericValue)
-          ? numericValue
-          : rawValue;
-      return record;
-    }, {});
-  });
-};
-
-const splitRow = (row: Record<string, unknown>) => {
-  const features: Record<string, unknown> = {};
-  let expectedLabel: string | undefined;
-
-  for (const [key, value] of Object.entries(row)) {
-    if (isTargetColumn(key)) {
-      if (expectedLabel === undefined) expectedLabel = String(value);
-      continue;
-    }
-    features[key] = value;
-  }
-
-  return { features, expectedLabel };
 };
 
 const makeLog = (
@@ -128,9 +87,18 @@ const extractPredictionError = (
 
 export function useModelPrediction(model: ModelProject) {
   const { t } = useTranslation("overview");
-  const [rows, setRows] = useState<Record<string, unknown>[]>([]);
+  const versionId = model.active_endpoint?.version_id;
+  const attributes = useRunningAttributes(
+    versionId ? model.id : undefined,
+    versionId,
+  );
+  const schema = attributes.data?.input_schema?.schema;
+  const contract = useMemo(() => predictionInputContract(schema), [schema]);
+  const [rows, setRows] = useState<Record<string, string>[]>([]);
   const [csvText, setCsvText] = useState("");
   const [fileName, setFileName] = useState("");
+  const [fileError, setFileError] = useState("");
+  const [readingFile, setReadingFile] = useState(false);
   const [logs, setLogs] = useState<TestLogEntry[]>([]);
 
   const stringLogs = useMemo(() => {
@@ -152,21 +120,61 @@ export function useModelPrediction(model: ModelProject) {
   const [testFinished, setTestFinished] = useState(false);
   const isRunningRef = useRef(false);
   const [currentRowIndex, setCurrentRowIndex] = useState(0);
+  const schemaLoading = Boolean(versionId && attributes.isPending);
+  const schemaFailed = Boolean(
+    versionId && attributes.isError && !attributes.data,
+  );
+  const missingColumns = rows.length
+    ? [...contract.required].filter((column) => !Object.hasOwn(rows[0], column))
+    : [];
+
+  useEffect(
+    () => () => {
+      isRunningRef.current = false;
+    },
+    [],
+  );
 
   const pushLog = (entry: TestLogEntry) =>
     setLogs((current) => [...current, entry]);
 
   const handleFileChange = async (file?: File) => {
-    if (!file) return;
-    const text = await file.text();
-    const parsedRows = parseCSV(text);
-    const parsedTargetColumns = Object.keys(parsedRows[0] ?? {}).filter(
-      isTargetColumn,
-    );
+    if (!file || readingFile || running) return;
+    handleRemoveFile();
+    setReadingFile(true);
+    try {
+      const text = await file.text();
+      const parsed = parsePredictionCsv(text);
+      if (!parsed) {
+        setFileError(t("testingPage.invalidCsv", { fileName: file.name }));
+        return;
+      }
 
-    setCsvText(text);
-    setRows(parsedRows);
-    setFileName(file.name);
+      setCsvText(text);
+      setRows(parsed.rows);
+      setFileName(file.name);
+      setLogs([
+        makeLog(
+          "info",
+          t("testingPage.loaded", {
+            fileName: file.name,
+            count: parsed.rows.length,
+          }),
+        ),
+      ]);
+    } catch {
+      setFileError(t("testingPage.fileReadFailed", { fileName: file.name }));
+    } finally {
+      setReadingFile(false);
+    }
+  };
+
+  const handleRemoveFile = () => {
+    setRows([]);
+    setFileName("");
+    setCsvText("");
+    setFileError("");
+    setLogs([]);
     setSummary({
       total: 0,
       success: 0,
@@ -175,33 +183,6 @@ export function useModelPrediction(model: ModelProject) {
       correct: 0,
       mismatch: 0,
     });
-    setPredictions([]);
-    setTestFinished(false);
-    setCurrentRowIndex(0);
-    setLogs([
-      makeLog(
-        "info",
-        t("testingPage.loaded", {
-          fileName: file.name,
-          count: parsedRows.length,
-        }),
-      ),
-      makeLog(
-        parsedTargetColumns.length > 0 ? "warning" : "info",
-        parsedTargetColumns.length > 0
-          ? t("testingPage.targetsExcluded", {
-              columns: parsedTargetColumns.join(", "),
-            })
-          : t("testingPage.noTargetColumns"),
-      ),
-    ]);
-  };
-
-  const handleRemoveFile = () => {
-    setRows([]);
-    setFileName("");
-    setCsvText("");
-    setLogs([]);
     setPredictions([]);
     setTestFinished(false);
     setCurrentRowIndex(0);
@@ -216,18 +197,21 @@ export function useModelPrediction(model: ModelProject) {
       toast.warning(t("testingPage.csvRequired"));
       return;
     }
-    const endpointUrl = model.endpoint_url || model.active_endpoint?.url;
+    const endpointUrl = model.active_endpoint?.url || model.endpoint_url;
     if (!endpointUrl) {
       toast.error(t("testingPage.endpointRequired"));
       return;
     }
 
     if (running) {
-      isRunningRef.current = false;
-      setRunning(false);
-      pushLog(makeLog("info", t("testingPage.paused")));
+      if (isRunningRef.current) {
+        isRunningRef.current = false;
+        pushLog(makeLog("info", t("testingPage.paused")));
+      }
       return;
     }
+    if (readingFile || schemaLoading || schemaFailed || missingColumns.length)
+      return;
 
     setRunning(true);
     isRunningRef.current = true;
@@ -238,6 +222,9 @@ export function useModelPrediction(model: ModelProject) {
     let currentPredictions: string[];
 
     if (isStartingFresh) {
+      const targetColumns = Object.keys(rows[0]).filter((column) =>
+        isPredictionTarget(column, contract),
+      );
       setCurrentRowIndex(0);
       setTestFinished(false);
       setPredictions([]);
@@ -265,6 +252,14 @@ export function useModelPrediction(model: ModelProject) {
           }),
         ),
         makeLog("info", t("testingPage.running", { count: rows.length })),
+        makeLog(
+          "info",
+          targetColumns.length
+            ? t("testingPage.targetsExcluded", {
+                columns: targetColumns.join(", "),
+              })
+            : t("testingPage.noTargetColumns"),
+        ),
       ]);
 
       currentSummary = {
@@ -293,7 +288,7 @@ export function useModelPrediction(model: ModelProject) {
       if (!isRunningRef.current) break;
 
       const row = rows[i];
-      const { features, expectedLabel } = splitRow(row);
+      const { features, expectedLabel } = predictionRow(row, contract);
       const rowNumber = i + 1;
 
       currentSummary.total += 1;
@@ -384,17 +379,23 @@ export function useModelPrediction(model: ModelProject) {
             : undefined,
         ),
       );
-      setRunning(false);
       isRunningRef.current = false;
       setTestFinished(true);
       setCurrentRowIndex(0);
     }
+    setRunning(false);
   };
 
   return {
     rows,
     csvText,
     fileName,
+    fileError,
+    readingFile,
+    schemaLoading,
+    schemaFailed,
+    missingColumns,
+    retrySchema: attributes.refetch,
     stringLogs,
     predictions,
     summary,

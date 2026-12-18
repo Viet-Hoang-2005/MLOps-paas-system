@@ -33,7 +33,7 @@ patches:
       CT_CANDIDATE_ENABLED: "true"
       SCORING_ENABLED: "true"
       SELF_SERVICE_AUTO_ENROLL: "true"
-      SELF_SERVICE_AUTO_ENROLL_EMAIL_PATTERN: ""
+      SELF_SERVICE_AUTO_ENROLL_EMAIL_PATTERN: ".*"
       TRAINING_GPU_ENABLED: "true"
       RQ2_OPERATOR_WEB_ENABLED: "false"
       RQ1_REPLAY_EVALUATOR_URL: http://mlops-paas-rq1-evaluator.mlops-paas-core.svc.cluster.local:8090/deliver

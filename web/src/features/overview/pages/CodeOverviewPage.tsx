@@ -195,7 +195,7 @@ export function CodeOverviewPage({
           <div
             ref={setEditorContainerEl}
             style={{ height: `${editorHeight}px` }}
-            className="w-full min-h-0 flex-1 overflow-hidden"
+            className="w-full shrink-0 overflow-hidden"
           >
             <CodeViewer
               title={fileName}
@@ -285,7 +285,7 @@ export function CodeOverviewPage({
         <div
           ref={setEditorContainerEl}
           style={{ height: `${editorHeight}px` }}
-          className="w-full min-h-0 flex-1 overflow-hidden"
+          className="w-full shrink-0 overflow-hidden"
         >
           <CodeViewer
             title={fileName}

@@ -48,7 +48,7 @@ export function Setup({ projectId }: { projectId: string }) {
         action={
           <div className="w-full sm:w-72">
             <Select
-              controlSize="md"
+              size="md"
               label={t("setup.version")}
               value={versionId}
               placeholder={t("setup.championDefault")}

@@ -11,6 +11,7 @@ import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 
 import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
+import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
 import { TextArea } from "@/shared/components/ui/TextArea";
 import { Picker } from "@/shared/components/ui/Picker";
 import { Callout } from "@/shared/components/feedback/Callout";
@@ -364,24 +365,115 @@ function AssignmentProjectSection({ form }: SectionProps) {
   );
 }
 
-function AssignmentArtifactsSection({ form }: SectionProps) {
+const ARTIFACT_GROUPS = [
+  {
+    key: "inputContract",
+    titleKey: "assignment.inputContractSection",
+    descriptionKey: "assignment.inputContractDescription",
+    slots: ["transformer", "input_schema"],
+    defaultOpen: true,
+  },
+  {
+    key: "calibrationContract",
+    titleKey: "assignment.calibrationContractSection",
+    descriptionKey: "assignment.calibrationContractDescription",
+    slots: ["calibration", "label_mapping"],
+    defaultOpen: true,
+  },
+  {
+    key: "evaluation",
+    titleKey: "assignment.evaluationSection",
+    descriptionKey: "assignment.evaluationDescription",
+    slots: ["metrics", "params", "model_insights", "feature_importance"],
+    defaultOpen: false,
+  },
+] as const;
+
+function ArtifactSlotField({
+  slot,
+  form,
+}: {
+  slot: TrainingAssignmentFormState["slots"][number];
+  form: TrainingAssignmentFormState;
+}) {
   const {
     busy,
     calibrationOptions,
     choices,
     files,
     metadataOptions,
-    modelId,
-    modelOptions,
     modes,
     setChoices,
     setFiles,
-    setModelId,
     setModes,
-    slots,
     t,
     transformerOptions,
   } = form;
+  return (
+    <div className="space-y-2">
+      <Select
+        label={t(`studio.artifactSelection.${slot}`)}
+        value={modes[slot] ?? "none"}
+        options={[
+          {
+            value: "none",
+            label: t("studio.artifactSelection.none"),
+          },
+          {
+            value: "metadata",
+            label: t("studio.artifactSelection.fromMetadata"),
+          },
+          ...(slot === "transformer" || slot === "calibration"
+            ? []
+            : [
+                {
+                  value: "upload",
+                  label: t("studio.artifactSelection.upload"),
+                },
+              ]),
+        ]}
+        disabled={busy}
+        onChange={(value) => {
+          setModes((old) => ({ ...old, [slot]: value }));
+          setChoices((old) => ({ ...old, [slot]: "" }));
+          setFiles((old) => ({ ...old, [slot]: null }));
+        }}
+      />
+      {modes[slot] === "metadata" && (
+        <Select
+          aria-label={`${t(`studio.artifactSelection.${slot}`)}: ${t("studio.artifactSelection.chooseMetadata")}`}
+          value={choices[slot] ?? ""}
+          placeholder={t("studio.artifactSelection.chooseMetadata")}
+          options={
+            slot === "transformer"
+              ? transformerOptions
+              : slot === "calibration"
+                ? calibrationOptions
+                : metadataOptions
+          }
+          disabled={busy}
+          onChange={(value) =>
+            setChoices((old) => ({ ...old, [slot]: value }))
+          }
+        />
+      )}
+      {modes[slot] === "upload" && (
+        <FileDropzone
+          accept=".json"
+          title={files[slot]?.name ?? t("studio.artifactSelection.upload")}
+          subtitle={t("studio.artifactSelection.jsonLimit")}
+          hasFile={Boolean(files[slot])}
+          disabled={busy}
+          onRemove={() => setFiles((old) => ({ ...old, [slot]: null }))}
+          onChange={(file) => setFiles((old) => ({ ...old, [slot]: file }))}
+        />
+      )}
+    </div>
+  );
+}
+
+function AssignmentArtifactsSection({ form }: SectionProps) {
+  const { busy, modelId, modelOptions, modes, setModelId, t } = form;
   return (
     <section className="space-y-4">
       <Title
@@ -396,72 +488,33 @@ function AssignmentArtifactsSection({ form }: SectionProps) {
         onChange={setModelId}
         disabled={busy}
       />
-      <div className="grid gap-4 md:grid-cols-2">
-        {slots.map((slot) => (
-          <div key={slot} className="space-y-2">
-            <Select
-              label={t(`studio.artifactSelection.${slot}`)}
-              value={modes[slot] ?? "none"}
-              options={[
-                {
-                  value: "none",
-                  label: t("studio.artifactSelection.none"),
-                },
-                {
-                  value: "metadata",
-                  label: t("studio.artifactSelection.fromMetadata"),
-                },
-                ...(slot === "transformer" || slot === "calibration"
-                  ? []
-                  : [
-                      {
-                        value: "upload",
-                        label: t("studio.artifactSelection.upload"),
-                      },
-                    ]),
-              ]}
-              disabled={busy}
-              onChange={(value) => {
-                setModes((old) => ({ ...old, [slot]: value }));
-                setChoices((old) => ({ ...old, [slot]: "" }));
-                setFiles((old) => ({ ...old, [slot]: null }));
-              }}
-            />
-            {modes[slot] === "metadata" && (
-              <Select
-                aria-label={`${t(`studio.artifactSelection.${slot}`)}: ${t("studio.artifactSelection.chooseMetadata")}`}
-                value={choices[slot] ?? ""}
-                placeholder={t("studio.artifactSelection.chooseMetadata")}
-                options={
-                  slot === "transformer"
-                    ? transformerOptions
-                    : slot === "calibration"
-                      ? calibrationOptions
-                      : metadataOptions
-                }
-                disabled={busy}
-                onChange={(value) =>
-                  setChoices((old) => ({ ...old, [slot]: value }))
-                }
-              />
-            )}
-            {modes[slot] === "upload" && (
-              <FileDropzone
-                accept=".json"
-                title={
-                  files[slot]?.name ?? t("studio.artifactSelection.upload")
-                }
-                subtitle={t("studio.artifactSelection.jsonLimit")}
-                hasFile={Boolean(files[slot])}
-                disabled={busy}
-                onRemove={() => setFiles((old) => ({ ...old, [slot]: null }))}
-                onChange={(file) =>
-                  setFiles((old) => ({ ...old, [slot]: file }))
-                }
-              />
-            )}
-          </div>
-        ))}
+      <div className="space-y-3">
+        {ARTIFACT_GROUPS.map((group) => {
+          const selected = group.slots.filter(
+            (slot) => (modes[slot] ?? "none") !== "none",
+          ).length;
+          return (
+            <CollapsibleSection
+              key={group.key}
+              title={t(group.titleKey)}
+              description={t(group.descriptionKey)}
+              defaultOpen={group.defaultOpen}
+              badge={
+                selected > 0 ? (
+                  <Badge variant="neutral">
+                    {t("assignment.selectedCount", { count: selected })}
+                  </Badge>
+                ) : undefined
+              }
+            >
+              <div className="grid gap-4 md:grid-cols-2">
+                {group.slots.map((slot) => (
+                  <ArtifactSlotField key={slot} slot={slot} form={form} />
+                ))}
+              </div>
+            </CollapsibleSection>
+          );
+        })}
       </div>
     </section>
   );

@@ -5,13 +5,17 @@ export const projectsVi = {
     "publicDescription": "Cho phép dự đoán mà không cần xác thực.",
     "publicTitle": "API công khai"
   },
-  "advancedArtifacts": "Artifact nâng cao (không bắt buộc)",
+  "calibrationContractDescription": "Cần thiết cho Continuous Training, Replay và chuẩn hóa xác suất nhị phân.",
+  "calibrationContractSection": "Hiệu chuẩn & Ánh xạ nhãn (không bắt buộc)",
+  "evaluationDescription": "Hiển thị trên trang Tổng quan và Evolution để theo dõi chỉ số, siêu tham số và độ quan trọng đặc trưng.",
+  "evaluationSection": "Đánh giá & Giải thích mô hình (không bắt buộc)",
   "flavor": "Framework",
+  "inputContractDescription": "Dùng cho tiền xử lý đầu vào và kiểm tra schema khi inference và theo dõi drift.",
+  "inputContractSection": "Đầu vào & Tiền xử lý (không bắt buộc)",
   "messages": {
     "createSuccess": "Tạo dự án mô hình thành công.",
     "updateSuccess": "Cập nhật dự án mô hình thành công."
   },
-  "transformerSection": "Transformer (không bắt buộc)",
   "updated": "Cập nhật",
   "uploadFlow": {
     "build": {
@@ -43,7 +47,7 @@ export const projectsVi = {
       },
       "calibration": "Hiệu chuẩn xác suất (tùy chọn)",
       "calibrationFileError": "Chọn tệp JSON không rỗng, tối đa 16 KiB.",
-      "calibrationHint": "Chọn calibration.json và thêm tệp JSON ánh xạ hai nhãn.",
+      "calibrationHint": "Tham số hiệu chuẩn (calibration.json) đi kèm ánh xạ nhãn.",
       "calibrationLabelMappingRequired": "Bắt buộc phải tải lên ánh xạ hai nhãn (.json) khi sử dụng Calibration.",
       "choosePackage": "Chọn gói ZIP mô hình",
       "chooseRaw": "Chọn artifact mô hình thô",

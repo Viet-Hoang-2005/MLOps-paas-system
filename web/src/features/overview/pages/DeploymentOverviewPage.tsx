@@ -50,7 +50,10 @@ export function DeploymentOverviewPage({
         projectId={modelId}
         deploymentId={model.active_endpoint?.deployment_id ?? ""}
       />
-      <ModelPredictionsTesting model={model} />
+      <ModelPredictionsTesting
+        key={model.active_endpoint?.id ?? model.id}
+        model={model}
+      />
     </div>
   );
 }
