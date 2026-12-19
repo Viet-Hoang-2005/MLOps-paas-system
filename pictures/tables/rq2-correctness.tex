@@ -1,0 +1,20 @@
+\begin{table}[htbp]
+\centering
+\caption{Kết quả RQ2 theo nhóm lỗi, đợt rq2-d5-r2 ngày 15/12/2026.}
+\label{tab:rq2-correctness}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+Nhóm & \shortstack[r]{Biến\\thể} & N & Đạt & \shortstack[r]{Mẫu\\thời gian} & Timeout & Failed & \shortstack[r]{Vi\\phạm} \\
+\midrule
+Hạn mức và tính lũy đẳng & 5 & 100 & 100 & 20 & 0 & 0 & 0 \\
+Dừng worker trên K3s & 2 & 40 & 40 & 40 & 0 & 0 & 0 \\
+Callback & 4 & 80 & 80 & 40 & 0 & 0 & 0 \\
+Quá hạn và kho lưu trữ & 5 & 25 & 25 & 20 & 0 & 0 & 0 \\
+Cutover và Champion & 3 & 15 & 15 & 5 & 0 & 0 & 0 \\
+\midrule Tổng & 19 & 260 & 260 & 125 & 0 & 0 & 0 \\
+\bottomrule
+\end{tabular*}
+\par\smallskip\raggedright Không ghi nhận vi phạm trong 1.740 lần kiểm tra bất biến. Timeout và Failed đếm kết quả của Runner. Chỉ nhóm worker thay đổi số bản sao trên K3s.
+\end{table}

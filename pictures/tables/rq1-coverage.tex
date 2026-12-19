@@ -1,0 +1,20 @@
+\begin{table}[htbp]
+\centering
+\caption{Độ phủ của ma trận RQ1 theo loại cấu hình.}
+\label{tab:rq1-coverage}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Phạm vi & Dự kiến & Hoàn tất & BLOCKED & Tỷ lệ hoàn tất \\
+\midrule
+BAF -- Cấu hình chính & 294 & 63 & 231 & 21,4\% \\
+BAF -- Ablation & 168 & 36 & 132 & 21,4\% \\
+Diabetes -- Cấu hình chính & 168 & 147 & 21 & 87,5\% \\
+\midrule Tổng cấu hình chính & 462 & 210 & 252 & 45,5\% \\
+Tổng ablation & 168 & 36 & 132 & 21,4\% \\
+Toàn bộ & 630 & 246 & 384 & 39,0\% \\
+\bottomrule
+\end{tabular*}
+\par\smallskip\raggedright Mỗi ô ứng với một mô hình, kịch bản, biến thể, seed và cấu hình. BLOCKED chỉ các ô bị loại trước khi chạy theo tiêu chí đã khóa.
+\end{table}

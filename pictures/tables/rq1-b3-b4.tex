@@ -1,0 +1,27 @@
+\begin{table}[htbp]
+\centering
+\caption{So sánh B3 và B4 trên các ô chính hoàn tất.}
+\label{tab:rq1-b3-b4}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Chỉ số & BAF B3 & BAF B4 & Diabetes B3 & Diabetes B4 \\
+\midrule
+Lượt benchmark & 9 & 9 & 21 & 21 \\
+Đoạn phát hiện & 3/9 & 3/9 & 1/20 & 0/20 \\
+Đoạn bỏ sót & 6/9 & 6/9 & 19/20 & 20/20 \\
+Cửa sổ báo sai & 2/123 & 0/123 & 17/537 & 0/537 \\
+Tổng TRIGGER & 12 & 9 & 18 & 0 \\
+\midrule Nhãn Verify & 17.264 & 62.380 & 11.208 & 27.329 \\
+Nhãn Train & 2.117 & 1.650 & 2.183 & 0 \\
+Nhãn Gate & 3.826 & 2.970 & 3.272 & 0 \\
+Tổng nhãn & 23.207 & 67.000 & 16.663 & 27.329 \\
+\midrule Trễ trung vị (cửa sổ) & 1,5 & 2,0 & 2,5 & N/A \\
+Trễ trung vị (dự đoán) & 12.288 & 16.384 & 1.280 & N/A \\
+Đoạn có số đo trễ & 3 & 3 & 1 & 0 \\
+READY\_FOR\_RETRAIN & 1 & 2 & 8 & 0 \\
+\bottomrule
+\end{tabular*}
+\par\smallskip\raggedright Chỉ tính trễ từ đầu đoạn đến TRIGGER đầu tiên trên các đoạn phát hiện được. N/A nghĩa là không phát hiện đoạn nào. Ready đếm số lần đủ nhãn để tái huấn luyện. Trên cùng ba đoạn BAF S3/age, B4 trễ hơn B3 nửa cửa sổ (4.096 dự đoán).
+\end{table}

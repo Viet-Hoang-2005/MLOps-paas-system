@@ -1,0 +1,19 @@
+\begin{table}[htbp]
+\centering
+\caption{Ablation B4 trên BAF-MLP, S3/age, seed 2101--2103.}
+\label{tab:rq1-ablation}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Cấu hình & \shortstack[r]{Verify\\mỗi seed} & Phát hiện & Báo sai & \shortstack[r]{TRIGGER\\cả ba seed} & Ready \\
+\midrule
+B4 đầy đủ & 8.192 & 3/6 (50\%) & 0/30 & 9 & 2/3 \\
+Bỏ audit & 8.192 & 3/6 (50\%) & 0/30 & 9 & 2/3 \\
+Một vòng & 8.192 & 0/6 (0\%) & 0/30 & 0 & 0/3 \\
+Hạn mức $\times 0{,}5$ & 4.096 & 0/6 (0\%) & 0/30 & 0 & 0/3 \\
+Hạn mức $\times 1{,}5$ & 12.288 & 3/6 (50\%) & 0/30 & 18 & 3/3 \\
+\bottomrule
+\end{tabular*}
+\par\smallskip\raggedright Mỗi seed có hai đoạn suy giảm nên tỷ lệ gộp bằng trung bình theo seed. Ready là số lượt đủ điều kiện tái huấn luyện trong ba lượt.
+\end{table}

@@ -1,0 +1,17 @@
+\begin{table}[htbp]
+\centering
+\caption{Kiểm chứng chức năng CT trên Docker local ngày 12/12/2026.}
+\label{tab:ct-local}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrl@{}}
+\toprule
+Vòng & \shortstack[r]{BA của\\Champion} & \shortstack[r]{BA của\\Candidate} & \shortstack[r]{$\Delta$ BA\\(điểm \%)} & Kết quả \\
+\midrule
+1 & 52,2143\% & 52,0357\% & $-$0,1786 & Gate từ chối, giữ Champion \\
+2 & 44,3561\% & 47,0151\% & +2,6590 & Gate đạt, Cutover, applied \\
+3 & 48,8417\% & 50,9257\% & +2,0840 & Gate đạt, Cutover, rolled\_back \\
+\bottomrule
+\end{tabular*}
+\par\smallskip\raggedright BA là Balanced Accuracy. Ba vòng dùng Diabetes-Logreg và cấu hình riêng, ngoài RQ1 và RQ2. Ở vòng 3, API trả lại dự đoán của Champion cũ sau 177,243 giây kể từ khi container Candidate thoát.
+\end{table}
