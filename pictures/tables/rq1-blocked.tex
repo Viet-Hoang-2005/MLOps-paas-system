@@ -1,0 +1,17 @@
+\begin{table}[htbp]
+\centering
+\caption{Lý do các ô RQ1 bị chặn, gồm cả ablation.}
+\label{tab:rq1-blocked}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrl@{}}
+\toprule
+Mô hình & Kịch bản & Số ô & Lý do \\
+\midrule
+BAF-MLP & S1 & 66 & \shortstack[l]{44 ô không đạt điều kiện ổn định\\22 ô dưới ngưỡng drift của Evidently} \\
+BAF-MLP & S2 & 132 & Chưa xác nhận được suy giảm dự kiến \\
+BAF-MLP & S5 & 165 & Chưa xác nhận được suy giảm dự kiến \\
+Diabetes-Logreg & S1/age & 21 & Không đạt điều kiện ổn định \\
+\bottomrule
+\end{tabular*}
+\end{table}

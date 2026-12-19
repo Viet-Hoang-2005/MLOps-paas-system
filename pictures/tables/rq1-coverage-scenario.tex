@@ -1,0 +1,23 @@
+\begin{table}[htbp]
+\centering
+\caption{Độ phủ RQ1 theo kịch bản, gồm cả ablation.}
+\label{tab:rq1-coverage-scenario}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{BAF-MLP} & \multicolumn{3}{c}{Diabetes-Logreg} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Kịch bản & Hoàn tất & Bị chặn & Dự kiến & Hoàn tất & Bị chặn & Dự kiến \\
+\midrule
+S0 -- Không can thiệp & 33 & 0 & 33 & 21 & 0 & 21 \\
+S1 -- Dịch chuyển không gây hại & 0 & 66 & 66 & 21 & 21 & 42 \\
+S2 -- Dịch chuyển gây hại & 0 & 132 & 132 & 21 & 0 & 21 \\
+S3 -- Đổi nhãn theo tuổi & 33 & 0 & 33 & 21 & 0 & 21 \\
+S4 -- Ưu tiên phản hồi theo tuổi & 33 & 0 & 33 & 21 & 0 & 21 \\
+S5 -- Phản hồi trễ, hạn mức nhãn chặt & 0 & 165 & 165 & 42 & 0 & 42 \\
+\midrule Tổng & 99 & 363 & 462 & 147 & 21 & 168 \\
+\bottomrule
+\end{tabular*}
+\par\smallskip\raggedright Tên S1 mô tả mục tiêu thiết kế. Diabetes S1/emergency vẫn có một cửa sổ suy giảm chất lượng (cửa sổ thứ 9, seed 2101).
+\end{table}

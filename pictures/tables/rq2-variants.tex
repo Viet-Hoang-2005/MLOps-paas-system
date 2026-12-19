@@ -1,0 +1,33 @@
+\begin{table}[htbp]
+\centering
+\caption{Kết quả từng biến thể RQ2 trong đợt rq2-d5-r2.}
+\label{tab:rq2-variants}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rlrrrrrrrr@{}}
+\toprule
+Nhóm & Biến thể & N & Đạt & Mẫu & TO & Lỗi & VP & Trung vị & p95 \\
+\midrule
+1 & quota-burst & 20 & 20 & 20 & 0 & 0 & 0 & 0,078016 & 0,129977 \\
+1 & duplicate-reserve & 20 & 20 & 0 & 0 & 0 & 0 & --- & --- \\
+1 & duplicate-feedback & 20 & 20 & 0 & 0 & 0 & 0 & --- & --- \\
+1 & payload-conflict & 20 & 20 & 0 & 0 & 0 & 0 & --- & --- \\
+1 & expired & 20 & 20 & 0 & 0 & 0 & 0 & --- & --- \\
+2 & worker-after-outbox & 20 & 20 & 20 & 0 & 0 & 0 & 9,062118 & 11,088024 \\
+2 & worker-before-callback & 20 & 20 & 20 & 0 & 0 & 0 & 6,178367 & 11,083450 \\
+3 & missing-callback & 20 & 20 & 20 & 0 & 0 & 0 & 0,003170 & 0,007961 \\
+3 & late-callback & 20 & 20 & 20 & 0 & 0 & 0 & 0,003073 & 0,004571 \\
+3 & duplicate-callback & 20 & 20 & 0 & 0 & 0 & 0 & --- & --- \\
+3 & reordered-callback & 20 & 20 & 0 & 0 & 0 & 0 & --- & --- \\
+4 & training-timeout & 5 & 5 & 5 & 0 & 0 & 0 & 0,113199 & 0,258598 \\
+4 & build-timeout & 5 & 5 & 5 & 0 & 0 & 0 & 0,179541 & 1,460463 \\
+4 & gate-timeout & 5 & 5 & 5 & 0 & 0 & 0 & 0,110329 & 0,260824 \\
+4 & object-unavailable & 5 & 5 & 5 & 0 & 0 & 0 & 0,000067 & 0,000086 \\
+4 & checksum-mismatch & 5 & 5 & 0 & 0 & 0 & 0 & --- & --- \\
+5 & cutover-unhealthy & 5 & 5 & 5 & 0 & 0 & 0 & 0,002786 & 0,012860 \\
+5 & gate-rejected & 5 & 5 & 0 & 0 & 0 & 0 & --- & --- \\
+5 & champion-superseded & 5 & 5 & 0 & 0 & 0 & 0 & --- & --- \\
+\bottomrule
+\end{tabular*}
+\par\smallskip\raggedright Mẫu là số khoảng phục hồi hợp lệ. Trung vị và p95 tính bằng giây từ restored đến recovered. Dấu --- chỉ trường hợp không có mẫu. TO là số ca hết giờ, Lỗi là số ca thất bại, VP là số vi phạm bất biến.
+\end{table}
