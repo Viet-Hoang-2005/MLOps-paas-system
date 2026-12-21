@@ -1,6 +1,6 @@
 # Training workspaces and runs
 
-Use the [workspace lifecycle](../../../../docs/dev/training-workspaces.md) for API, route, snapshot and deletion details, and the [model output contract](../../../../docs/dev/training-model-output.md) for Output publication, access and assignment.
+Use the [workspace lifecycle](../../../../services/control-plane/src/apps/training/workspace/) for API, route, snapshot and deletion details, and the [model output contract](../../../../services/control-plane/src/apps/training/outputs/) for Output publication, access and assignment.
 
 | Change or symptom | Start under `services/control-plane/src/apps/training/` |
 | --- | --- |

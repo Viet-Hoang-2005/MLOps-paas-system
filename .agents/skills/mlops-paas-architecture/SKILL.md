@@ -13,3 +13,5 @@ Find the first failing layer in the chain from Terraform outputs through Ansible
 - [Infrastructure validation](references/infrastructure-validation.md) gives offline checks and review points for Terraform and Ansible.
 
 Use the [deployment skill](../mlops-paas-deployment/SKILL.md) for resources managed by Argo CD after bootstrap. Keep offline validation separate from provisioning, applying, or verifying against a live environment.
+
+For GPU startup, cold starts and capacity reclamation follow [elastic nodes](references/ansible-k3s.md) and the [workload dispatch](../mlops-paas-deployment/references/argo-execution.md).

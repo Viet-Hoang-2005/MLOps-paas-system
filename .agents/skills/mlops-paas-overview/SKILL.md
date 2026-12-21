@@ -7,6 +7,7 @@ description: Trace cross-service behavior and locate its owner in MLOps PaaS. Us
 
 Start with the user-visible entry point or failing stage and identify the selected execution backend. Use the [repo map](references/repo-map.md) to find the owner, then follow the routing table in [AGENTS.md](../../../AGENTS.md) for the domains touched.
 
+- [Project context](references/project-context.md) is the starting point for a new contributor. For maintenance, experiments or simulated feedback use [CT and Replay](../mlops-paas-ct-replay/SKILL.md).
 - [System architecture](references/system-architecture.md) maps the control, execution, serving and observability boundaries. PostgreSQL owns lifecycle state and production records, S3 stores payloads, Harbor stores images, and Redis handles transient coordination and caching.
 - [Core lifecycles](references/lifecycles.md) traces Training, Build/Deploy and Predict/Drift. Read the one whose entry point or behavior changes.
 - [Cross-service contracts](references/cross-service-contracts.md) points to the owners of public UUIDs, storage keys, callbacks and telemetry. Check both ends before editing a shared contract.

@@ -15,3 +15,5 @@ Required controls:
 - No `envFrom` shared application Secret in tenant workloads.
 
 Current repository security manifests must be checked for actual root/overlay inclusion; an unreferenced NetworkPolicy provides no protection.
+
+Treat uploaded training code and model packages as untrusted. Check [.skops loading](../../../../services/model-packager/src/mlops_transformer.py), [requirements checks](../../../../services/model-packager/src/security.py) and package source restrictions before deserialization or installation. Verify actual node role, IMDS protection, service account, network policy and Pod placement for each workload. Distinguish proposed per-Pod IAM from credentials actually configured. A shared node or a namespace name alone cannot prove tenant isolation.

@@ -13,3 +13,5 @@ Start at the owning Application or WorkflowTemplate. Trace its sources, patches 
 - [Operations and validation](references/operations-and-validation.md) covers offline rendering, CI checks and live acceptance.
 
 Validate the smallest affected rendered path and contract under [k8s/verify/validate](../../../k8s/verify/validate). Compare the result with [.github/workflows/ci.yml](../../../.github/workflows/ci.yml). For promotion changes, also check the image update in [CD](../../../.github/workflows/cd.yml). GitOps sync and live smoke tests require the corresponding operational scope.
+
+For a stale UI follow [promotion](references/gitops-and-kustomize.md). For workflow recovery and CT distinguish [execution](references/argo-execution.md) from [publication](../mlops-paas-ct-replay/references/candidate-gate-and-cutover.md).

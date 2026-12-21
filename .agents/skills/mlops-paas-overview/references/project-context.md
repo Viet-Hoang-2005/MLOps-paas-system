@@ -1,0 +1,7 @@
+# First session
+
+This multi-tenant platform lets users train or upload models, register Versions, deploy inference, monitor production and configure maintenance from the Web. Begin with the [product overview](../../../../README.md) and [architecture](../../../../ARCHITECTURE.md) for broad questions. Use [installation](../../../../INSTALL.md) for setup and [testing](../../../../TESTING.md) for available checks.
+
+For current CT terminology use the [developer index](../../../../docs/dev/README.md). Compare the [self-service roadmap](../../../../docs/dev/ct-replay-self-service-roadmap.md) and [thesis goals](../../../../docs/target/) with the actual routes, enabled overlays and tests. A milestone in a roadmap is a claim to verify. Record separately implemented code, test results, deployed revision and observed behavior. Benchmark data and resources can be absent from a fresh checkout.
+
+Use the [K3s map](../../../../pictures/diagrams/mlops-paas-system-overview.drawio) for placement. For a specific flow choose [Build](../../../../pictures/diagrams/mlops-build-register-deploy-flow.drawio), [Training](../../../../pictures/diagrams/mlops-elastic-training-flow.drawio), [Inference](../../../../pictures/diagrams/mlops-inference-logging-drift-flow.drawio) or [CT](../../../../pictures/diagrams/mlops-drift-ct-closed-loop.drawio). Verify placement in current manifests before relying on diagrams.

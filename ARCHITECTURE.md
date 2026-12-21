@@ -1,453 +1,338 @@
 # Kiến Trúc Hệ Thống — MLOps PaaS
 
-Tài liệu này trực quan hóa toàn bộ kiến trúc nền tảng **MLOps PaaS** thông qua các sơ đồ luồng (**Diagram-First**), đi từ tầng hạ tầng đám mây (Cloud IaaS), cài đặt cụm (Bootstrap), điều phối GitOps (Kubernetes/Argo CD) đến các ứng dụng vi dịch vụ (Application Microservices) và vòng đời dữ liệu.
+Tài liệu này mô tả toàn bộ kiến trúc nền tảng **MLOps PaaS** theo hướng **Diagram-First**, đi từ tầng hạ tầng đám mây (AWS + Cloudflare), cài đặt cụm (Ansible + K3s), điều phối GitOps (Argo CD 5 System Planes), tương tác các vi dịch vụ cốt lõi đến các vòng đời nghiệp vụ trọng yếu (**Elastic Training**, **Build/Register/Deploy**, **Inference/Drift**, **Closed-Loop Continuous Training B4** và **Self-Service Replay/Matrix**).
+
+> **Bộ sơ đồ chuẩn IEEE (Draw.io):** Xem sơ đồ tổng quan nhóm theo namespace & ranh giới tenant tại [`pictures/diagrams/mlops-paas-system-overview.drawio`](pictures/diagrams/mlops-paas-system-overview.drawio) cùng 4 sơ đồ hạ tầng và 4 sơ đồ luồng nghiệp vụ trong [`pictures/diagrams/`](pictures/diagrams/).
 
 ---
 
 ## 1. Kiến Trúc Luồng Tổng Quan End-to-End
 
-Sơ đồ thể hiện chuỗi liên kết toàn diện từ lúc khởi tạo hạ tầng đám mây đến khi phục vụ mô hình và tự động hóa tái huấn luyện:
-
 ```mermaid
 flowchart LR
     subgraph S1["1. Cloud Infrastructure"]
-        TF["Terraform (AWS)"]
-        AWS_RES["VPC / EC2 / S3 / ALB / Secrets"]
+        TF["Terraform (AWS & Cloudflare)"]
+        AWS_RES["VPC / EC2 / ALB / S3 / Secrets / SQS / Tunnel"]
     end
 
     subgraph S2["2. Cluster Bootstrap"]
         ANSIBLE["Ansible Automation"]
-        K3S["K3s Cluster (Embedded etcd)"]
+        K3S["K3s Cluster (1 Master + 2 Static Workers)"]
     end
 
-    subgraph S3["3. GitOps Management"]
-        ARGOCD["Argo CD Core"]
-        WAVES["5 Sync Waves (-50 -> 20)"]
+    subgraph S3["3. GitOps & Security"]
+        ARGOCD["Argo CD (5 System Planes)"]
+        SEC["Kyverno (Cosign + IMDS Gate) & ESO"]
     end
 
-    subgraph S4["4. Platform & Workloads"]
-        CP["Control Plane + Celery"]
-        GW["Model Server Gateway"]
-        CS["Consumer Worker"]
+    subgraph S4["4. Core & Serving"]
+        CP["Control Plane (15 Apps) + Celery/KEDA + Beat"]
+        GW["Model Server Gateway (Live + Pinned Scoring)"]
+        CS["Consumer Worker (Micro-batch & Outbox)"]
+        EVAL["Replay Evaluator (--self-service, HMAC)"]
     end
 
-    subgraph S5["5. Message & Cache"]
-        REDIS[("Redis Sentinel HA")]
-        REDPANDA[("Redpanda Kafka")]
+    subgraph S5["5. Data & Messaging"]
+        PG[("PostgreSQL 17 (CloudNativePG HA)")]
+        REDIS[("Redis HA (Sentinel)")]
+        REDPANDA[("Redpanda (Events & DLQ)")]
+        S3[("Amazon S3 + Harbor OCI")]
     end
 
-    subgraph S6["6. Storage & Database"]
-        PG[("PostgreSQL (SSOT)")]
-        S3[("AWS S3 Artifacts")]
+    subgraph S6["6. Isolated Tenant Workloads"]
+        RUNTIMES["mlops-paas-serving (Champion / Staging Pods)"]
+        EXEC["Argo Workflows: Kaniko+Skopeo / Evidently / Gate"]
+        TRAIN["mlops-paas-training (Kubeflow TrainJob on Karpenter CPU/GPU)"]
     end
 
-    subgraph S7["7. Inference & Execution"]
-        RUNTIMES["ML / DL Serving Pods"]
-        WORKLOADS["Packager / Trainer / Evidently"]
-    end
-
-    %% Flow connections
     TF -->|"1. Provision"| AWS_RES
     AWS_RES -->|"2. Dynamic Inventory"| ANSIBLE
-    ANSIBLE -->|"3. Install & Init"| K3S
-    K3S -->|"4. Deploy GitOps"| ARGOCD
-    ARGOCD -->|"5. Declarative Sync"| WAVES
-    WAVES -->|"6. Deploy Apps"| CP & GW & CS
-    CP & GW & CS -->|"7. Cache & Streams"| REDIS & REDPANDA
-    CP & CS -->|"8. Persist State"| PG
-    CP & WORKLOADS -->|"9. Object Storage"| S3
-    GW -->|"10. Forward Traffic"| RUNTIMES
-    CP -->|"11. Dispatch Work"| WORKLOADS
-    RUNTIMES -->|"12. Telemetry"| REDPANDA
+    ANSIBLE -->|"3. Init K3s & Argo CD"| K3S
+    K3S -->|"4. GitOps Handoff"| ARGOCD
+    ARGOCD -->|"5. Sync Planes"| SEC & CP & GW & CS & EVAL
+    CP & CS & GW <-->|"6. State, Cache & Events"| PG & REDIS & REDPANDA
+    CP & EVAL & EXEC & TRAIN <-->|"7. Presigned S3 & Images"| S3
+    GW -->|"8. Forward / Predict"| RUNTIMES
+    CP -->|"9. Dispatch Workflows"| EXEC
+    EXEC -->|"10. Submit TrainJob"| TRAIN
+    RUNTIMES -.->|"11. Async Telemetry"| REDPANDA
 ```
 
 ---
 
 ## 2. Tầng 1: Cloud Infrastructure & Edge Network (Terraform + AWS + Cloudflare)
 
-Tầng hạ tầng IaaS trên AWS và mạng biên Cloudflare được quản lý 100% bằng mã (Infrastructure as Code) thông qua Terraform (`terraform/aws/` và `terraform/cloudflare/`):
+Hạ tầng đám mây AWS (`terraform/aws/`) và mạng biên Cloudflare (`terraform/cloudflare/`) được quản lý 100% bằng Infrastructure as Code:
 
 ```mermaid
 flowchart TB
+    USERS["Users & Clients (Browser, SDK, curl)"]
+    CF["Cloudflare (DNS + Zero Trust Tunnel: @, grafana, argocd, workflow)"]
+
     subgraph AWS_CLOUD["AWS Cloud Region (ap-southeast-1)"]
         subgraph VPC["Virtual Private Cloud (VPC: 10.0.0.0/16)"]
-            
-            subgraph PUB_SUBNETS["Public Subnets (Subnet Public 1 & 2)"]
+            subgraph PUB_SUBNETS["Public Subnets"]
                 IGW["Internet Gateway (IGW)"]
-                ALB["AWS Application Load Balancer (ALB)"]
-                NAT["NAT Gateway (Elastic IP)"]
+                ALB["AWS ALB (api.*, registry.*)"]
+                NAT["NAT Gateway"]
                 MASTER_IP["K3s Master Elastic IP (SSH Bastion)"]
             end
 
-            subgraph PRIV_SUBNETS["Private Subnets (Subnet Private 1 & 2)"]
-                MASTER["EC2 K3s Master (Ubuntu 22.04 / Control-Plane)"]
-                WORKER1["EC2 K3s Worker 1 (CPU Workloads)"]
-                WORKER2["EC2 K3s Worker 2 (CPU Workloads)"]
-                KARPENTER_POOL["Karpenter On-Demand / Spot EC2 (GPU/CPU)"]
+            subgraph PRIV_SUBNETS["Private Subnets"]
+                MASTER["EC2 K3s Master (IMDSv2 hop=1)"]
+                WORKER1["EC2 Static Worker 1 (IMDSv2)"]
+                WORKER2["EC2 Static Worker 2 (IMDSv2)"]
+                KARPENTER_CPU["Karpenter training-cpu (c6i.xl/2xl/4xl, IMDSv2 hop=1)"]
+                KARPENTER_GPU["Karpenter training-gpu (g4dn/g5 GPU taint, IMDSv2 hop=1)"]
             end
         end
 
-        subgraph MANAGED_SERVICES["AWS Managed Services"]
-            S3_ARTIFACTS[("S3: mlops-paas-artifacts-prod-8d4f21")]
-            S3_LOGS[("S3: mlops-paas-logs-prod-8d4f21")]
-            SECRETS["AWS Secrets Manager"]
-            IAM["IAM Roles & Instance Profiles / OIDC GitHub"]
-            DNS["Amazon Route 53 + ACM SSL Certificates"]
-            SQS["SQS Interruption Queue (Karpenter Spot)"]
+        subgraph MANAGED_SERVICES["External AWS Managed Services"]
+            S3_ARTIFACTS[("S3: Models, Snapshots, Reports & Private Labels")]
+            S3_INFRA[("S3: Loki Log Chunks & Harbor Image Blobs")]
+            SECRETS["AWS Secrets Manager (mlops/production-secrets)"]
+            IAM["Scoped IAM Policies + GitHub OIDC"]
+            SQS["SQS Spot Interruption Queue (Karpenter)"]
         end
     end
 
-    %% Networking
+    USERS --> CF & ALB
+    CF -.->|"Zero Trust Tunnel"| WORKER1 & WORKER2
     IGW <--> ALB & NAT & MASTER_IP
     NAT --> PRIV_SUBNETS
-    ALB -->|"Target Group (Port 80/443)"| MASTER & WORKER1 & WORKER2
-    MASTER_IP -.->|"SSH Port 22"| MASTER
-    MASTER -.->|"SSH ProxyJump"| WORKER1 & WORKER2
-
-    %% Storage & Secrets
-    PRIV_SUBNETS <-->|"IAM Role / Presigned URL"| S3_ARTIFACTS & S3_LOGS
-    PRIV_SUBNETS <-->|"IRSA / External Secrets"| SECRETS
-    DNS --> ALB
-    SQS -.->|"Spot Interruption Notice"| KARPENTER_POOL
+    ALB -->|"HTTP/HTTPS"| MASTER & WORKER1 & WORKER2
+    MASTER_IP -.->|"SSH"| MASTER
+    MASTER -.->|"ProxyJump"| WORKER1 & WORKER2
+    PRIV_SUBNETS <-->|"Presigned URL / Scoped IAM"| S3_ARTIFACTS & S3_INFRA
+    PRIV_SUBNETS <-->|"External Secrets Operator"| SECRETS
+    SQS -.->|"Interruption Notice"| KARPENTER_CPU & KARPENTER_GPU
 ```
 
-### Điểm nhấn kiến trúc:
-- **Phân tách mạng:** Master/Worker nằm hoàn toàn trong Private Subnet (chỉ mở cổng qua ALB hoặc SSH ProxyJump qua Master).
-- **Lưu trữ nhị phân:** S3 quản lý toàn bộ model artifacts, logs thực thi dài hạn với cơ chế `force_destroy`.
-- **Đàn hồi tính toán:** Karpenter quản lý việc tự động cấp phát các node EC2 GPU (Spot/On-Demand) theo thời gian thực khi có bài toán huấn luyện phát sinh.
+### Điểm nhấn bảo mật & hạ tầng:
+- **Tách luồng biên:** `Cloudflare` xử lý DNS + Zero Trust Tunnel cho Web Portal (`@`), Grafana, Argo CD và Argo Workflows; `AWS ALB` phục vụ trực tiếp `api.*` và `registry.*`.
+- **IMDSv2 & Scoped IAM:** Bắt buộc IMDSv2 (`http_tokens = "required"`) trên toàn bộ Master, Static Workers và Karpenter Nodes (`hop_limit = 1` trên Master và Karpenter); siết IAM Secrets Manager theo ARN prefix `mlops-paas*` và IAM policy hẹp cho nhãn Evaluator.
+- **Đàn hồi CPU/GPU:** Karpenter tự động cấp phát và thu hồi (sau 5 phút trống) tối đa 1 node mỗi NodePool (`training-cpu` và `training-gpu` hỗ trợ Spot/On-Demand).
 
 ---
 
 ## 3. Tầng 2: Cluster Bootstrap (Ansible)
 
-Ansible đóng vai trò cầu nối chuyển giao hạ tầng, tiếp nhận thông tin từ Terraform để chuẩn hóa máy chủ và khởi tạo cụm K3s:
+Ansible (`ansible/`) tiếp nhận đầu ra từ Terraform qua Dynamic Inventory (`inventory/terraform.py`) để chuẩn hóa hệ điều hành, cài đặt K3s và bàn giao cho Argo CD:
 
 ```mermaid
 flowchart TD
-    subgraph INVENTORY["1. Dynamic Inventory"]
-        TF_OUT["terraform output -json"]
-        DYN_SCRIPT["inventory/terraform.py"]
-        TF_OUT --> DYN_SCRIPT
-    end
-
-    subgraph PROXY["2. SSH Connection Proxy"]
-        DYN_SCRIPT -->|"Direct SSH (Public IP)"| SSH_MASTER["Master Node (Bastion)"]
-        DYN_SCRIPT -->|"ProxyJump via Master"| SSH_WORKERS["Worker Nodes (Private IPs)"]
-    end
-
-    subgraph OS_PREP["3. OS Preparation (roles/common)"]
-        SSH_MASTER & SSH_WORKERS --> SYSCTL["Sysctl Tuning (net.ipv4.ip_forward=1, iptables)"]
-        SYSCTL --> SWAP["Tắt Swap & Cài đặt Utility packages"]
-    end
-
-    subgraph K3S_INIT["4. K3s Installation & Clustering"]
-        SWAP --> K3S_SERVER["roles/k3s_master: Cài K3s Server v1.36.6+k3s1"]
-        K3S_SERVER --> ETCD["Kích hoạt Embedded etcd & Secrets Encryption"]
-        K3S_SERVER --> TRAEFIK["Cấu hình Traefik Ingress (Timeout 600s, Trusted IPs)"]
-        K3S_SERVER --> TOKEN["Trích xuất Node Token & Kubeconfig"]
-        TOKEN --> K3S_AGENT["roles/k3s_worker: Join Worker Nodes vào Cụm"]
-    end
-
-    subgraph GITOPS_CORE["5. GitOps Bootstrap (roles/helm & platform_core)"]
-        K3S_AGENT --> HELM["Cài đặt Helm CLI v4.3.1"]
-        HELM --> ARGOCD_INSTALL["Helm Install Argo CD (Official Chart)"]
-        ARGOCD_INSTALL --> ROOT_APP["Tạo Root Application: mlops-paas-system"]
-        ROOT_APP --> VERIFY["roles/verify: Kiểm tra Pods, CRDs & Trạng thái Sync"]
-    end
+    TF_OUT["terraform output -json"] --> DYN["inventory/terraform.py"]
+    DYN -->|"Direct SSH"| SSH_M["Master Node (Bastion)"]
+    DYN -->|"ProxyJump via Master"| SSH_W["2 Static Worker Nodes"]
+    SSH_M & SSH_W --> OS["roles/common: Sysctl, iptables, disable swap, packages"]
+    OS --> K3S_M["roles/k3s_master: K3s Server + Embedded etcd + Secrets Encryption + Traefik"]
+    K3S_M --> K3S_W["roles/k3s_worker: Join Worker Nodes"]
+    K3S_W --> HELM["roles/helm & platform_core: Install Helm + Argo CD + Root App"]
+    HELM --> VERIFY["roles/verify: Verify Pods, CRDs, EBS CSI smoke test & cleanup"]
 ```
-
-### Điểm nhấn kiến trúc:
-- **Zero Hardcoded IPs:** `terraform.py` tự động đọc cấu trúc hạ tầng từ Terraform state.
-- **Embedded etcd:** Tối ưu hóa kiến trúc không cần cụm etcd rời rạc, hỗ trợ snapshot tự động.
-- **GitOps Handoff:** Sau khi Ansible cài xong Argo CD và apply Root Application, toàn bộ quyền quản trị vòng đời ứng dụng được bàn giao cho GitOps.
 
 ---
 
-## 4. Tầng 3: Cluster & GitOps (Kubernetes K3s + Argo CD)
+## 4. Tầng 3: Cluster & GitOps (Kubernetes K3s + Argo CD 5 System Planes)
 
-Hệ thống ứng dụng mô hình **Application-of-Applications** với **5 Mặt phẳng Đồng bộ (5 System Planes)** được kiểm soát bằng Argo CD Sync Waves:
+Hệ thống áp dụng mô hình **Application-of-Applications** (`k8s/gitops/production/`) chia theo **5 System Planes** và **Sync Waves**:
 
 ```mermaid
 flowchart TB
-    subgraph ARGOCD_ROOT["Argo CD Core (Root App: mlops-paas-system)"]
-        ROOT["Application of Applications Pattern"]
+    ROOT["Argo CD Root App (mlops-paas-system)"]
+
+    subgraph P1["Plane 1: Cluster Plane (Namespaces, Storage, Quotas, Karpenter, Kyverno)"]
+        NS["Namespaces: mlops-paas-{system,routing,core,data,harbor,execution,training,serving}, mlops-logging"]
+        POL["PSS restricted (training), ResourceQuotas, Karpenter NodePools, Kyverno (Cosign + IMDS Gate)"]
     end
 
-    subgraph PLANE_CLUSTER["Plane 1: Cluster Plane (Sync Wave: -50)"]
-        NS["Namespaces: mlops-system, mlops-control-plane, mlops-model-runtimes,..."]
-        CRD["Core CRDs & PriorityClasses"]
+    subgraph P2["Plane 2: Platform Addons (Operators & Observability)"]
+        OPS["CloudNativePG, Redis Operator, Redpanda, ESO, Harbor, Cloudflare Tunnel"]
+        OBS["Kube-Prometheus-Stack (Prometheus + Grafana), Loki + Alloy"]
     end
 
-    subgraph PLANE_ADDONS["Plane 2: Addons Plane (Sync Wave: -40 -> -31)"]
-        TRAEFIK_ING["Traefik Ingress Controller"]
-        CNPG["CloudNativePG Operator (PostgreSQL HA)"]
-        REDIS_OP["Redis Operator (Redis Sentinel HA)"]
-        REDPANDA_OP["Redpanda Operator (Kafka Stream)"]
-        ESO["External Secrets Operator (ESO)"]
-        LOKI_ALLOY["Loki (Storage) + Alloy (Log Collector)"]
-        PROM_GRAF["Kube-Prometheus-Stack (Prometheus + Grafana)"]
-        HARBOR["Harbor OCI Registry"]
+    subgraph P3["Plane 3: Execution Plane (Workflows & Autoscaling)"]
+        ARGO["Argo Workflows + Argo Events (EventSource & Sensors)"]
+        KFT["Kubeflow Trainer v2 + KEDA (Celery Worker 2-5 pods)"]
     end
 
-    subgraph PLANE_PLATFORM["Plane 3: Platform Plane (Sync Wave: -30 -> -21)"]
-        SEC_STORE["SecretStores (Kết nối AWS Secrets Manager)"]
-        CERT_MGR["Cert-Manager (Tự động cấp phát TLS/SSL)"]
-        KYVERNO["Kyverno Policy Engine (Xác thực Cosign Image)"]
+    subgraph P4["Plane 4: Workloads Plane (Sync Waves -1 -> 1)"]
+        W_CFG["Wave -1: ConfigMaps & ExternalSecrets (mlops-scoring-service-token, ...)"]
+        W_MIG["Wave 0: Job mlops-paas-control-plane-migration"]
+        W_APP["Wave 1: Control Plane, Celery Worker/Beat/Health, Model Server, Consumer, Replay Evaluator, Web"]
     end
 
-    subgraph PLANE_EXECUTION["Plane 4: Execution Plane (Sync Wave: -20 -> -11)"]
-        ARGO_WORKFLOWS["Argo Workflows Controller"]
-        ARGO_EVENTS["Argo Events (EventSource & Sensors)"]
-        KUBEFLOW["Kubeflow Trainer v2 (TrainJob)"]
-        KARPENTER["Karpenter (GPU Node Autoscaler)"]
-        KEDA["KEDA (Event-driven Autoscaler)"]
+    subgraph P5["Plane 5: Tenant Workload Boundary (Untrusted User Code)"]
+        T_SRV["mlops-paas-serving: Per-version Champion / Staging Deployment + Service"]
+        T_TRN["mlops-paas-training: PSS restricted + Egress block 169.254.169.254 + automountSA=false"]
     end
 
-    subgraph PLANE_WORKLOADS["Plane 5: Workloads Plane (Sync Wave: 0 -> 20)"]
-        MIGRATION["Job: DB Migration (Wave 0)"]
-        CP_APP["Deployment: Control Plane & Celery (Wave 10)"]
-        MS_APP["Deployment: Model Server Gateway (Wave 10)"]
-        CS_APP["Deployment: Consumer Worker (Wave 10)"]
-        MLFLOW_APP["Deployment: MLflow Tracking Server (Wave 10)"]
-        WEB_APP["Deployment: Web Dashboard Frontend (Wave 20)"]
-    end
-
-    %% Dependencies
-    ROOT --> PLANE_CLUSTER
-    PLANE_CLUSTER --> PLANE_ADDONS
-    PLANE_ADDONS --> PLANE_PLATFORM
-    PLANE_PLATFORM --> PLANE_EXECUTION
-    PLANE_EXECUTION --> PLANE_WORKLOADS
+    ROOT --> P1 --> P2 --> P3 --> P4 --> P5
 ```
-
-### Thứ tự Sync Waves:
-1. **Wave -50:** Tạo Namespace và CRD nền móng.
-2. **Wave -40 đến -31:** Cài đặt các toán tử hạ tầng (Database, Broker, Cache, Ingress, Observability).
-3. **Wave -30 đến -21:** Thiết lập cơ chế bảo mật (External Secrets, Certs, Kyverno Policies).
-4. **Wave -20 đến -11:** Khởi tạo động cơ thực thi tác vụ (Argo, Kubeflow, Karpenter).
-5. **Wave 0 đến 20:** Chạy migration database, khởi động Control Plane, Model Server, Consumer và Frontend.
 
 ---
 
-## 5. Tầng 4: Application & Data Flow (Microservices Architecture)
+## 5. Tầng 4: Kiến Trúc Vi Dịch Vụ & Luồng Dữ Liệu
 
-Sơ đồ chi tiết tương tác nghiệp vụ giữa các vi dịch vụ và các kho dữ liệu:
+Control Plane là **Django Modular Monolith gồm 15 domain apps**: `access`, `auth`, `catalog`, `ct`, `ctconfig`, `deployment`, `drift`, `experiments`, `mlflow`, `notifications`, `observability`, `production`, `registry`, `scoring`, `training`.
 
 ```mermaid
 flowchart TB
-    subgraph CLIENTS["Giao Diện & Client Ngoài"]
-        UI["Web Dashboard (React / Vite)"]
-        EXT_API["Hệ thống Client bên ngoài / CI-CD"]
+    subgraph EDGE["Edge & Ingress"]
+        WEB["Web Portal (Nginx + React 19 / Vite)"]
+        TR["Traefik Ingress (IngressRoute)"]
     end
 
-    subgraph INGRESS["Cổng Ingress"]
-        ING["Traefik Ingress (SSL / TLS Termination)"]
+    subgraph CORE["mlops-paas-core"]
+        API["Django + DRF API (15 Domain Apps)"]
+        CW["Celery Workers (KEDA 2-5 pods)"]
+        CB["Celery Beat (scan_ct, scan_replays, scan_scoring)"]
+        MS["Model Server (FastAPI: Live + /internal/scoring/)"]
+        CS["Telemetry Consumer (Micro-batch + DLQ)"]
+        EV["Replay Evaluator (--self-service, HMAC :8090)"]
     end
 
-    subgraph CORE_SERVICES["Các Dịch Vụ Cốt Lõi (Core Services)"]
-        CP["Control Plane (Django Monolith)"]
-        CELERY["Celery Worker (Async Tasks)"]
-        MS["Model Server (FastAPI Inference Gateway)"]
-        CS["Consumer Worker (Kafka Ingestion & Outbox)"]
+    subgraph DATA["mlops-paas-data & Storage"]
+        PG[("PostgreSQL 17 (CloudNativePG HA)")]
+        RD[("Redis HA (Sentinel)")]
+        RP[("Redpanda (Events & DLQ)")]
+        HB[("Harbor OCI Registry")]
+        S3[("Amazon S3")]
     end
 
-    subgraph SERVING_WORKERS["Mặt Phẳng Phục Vụ (Stateless Serving Runtimes)"]
-        ML_SERVING["Machine Learning Serving (FastAPI - Sklearn/XGBoost)"]
-        DL_SERVING["Deep Learning Serving (BentoML - PyTorch/TensorFlow)"]
+    subgraph EXEC["Execution & Tenant Runtimes"]
+        AE["Argo Events -> Argo Workflows (Kaniko+Skopeo / Evidently / Evaluation Gate)"]
+        TJ["Kubeflow TrainJob (mlops-paas-training on Karpenter CPU/GPU)"]
+        SR["Model Serving Runtimes (ML FastAPI / DL BentoML in mlops-paas-serving)"]
     end
 
-    subgraph EXECUTION_WORKERS["Mặt Phẳng Thực Thi Tác Vụ (On-Demand Runners)"]
-        PACKAGER["Model Packager (Kaniko / Docker Image Build)"]
-        TRAINER["Training Runner (Sandbox Huấn luyện)"]
-        EVIDENTLY["Evidently AI (Phân tích Data Drift)"]
-    end
-
-    subgraph DATA_STORES["Tầng Lưu Trữ & Message Streaming"]
-        PG[("PostgreSQL: schema control_plane")]
-        REDIS[("Redis: Cache, Broker, Log Streams")]
-        REDPANDA[("Redpanda Kafka: topic mlops_paas_production_data")]
-        S3[("AWS S3: mlops-paas-artifacts-prod-8d4f21")]
-        HARBOR[("Harbor Registry")]
-        MLFLOW[("MLflow Tracking")]
-    end
-
-    %% Client Traffic
-    UI & EXT_API --> ING
-    ING -->|"Quản trị: /api/*"| CP
-    ING -->|"Dự đoán: /model-versions/*/predict"| MS
-
-    %% Control Plane & Celery
-    CP <-->|"Query & Mutate (SSOT)"| PG
-    CP -->|"transaction.on_commit"| CELERY
-    CELERY <-->|"Broker & Result"| REDIS
-    CELERY -->|"Trigger Task"| PACKAGER & TRAINER & EVIDENTLY
-
-    %% Serving Traffic
-    MS -->|"Verify Auth via JWKS"| CP
-    MS <-->|"Cache Metadata"| REDIS
-    MS -->|"Forward Features"| ML_SERVING & DL_SERVING
-    MS -->|"Async Production Event"| REDPANDA
-
-    %% Consumer & Drift Loop
-    REDPANDA -->|"Poll Batch"| CS
-    CS -->|"Bulk Insert Logs & Outbox"| PG
-    CS -->|"HTTP Webhook Signal"| CP
-    EVIDENTLY -->|"Read Prod Data (DB_HOST_RO)"| PG
-    EVIDENTLY -->|"Read Reference Data"| S3
-    EVIDENTLY -->|"Upload Reports"| S3
-    EVIDENTLY -->|"POST Callback"| CP
-
-    %% Execution outputs
-    PACKAGER -->|"Push Built Image"| HARBOR
-    TRAINER -->|"Log Metrics/Params"| MLFLOW
-    TRAINER -->|"Upload Bundle"| S3
-    PACKAGER & TRAINER -->|"Callback"| CP
+    TR -->|"/api, /admin"| API
+    TR -->|"proxy /model-versions"| WEB
+    WEB -->|"/predict"| MS
+    API & CW & CB <--> PG & RD
+    CW <-->|"HMAC /deliver (presigned S3)"| EV
+    EV -->|"Feedback callback"| API
+    CW -->|"X-Service-Token /internal/scoring"| MS
+    MS -->|"Forward predict"| SR
+    MS -.->|"Live PredictionEvent"| RP
+    RP -.->|"Poll batch"| CS
+    CS -->|"PredictionRecord + Outbox"| PG
+    CW <-->|"Webhook / Callback"| AE
+    AE -->|"Push :vN"| HB
+    AE -->|"Submit TrainJob"| TJ
+    AE & TJ <-->|"Presigned GET/PUT"| S3
 ```
 
 ---
 
-## 6. Các Luồng Vòng Đời Trọng Yếu (Critical Operational Lifecycles)
+## 6. Các Luồng Vòng Đời Trọng Yếu
 
-### 6.1. Vòng Đời Huấn Luyện An Toàn (Training Lifecycle)
+### 6.1. Huấn Luyện Đàn Hồi An Toàn (Elastic Training Lifecycle)
 
-Mã nguồn huấn luyện người dùng được xem là **Untrusted Workload** và được thực thi trong Sandbox:
+Mã huấn luyện người dùng (`train.py`) được coi là **Untrusted Workload**:
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor User as Người dùng
-    participant CP as Control Plane
-    participant Celery as Celery Worker
-    participant Runner as Training Runner (Sandbox)
-    participant S3 as AWS S3 Storage
-    participant MLflow as MLflow Server
+    actor User as Người dùng / CT Pipeline
+    participant CP as Control Plane & Celery
+    participant Argo as Argo Workflows & Kubeflow Trainer
+    participant Karp as Karpenter (CPU / GPU)
+    participant Runner as TrainJob Pod (PSS restricted)
+    participant S3 as Amazon S3
 
-    User->>CP: POST /api/training-jobs/ (Submit Job)
-    CP->>S3: Snapshot mã nguồn & dataset thành file ZIP bất biến
-    CP->>CP: Lưu Job (PENDING) & sinh Capability Token
-    CP->>Celery: Enqueue sau khi DB commit (on_commit)
-    Celery->>Runner: Khởi chạy Pod TrainJob / Container
-    Runner->>S3: Tải source.zip & data qua Presigned GET URLs
-    Runner->>Runner: Cài đặt requirements.txt & thực thi train.py
-    Runner->>CP: In ra stdout METRIC_JSON -> Stream vào Redis/Loki
-    Runner->>MLflow: Ghi log tham số & metrics
-    Runner->>Runner: Đóng gói artifacts + insights -> training_output.zip
-    Runner->>CP: Yêu cầu Presigned PUT URL qua Capability Token
-    CP-->>Runner: Cấp Presigned PUT URL
-    Runner->>S3: Upload training_output.zip
-    Runner->>CP: POST /internal/webhooks/training-jobs/<id>/ (Kèm Secret)
-    CP->>CP: select_for_update() -> Cập nhật COMPLETED
-    CP->>CP: Đăng ký ModelVersion mới vào Registry
-    CP-->>User: Thông báo hoàn tất trên Web Dashboard
+    User->>CP: Submit TrainingJob (Workspace snapshot / TrainingRecipe)
+    CP->>S3: Đóng băng input.zip & cấp Capability Token + Presigned GET/PUT
+    CP->>Argo: Dispatch sau DB commit (transaction.on_commit)
+    Argo->>Karp: Yêu cầu node training-cpu hoặc training-gpu (nếu cần)
+    Karp-->>Runner: Khởi chạy Pod sau khi Kyverno IMDS Gate xác nhận chặn 169.254.169.254
+    Runner->>S3: Tải source & dataset qua Presigned GET
+    Runner->>Runner: Chạy train.py (hỗ trợ --retrain_csv, --calibration_csv)
+    Runner->>S3: Upload model, calibration.json, input_schema.json, label_mapping.json, metrics
+    Runner->>CP: Callback kèm Idempotency-Key -> select_for_update() -> COMPLETED
+    Karp->>Karp: Thu hồi node tự động sau 5 phút không tải (WhenEmpty)
 ```
 
----
-
-### 6.2. Vòng Đời Đóng Gói & Triển Khai (Build & Deploy Lifecycle)
-
-Quy trình tự động hóa biến artifact mô hình thành container phục vụ chuẩn OCI:
+### 6.2. Đóng Gói, Đăng Ký & Triển Khai (Build, Register & Deploy)
 
 ```mermaid
-flowchart TD
-    A["Tạo Build (POST /api/builds/)"] --> B["Celery kích hoạt Model Packager"]
-    B --> C["Tải Model Artifact từ S3 qua Presigned URL"]
-    C --> D{"Xác định Model Flavor"}
-    
-    D -->|"Scikit-Learn / XGBoost"| E1["Base Image: machine-learning-serving (FastAPI)"]
-    D -->|"PyTorch / TensorFlow"| E2["Base Image: deep-learning-serving (BentoML)"]
-    
-    E1 & E2 --> F["Sinh Dockerfile tối ưu & Ngữ cảnh build"]
-    F --> G{"Môi trường Thực thi"}
-    
-    G -->|"Local Dev"| H1["Docker SDK: Build trực tiếp vào Docker daemon"]
-    G -->|"Production K3s"| H2["Kaniko: Build Rootless -> Push Harbor OCI Registry"]
-    
-    H1 & H2 --> I["Stream log build vào Redis (build_logs:{id})"]
-    I --> J["Webhook Callback -> Control Plane đánh dấu Build SUCCESS"]
-    J --> K["Kích hoạt Deployment (POST /api/deployments/)"]
-    K --> L["Tạo Pods Serving trong namespace mlops-model-runtimes"]
-    L --> M["Cập nhật Routing Gateway của Model Server"]
+flowchart LR
+    A["Create Build"] --> B["Model Packager: kiểm tra pickle allowlist & sinh Dockerfile"]
+    B --> C{"Backend"}
+    C -->|"Local"| D1["Docker SDK Build"]
+    C -->|"Production K3s"| D2["Argo Workflow: Kaniko Rootless Build -> Skopeo Push Harbor (:vN + digest)"]
+    D1 & D2 --> E["Register ModelVersion + Immutable VersionArtifacts (PostgreSQL)"]
+    E --> F["Deploy Champion hoặc Staging (mlops-paas-serving Deployment + Service)"]
+    F --> G["Model Server cập nhật định tuyến động theo Version / Champion alias"]
 ```
 
----
-
-### 6.3. Vòng Lặp Suy Luận, Giám Sát Drift & Tự Động Hóa CT (Continuous Training Loop)
-
-Vòng lặp tự động hóa khép kín bảo vệ chất lượng mô hình sau triển khai:
+### 6.3. Suy Luận, Giám Sát Drift & Vòng Lặp Khép Kín Continuous Training (Policy B4)
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Client as Client / Dashboard
+    actor Client as Client / Live Traffic
     participant MS as Model Server Gateway
-    participant Serving as ML/DL Serving Worker
-    participant Kafka as Redpanda Kafka
-    participant Consumer as Consumer Worker
-    participant DB as PostgreSQL
-    participant CP as Control Plane
-    participant Evidently as Evidently AI Runner
+    participant SR as Serving Runtime (ML/DL)
+    participant RP as Redpanda + Consumer
+    participant CP as Control Plane (CT Policy B4)
+    participant EV as Evidently / Evaluation Gate
+    participant FB as Live Inbox / Replay Evaluator
 
-    Client->>MS: POST /model-versions/{version_id}/predict (Kèm JWT / API Key)
-    MS->>MS: Xác thực JWT RS256 qua JWKS hoặc API Key
-    MS->>Serving: Forward features tới Worker nội bộ
-    Serving-->>MS: Trả kết quả dự đoán (Prediction & Confidence)
-    MS-->>Client: Phản hồi kết quả dự đoán (Latency < 20ms)
-    
-    par Async Telemetry
-        MS-)Kafka: Đẩy sự kiện suy luận vào topic production_data
+    Client->>MS: POST /projects/{id}/champion/predict (JWT / API Key)
+    MS->>SR: Forward features -> áp dụng calibration.json & decision_threshold
+    SR-->>Client: Trả prediction, positive_class_probability, calibration_version
+    MS-)RP: Async PredictionEvent -> Bulk INSERT PredictionRecord + Outbox
+
+    CP->>CP: Gom & niêm phong EvidenceWindow (SHA-256) + tính CBPE / ATC
+    CP->>EV: Chạy Evidently Drift trên snapshot cố định
+    CP->>CP: Đánh giá Policy B4 (Audit k + Drift + CBPE)
+
+    alt Cần kiểm chứng (REQUEST_LABELS vòng 1 hoặc vòng 2)
+        CP->>FB: Mở LabelRequest trong quota verify (Budget Ledger nguyên tử)
+        FB-->>CP: Giao nhãn thật -> tính khoảng tin cậy Newcombe-Wilson [L, U]
     end
 
-    Kafka->>Consumer: Poll micro-batch sự kiện
-    Consumer->>DB: Bulk INSERT vào production_predictionrecord
-    Consumer->>DB: INSERT tín hiệu vào observability_eventoutbox
-    
-    par Outbox Dispatcher
-        Consumer-)CP: POST /internal/webhooks/automatic-drift/ (Kèm Secret)
-    end
-
-    CP->>CP: Kiểm tra số lượng mẫu tích lũy >= MIN_SAMPLES
-    CP->>Evidently: Kích hoạt phiên phân tích DriftRun
-    Evidently->>DB: Đọc dữ liệu sản xuất thực tế qua DB_HOST_RO
-    Evidently->>Evidently: Chạy kiểm định thống kê K-S test / Chi-Square
-    Evidently->>CP: POST /internal/webhooks/drift-runs/<id>/ (Báo cáo drift_share)
-    
-    alt drift_share > DRIFT_THRESHOLD
-        CP->>CP: Module apps.ct tự động kích hoạt Retraining Pipeline
-        CP->>CP: Tạo TrainingJob mới với dữ liệu cập nhật
-    else Chất lượng ổn định
-        CP->>CP: Ghi nhận kết quả giám sát bình thường
+    alt Xác nhận suy giảm (L > delta_harm) & đủ nhãn train + gate
+        CP->>CP: Tạo MaintenanceRun -> TrainingRecipe -> Kubeflow TrainJob -> Kaniko/Skopeo -> Staging Pod
+        CP->>EV: Chạy Evaluation Gate (HTTP song song Staging vs Champion trên C1-C4)
+        alt Gate PASS & duyệt Cutover (manual_approval / ct.auto_cutover)
+            CP->>CP: Chuyển verifying_cutover (giữ previous_deployment)
+            CP->>CP: Probe khỏe -> applied (hoặc lỗi / Manual Rollback -> rolled_back)
+        else Gate FAIL hoặc Reject
+            CP->>CP: Giữ nguyên Champion & dọn Staging Pod
+        end
+    else KEEP hoặc HOLD (thiếu nhãn/quota/bất định)
+        CP->>CP: Ghi quyết định & tiếp tục theo dõi cửa sổ kế tiếp
     end
 ```
+
+### 6.4. Luồng Self-Service Dataset Replay & Experiment Matrix
+
+- **Cô lập hoàn toàn khỏi Live:** Mọi `ReplaySession` (chạy đơn lẻ hoặc tuần tự qua `ReplayMatrix` với ràng buộc `one_active_replay_per_project`) tạo `MaintenancePolicy`, `LabelBudget` và `PredictionRecord.public_id = uuid5(session.public_id, sample_key)` riêng.
+- **Chấm điểm thực không chạm Redpanda:** Celery Worker gọi `POST /internal/scoring/model-versions/{id}/predict-batch` (`X-Service-Token`, `scope = replay|baseline`) với checkpoint & lease; `PredictionRecord` gắn `replay_session_id` bị loại khỏi mọi selector live và Evidently live.
+- **Giao nhãn kín động:** Replay Evaluator (`--self-service`) nhận presigned S3 GET ngắn hạn (≤ 60s) có ký HMAC, xác minh `labels_sha256` trước khi trả nhãn theo đồng hồ mô phỏng (`label_clock`).
 
 ---
 
 ## 7. Các Quy Tắc Kiến Trúc Bất Biến (Architectural Invariants)
 
-1. **Bất Biến Định Danh:** 
-   - Model Packager: `BUILD_ID`
-   - Training Runner: `TRAINING_JOB_ID`
-   - Serving & Evidently: Cặp `PROJECT_ID` + `MODEL_VERSION_ID`
-   - Drift Execution: `DRIFT_RUN_ID`
-   *(Tuyệt đối không dùng định danh mơ hồ cũ như `MODEL_ID`)*.
-2. **Phân Tầng Tuyệt Đối:** API Endpoints không bao giờ gọi trực tiếp Docker, S3, Argo, Harbor hay Redis. Mọi thao tác ngoại vi phải đi qua tầng Service và đẩy sang Celery sau khi database commit.
-3. **Dispatch Sau Commit:** Tác vụ bất đồng bộ chỉ được kích hoạt tại `transaction.on_commit` để loại trừ hoàn toàn lỗi Race Condition (worker chạy trước khi database kịp commit dữ liệu).
-4. **Callback Idempotent & Chống Hồi Sinh Trạng Thái:** Mọi webhook callback nội bộ bắt buộc phải kiểm tra `Idempotency-Key` và dùng `select_for_update()`. Callback đến muộn tuyệt đối không được làm hồi sinh tài nguyên đã bị hủy (`CANCELLED`) hoặc đang xóa (`DELETING`).
-5. **Zero Secrets Trong Untrusted Sandbox:** Worker huấn luyện người dùng (`training-runner`) không bao giờ được nhận IAM Role AWS trực tiếp, mật khẩu PostgreSQL hay mật khẩu Redis hệ thống.
-6. **Nguồn Chân Lý Duy Nhất (Single Source of Truth):** PostgreSQL (`schema control_plane`) và AWS S3 là nguồn chân lý duy nhất cho trạng thái và tài sản. Redis chỉ đóng vai trò là bộ đệm (cache), broker và stream logs tạm thời.
+1. **Bất Biến Định Danh:** Luôn định danh tường minh theo `BUILD_ID`, `TRAINING_JOB_ID`, `DRIFT_RUN_ID`, và cặp `PROJECT_ID` + `MODEL_VERSION_ID` (không dùng `MODEL_ID` mơ hồ).
+2. **Phân Tầng Tuyệt Đối & Dispatch Sau Commit:** API views không gọi trực tiếp Docker, S3, Argo, Harbor hay Redis; mọi tác vụ bất đồng bộ chỉ dispatch trong `transaction.on_commit` hoặc qua `CTOutboxEvent`.
+3. **Callback Idempotent & Chống Hồi Sinh Trạng Thái:** Mọi webhook/feedback đều kiểm tra `Idempotency-Key` + `select_for_update()`; callback đến muộn không bao giờ làm hồi sinh tài nguyên đã `CANCELLED`, `STOPPED` hoặc `DELETING`.
+4. **Bất Biến Ngân Sách & Cô Lập CT:** Sổ cái nhãn luôn đảm bảo `held + used ≤ quota` trên từng pool (`verify`, `train`, `gate`), tách biệt giữa các session và tuyệt đối không để dữ liệu Replay tràn sang metric/monitoring live.
+5. **Zero Secrets & IMDS Isolation Trong Untrusted Workload:** Pod chạy mã người dùng (`mlops-paas-training`, `mlops-paas-serving`, `mlops-paas-execution`) chạy dưới PSS `restricted` (training), `automountServiceAccountToken: false`, NetworkPolicy chặn `169.254.169.254` + IP nội bộ, **Kyverno IMDS Gate** và **IMDSv2**.
+6. **Nguồn Chân Lý Duy Nhất (SSOT):** PostgreSQL và Amazon S3 là nguồn chân lý duy nhất cho trạng thái, revision bất biến, ledger và artifact; Redis chỉ dùng làm broker/cache/lock tạm thời.
 
 ---
 
 ## 8. Danh Mục Tài Liệu Kỹ Thuật Chi Tiết
 
-- [Tài liệu Kiến trúc & Vận hành Hạ Tầng AWS Terraform (`terraform/aws/`)](terraform/aws/README.md)
-- [Tài liệu Quản trị Cloudflare DNS, Zero Trust Tunnel & Bảo mật Zone (`terraform/cloudflare/`)](terraform/cloudflare/README.md)
-- [Tài liệu Cấu hình Chuẩn hóa OS & K3s Bootstrap Ansible (`ansible/`)](ansible/README.md)
-- [Tài liệu Quản trị Cụm & Khai báo GitOps K3s (`k8s/`)](k8s/README.md)
-- [Tài liệu Control Plane Monolith Service (`services/control-plane/`)](services/control-plane/README.md)
-- [Tài liệu Ingestion & Outbox Worker (`services/consumer/`)](services/consumer/README.md)
-- [Tài liệu Inference Gateway (`services/model-server/`)](services/model-server/README.md)
-- [Tài liệu Classical ML Serving Worker (`services/machine-learning-serving/`)](services/machine-learning-serving/README.md)
-- [Tài liệu Deep Learning BentoML Serving Worker (`services/deep-learning-serving/`)](services/deep-learning-serving/README.md)
-- [Tài liệu Model Packager Build Engine (`services/model-packager/`)](services/model-packager/README.md)
-- [Tài liệu Training Runner Execution Sandbox (`services/training-runner/`)](services/training-runner/README.md)
-- [Tài liệu Evidently Drift Detection Engine (`services/evidently/`)](services/evidently/README.md)
+- **Kiến trúc & Tiến độ KLTN:** [`docs/target/mlops-paas-overview-and-progress.md`](docs/target/mlops-paas-overview-and-progress.md) · [`docs/target/mlops-paas-implementation-roadmap.md`](docs/target/mlops-paas-implementation-roadmap.md)
+- **Kỹ thuật Self-Service, Vận hành Production & RQ1/RQ2:** [`docs/dev/README.md`](docs/dev/README.md) · [`replay/README.md`](replay/README.md)
+- **Hạ tầng & GitOps:** [`terraform/aws/README.md`](terraform/aws/README.md) · [`terraform/cloudflare/README.md`](terraform/cloudflare/README.md) · [`ansible/README.md`](ansible/README.md) · [`k8s/README.md`](k8s/README.md)
+- **Dịch vụ Backend & Frontend:**
+  - [`services/control-plane/README.md`](services/control-plane/README.md) · [`web/README.md`](web/README.md)
+  - [`services/model-server/README.md`](services/model-server/README.md) · [`services/consumer/README.md`](services/consumer/README.md)
+  - [`services/machine-learning-serving/README.md`](services/machine-learning-serving/README.md) · [`services/deep-learning-serving/README.md`](services/deep-learning-serving/README.md)
+  - [`services/model-packager/README.md`](services/model-packager/README.md) · [`services/training-runner/README.md`](services/training-runner/README.md) · [`services/evidently/README.md`](services/evidently/README.md)

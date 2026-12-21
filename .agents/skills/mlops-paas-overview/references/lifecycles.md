@@ -8,7 +8,7 @@
 4. Trusted observation and output verification publish indexed Model/Metadata. The transport archive is cleaned after verification, and private internal rows stay private.
 5. Assignment explicitly selects artifacts for a subsequent Build.
 
-Start with [workspace and job contracts](../../mlops-paas-backend/references/training-workspaces.md), then [Trainer v2](../../../../docs/dev/trainer-v2.md) if the issue reaches Kubernetes.
+Start with [workspace and job contracts](../../mlops-paas-backend/references/training-workspaces.md), then [Trainer v2](../../../../k8s/argo/workflows/training/workflow.yaml) if the issue reaches Kubernetes.
 
 ## Build and deploy
 
@@ -22,6 +22,8 @@ For an issue in the production execution chain, follow [Argo execution](../../ml
 
 1. Model Server validates the principal, resolves the version's worker and returns the inference response.
 2. Prediction telemetry is produced asynchronously to Redpanda. Consumer persists records and queues automatic-drift signals via PostgreSQL outbox.
-3. Control Plane admits drift work, Evidently compares the selected reference and current production data, and Control Plane records the result and evaluates configured continuous training policy.
+3. Control Plane admits drift work, Evidently compares the selected reference and current production data, and Control Plane records the result. For Live CT trace sealed evidence, available feedback and policy separately in [Live CT](../../mlops-paas-ct-replay/references/live-ct-and-policy.md).
 
 Start with [Model Server](../../mlops-paas-backend/references/model-server.md), [Consumer](../../mlops-paas-backend/references/consumer.md) or [Evidently](../../mlops-paas-backend/references/evidently.md) according to the first failing stage.
+
+For stop, redeploy and asynchronous cleanup use [model lifecycle](../../mlops-paas-backend/references/model-lifecycle.md). For replay through Candidate publication see [CT and Replay](../../mlops-paas-ct-replay/SKILL.md).

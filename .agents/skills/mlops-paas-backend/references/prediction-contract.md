@@ -1,0 +1,6 @@
+# Prediction contract
+
+1. Compare raw input names, types, required columns and missing values with the Version schema. Inspect [Web row conversion](../../../../web/src/features/overview/hooks/useModelPrediction.ts) and [gateway routing](model-server.md). Keep target labels separate from features.
+2. Confirm the optional [.skops Transformer](../../../../services/model-packager/src/mlops_transformer.py), model, class mapping, calibration and metrics belong to the same Version. Check [ML](machine-learning-serving.md) and [DL](deep-learning-serving.md) preprocessing against training. Verify the exact numeric threshold and probability semantics before comparing labels.
+3. Compare best_threshold and DECISION_THRESHOLD in [execution config](../../../../services/control-plane/src/infrastructure/execution/serving.py) and [Argo deploy](../../../../k8s/argo/workflows/deploy/workflow.yaml). Exercise scores around the boundary using actual deployment inputs.
+4. Check public responses and [internal scoring](../../../../services/control-plane/src/apps/scoring/) independently. Verify telemetry preserves Version attribution on Champion changes. Exercise invalid schema, missing calibration where required and wrong tenant.

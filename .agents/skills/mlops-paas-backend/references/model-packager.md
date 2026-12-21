@@ -21,3 +21,5 @@ The Model Packager (`services/model-packager/`) packages raw model files into ML
    - Operates with Presigned S3 URLs; zero AWS credentials inside container.
    - Dependency installation failures must fail the build; never hide pip errors behind shell `|| echo`.
 6. **Real-time Log Streaming:** Docker uses the local build log stream; production Workflow pod logs are collected through Alloy/Loki.
+
+Check [security validation](../../../../services/model-packager/src/security.py), [build entry](../../../../services/model-packager/src/tasks.py) and [Transformer dependencies](../../../../services/model-packager/src/mlops_transformer.py). The model and Transformer share a serving environment. Verify accepted version syntax, platform-controlled PyTorch CPU wheel selection and conflicting pins in the final image. Preserve package restrictions on custom code, arbitrary indexes and direct URLs.

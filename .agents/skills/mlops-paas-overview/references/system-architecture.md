@@ -12,3 +12,7 @@
 | Observability | Inspect the configured backend for the resource: local transient log streams, production Alloy/Loki, and Prometheus where deployed. Log output and lifecycle status have separate owners. |
 
 Trace changes to dispatch or result handling through the domain operation, transaction boundary, selected execution adapter, runtime and result handler. Read [core lifecycles](lifecycles.md) for concrete entry points.
+
+## Maintenance and execution
+
+The API and Celery coordinate durable state. Replay Evaluator releases eligible labels for simulated sessions. Evaluation Gate runs bounded scoring work for a maintenance attempt. Model Server routes inference to serving runtimes. Trace [configuration](../../mlops-paas-environment/references/configuration-matrix.md) before choosing a local or Argo diagnostic. Kubernetes namespace, NodePool and tenant describe different boundaries.
