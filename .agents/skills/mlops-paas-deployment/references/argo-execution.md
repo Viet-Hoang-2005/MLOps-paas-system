@@ -12,6 +12,14 @@ For missing Build logs, compare the Workflow's pod label `mlops-paas.io/build-id
 
 ## Training and runtime lifecycle
 
-The [training Workflow](../../../../k8s/argo/workflows/training/workflow.yaml) creates Kubeflow Trainer v2 `TrainJob` resources. Follow the managed runtime and workload tree through [Trainer v2](../../../../docs/dev/trainer-v2.md). Preserve job/tenant ownership labels, optional Project identity, trusted preparation and read-only Input. Keep init and main runner image references aligned and out of tenant control.
+The [training Workflow](../../../../k8s/argo/workflows/training/workflow.yaml) creates Kubeflow Trainer v2 `TrainJob` resources. Follow the managed runtime and workload tree through [Trainer v2](../../../../k8s/argo/workflows/training/workflow.yaml). Preserve job/tenant ownership labels, optional Project identity, trusted preparation and read-only Input. Keep init and main runner image references aligned and out of tenant control.
 
 For deploy/delete/reconcile, follow the owning workflow's trusted status reporter and scope, then verify delayed results and cleanup fences against the Control Plane. See [operations and validation](operations-and-validation.md) for render and live boundaries.
+
+## Dispatch and recovery
+
+Trace [Sensor](../../../../k8s/argo/events/sensor.yaml) to the operation dispatcher, then the actual Workflow and child workload. For training follow TrainJob to JobSet, Job and Pod. Inspect init and trainer logs separately from Argo submission logs. Compare NodeClaim registration with Pod scheduling and image pulls.
+
+For a missing callback check the external ID, observed terminal state, execution lease, trusted result and [reconciler](../../../../services/control-plane/src/apps/deployment/reconciliation.py). A stop request or elapsed deadline alone cannot prove termination. Check duplicate, stale and delayed callbacks before retrying cleanup.
+
+Distinguish the [Evaluator Deployment](../../../../k8s/workloads/overlays/production/control-plane/replay/evaluator.yaml) from the [Gate Workflow](../../../../k8s/argo/workflows/evaluation-gate/). Check network access and secret references separately from workflow completion. For Candidate serving trace the staged deployment and publication probe.

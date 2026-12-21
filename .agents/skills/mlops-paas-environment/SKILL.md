@@ -13,3 +13,5 @@ Identify the process that fails and its selected settings and execution backend.
 - Symptom triage and safe restart checks: [Troubleshooting](references/troubleshooting.md).
 
 For Python image dependencies, read the target service Dockerfile and the requirements it installs. The service images use Python 3.12. Verify changes in the target Docker environment rather than relying on a host-only install. Use the [backend testing reference](../mlops-paas-backend/references/testing.md) for the dependency and service checks.
+
+For CT startup distinguish the base stack, self-service overlay, catalog overlay and K3s manifests in the [configuration matrix](references/configuration-matrix.md).

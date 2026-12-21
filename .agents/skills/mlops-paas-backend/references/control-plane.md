@@ -10,7 +10,7 @@ Training resource capabilities expose at most one GPU. Argo jobs require `accele
 
 1. **`auth`:** CustomUser, user profile avatars, RS256 JWT issuance, JWKS endpoint (`/api/auth/.well-known/jwks.json`), OAuth2 (Google/GitHub), email OTP for registration, password reset and password change.
 2. **`access`:** Project-scoped API keys (`UserAPIKey`) hashed with SHA-256 for machine-to-machine authentication.
-3. **`catalog`:** Project metadata, one revision-checked `ModelPreview` per project, legacy project workspace assets, Running snapshot access, async retryable hard deletion.
+3. **`catalog`:** Project metadata, one revision-checked `ModelPreview` per project, Running snapshot access, async retryable hard deletion.
 4. **`registry`:** Immutable registered versions (`ModelVersion`), artifacts, metrics, insights, dynamic aliases (`champion`/`challenger`).
 5. **`training`:** Account-owned `TrainingWorkspace` drafts and separate immutable `TrainingJob` executions with optional Project links, short-lived Capability Tokens, Presigned S3 URLs, resource quotas, graceful cancellation.
 6. **`deployment`:** Immutable Build input snapshots, explicit asynchronous idempotent registration, serving deployment/readiness. Project.active_deployment is the Running source of truth; runtime uses deployment UUID, not Build UUID.
@@ -18,6 +18,9 @@ Training resource capabilities expose at most one GPU. Argo jobs require `accele
 8. **`ct` (Continuous Training):** B4 records a `MaintenanceDecision` from evidence and label feedback. When execution is enabled, a retrain decision creates or reuses a `MaintenanceRun` to orchestrate the pipeline.
 9. **`production`:** Production inference records (`PredictionRecord`), telemetry datasets, schema coordination with Consumer worker.
 10. **`observability`:** Health endpoints (`/health/live`, `/health/ready`), Prometheus metrics (`/health/metrics`), transactional event outbox, runtime log proxy.
+
+11. **ctconfig** owns snapshot bindings, revisions and baseline execution. **scoring** handles pinned inference. **experiments** owns sessions, matrices, reports and operator actions. See the [domain map](../../mlops-paas-ct-replay/references/domain-map.md).
+12. **notifications** owns user notices. **mlflow** exposes tracking APIs. Inspect [URL mounts](../../../../services/control-plane/src/config/urls.py) before adding routes.
 
 ## Browser Authentication Contract
 
@@ -62,10 +65,12 @@ Local runtime metrics are read-only Docker SDK snapshots of the project's explic
 
 ## Training workspace changes
 
-Use [training-workspaces.md](training-workspaces.md) when changing projectless jobs, assignment or deletion. Draft mutations and run admission serialize on TrainingWorkspace; each TrainingJob owns one immutable execution snapshot. Workspace deletion locks its jobs before checking Build/Version references. Operations involving Project/job coordinate Project before job. Nullable joined Project rows cannot be locked by PostgreSQL select_for_update without narrowing the lock with of=("self",). Test these paths on PostgreSQL as well as isolated fixtures.
+Use [training-workspaces.md](training-workspaces.md) when changing projectless jobs, assignment or deletion. Draft mutations and run admission serialize on TrainingWorkspace; each TrainingJob owns one immutable execution snapshot. Workspace deletion requires removing its jobs first. Check Build and Version dependencies at job deletion. Operations involving Project/job coordinate Project before job. Nullable joined Project rows cannot be locked by PostgreSQL select_for_update without narrowing the lock with of=("self",). Test these paths on PostgreSQL as well as isolated fixtures.
 
 ## Account avatar
 
 CustomUser.avatar is the only current-avatar reference; there is no UserAvatar history model or history/select API. Keep GET/PUT /api/auth/profile/ and the avatar/remove_avatar payload. Profile, registration and first-account OAuth import use `src/apps/auth/account/avatars.py`: validate a real image up to 5 MiB, upload a new UUID key outside transactions, lock the account to swap the reference, and delete only the superseded object after commit. Cleanup tasks retry up to five times and must skip a currently referenced or out-of-tenant key. Never overwrite storage keys or remove an entire avatar prefix. UserSerializer exposes avatar read-only to avoid writing the same upload twice. Later OAuth sign-ins neither replace custom images nor restore removed images.
 
-Removing the historical avatar table edits identity's initial migration and requires a user-managed development database/storage reset; do not apply it as a data-preserving production migration.
+Treat historical development resets as specific to their original rollout.
+
+For password change/reset, check account locking and refresh rotation together. Preserve stateless access-token expiry and current-tab token replacement. For account purge trace [account lifecycle](../../../../services/control-plane/src/apps/auth/account/lifecycle.py) through inactive/deletion checks, claims, per-account retry and dependent cleanup. Use incremental migrations for schema changes to existing installations.

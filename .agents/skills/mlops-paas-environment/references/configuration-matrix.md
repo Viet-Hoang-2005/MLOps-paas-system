@@ -1,6 +1,6 @@
 # Configuration Matrix
 
-Repository-managed Python tooling and application images use Python 3.12. The Ansible controller uses a Python 3.12 virtual environment, and EC2 targets use the Ubuntu system interpreter at `/usr/bin/python3`.
+Repository-managed Python tooling and application images use Python 3.12. The Ansible controller uses a Python 3.12 virtual environment, and bootstrap uses system Python before the [Master interpreter](../../../../ansible/group_vars/master.yml) is available. Check play overrides and worker inventory.
 
 ## Environment Comparison Matrix
 
@@ -10,11 +10,11 @@ Repository-managed Python tooling and application images use Python 3.12. The An
 | **Container Images** | Local Docker daemon cache | Harbor OCI Registry (`user-images/*`) |
 | **Relational Database** | Single PostgreSQL container (`mlops_paas_db`) | CloudNativePG HA Cluster (`schema control_plane`) |
 | **Redis Connection** | `REDIS_CONNECTION_MODE=direct` (`redis://:$REDIS_PASSWORD@redis-cache:6379/0`, password required) | `REDIS_CONNECTION_MODE=sentinel` (`REDIS_SENTINEL_HOSTS`, `REDIS_SENTINEL_MASTER_NAME`) |
-| **Log Storage** | `LOG_STORAGE_BACKEND=redis` (Redis streams: `*_logs:*`) | `LOG_STORAGE_BACKEND=loki` (Grafana Loki with task-bound cursors) |
+| **Log Storage** | Docker / Redis depending on log type | Argo with LOKI_URL for [runtime logs](../../../../services/control-plane/src/infrastructure/telemetry/runtime_logs.py) |
 | **Message Broker** | Single Redpanda container (`redpanda:9092`) | Single-broker Redpanda StatefulSet in `mlops-paas-data` |
-| **Storage S3** | AWS S3 (`s3-only.tfvars`) or local S3-compatible | AWS S3 (`mlops-paas-artifacts` & `mlops-paas-logs`) |
+| **Storage S3** | [Local fallback](../../../../services/control-plane/src/config/settings/local.py) to MinIO when endpoint and real AWS keys are absent | AWS S3 bucket names from Terraform outputs |
 | **Secrets Delivery** | Local `.env` file | AWS Secrets Manager synchronized by External Secrets Operator (ESO) |
-| **Public Routing** | Direct ports (`8000`, `5001`, `5002`, `5004`, `5173`) | AWS ALB + Traefik Ingress Controller + Cloudflare Tunnel |
+| **Public Routing** | Check Compose published ports, Traefik and Vite configuration | AWS ALB + Traefik Ingress Controller + Cloudflare Tunnel |
 
 ## Setting Precedence
 
@@ -26,3 +26,14 @@ Build, deployment, training, drift, and CT Gate all use that setting.
 - `LOG_FORMAT`: `console` (human-readable single line, default) or `json` (one-line structured JSON).
 - `LOG_LEVEL`: Default `INFO`.
 - `LOG_SUMMARY_INTERVAL_SECONDS`: Default `60` (summarizes high-frequency metrics per process every 60s).
+
+## Choose one setup
+
+| Context | Inspect |
+|---|---|
+| Base local | [Compose](../../../../docker-compose.yml) and .env.example. Verify MinIO initialization, internal endpoint and browser signing host. |
+| Tenant self-service | Base plus [self-service](../../../../docker-compose.self-service.yml), shared feedback volume and Evaluator --self-service. |
+| Catalog reproduction | Base plus [RQ1 overlay](../../../../docker-compose.rq1-replay.yml). Check catalog mounts only for this mode. |
+| Production | [Control Plane overlay](../../../../k8s/workloads/overlays/production/control-plane/kustomization.yaml), referenced components, rendered ConfigMaps and secret references. |
+
+Use `docker compose -f docker-compose.yml -f docker-compose.self-service.yml config --services` to inspect the selected combination. Substitute the RQ1 file for legacy replay. Avoid dumping resolved secrets. Follow source through [settings](../../../../services/control-plane/src/config/settings/), backend factory and actual API, worker, Beat or Evaluator process. Check each replica after a configuration change. A file edit alone does not update a running process.

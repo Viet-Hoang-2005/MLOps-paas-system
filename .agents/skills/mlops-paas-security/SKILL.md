@@ -14,3 +14,5 @@ Trace the principal, tenant, resource UUID and operation across the changed path
 - [Security review checklist](references/security-review-checklist.md) helps choose relevant denial and replay tests.
 
 Start with the domain's existing tests. Match negative cases to the changed boundary, such as wrong-tenant UUIDs, expired tokens, late callbacks or access to private Output. Use synthetic credentials in examples and test fixtures.
+
+For dataset, Replay, Matrix, Web Admin or operator actions use [tenant checks](references/identity-and-tenancy.md) and the [CT map](../mlops-paas-ct-replay/references/domain-map.md).

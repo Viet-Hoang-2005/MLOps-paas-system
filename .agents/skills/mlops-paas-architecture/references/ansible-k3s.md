@@ -49,3 +49,9 @@ Use `kubernetes.core.k8s_info` conditions for Kubernetes reads and readiness,
 and `kubernetes.core.k8s` check mode for server-side dry-runs. The bootstrap
 `GET /readyz` probe is the only intentional `k3s kubectl` command because it
 checks API-server readiness before normal Kubernetes discovery is dependable.
+
+## Elastic nodes
+
+Check [play order](../../../../ansible/site.yml) and the Master venv before fact gathering on later plays. Diagnose a Pending Pod from scheduler events through [NodePools](../../../../k8s/cluster/capacity/karpenter/nodepools.yaml), NodeClaim conditions and [NodeClasses](../../../../k8s/cluster/capacity/karpenter/nodeclasses.yaml). Match selectors, taints, instance capacity, quota and zone. Check cloud-init, agent token access and K3s registration before expecting Pod logs.
+
+Distinguish training-cpu, training-gpu and user-runtime. For GPU verify the selected AMI, NVIDIA driver, container runtime, checksummed AWS CLI installer and advertised GPU resource. Compare CPU and runtime user data separately. A new node adds provisioning, join and image pull latency. Multiple eligible deployments can share capacity. Check remaining workloads, disruption conditions and consolidation delay before assuming a node is orphaned.

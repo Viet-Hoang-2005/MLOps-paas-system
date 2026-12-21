@@ -13,3 +13,5 @@ Start with the API route, task, or service entry point that reproduces the behav
 - For a worker change, read the relevant service reference: [Consumer](references/consumer.md), [Model Server](references/model-server.md), [ML serving](references/machine-learning-serving.md), [DL serving](references/deep-learning-serving.md), [Model Packager](references/model-packager.md) or [Evidently](references/evidently.md).
 
 Use [backend testing](references/testing.md) to choose the affected tests, Django migration checks and Docker dependency checks. If the change crosses tenancy, callbacks, credentials, or untrusted execution, follow the [security skill](../mlops-paas-security/SKILL.md) for that boundary.
+
+For upload through cleanup use [model lifecycle](references/model-lifecycle.md). For schema, Transformer, calibration or threshold issues read [prediction contract](references/prediction-contract.md). For Candidate scoring start at [Evaluation Gate](references/evaluation-gate.md) and consult [CT and Replay](../mlops-paas-ct-replay/SKILL.md) for publication and feedback.

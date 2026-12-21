@@ -1,0 +1,4 @@
+interface:
+  display_name: "MLOps PaaS CT and Replay"
+  short_description: "Continuous training, replay and RQ1/RQ2 benchmarks"
+  default_prompt: "Use $mlops-paas-ct-replay to trace a CT, replay or benchmark request."
