@@ -4,16 +4,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test/renderWithProviders";
 import TrainingModelPage from "./TrainingModelPage";
 
-const { useTrainingWorkspaces, useTrainingWorkspaceActions, useProjectList } =
-  vi.hoisted(() => ({
-    useTrainingWorkspaces: vi.fn(),
-    useTrainingWorkspaceActions: vi.fn(),
-    useProjectList: vi.fn(),
-  }));
+const {
+  useTrainingWorkspaces,
+  useTrainingWorkspaceActions,
+  useProjectList,
+  useTrainingJobsList,
+} = vi.hoisted(() => ({
+  useTrainingWorkspaces: vi.fn(),
+  useTrainingWorkspaceActions: vi.fn(),
+  useProjectList: vi.fn(),
+  useTrainingJobsList: vi.fn(),
+}));
 
 vi.mock("@/features/training/hooks/useTrainingWorkspaces", () => ({
   useTrainingWorkspaces,
   useTrainingWorkspaceActions,
+}));
+
+vi.mock("@/features/training/hooks/useTrainingJobsList", () => ({
+  useTrainingJobsList,
 }));
 
 vi.mock("@/features/projects/hooks/useModelProjects", () => ({
@@ -46,6 +55,41 @@ beforeEach(() => {
       ],
     },
   });
+  useTrainingJobsList.mockReset().mockReturnValue({
+    data: {
+      training_jobs: [
+        {
+          id: "job-cpu-111111",
+          workspace_id: "ws-1111111111",
+          project_id: "proj-1",
+          project_name: "Diabetes-logreg",
+          accelerator_type: "none",
+          accelerator_model: "",
+          status: "completed",
+          runtime_seconds: 120,
+          output_available: true,
+          deletion_pending: false,
+          created_at: "2026-12-22T01:00:00Z",
+        },
+        {
+          id: "job-gpu-222222",
+          workspace_id: "ws-2222222222",
+          project_id: "proj-2",
+          project_name: "BAF-MLP",
+          accelerator_type: "gpu",
+          accelerator_model: "a10g",
+          status: "running",
+          runtime_seconds: 600,
+          output_available: false,
+          deletion_pending: false,
+          created_at: "2026-12-22T02:00:00Z",
+        },
+      ],
+    },
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  });
 });
 
 describe("TrainingModelPage URL project filter sync", () => {
@@ -72,5 +116,23 @@ describe("TrainingModelPage URL project filter sync", () => {
       "/dashboard/training",
     );
     expect(useTrainingWorkspaces).toHaveBeenLastCalledWith("all");
+  });
+
+  it("displays tenant-wide Jobs tab and filters by Compute (CPU/GPU)", async () => {
+    const { user } = renderWithProviders(
+      <Routes>
+        <Route path="/dashboard/training" element={<TrainingModelPage />} />
+      </Routes>,
+      { initialEntries: ["/dashboard/training?tab=jobs"] },
+    );
+
+    expect(screen.getByText("job-cpu-1111")).toBeVisible();
+    expect(screen.getByText("job-gpu-2222")).toBeVisible();
+
+    await user.click(screen.getByRole("combobox", { name: "Compute" }));
+    await user.click(screen.getByRole("option", { name: "GPU" }));
+
+    expect(screen.queryByText("job-cpu-1111")).toBeNull();
+    expect(screen.getByText("job-gpu-2222")).toBeVisible();
   });
 });

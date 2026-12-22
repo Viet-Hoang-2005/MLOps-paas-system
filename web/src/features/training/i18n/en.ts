@@ -38,7 +38,16 @@ export const trainingEn = {
     "deleteWorkspace": "Delete Workspace",
     "deleteWorkspaceDescription": "Delete this workspace and its files and secrets? The workspace must be empty of training jobs.",
     "deleteWorkspaceBlocked": "Delete all Training Jobs in this workspace first.",
-    "deleteJobDescription": "Delete this training job, its snapshot, logs and Output? The current workspace will be kept."
+    "deleteJobDescription": "Delete this training job, its snapshot, logs and Output? The current workspace will be kept.",
+    "tabs": {
+      "workspaces": "Workspaces",
+      "jobs": "Jobs"
+    },
+    "compute": "Compute",
+    "computeCpu": "CPU",
+    "allCompute": "All compute",
+    "allJobStatuses": "All job statuses",
+    "duration": "Duration"
   },
   "assignment": {
     "sourceTitle": "Training Run Source",
@@ -99,6 +108,14 @@ export const trainingEn = {
     "output": "Output",
     "cpu": "CPU / RAM",
     "gpu": "GPU",
+    "readOnlySnapshotTitle": "Read-only Training Job snapshot",
+    "readOnlySnapshotDesc": "You are inspecting the immutable input and output snapshot of this training run. Switch back to the editable workspace to modify code or run a new job.",
+    "openEditableWorkspace": "Open editable workspace",
+    "executionTimelineTitle": "Execution timeline",
+    "executionTimelineDesc": "Lifecycle events recorded by the training orchestrator for this run.",
+    "noTimelineEvents": "No lifecycle events recorded yet.",
+    "coldStartTitle": "Waiting for compute capacity",
+    "coldStartDesc": "Compute resources (CPU or GPU node) are being provisioned for this training job.",
     "cpuOnly": "No GPU",
     "runtime": "Maximum runtime",
     "minutes": "minutes",
