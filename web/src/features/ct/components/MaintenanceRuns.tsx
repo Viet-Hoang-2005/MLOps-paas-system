@@ -256,6 +256,16 @@ function RunDetails({
               description={reason(run.reason)}
             />
           )}
+          {gate?.status === "pass" &&
+            run.state !== "applied" &&
+            run.state !== "verifying_cutover" &&
+            run.state !== "rolled_back" && (
+              <Callout
+                variant="info"
+                title={t("runs.gatePassedNotServingTitle")}
+                description={t("runs.gatePassedNotServingDesc")}
+              />
+            )}
           <ProgressLine
             steps={progress}
             className="@container min-w-0 flex-wrap gap-y-3"

@@ -93,7 +93,13 @@ export const monitoringVi = {
     "refShort": "Ref",
     "curShort": "Prod",
     "density": "Mật độ / Tần suất",
-    "noDistributionData": "Không có dữ liệu phân phối cho đặc trưng này."
+    "noDistributionData": "Không có dữ liệu phân phối cho đặc trưng này.",
+    "verdictDriftTitle": "Phát hiện lệch dữ liệu ở {{drifted}} / {{total}} đặc trưng",
+    "verdictDriftDesc": "Phân phối dữ liệu đầu vào đã dịch chuyển so với tập tham chiếu. Lệch dữ liệu không đồng nghĩa trực tiếp với suy giảm độ chính xác — hãy đối chiếu bằng chứng chất lượng trong Huấn luyện liên tục (CT).",
+    "verdictHealthyTitle": "Không phát hiện lệch dữ liệu trên {{total}} đặc trưng",
+    "verdictHealthyDesc": "Phân phối đặc trưng production hiện tại vẫn nhất quán với tập tham chiếu cơ sở.",
+    "viewAffectedFeatures": "Xem đặc trưng bị lệch",
+    "viewCtEvidence": "Xem bằng chứng CT"
   },
   "detailTitle": "Chi tiết giám sát lệch dữ liệu",
   "driftJobId": "ID Drift job",
@@ -139,5 +145,23 @@ export const monitoringVi = {
   "actions": {
     "cancel": "Hủy",
     "retry": "Thử lại"
-  }
+  },
+  "tabs": {
+    "overview": "Tổng quan",
+    "monitors": "Cấu hình giám sát",
+    "history": "Lịch sử chạy"
+  },
+  "summary": {
+    "monitors": "Số cấu hình",
+    "driftAlerts": "Cảnh báo drift",
+    "lastCheck": "Kiểm tra gần nhất",
+    "failedRuns": "Lượt chạy lỗi",
+    "never": "Chưa chạy"
+  },
+  "overviewCardsTitle": "Tóm tắt các cấu hình giám sát",
+  "overviewCardsDesc": "Theo dõi kết luận lệch dữ liệu gần nhất theo từng monitor hoặc mở Huấn luyện liên tục để đối chiếu chất lượng dự đoán.",
+  "viewDetails": "Chi tiết",
+  "openCt": "Mở Huấn luyện liên tục",
+  "viewReport": "Xem báo cáo",
+  "runHistoryEmpty": "Chưa có lượt kiểm tra drift nào được ghi nhận cho dự án này."
 } as const;

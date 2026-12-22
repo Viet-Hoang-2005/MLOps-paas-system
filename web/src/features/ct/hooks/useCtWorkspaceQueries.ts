@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { ctWorkspaceApi } from "@/features/ct/api/ctWorkspaceApi";
 import { automationApi } from "@/features/ct/api/automationApi";
+import { replayApi } from "@/features/ct/api/replayApi";
 
 export function useCtConfigurationAccess(projectId: string) {
   return useQuery({
@@ -39,6 +40,15 @@ export function useRecipes(projectId: string, enabled: boolean) {
   return useQuery({
     queryKey: ctQueryKeys.recipes(projectId),
     queryFn: ({ signal }) => automationApi.recipes(projectId, signal),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useReplaySessions(projectId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ctQueryKeys.replaySessions(projectId),
+    queryFn: ({ signal }) => replayApi.sessions(projectId, signal),
     enabled,
     retry: false,
   });

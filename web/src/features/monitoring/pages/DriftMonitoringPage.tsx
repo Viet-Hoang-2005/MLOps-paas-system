@@ -1,36 +1,67 @@
+import { routes } from "@/app/router/paths";
 import { useProjectVersions } from "@/features/evolution/hooks/useProjectVersions";
-import { RouteFallback } from "@/app/router/RouteFallback";
 import {
   useDeleteDriftMonitoringJob,
   useDriftMonitoringJobs,
   useRunDriftMonitoringJob,
   type DriftMonitoringJob,
+  type DriftMonitoringResult,
 } from "@/features/monitoring/hooks/useDriftMonitoring";
-import { routes } from "@/app/router/paths";
-import { Placeholder } from "@/shared/components/feedback/Placeholder";
-import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
 import { getApiErrorMessage } from "@/shared/api/errors";
-import { Badge } from "@/shared/components/ui/Badge";
-import { Button } from "@/shared/components/ui/Button";
-import { Callout } from "@/shared/components/feedback/Callout";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
+import { Table } from "@/shared/components/data-display/Table";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { Callout } from "@/shared/components/feedback/Callout";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { FilterBar } from "@/shared/components/layout/FilterBar";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageTabs } from "@/shared/components/layout/PageTabs";
+import { Title } from "@/shared/components/layout/Title";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
+import { Card, CardSummary } from "@/shared/components/ui/Card";
 import { Select, type SelectOption } from "@/shared/components/ui/Select";
-import { Table } from "@/shared/components/data-display/Table";
-import { formatDateTime } from "@/shared/i18n/formatters";
+import { StatusBadge } from "@/shared/components/ui/StatusBadge";
+import {
+  formatDateTime,
+  formatNumber,
+  formatRelativeTime,
+} from "@/shared/i18n/formatters";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Edit, LineChart, Play, Plus, Trash2 } from "lucide-react";
+import {
+  Activity,
+  AlertTriangle,
+  Clock,
+  Edit,
+  Eye,
+  History,
+  LayoutGrid,
+  LineChart,
+  Play,
+  Plus,
+  RefreshCw,
+  Trash2,
+  XCircle,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+
+interface FlattenedDriftRun {
+  run: DriftMonitoringResult;
+  monitor: DriftMonitoringJob;
+}
 
 export default function DriftMonitoringPage() {
   const { t, i18n } = useTranslation("monitoring");
   const { t: tCommon } = useTranslation("common");
-  const { modelId } = useParams<{ modelId: string }>();
-  const { selectedModel, loading: isModelLoading } = useModelSelection();
+  const { modelId = "" } = useParams<{ modelId: string }>();
+  const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+
+  const rawTab = params.get("tab");
+  const tab: "monitors" | "overview" | "history" =
+    rawTab === "overview" || rawTab === "history" ? rawTab : "monitors";
 
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [jobToDelete, setJobToDelete] = useState<DriftMonitoringJob | null>(
@@ -44,7 +75,7 @@ export default function DriftMonitoringPage() {
     error: jobsError,
   } = useDriftMonitoringJobs(modelId);
 
-  const { data: projectVersions } = useProjectVersions(modelId ?? "");
+  const { data: projectVersions } = useProjectVersions(modelId);
 
   const {
     mutate: deleteJob,
@@ -77,6 +108,44 @@ export default function DriftMonitoringPage() {
     return name;
   };
 
+  const monitorList = useMemo(() => jobs ?? [], [jobs]);
+
+  const flattenedRuns = useMemo<FlattenedDriftRun[]>(() => {
+    const rows: FlattenedDriftRun[] = [];
+    for (const monitor of monitorList) {
+      for (const run of monitor.runs ?? []) {
+        rows.push({ run, monitor });
+      }
+    }
+    return rows.sort((a, b) =>
+      b.run.created_at.localeCompare(a.run.created_at),
+    );
+  }, [monitorList]);
+
+  const summary = useMemo(() => {
+    let driftAlerts = 0;
+    let failedRuns = 0;
+    let lastCheckAt: string | null = null;
+    for (const monitor of monitorList) {
+      const latestCompleted = (monitor.runs ?? []).find(
+        (run) => run.status === "completed" && typeof run.has_drift === "boolean",
+      );
+      if (latestCompleted?.has_drift) driftAlerts += 1;
+      for (const run of monitor.runs ?? []) {
+        if (run.status === "failed") failedRuns += 1;
+        if (!lastCheckAt || run.created_at > lastCheckAt) {
+          lastCheckAt = run.created_at;
+        }
+      }
+    }
+    return {
+      monitors: monitorList.length,
+      driftAlerts,
+      failedRuns,
+      lastCheckAt,
+    };
+  }, [monitorList]);
+
   const typeOptions = useMemo<SelectOption[]>(
     () => [
       { value: "all", label: t("monitorTypes.all") },
@@ -88,15 +157,14 @@ export default function DriftMonitoringPage() {
   );
 
   const filteredJobs = useMemo(() => {
-    const list = jobs ?? [];
-    if (typeFilter === "all") return list;
+    if (typeFilter === "all") return monitorList;
     if (typeFilter === "data_drift") {
-      return list.filter(
+      return monitorList.filter(
         (job) => job.name === "default" || job.name === "data_drift",
       );
     }
-    return list.filter((job) => job.name === typeFilter);
-  }, [jobs, typeFilter]);
+    return monitorList.filter((job) => job.name === typeFilter);
+  }, [monitorList, typeFilter]);
 
   const handleRun = (job: DriftMonitoringJob) => {
     if (!modelId) return;
@@ -128,9 +196,7 @@ export default function DriftMonitoringPage() {
           variant="link"
           size="inline"
           onClick={() =>
-            navigate(
-              `/dashboard/projects/${modelId}/monitoring/${row.original.id}`,
-            )
+            navigate(routes.projectMonitoringDetail(modelId, row.original.id))
           }
         >
           {row.original.id}
@@ -162,7 +228,7 @@ export default function DriftMonitoringPage() {
     },
     {
       accessorKey: "created_at",
-      header: t("fields.createdAt", { ns: "common" }),
+      header: tCommon("fields.createdAt"),
       cell: ({ row }) => (
         <span className="whitespace-nowrap text-color-muted-foreground">
           {formatDateTime(row.original.created_at, i18n.language)}
@@ -171,19 +237,21 @@ export default function DriftMonitoringPage() {
     },
     {
       accessorKey: "is_active",
-      header: t("fields.status", { ns: "common" }),
+      header: tCommon("fields.status"),
       cell: ({ row }) =>
         row.original.deletion_requested ? (
-          <Badge variant="warning">{t("statuses.deleting", { ns: "common" })}</Badge>
+          <Badge variant="warning">{tCommon("statuses.deleting")}</Badge>
         ) : (
           <Badge variant={row.original.is_active ? "success" : "neutral"}>
-            {row.original.is_active ? t("statuses.active", { ns: "common" }) : t("statuses.archived", { ns: "common" })}
+            {row.original.is_active
+              ? tCommon("statuses.active")
+              : tCommon("statuses.archived")}
           </Badge>
         ),
     },
     {
       id: "actions",
-      header: t("fields.actions", { ns: "common" }),
+      header: tCommon("fields.actions"),
       enableSorting: false,
       cell: ({ row }) => {
         const job = row.original;
@@ -208,7 +276,7 @@ export default function DriftMonitoringPage() {
               icon={<Edit className="h-4 w-4" />}
               title={t("actionTooltips.edit")}
               aria-label={t("actionTooltips.edit")}
-              onClick={() => navigate(`/dashboard/monitoring/${job.id}/edit`)}
+              onClick={() => navigate(routes.editMonitoring(job.id))}
             />
             <Button
               size="icon"
@@ -229,45 +297,91 @@ export default function DriftMonitoringPage() {
     },
   ];
 
-  if (!modelId) {
-    if (isModelLoading) return <RouteFallback />;
-    if (selectedModel) {
-      return (
-        <Navigate
-          to={`/dashboard/projects/${selectedModel.id}/monitoring`}
-          replace
-        />
-      );
-    }
-    return (
-      <div className="flex w-full flex-1 flex-col space-y-6">
-        <PageHeader title={t("title")} actions={<ProjectPageSelect />} />
-        <Placeholder
-          title={tCommon("navigation.driftMonitoring")}
-          description={t("noProjectMonitoring")}
-          icon={<LineChart className="h-6 w-6" />}
-          additional={tCommon("modelSelector.empty")}
-          action={
-            <Button
-              size="md"
-              icon={<Plus className="h-4 w-4" />}
-              onClick={() => navigate(routes.newProject)}
-            >
-              {tCommon("actions.newProject")}
-            </Button>
-          }
-        />
-      </div>
-    );
-  }
+  const runHistoryColumns: ColumnDef<FlattenedDriftRun>[] = [
+    {
+      id: "run_id",
+      header: t("runId"),
+      cell: ({ row }) => <ResourceId value={row.original.run.id} />,
+    },
+    {
+      id: "monitor",
+      header: t("monitorType"),
+      cell: ({ row }) => getMonitorTypeLabel(row.original.monitor.name),
+    },
+    {
+      id: "version",
+      header: t("modelVersion"),
+      cell: ({ row }) => (
+        <span className="font-mono text-style-body">
+          {versionMap.get(row.original.monitor.version_id) ??
+            `v${row.original.monitor.version_id.slice(0, 8)}`}
+        </span>
+      ),
+    },
+    {
+      id: "status",
+      header: tCommon("fields.status"),
+      cell: ({ row }) => {
+        const { run } = row.original;
+        if (run.status === "completed") {
+          return (
+            <Badge variant={run.has_drift ? "danger" : "success"}>
+              {run.has_drift ? t("driftDetected") : t("healthy")}
+            </Badge>
+          );
+        }
+        return <StatusBadge status={run.status} />;
+      },
+    },
+    {
+      id: "score",
+      header: t("driftScore"),
+      cell: ({ row }) => (
+        <span className="font-mono">
+          {row.original.run.drift_score == null
+            ? "—"
+            : `${formatNumber(row.original.run.drift_score * 100, i18n.language, { maximumFractionDigits: 1 })}%`}
+        </span>
+      ),
+    },
+    {
+      id: "created_at",
+      header: t("runAt"),
+      cell: ({ row }) => (
+        <span className="text-color-muted-foreground">
+          {formatDateTime(row.original.run.created_at, i18n.language)}
+        </span>
+      ),
+    },
+    {
+      id: "actions",
+      header: tCommon("fields.actions"),
+      enableSorting: false,
+      cell: ({ row }) => {
+        const { run } = row.original;
+        const canOpen =
+          run.status === "completed" && Boolean(run.report_html_uri);
+        return (
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<Eye className="h-3.5 w-3.5" />}
+            disabled={!canOpen}
+            onClick={() =>
+              navigate(routes.projectMonitoringReport(modelId, run.id))
+            }
+          >
+            {t("viewReport")}
+          </Button>
+        );
+      },
+    },
+  ];
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t("title")} />
-
-      <FilterBar
-        hasActiveFilters={typeFilter !== "all"}
-        onReset={() => setTypeFilter("all")}
+      <PageHeader
+        title={t("title")}
         actions={
           <Button
             size="md"
@@ -277,18 +391,60 @@ export default function DriftMonitoringPage() {
             {t("createDriftMonitor")}
           </Button>
         }
-      >
-        <div className="w-full sm:w-60">
-          <Select
-            size="md"
-            className="text-style-body"
-            value={typeFilter}
-            onChange={setTypeFilter}
-            options={typeOptions}
-            placeholder={t("filterMonitorType")}
-          />
-        </div>
-      </FilterBar>
+      />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <CardSummary
+          label={t("summary.monitors")}
+          value={formatNumber(summary.monitors, i18n.language)}
+          icon={<Activity className="h-5 w-5" />}
+        />
+        <CardSummary
+          label={t("summary.driftAlerts")}
+          value={formatNumber(summary.driftAlerts, i18n.language)}
+          icon={<AlertTriangle className="h-5 w-5" />}
+          tone={summary.driftAlerts > 0 ? "warning" : "default"}
+        />
+        <CardSummary
+          label={t("summary.lastCheck")}
+          value={
+            summary.lastCheckAt
+              ? formatRelativeTime(summary.lastCheckAt, i18n.language)
+              : t("summary.never")
+          }
+          icon={<Clock className="h-5 w-5" />}
+        />
+        <CardSummary
+          label={t("summary.failedRuns")}
+          value={formatNumber(summary.failedRuns, i18n.language)}
+          icon={<XCircle className="h-5 w-5" />}
+          tone={summary.failedRuns > 0 ? "error" : "default"}
+        />
+      </div>
+
+      <PageTabs
+        bordered
+        tabs={[
+          {
+            label: t("tabs.monitors"),
+            icon: LineChart,
+            isActive: tab === "monitors",
+            onClick: () => setParams({ tab: "monitors" }),
+          },
+          {
+            label: t("tabs.overview"),
+            icon: LayoutGrid,
+            isActive: tab === "overview",
+            onClick: () => setParams({ tab: "overview" }),
+          },
+          {
+            label: t("tabs.history"),
+            icon: History,
+            isActive: tab === "history",
+            onClick: () => setParams({ tab: "history" }),
+          },
+        ]}
+      />
 
       {Boolean(jobsError) && (
         <Callout
@@ -297,12 +453,133 @@ export default function DriftMonitoringPage() {
         />
       )}
 
-      <Table
-        columns={columns}
-        data={filteredJobs}
-        loading={isLoadingJobs}
-        emptyMessage={t("noMonitors")}
-      />
+      {tab === "monitors" && (
+        <div className="space-y-4">
+          <FilterBar
+            hasActiveFilters={typeFilter !== "all"}
+            onReset={() => setTypeFilter("all")}
+          >
+            <div className="w-full sm:w-60">
+              <Select
+                size="md"
+                className="text-style-body"
+                value={typeFilter}
+                onChange={setTypeFilter}
+                options={typeOptions}
+                placeholder={t("filterMonitorType")}
+              />
+            </div>
+          </FilterBar>
+
+          <Table
+            columns={columns}
+            data={filteredJobs}
+            loading={isLoadingJobs}
+            emptyMessage={t("noMonitors")}
+          />
+        </div>
+      )}
+
+      {tab === "overview" && (
+        <div className="space-y-4">
+          <Title
+            title={t("overviewCardsTitle")}
+            description={t("overviewCardsDesc")}
+            action={
+              <Button
+                asChild
+                size="sm"
+                variant="secondary"
+                icon={<RefreshCw className="h-4 w-4" />}
+              >
+                <Link to={routes.projectCt(modelId)}>{t("openCt")}</Link>
+              </Button>
+            }
+          />
+          {monitorList.length === 0 ? (
+            <Placeholder
+              icon={<LineChart className="h-6 w-6" />}
+              title={t("noMonitors")}
+              action={
+                <Button
+                  size="md"
+                  icon={<Plus className="h-4 w-4" />}
+                  onClick={() => navigate(routes.newMonitoring(modelId))}
+                >
+                  {t("createDriftMonitor")}
+                </Button>
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {monitorList.map((monitor) => {
+                const latest = (monitor.runs ?? []).find(
+                  (run) => run.status === "completed",
+                );
+                return (
+                  <Card
+                    key={monitor.id}
+                    padding="md"
+                    className="flex flex-col justify-between gap-4"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <p className="text-style-body-strong text-color-foreground">
+                          {getMonitorTypeLabel(monitor.name)}
+                        </p>
+                        <p className="font-mono text-style-caption text-color-muted-foreground">
+                          {versionMap.get(monitor.version_id) ??
+                            `v${monitor.version_id.slice(0, 8)}`}
+                        </p>
+                      </div>
+                      {latest ? (
+                        <Badge
+                          variant={latest.has_drift ? "danger" : "success"}
+                        >
+                          {latest.has_drift ? t("driftDetected") : t("healthy")}
+                        </Badge>
+                      ) : (
+                        <Badge variant="neutral">{t("summary.never")}</Badge>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-style-caption text-color-muted-foreground">
+                        {latest
+                          ? formatRelativeTime(latest.created_at, i18n.language)
+                          : t("noRuns")}
+                      </span>
+                      <Button
+                        asChild
+                        size="sm"
+                        variant="secondary"
+                      >
+                        <Link
+                          to={routes.projectMonitoringDetail(
+                            modelId,
+                            monitor.id,
+                          )}
+                        >
+                          {t("viewDetails")}
+                        </Link>
+                      </Button>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === "history" && (
+        <Table
+          columns={runHistoryColumns}
+          data={flattenedRuns}
+          getRowId={(row) => row.run.id}
+          loading={isLoadingJobs}
+          emptyMessage={t("runHistoryEmpty")}
+        />
+      )}
 
       <ConfirmDialog
         open={Boolean(jobToDelete)}
@@ -318,7 +595,7 @@ export default function DriftMonitoringPage() {
             )}
           </div>
         }
-        confirmText={t("actions.delete", { ns: "common" })}
+        confirmText={tCommon("actions.delete")}
         tone="danger"
         loading={isDeleting}
         onConfirm={confirmDelete}
@@ -329,4 +606,3 @@ export default function DriftMonitoringPage() {
     </div>
   );
 }
-import { ProjectPageSelect } from "@/features/projects/components/ProjectPageSelect";

@@ -17,6 +17,7 @@ import {
 } from "@/shared/components/feedback/StepLine";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
+import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { CtSetup } from "./CtSetup";
 import { Datasets } from "@/features/ct/components/datasets/Datasets";
 import { Revisions } from "@/features/ct/components/revisions/Revisions";
@@ -45,6 +46,7 @@ export default function CtWorkspace({
   const { t } = useCtFormatters();
   const [, setParams] = useSearchParams();
   const [setupVersionId, setSetupVersionId] = useState("");
+  const [goalMode, setGoalMode] = useState<"live" | "replay">("replay");
   const canViewSetup = Boolean(access.revisions || access.datasets);
   const setupReadiness = useQuery({
     queryKey: ctQueryKeys.setup(projectId, setupVersionId || undefined),
@@ -180,7 +182,24 @@ export default function CtWorkspace({
   );
 
   const stepLineNode = (
-    <Card padding="sm" className="overflow-x-auto">
+    <Card padding="sm" className="space-y-3 overflow-x-auto">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SegmentedControl
+          value={goalMode}
+          onChange={setGoalMode}
+          options={[
+            { value: "replay", label: t("ui.goalModes.replay") },
+            { value: "live", label: t("ui.goalModes.live") },
+          ]}
+        />
+        <p className="text-style-caption text-color-muted-foreground">
+          {t(
+            goalMode === "live"
+              ? "ui.goalModes.liveHint"
+              : "ui.goalModes.replayHint",
+          )}
+        </p>
+      </div>
       <StepLine
         steps={workflowSteps}
         color="primary"

@@ -910,6 +910,9 @@ export const ctVi = {
     completed: "Thời điểm hoàn tất",
     cutoverAt: "Thời điểm chuyển đổi",
     emptyTitle: "Chưa có lượt bảo trì",
+    gatePassedNotServingTitle: "Đã đạt Gate — Candidate chưa phục vụ traffic",
+    gatePassedNotServingDesc:
+      "Đạt Evaluation Gate ngoại tuyến không tự động chuyển traffic Champion cho tới khi cutover được phê duyệt và xác minh.",
     emptyDescription:
       "Lượt bảo trì xuất hiện khi hệ thống huấn luyện liên tục lên lịch cập nhật mô hình.",
     job: "Tác vụ huấn luyện",
@@ -1096,13 +1099,38 @@ export const ctVi = {
         "Phát hiện điều kiện đo khác nhau ở: {{fields}}. Kết quả chỉ mang tính tham khảo.",
     },
   },
+  history: {
+    replaySessions: "Phiên Replay",
+    policyRevisions: "Phiên bản chính sách",
+    sessionId: "ID phiên",
+    mode: "Chế độ",
+    windowsProgress: "Cửa sổ",
+    openSession: "Mở",
+    revisionVersion: "Phiên bản",
+    revisionTitle: "Tên chính sách",
+    baseline: "Baseline",
+    noReplays: "Chưa có phiên Replay nào được ghi nhận cho dự án này.",
+    noRevisions: "Chưa có phiên bản chính sách nào được ghi nhận cho dự án này.",
+  },
   ui: {
     pillars: {
       overview: "Tổng quan",
       operations: "Vận hành",
       configuration: "Cấu hình",
       replay: "Phòng thí nghiệm Replay",
+      history: "Lịch sử",
     },
+    goalModes: {
+      replay: "Mô phỏng Replay",
+      live: "Huấn luyện liên tục trực tiếp (Live CT)",
+      replayHint:
+        "Mô phỏng phản hồi trên tập dữ liệu lịch sử. Bước Tự động hóa/Recipe là tùy chọn với chế độ record_only.",
+      liveHint:
+        "Giám sát dự đoán và phản hồi thực tế. Hoàn tất bước Tự động hóa để bật Live CT.",
+    },
+    candidateComputeTitle: "Chế độ candidate_only tiêu thụ tài nguyên compute",
+    candidateComputeDesc:
+      "Kịch bản Replay này chạy ở chế độ candidate_only: sẽ khởi chạy tác vụ Training, Build và Evaluation Gate thật, và không hỗ trợ tự động chuyển traffic Live.",
     episodeFilter: "Đang lọc theo đợt (episode): {{episode}}",
     clearEpisodeFilter: "Xem tất cả đợt",
     chartView: "Biểu đồ",

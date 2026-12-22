@@ -914,6 +914,9 @@ export const ctEn = {
     emptyTitle: "No maintenance runs",
     emptyDescription:
       "Runs appear when Continuous Training schedules a model update.",
+    gatePassedNotServingTitle: "Gate passed — Candidate is not serving yet",
+    gatePassedNotServingDesc:
+      "Passing the offline Evaluation Gate does not switch Champion traffic automatically until cutover is approved and verified.",
     job: "Training job",
     build: "Build",
     deployment: "Deployment",
@@ -1098,13 +1101,38 @@ export const ctEn = {
         "Mismatched measurement conditions detected: {{fields}}. Results are shown for reference only.",
     },
   },
+  history: {
+    replaySessions: "Replay sessions",
+    policyRevisions: "Policy revisions",
+    sessionId: "Session ID",
+    mode: "Mode",
+    windowsProgress: "Windows",
+    openSession: "Open",
+    revisionVersion: "Revision",
+    revisionTitle: "Title",
+    baseline: "Baseline",
+    noReplays: "No Replay sessions recorded for this project yet.",
+    noRevisions: "No policy revisions recorded for this project yet.",
+  },
   ui: {
     pillars: {
       overview: "Overview",
       operations: "Operations",
       configuration: "Configuration",
       replay: "Replay Lab",
+      history: "History",
     },
+    goalModes: {
+      replay: "Dataset Replay",
+      live: "Live Continuous Training",
+      replayHint:
+        "Simulate feedback on historical datasets. Automation/Recipe is optional for record_only replay.",
+      liveHint:
+        "Monitor production predictions and feedback. Complete Automation to enable Live CT.",
+    },
+    candidateComputeTitle: "Candidate pipeline consumes compute resources",
+    candidateComputeDesc:
+      "This Replay scenario runs in candidate_only mode: it executes real Training, Build, and Evaluation Gate jobs, and does not perform automatic Live cutover.",
     episodeFilter: "Filtered by episode: {{episode}}",
     clearEpisodeFilter: "Show all episodes",
     chartView: "Chart",

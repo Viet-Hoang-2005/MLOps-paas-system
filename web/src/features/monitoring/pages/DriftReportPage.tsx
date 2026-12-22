@@ -5,6 +5,7 @@ import type { DriftColumnReport } from "@/features/monitoring/types";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { CardSummary } from "@/shared/components/ui/Card";
+import { Callout } from "@/shared/components/feedback/Callout";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
@@ -23,7 +24,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 
 export default function DriftReportPage() {
   const { modelId, runId } = useParams<{ modelId: string; runId: string }>();
@@ -183,6 +184,45 @@ export default function DriftReportPage() {
         <Placeholder variant="error" description={t("reportPage.loadFailed")} />
       ) : (
         <>
+          <Callout
+            variant={data.dataset_drift ? "warning" : "success"}
+            title={
+              data.dataset_drift
+                ? t("reportPage.verdictDriftTitle", {
+                    drifted: data.number_of_drifted_columns,
+                    total: data.number_of_columns,
+                  })
+                : t("reportPage.verdictHealthyTitle", {
+                    total: data.number_of_columns,
+                  })
+            }
+            description={t(
+              data.dataset_drift
+                ? "reportPage.verdictDriftDesc"
+                : "reportPage.verdictHealthyDesc",
+            )}
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                {data.dataset_drift && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setStatusFilter("drifted")}
+                  >
+                    {t("reportPage.viewAffectedFeatures")}
+                  </Button>
+                )}
+                {modelId && (
+                  <Button asChild size="sm" variant="secondary">
+                    <Link to={routes.projectCt(modelId)}>
+                      {t("reportPage.viewCtEvidence")}
+                    </Link>
+                  </Button>
+                )}
+              </div>
+            }
+          />
+
           {/* Top 4 KPI Summary Cards */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <CardSummary

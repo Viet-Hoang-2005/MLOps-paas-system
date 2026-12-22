@@ -23,6 +23,7 @@ import {
   MaintenanceRunDetails,
   MaintenanceRuns,
 } from "@/features/ct/components/MaintenanceRuns";
+import { CtHistory } from "@/features/ct/components/CtHistory";
 import { labelRequestStatuses } from "@/features/ct/status";
 import type { LabelRequestStatus } from "@/features/ct/types";
 import { ProjectPageSelect } from "@/features/projects/components/ProjectPageSelect";
@@ -48,9 +49,10 @@ const tabs = [
   "labels",
   "runs",
   "configuration",
+  "history",
 ] as const;
 type CtTab = (typeof tabs)[number];
-type CtPillar = "overview" | "operations" | "configuration" | "replay";
+type CtPillar = "overview" | "operations" | "configuration" | "replay" | "history";
 const filters: readonly string[] = [...labelRequestStatuses, "all"];
 
 function pillarOf(tab: CtTab): CtPillar {
@@ -58,6 +60,7 @@ function pillarOf(tab: CtTab): CtPillar {
   if (tab === "windows" || tab === "labels" || tab === "runs")
     return "operations";
   if (tab === "replay") return "replay";
+  if (tab === "history") return "history";
   return "configuration";
 }
 
@@ -240,6 +243,13 @@ function CtProject({ projectId }: { projectId: string }) {
           },
         ]
       : []),
+    {
+      label: t("ui.pillars.history"),
+      isActive: pillar === "history",
+      onClick: () => {
+        if (tab !== "history" || id) setParams(tabParams("history"));
+      },
+    },
   ];
 
   const opsValue =
@@ -411,6 +421,19 @@ function CtProject({ projectId }: { projectId: string }) {
         ) : (
           <MaintenanceRuns projectId={projectId} {...listRoute} />
         ))}
+
+      {tab === "history" && (
+        <CtHistory
+          projectId={projectId}
+          canViewRevisions={Boolean(access?.revisions)}
+          canViewReplays={Boolean(access?.replay)}
+          runsRoute={{
+            ...listRoute,
+            detailLink: (itemId: string) =>
+              `?${new URLSearchParams({ tab: "runs", id: itemId })}`,
+          }}
+        />
+      )}
         </div>
       </Card>
     </div>

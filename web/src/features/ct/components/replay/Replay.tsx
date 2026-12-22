@@ -269,6 +269,13 @@ export function Replay({
                       start={(id) => void start(id, null, mode)}
                     />
                   )}
+                  {executionMode === "candidate_only" && (
+                    <Callout
+                      variant="warning"
+                      title={t("ui.candidateComputeTitle")}
+                      description={t("ui.candidateComputeDesc")}
+                    />
+                  )}
                   {error && (
                     <Callout role="alert" variant="danger" title={error} />
                   )}
