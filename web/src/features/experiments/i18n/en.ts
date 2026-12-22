@@ -297,8 +297,6 @@ export const experimentsEn = {
   neutral: "Counts have no preferred direction",
   control: "Control",
   pairSeeds: "Paired seeds",
-  matrixHint:
-    "Select a value to inspect its scored windows. Rates show numerator and denominator.",
   manifest: "Manifest SHA-256",
   design: "Design SHA-256",
   episode: "Episode",
@@ -340,5 +338,13 @@ export const experimentsEn = {
     probeLatency: "Predict probe latency (ms)",
     cellTitle: "{{policy}} · {{scenario}} / {{variant}} · Seed {{seed}}",
     operatorLoadError: "Could not load fault-injection runner status.",
+    benchmarkColumns: {
+      report: "Report",
+      source: "Source",
+      version: "Version",
+      seeds: "Seeds",
+      coverage: "Coverage",
+      checksum: "SHA-256",
+    },
   },
 } as const;

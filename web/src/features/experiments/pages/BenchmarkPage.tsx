@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useParams, useSearchParams } from "react-router-dom";
 import { routes } from "@/app/router/paths";
+import { Callout } from "@/shared/components/feedback/Callout";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
@@ -8,6 +9,7 @@ import { PageStack } from "@/shared/components/layout/PageStack";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
+import { Card } from "@/shared/components/ui/Card";
 import { Select } from "@/shared/components/ui/Select";
 import {
   ReportError,
@@ -89,7 +91,9 @@ export default function BenchmarkPage() {
           ]}
           backLink={{ to: `?${back}`, label: t("back") }}
         />
-        <ReportMeta report={benchmark} />
+        <Card padding="md">
+          <ReportMeta report={benchmark} />
+        </Card>
         <CellDetails id={benchmarkId} cellId={cellId} />
       </PageStack>
     );
@@ -142,10 +146,14 @@ export default function BenchmarkPage() {
         title={benchmark.name}
         backLink={{ to: routes.experiments, label: t("title") }}
       />
-      <ReportMeta report={benchmark} />
-      <p className="text-style-body text-color-muted-foreground">
-        {t("oracle")} {!cells.some(measured) && t("recovery")}
-      </p>
+      <Card as="section" padding="lg" className="flex flex-col gap-section">
+        <Title title={t("title")} className="mb-0" />
+        <ReportMeta report={benchmark} />
+        <Callout
+          variant="info"
+          description={`${t("oracle")}${!cells.some(measured) ? ` ${t("recovery")}` : ""}`}
+        />
+      </Card>
       <PageTabs
         bordered
         tabs={tabs.map((key) => ({
@@ -191,11 +199,6 @@ export default function BenchmarkPage() {
           </div>
         )}
       </div>
-      {tab === "matrix" && (
-        <p className="text-style-body text-color-muted-foreground">
-          {t("matrixHint")}
-        </p>
-      )}
       {!models.length ? (
         <Placeholder
           title={t("noResults")}

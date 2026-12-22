@@ -17,7 +17,7 @@ import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { Checkbox } from "@/shared/components/ui/Checkbox";
-import { Input } from "@/shared/components/ui/Input";
+import { Search } from "@/shared/components/ui/Search";
 import { Select } from "@/shared/components/ui/Select";
 
 export function AccountsTab() {
@@ -126,14 +126,14 @@ export function AccountsTab() {
   return (
     <div className="flex flex-col gap-section">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-style-heading">{t("accounts.title")}</h3>
-        <div className="w-full max-w-xs">
-          <Input
-            placeholder={t("accounts.searchPlaceholder")}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
+        <h3 className="text-style-section-title">{t("accounts.title")}</h3>
+        <Search
+          wrapperClassName="w-full max-w-xs"
+          placeholder={t("accounts.searchPlaceholder")}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          onClear={() => setSearch("")}
+        />
       </div>
 
       {error && <Callout variant="danger" title={error} />}
@@ -152,21 +152,21 @@ export function AccountsTab() {
             return (
               <Card key={account.id} className="flex flex-col gap-group p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
+                  <div className="flex flex-col gap-inline">
                     <div className="flex items-center gap-2">
-                      <p className="text-style-body-strong">{account.email}</p>
+                      <p className="text-style-heading">{account.email}</p>
                       {account.is_staff && (
                         <Badge variant="info">{t("accounts.staffBadge")}</Badge>
                       )}
                     </div>
-                    <p className="text-style-caption text-color-muted-foreground">
+                    <p className="text-style-body text-color-muted-foreground">
                       {account.full_name || account.email} ·{" "}
                       {t("accounts.projects")}: {account.project_count}
                     </p>
                   </div>
                   <div className="w-56">
                     <Select
-                      label={t("accounts.plan")}
+                      size="sm"
                       value={
                         account.plan_id != null
                           ? String(account.plan_id)

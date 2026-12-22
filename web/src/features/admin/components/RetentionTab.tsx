@@ -91,10 +91,7 @@ export function RetentionTab() {
   return (
     <div className="flex flex-col gap-section">
       <div>
-        <h3 className="text-style-heading">{t("retention.title")}</h3>
-        <p className="text-style-body text-color-muted-foreground">
-          {t("retention.description")}
-        </p>
+        <h3 className="text-style-section-title">{t("retention.title")}</h3>
       </div>
 
       {error && <Callout variant="danger" title={error} />}
@@ -143,29 +140,37 @@ export function RetentionTab() {
             }
           />
         </div>
-        <p className="text-style-caption text-color-muted-foreground">
-          {t("retention.lastCleanup")}:{" "}
-          {query.data?.last_cleanup_at
-            ? new Date(query.data.last_cleanup_at).toLocaleString(i18n.language)
-            : t("retention.never")}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="primary"
-            disabled={busy}
-            onClick={() => void save()}
-          >
-            {t("retention.save")}
-          </Button>
+        <Callout
+          variant="info"
+          title={t("retention.lastCleanup")}
+          description={
+            query.data?.last_cleanup_at
+              ? new Date(query.data.last_cleanup_at).toLocaleString(
+                  i18n.language,
+                )
+              : t("retention.never")
+          }
+        />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Button
             variant="secondary"
+            fullWidth
             disabled={busy}
             onClick={() => void runCleanup(true)}
           >
             {t("retention.dryRun")}
           </Button>
           <Button
+            variant="primary"
+            fullWidth
+            disabled={busy}
+            onClick={() => void save()}
+          >
+            {t("retention.save")}
+          </Button>
+          <Button
             variant="danger"
+            fullWidth
             disabled={busy}
             onClick={() => setConfirmCleanup(true)}
           >

@@ -31,9 +31,8 @@ Build, deployment, training, drift, and CT Gate all use that setting.
 
 | Context | Inspect |
 |---|---|
-| Base local | [Compose](../../../../docker-compose.yml) and .env.example. Verify MinIO initialization, internal endpoint and browser signing host. |
-| Tenant self-service | Base plus [self-service](../../../../docker-compose.self-service.yml), shared feedback volume and Evaluator --self-service. |
+| Base local (includes self-service CT/Replay) | [Compose](../../../../docker-compose.yml) and .env.example. Includes `rq1-evaluator --self-service` and the internal `self-service-feedback` network. Verify MinIO initialization, internal endpoint and browser signing host. |
 | Catalog reproduction | Base plus [RQ1 overlay](../../../../docker-compose.rq1-replay.yml). Check catalog mounts only for this mode. |
 | Production | [Control Plane overlay](../../../../k8s/workloads/overlays/production/control-plane/kustomization.yaml), referenced components, rendered ConfigMaps and secret references. |
 
-Use `docker compose -f docker-compose.yml -f docker-compose.self-service.yml config --services` to inspect the selected combination. Substitute the RQ1 file for legacy replay. Avoid dumping resolved secrets. Follow source through [settings](../../../../services/control-plane/src/config/settings/), backend factory and actual API, worker, Beat or Evaluator process. Check each replica after a configuration change. A file edit alone does not update a running process.
+Use `docker compose config --services` to inspect the default local self-service stack, or `docker compose -f docker-compose.yml -f docker-compose.rq1-replay.yml config --services` for legacy catalog replay. Avoid dumping resolved secrets. Follow source through [settings](../../../../services/control-plane/src/config/settings/), backend factory and actual API, worker, Beat or Evaluator process. Check each replica after a configuration change. A file edit alone does not update a running process.

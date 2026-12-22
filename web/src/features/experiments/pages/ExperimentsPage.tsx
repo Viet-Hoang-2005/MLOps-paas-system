@@ -20,6 +20,7 @@ import {
   Grid2x2,
   Play,
   ShieldAlert,
+  TriangleAlert,
 } from "lucide-react";
 import { routes } from "@/app/router/paths";
 import { ResourceId } from "@/shared/components/data-display/ResourceId";
@@ -31,14 +32,14 @@ import { PageStack } from "@/shared/components/layout/PageStack";
 import { Stack } from "@/shared/components/layout/Stack";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { Title } from "@/shared/components/layout/Title";
+import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
+import { CopyButton } from "@/shared/components/ui/CopyButton";
 import { Select } from "@/shared/components/ui/Select";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
-import {
-  ReportError,
-  ReportMeta,
-} from "@/features/experiments/components/ReportMeta";
+import { ReportError } from "@/features/experiments/components/ReportMeta";
+import type { Benchmark } from "@/features/experiments/types";
 import { useBenchmarks } from "@/features/experiments/hooks/useBenchmarks";
 import { useReplays } from "@/features/experiments/hooks/useReplays";
 import { accessDenied } from "@/features/experiments/api/experimentsApi";
@@ -229,6 +230,99 @@ export default function ExperimentsPage() {
     },
   ];
 
+  const benchmarkColumns: ColumnDef<Benchmark>[] = [
+    {
+      accessorKey: "name",
+      header: t("ui.benchmarkColumns.report"),
+      cell: ({ row: { original } }) => (
+        <Button asChild variant="link" size="inline">
+          <Link to={routes.benchmark(original.id)}>{original.name}</Link>
+        </Button>
+      ),
+    },
+    {
+      accessorKey: "source_kind",
+      header: t("ui.benchmarkColumns.source"),
+      cell: ({ row: { original } }) => (
+        <Badge
+          variant={original.source_kind === "fixture" ? "warning" : "info"}
+        >
+          {t(`source.${original.source_kind}`)}
+        </Badge>
+      ),
+    },
+    {
+      accessorKey: "version",
+      header: t("ui.benchmarkColumns.version"),
+      cell: ({ row: { original } }) => (
+        <span className="font-mono whitespace-nowrap">
+          {`v${original.version}`}
+        </span>
+      ),
+    },
+    {
+      id: "seeds",
+      header: t("ui.benchmarkColumns.seeds"),
+      accessorFn: (row) => row.seeds_present.join(", "),
+      cell: ({ row: { original } }) => (
+        <span className="font-mono whitespace-nowrap text-color-foreground">
+          {original.seeds_present.join(", ") || "—"}
+        </span>
+      ),
+    },
+    {
+      id: "coverage",
+      header: t("ui.benchmarkColumns.coverage"),
+      accessorFn: (row) =>
+        row.expected_seeds.length - row.missing_seeds.length,
+      cell: ({ row: { original } }) => {
+        const missing = original.missing_seeds;
+        const done = original.expected_seeds.length - missing.length;
+        const total = original.expected_seeds.length;
+        return (
+          <div className="flex flex-col gap-tight">
+            {total > 0 ? (
+              <Badge variant={missing.length === 0 ? "success" : "warning"}>
+                {t("coverage", { done, total })}
+              </Badge>
+            ) : (
+              <span>—</span>
+            )}
+            {missing.length > 0 && (
+              <span className="inline-flex items-center gap-1 text-style-caption text-color-warning">
+                <TriangleAlert aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {t(
+                    original.source_kind === "pilot"
+                      ? "missingPilot"
+                      : "missing",
+                    { seeds: missing.join(", ") },
+                  )}
+                </span>
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      accessorKey: "checksum",
+      header: t("ui.benchmarkColumns.checksum"),
+      enableSorting: false,
+      cell: ({ row: { original } }) => (
+        <div className="flex items-center gap-1.5">
+          <code
+            title={original.checksum}
+            className="max-w-44 truncate font-mono text-style-code-sm text-color-muted-foreground"
+          >
+            {original.checksum}
+          </code>
+          <CopyButton value={original.checksum} className="h-6 w-6 shrink-0" />
+        </div>
+      ),
+    },
+  ];
+
   const deniedAll = noReports && noReplays && !tabs.length && !access.isFetching;
 
   const projectContextBar =
@@ -379,26 +473,12 @@ export default function ExperimentsPage() {
                 ) : !reports.data.length ? (
                   <Placeholder title={t("empty")} />
                 ) : (
-                  <Card padding="none">
-                    <ul className="divide-y divide-border">
-                      {reports.data.map((report) => (
-                        <li
-                          key={report.id}
-                          className="flex flex-col gap-group p-section"
-                        >
-                          <Button asChild variant="link" size="inline">
-                            <Link
-                              className="wrap-anywhere text-style-heading"
-                              to={routes.benchmark(report.id)}
-                            >
-                              {report.name}
-                            </Link>
-                          </Button>
-                          <ReportMeta report={report} />
-                        </li>
-                      ))}
-                    </ul>
-                  </Card>
+                  <Table
+                    columns={benchmarkColumns}
+                    data={reports.data}
+                    getRowId={(row) => row.id}
+                    emptyMessage={t("empty")}
+                  />
                 )}
               </Stack>
             )}

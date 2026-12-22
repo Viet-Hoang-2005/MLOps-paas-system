@@ -299,8 +299,6 @@ export const experimentsVi = {
   neutral: "Số lượt không có chiều tốt hơn",
   control: "Đối chứng",
   pairSeeds: "Seed ghép cặp",
-  matrixHint:
-    "Chọn giá trị để xem các cửa sổ đã chấm. Tỷ lệ kèm tử số và mẫu số.",
   manifest: "SHA-256 của manifest",
   design: "SHA-256 của thiết kế",
   episode: "Episode",
@@ -342,5 +340,13 @@ export const experimentsVi = {
     probeLatency: "Độ trễ probe dự đoán (ms)",
     cellTitle: "{{policy}} · {{scenario}} / {{variant}} · Seed {{seed}}",
     operatorLoadError: "Không tải được trạng thái trình chạy thử nghiệm gây lỗi.",
+    benchmarkColumns: {
+      report: "Báo cáo",
+      source: "Nguồn",
+      version: "Phiên bản",
+      seeds: "Seeds",
+      coverage: "Độ phủ",
+      checksum: "SHA-256",
+    },
   },
 } as const;

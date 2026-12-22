@@ -2,10 +2,13 @@ x-control-plane-execution: &control-plane-execution
   EXECUTION_BACKEND: ${EXECUTION_BACKEND:-docker}
   ARGO_EVENTS_BASE_URL: ${ARGO_EVENTS_BASE_URL:-}
   CT_ENABLED: ${CT_ENABLED:-true}
-  CT_CANDIDATE_ENABLED: ${CT_CANDIDATE_ENABLED:-false}
-  CT_SELF_SERVICE_ENABLED: ${CT_SELF_SERVICE_ENABLED:-false}
-  SCORING_ENABLED: ${SCORING_ENABLED:-false}
+  CT_CANDIDATE_ENABLED: ${CT_CANDIDATE_ENABLED:-true}
+  CT_SELF_SERVICE_ENABLED: ${CT_SELF_SERVICE_ENABLED:-true}
+  SCORING_ENABLED: ${SCORING_ENABLED:-true}
   SCORING_SERVICE_TOKEN: ${SCORING_SERVICE_TOKEN:-}
+  RQ2_OPERATOR_WEB_ENABLED: ${RQ2_OPERATOR_WEB_ENABLED:-false}
+  RQ1_REPLAY_EVALUATOR_URL: ${RQ1_REPLAY_EVALUATOR_URL:-http://rq1-evaluator:8090/deliver}
+  RQ1_REPLAY_EVALUATOR_KEY: ${RQ1_REPLAY_EVALUATOR_KEY:-local-self-service-evaluator-key}
 
 x-log-format: &log-format
   LOG_FORMAT: ${LOG_FORMAT:-console}
@@ -100,6 +103,7 @@ services:
         condition: service_completed_successfully
     networks:
       - mlops_paas_network
+      - self-service-feedback
 
   # 1.1 Local worker shares orchestration and runtime-health execution slots.
   celery-worker:
@@ -153,6 +157,7 @@ services:
         condition: service_completed_successfully
     networks:
       - mlops_paas_network
+      - self-service-feedback
 
   # 1.2 Singleton scheduler; the local worker consumes both scheduled task queues.
   celery-beat:
@@ -560,11 +565,48 @@ services:
     networks:
       - mlops_paas_network
 
+  # 9.2 Self-service CT / Replay Evaluator (no static RQ1 catalog or data/rq1-demo mounts)
+  rq1-evaluator:
+    image: mlops-paas-control-plane
+    restart: unless-stopped
+    working_dir: /rq1
+    user: "65532:65532"
+    read_only: true
+    environment:
+      RQ1_REPLAY_EVALUATOR_KEY: ${RQ1_REPLAY_EVALUATOR_KEY:-local-self-service-evaluator-key}
+      CONTROL_PLANE_INTERNAL_URL: ${CONTROL_PLANE_INTERNAL_URL:-http://control-plane:8000}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-http://minio:9000}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-minioadmin}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-minioadmin}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+      TMPDIR: /tmp
+    volumes:
+      - ./replay:/rq1/replay:ro
+      - ./models/dataset_snapshot.py:/rq1/models/dataset_snapshot.py:ro
+      - ./services/control-plane/src/ct_statistics.py:/rq1/services/control-plane/src/ct_statistics.py:ro
+    tmpfs:
+      - /tmp:size=512M
+    command:
+      - python
+      - -m
+      - replay.ct_evaluator
+      - --self-service
+    depends_on:
+      control-plane:
+        condition: service_started
+      minio-init:
+        condition: service_completed_successfully
+    networks:
+      - self-service-feedback
+      - mlops_paas_network
+
 # Mạng nội bộ cho các container
 networks:
   mlops_paas_network:
     name: ${DOCKER_NETWORK_NAME:-mlops_paas_network}
     driver: bridge
+  self-service-feedback:
+    internal: true
 
 # Volume để lưu trữ dữ liệu của PostgreSQL, Redpanda, Redis Queue và MinIO
 volumes:
