@@ -93,7 +93,13 @@ export const monitoringEn = {
     "refShort": "Ref",
     "curShort": "Cur",
     "density": "Density / Frequency",
-    "noDistributionData": "No distribution data available for this feature."
+    "noDistributionData": "No distribution data available for this feature.",
+    "verdictDriftTitle": "Data drift detected in {{drifted}} of {{total}} features",
+    "verdictDriftDesc": "Input distributions shifted compared to the reference dataset. Data drift alone does not prove model accuracy has dropped — verify prediction quality in Continuous Training.",
+    "verdictHealthyTitle": "No dataset drift detected across {{total}} features",
+    "verdictHealthyDesc": "Current production feature distributions remain consistent with the reference baseline.",
+    "viewAffectedFeatures": "View affected features",
+    "viewCtEvidence": "View CT evidence"
   },
   "detailTitle": "Drift Monitor Details",
   "driftJobId": "Drift ID",
@@ -139,5 +145,23 @@ export const monitoringEn = {
   "actions": {
     "cancel": "Cancel",
     "retry": "Retry"
-  }
+  },
+  "tabs": {
+    "overview": "Overview",
+    "monitors": "Monitors",
+    "history": "Run history"
+  },
+  "summary": {
+    "monitors": "Monitors",
+    "driftAlerts": "Drift alerts",
+    "lastCheck": "Last check",
+    "failedRuns": "Failed runs",
+    "never": "Never"
+  },
+  "overviewCardsTitle": "Active monitors summary",
+  "overviewCardsDesc": "Inspect latest drift verdicts per monitor or open Continuous Training to correlate with prediction quality.",
+  "viewDetails": "Details",
+  "openCt": "Open Continuous Training",
+  "viewReport": "View report",
+  "runHistoryEmpty": "No drift runs recorded across monitors for this project yet."
 } as const;
