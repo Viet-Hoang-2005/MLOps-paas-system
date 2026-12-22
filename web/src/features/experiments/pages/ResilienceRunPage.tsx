@@ -346,6 +346,14 @@ export default function ResilienceRunPage() {
     <div className="min-w-0 space-y-5">
       <PageHeader
         title={headerTitle}
+        breadcrumbs={[
+          {
+            label: t("common:navigation.experiments"),
+            to: routes.experiments,
+          },
+          { label: t("resilience.title"), to: routes.resilience + search },
+          { label: headerTitle },
+        ]}
         backLink={{
           to: routes.resilience + search,
           label: t("resilience.title"),

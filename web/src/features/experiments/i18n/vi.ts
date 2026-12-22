@@ -321,7 +321,15 @@ export const experimentsVi = {
   sampleSize: "(n = {{n}})",
   models: { "baf-mlp": "BAF-MLP", "diabetes-logreg": "Diabetes-LogReg" },
   ui: {
-    selfServiceTab: "CT Self-Service",
+    selfServiceTab: "Lượt chạy",
+    compareTab: "So sánh",
+    matrixTab: "Ma trận thực nghiệm",
+    projectContextLabel: "Dự án",
+    selectProjectPlaceholder: "Chọn dự án để xem các lượt chạy",
+    openReplayConsole: "Mở bảng điều khiển Replay",
+    noProjectSelected: "Chọn một dự án mô hình để xem các lượt Replay, so sánh hoặc chạy ma trận thực nghiệm.",
+    sessionId: "ID phiên",
+    openSession: "Mở",
     selfServiceTitle: "Huấn luyện liên tục Self-Service · {{project}}",
     selfServiceDescription:
       "Quản lý dữ liệu, phiên bản chính sách và Replay cho dự án đang chọn.",

@@ -27,6 +27,13 @@ export default function ReplayPage() {
     <div className="min-w-0 space-y-5">
       <PageHeader
         title={t("replay.title")}
+        breadcrumbs={[
+          {
+            label: t("common:navigation.experiments"),
+            to: routes.experiments,
+          },
+          { label: replayId ? replayId.slice(0, 8) : t("replay.title") },
+        ]}
         backLink={{
           to: routes.experiments,
           label: t("common:navigation.experiments"),

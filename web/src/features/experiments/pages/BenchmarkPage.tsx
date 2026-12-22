@@ -78,6 +78,14 @@ export default function BenchmarkPage() {
       <div className="min-w-0 space-y-5 tabular-nums">
         <PageHeader
           title={benchmark.name}
+          breadcrumbs={[
+            {
+              label: t("common:navigation.experiments"),
+              to: routes.experiments,
+            },
+            { label: benchmark.name, to: `?${back}` },
+            { label: cellId.slice(0, 8) },
+          ]}
           backLink={{ to: `?${back}`, label: t("back") }}
         />
         <ReportMeta report={benchmark} />

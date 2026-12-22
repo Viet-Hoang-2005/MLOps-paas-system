@@ -319,7 +319,15 @@ export const experimentsEn = {
   sampleSize: "(n = {{n}})",
   models: { "baf-mlp": "BAF-MLP", "diabetes-logreg": "Diabetes-LogReg" },
   ui: {
-    selfServiceTab: "Self-Service CT",
+    selfServiceTab: "Runs",
+    compareTab: "Compare",
+    matrixTab: "Experiment Matrix",
+    projectContextLabel: "Project",
+    selectProjectPlaceholder: "Select a project to inspect runs",
+    openReplayConsole: "Open Replay Console",
+    noProjectSelected: "Select a model project to inspect Replay runs, compare sessions, or run an experiment matrix.",
+    sessionId: "Session ID",
+    openSession: "Open",
     selfServiceTitle: "Self-Service Continuous Training · {{project}}",
     selfServiceDescription:
       "Manage datasets, policy revisions, and tenant Replays for the selected project.",

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { routes } from "@/app/router/paths";
 import {
   CtContent,
   CtId,
@@ -26,7 +27,6 @@ import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { Divider } from "@/shared/components/ui/Divider";
-import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { Select } from "@/shared/components/ui/Select";
 import {
   replayApi,
@@ -38,8 +38,6 @@ import {
 import type { ConfigRevision, DatasetView } from "@/features/ct/workspaceTypes";
 import { automationApi } from "@/features/ct/api/automationApi";
 import { Candidate } from "./Candidate";
-import { CompareRuns } from "./CompareRuns";
-import { MatrixWorkspace } from "./MatrixWorkspace";
 import { ReplayReport } from "./ReplayReport";
 import { ScenarioFormView } from "./ScenarioFormView";
 
@@ -172,60 +170,38 @@ export function Replay({
     });
   }
 
-  function switchSubview(nextView: "single" | "matrix" | "compare") {
-    const next = new URLSearchParams(params);
-    if (nextView === "single") next.delete("subview");
-    else next.set("subview", nextView);
-    setParams(next);
-  }
-
-  function openSessionFromMatrix(sessionId: string, openReport = false) {
-    const next = new URLSearchParams(params);
-    next.delete("subview");
-    next.set("session", sessionId);
-    if (openReport) next.set("view", "report");
-    else next.delete("view");
-    setParams(next);
-    setEditing(false);
+  if (subview === "matrix" || subview === "compare") {
+    return (
+      <Navigate
+        to={`${routes.experiments}?section=${subview}`}
+        replace
+      />
+    );
   }
 
   return (
     <div className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedControl
-          value={subview}
-          onChange={switchSubview}
-          options={(["single", "matrix", "compare"] as const).map((view) => ({
-            value: view,
-            label: t(`r3.subviews.${view}`),
-            testId: `replay-subview-${view}`,
-          }))}
-        />
-        {subview === "single" && !readingReport && !editing && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild size="sm" variant="secondary">
+            <Link to={`${routes.experiments}?section=matrix`}>
+              {t("r3.subviews.matrix")}
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant="secondary">
+            <Link to={`${routes.experiments}?section=compare`}>
+              {t("r3.subviews.compare")}
+            </Link>
+          </Button>
+        </div>
+        {!readingReport && !editing && (
           <Button onClick={() => setEditing(true)}>
             {t("self.replayConsole.newScenario")}
           </Button>
         )}
       </div>
 
-      {subview === "matrix" ? (
-        <MatrixWorkspace
-          projectId={projectId}
-          revisions={revisions}
-          candidateEnabled={candidateEnabled}
-          openSession={openSessionFromMatrix}
-        />
-      ) : subview === "compare" ? (
-        <CtContent query={sessions}>
-          {(rows) => (
-            <CompareRuns
-              sessions={rows}
-              scenarios={scenarios.data}
-              openSession={openSessionFromMatrix}
-            />
-          )}
-        </CtContent>
-      ) : editing && !readingReport ? (
+      {editing && !readingReport ? (
         <ScenarioFormView
           projectId={projectId}
           snapshots={snapshots}
