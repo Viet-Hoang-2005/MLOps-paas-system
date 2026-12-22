@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test/renderWithProviders";
@@ -65,6 +65,30 @@ beforeEach(() => {
   for (const mock of [get, put, post, remove]) mock.mockReset();
   get.mockImplementation((url: string) => {
     if (url.endsWith("/configuration/access/")) return { data: access };
+    if (url.endsWith("/configurations/setup/"))
+      return {
+        data: {
+          version: { id: "version", version: "1", flavor: "sklearn" },
+          is_champion: true,
+          ready: true,
+          checks: [
+            {
+              key: "champion_serving",
+              passed: true,
+              detail: "Version 1 is serving",
+              action: null,
+            },
+            {
+              key: "input_schema",
+              passed: true,
+              detail: "Schema declared",
+              action: null,
+            },
+          ],
+        },
+      };
+    if (url.endsWith("/recipes/"))
+      return { data: { candidate_enabled: false, items: [] } };
     if (url.endsWith("/datasets/"))
       return { data: { items: [dataset], next_cursor: null } };
     if (url.endsWith("/configurations/"))
@@ -376,4 +400,82 @@ it("keeps an incomplete Replay preview blocked and uses the project scenario end
       }),
     }),
   );
+});
+
+it("does not mark Setup ready and blocks advancing to Datasets when Champion lacks input_schema despite old datasets", async () => {
+  const original = get.getMockImplementation()!;
+  get.mockImplementation((url: string) =>
+    url.endsWith("/configurations/setup/")
+      ? {
+          data: {
+            version: { id: "v2", version: "2", flavor: "sklearn" },
+            is_champion: true,
+            ready: false,
+            checks: [
+              {
+                key: "champion_serving",
+                passed: true,
+                detail: "Version 2 is serving",
+                action: null,
+              },
+              {
+                key: "input_schema",
+                passed: false,
+                detail: "Missing input schema",
+                action: "evolution",
+              },
+            ],
+          },
+        }
+      : original(url),
+  );
+
+  open("setup");
+  await waitFor(() => {
+    expect(screen.getByText("Missing input schema")).toBeVisible();
+  });
+  expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+});
+
+it("hides unauthorized workflow steps for partial CT entitlements and blocks direct URLs", async () => {
+  const original = get.getMockImplementation()!;
+  get.mockImplementation((url: string) =>
+    url.endsWith("/configuration/access/")
+      ? {
+          data: {
+            datasets: true,
+            revisions: false,
+            replay: false,
+            research: false,
+            baseline: false,
+          },
+        }
+      : original(url),
+  );
+
+  open("setup");
+  await waitFor(() => {
+    expect(screen.getByText("Version 1 is serving")).toBeVisible();
+  });
+  expect(screen.getByRole("button", { name: "Datasets" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Policy & baseline" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Replay" })).toBeNull();
+});
+
+it("allows navigating to Replay for record_only without configuring a recipe/automation step", async () => {
+  const original = get.getMockImplementation()!;
+  get.mockImplementation((url: string) => {
+    if (url.endsWith("/recipes/")) {
+      return { data: { candidate_enabled: true, items: [] } };
+    }
+    if (url.endsWith("/configurations/")) {
+      return { data: { items: [published], next_cursor: null } };
+    }
+    return original(url);
+  });
+
+  open("revisions");
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Replay" })).toBeEnabled();
+  });
 });

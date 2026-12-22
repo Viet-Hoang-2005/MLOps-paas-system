@@ -124,11 +124,16 @@ function CtProject({ projectId }: { projectId: string }) {
     tab === "revisions" ||
     tab === "replay" ||
     tab === "automation";
-  const configurationTab: CtTab | null = access?.revisions
-    ? "revisions"
-    : access?.research
-      ? "configuration"
-      : null;
+  const configSubtabs: CtTab[] = [
+    ...(access?.revisions || access?.datasets ? (["setup"] as const) : []),
+    ...(access?.datasets ? (["datasets"] as const) : []),
+    ...(access?.revisions ? (["revisions"] as const) : []),
+    ...(candidateEnabled && access?.revisions && access?.replay
+      ? (["automation"] as const)
+      : []),
+    ...(access?.research ? (["configuration"] as const) : []),
+  ];
+  const configurationTab: CtTab | null = configSubtabs[0] ?? null;
   const selected =
     episode ??
     (tab === "overview" && overview.data?.configured
@@ -142,13 +147,6 @@ function CtProject({ projectId }: { projectId: string }) {
       ? (filterValue as LabelRequestStatus | "all")
       : "pending";
 
-  const configSubtabs: CtTab[] = [
-    ...(access?.revisions || access?.datasets ? (["setup"] as const) : []),
-    ...(access?.datasets ? (["datasets"] as const) : []),
-    ...(access?.revisions ? (["revisions"] as const) : []),
-    ...(candidateEnabled ? (["automation"] as const) : []),
-    ...(access?.research ? (["configuration"] as const) : []),
-  ];
   const hasConfiguration = configSubtabs.length > 0;
   const hasReplay = Boolean(access?.replay);
 
@@ -310,7 +308,7 @@ function CtProject({ projectId }: { projectId: string }) {
         (tab === "setup"
           ? access.revisions || access.datasets
           : tab === "automation"
-            ? candidateEnabled
+            ? candidateEnabled && access.revisions && access.replay
             : access[tab]) ? (
           <Suspense fallback={<Loading className="min-h-64" />}>
             <CtWorkspace

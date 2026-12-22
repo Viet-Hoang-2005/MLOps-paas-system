@@ -17,10 +17,20 @@ import { routes } from "@/app/router/paths";
 import { ctWorkspaceApi } from "@/features/ct/api/ctWorkspaceApi";
 import type { SetupCheck } from "@/features/ct/workspaceTypes";
 
-export function CtSetup({ projectId }: { projectId: string }) {
+export function CtSetup({
+  projectId,
+  versionId: controlledVersionId,
+  onVersionChange,
+}: {
+  projectId: string;
+  versionId?: string;
+  onVersionChange?: (versionId: string) => void;
+}) {
   const { t } = useCtFormatters();
   const versions = useProjectVersions(projectId);
-  const [versionId, setVersionId] = useState("");
+  const [uncontrolledVersionId, setUncontrolledVersionId] = useState("");
+  const versionId = controlledVersionId ?? uncontrolledVersionId;
+  const setVersionId = onVersionChange ?? setUncontrolledVersionId;
   const readiness = useQuery({
     queryKey: ctQueryKeys.setup(projectId, versionId || undefined),
     queryFn: ({ signal }) =>

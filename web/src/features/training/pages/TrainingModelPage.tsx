@@ -4,12 +4,13 @@ import {
 } from "@/features/training/hooks/useTrainingWorkspaces";
 import { useProjectList } from "@/features/projects/hooks/useModelProjects";
 
+import { routes } from "@/app/router/paths";
 import { useCallback, useMemo, useState } from "react";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Eye, Play, Plus, Trash2 } from "lucide-react";
+import { Eye, Play, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/shared/components/ui/Button";
 import { Badge } from "@/shared/components/ui/Badge";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
@@ -44,8 +45,26 @@ const getWorkspaceStatusTone = (
 
 export default function TrainingModelPage() {
   const { t, i18n } = useTranslation("training");
+  const { modelId } = useParams<{ modelId?: string }>();
   const navigate = useNavigate();
-  const [project, setProject] = useState("all");
+  const [unscopedProject, setUnscopedProject] = useState<"all" | "unassigned">(
+    "all",
+  );
+  const project = modelId ?? unscopedProject;
+  const handleProjectChange = useCallback(
+    (nextProject: string) => {
+      if (nextProject === "all" || nextProject === "unassigned") {
+        setUnscopedProject(nextProject);
+        if (modelId) navigate(routes.training);
+        return;
+      }
+      setUnscopedProject("all");
+      navigate(
+        `${routes.projects}/${encodeURIComponent(nextProject)}/training`,
+      );
+    },
+    [modelId, navigate],
+  );
   const [status, setStatus] = useState("all");
   const [deleting, setDeleting] = useState<TrainingWorkspace | null>(null);
   const [busy, setBusy] = useState(false);
@@ -156,21 +175,33 @@ export default function TrainingModelPage() {
       <PageHeader
         title={t("title")}
         actions={
-          <div className="w-60 shrink-0">
-            <Select
-              aria-label={t("workspaceHistory.project")}
-              value={project}
-              onChange={setProject}
-              size="md"
-              options={[
-                { value: "all", label: t("studio.allProjects") },
-                { value: "unassigned", label: t("studio.unassigned") },
-                ...(projects.data?.models ?? []).map((item) => ({
-                  value: item.id,
-                  label: item.name,
-                })),
-              ]}
-            />
+          <div className="flex items-center gap-2">
+            {project !== "all" && (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<X className="h-4 w-4" />}
+                onClick={() => handleProjectChange("all")}
+              >
+                {t("workspaceHistory.clearProjectFilter")}
+              </Button>
+            )}
+            <div className="w-60 shrink-0">
+              <Select
+                aria-label={t("workspaceHistory.project")}
+                value={project}
+                onChange={handleProjectChange}
+                size="md"
+                options={[
+                  { value: "all", label: t("studio.allProjects") },
+                  { value: "unassigned", label: t("studio.unassigned") },
+                  ...(projects.data?.models ?? []).map((item) => ({
+                    value: item.id,
+                    label: item.name,
+                  })),
+                ]}
+              />
+            </div>
           </div>
         }
       />

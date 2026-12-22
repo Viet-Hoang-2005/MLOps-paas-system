@@ -1,4 +1,5 @@
 import { RouteFallback } from "@/app/router/RouteFallback";
+import { summarizeDriftRuns } from "@/features/monitoring/driftMetrics";
 import {
   useCancelDriftMonitoringRun,
   useDeleteDriftMonitoringJob,
@@ -180,10 +181,7 @@ export default function DriftMonitoringDetailPage() {
     }
   };
 
-  const totalRuns = results?.length ?? 0;
-  const driftDetectedRuns =
-    results?.filter((run) => run.has_drift === true).length ?? 0;
-  const driftRate = totalRuns > 0 ? (driftDetectedRuns / totalRuns) * 100 : 0;
+  const { totalRuns, evaluatedRuns, driftRate } = summarizeDriftRuns(results);
 
   const latestRunRecords =
     results?.[0]?.production_records ??
@@ -391,7 +389,16 @@ export default function DriftMonitoringDetailPage() {
             />
             <CardSummary
               label={t("driftDetectionRate")}
-              value={`${formatNumber(driftRate, i18n.language, { maximumFractionDigits: 1 })}%`}
+              value={
+                driftRate == null
+                  ? t("insufficientData")
+                  : `${formatNumber(driftRate, i18n.language, { maximumFractionDigits: 1 })}%`
+              }
+              helper={
+                evaluatedRuns > 0
+                  ? t("driftRateScope", { count: evaluatedRuns })
+                  : undefined
+              }
             />
           </div>
 

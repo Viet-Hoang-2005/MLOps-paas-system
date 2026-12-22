@@ -48,6 +48,34 @@ export function useDriftMonitorForm(
     id: string;
   } | null>(null);
   const [fileError, setFileError] = useState("");
+  const [observedServing, setObservedServing] = useState<{
+    projectId: string;
+    versionId: string;
+  } | null>(null);
+  if (
+    !monitorId &&
+    projectId &&
+    endpoint?.deployment_status === "succeeded" &&
+    endpoint.version_id &&
+    observedServing?.projectId !== projectId
+  ) {
+    setObservedServing({ projectId, versionId: endpoint.version_id });
+  }
+  const versionChanged = Boolean(
+    !monitorId &&
+    observedServing &&
+    observedServing.projectId === projectId &&
+    observedServing.versionId !== versionId,
+  );
+  const acknowledgeVersionChange = () => {
+    setUpload(null);
+    setFileError("");
+    if (projectId && isRunning && versionId) {
+      setObservedServing({ projectId, versionId });
+    } else {
+      setObservedServing(null);
+    }
+  };
   const hasReference = Boolean(project.data?.reference_data);
   const reference =
     !monitorId && !hasReference && upload && upload.versionId === versionId
@@ -99,6 +127,7 @@ export function useDriftMonitorForm(
     !error &&
     !fileError &&
     !deleting &&
+    !versionChanged &&
     Boolean(versionId) &&
     (Boolean(monitorId) ||
       (isRunning && (hasReference || Boolean(reference)))) &&
@@ -153,6 +182,8 @@ export function useDriftMonitorForm(
     loading,
     error,
     canSave,
+    versionChanged,
+    acknowledgeVersionChange,
     save,
     dirty:
       !deleting &&

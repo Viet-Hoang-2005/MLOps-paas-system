@@ -6,6 +6,10 @@ export const routes = {
   overview: "/dashboard/overview",
   deployment: "/dashboard/deployment",
   monitoring: "/dashboard/monitoring",
+  newMonitoring: (projectId?: string) =>
+    projectId
+      ? `/dashboard/monitoring/new?${new URLSearchParams({ projectId })}`
+      : "/dashboard/monitoring/new",
   training: "/dashboard/training",
   trainingJob: (workspaceId: string, jobId: string) =>
     `/dashboard/training/workspaces/${encodeURIComponent(workspaceId)}/job/${encodeURIComponent(jobId)}`,

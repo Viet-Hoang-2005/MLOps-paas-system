@@ -49,6 +49,9 @@ export const monitoringVi = {
     "productionDataBadge": "Dữ liệu production",
     "runningBadge": "Đang chạy",
     "saveFailed": "Không thể lưu cấu hình giám sát.",
+    "servingVersionChangedTitle": "Phiên bản đang phục vụ đã thay đổi",
+    "servingVersionChangedDescription": "Phiên bản mô hình đang chạy đã thay đổi trong lúc bạn mở biểu mẫu. Vui lòng xem lại phiên bản mới và dữ liệu tham chiếu trước khi lưu.",
+    "reviewUpdatedVersion": "Xem lại phiên bản mới",
     "update": "Cập nhật giám sát",
     "create": "Tạo giám sát"
   },
@@ -116,6 +119,8 @@ export const monitoringVi = {
   "productionRecordsTotal": "Bản ghi Production Data",
   "totalRuns": "Tổng số lần kiểm tra",
   "driftDetectionRate": "Tỷ lệ xuất hiện Data Drift",
+  "driftRateScope": "Tính trên {{count}} lượt chạy hợp lệ",
+  "insufficientData": "Chưa đủ dữ liệu",
   "runId": "Run ID",
   "runProductionRecords": "Bản ghi Production",
   "deleteRun": "Xóa lần chạy",
