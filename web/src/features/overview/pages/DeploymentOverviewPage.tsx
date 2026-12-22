@@ -74,10 +74,10 @@ export function DeploymentOverviewPage({
   }
 
   return (
-    <div role="tabpanel" className="space-y-6">
+    <div role="tabpanel" className="flex flex-col gap-page">
       <ModelStatusLine model={model} healthUnavailable={healthUnavailable} />
 
-      <Card as="section" padding="lg" className="space-y-4">
+      <Card as="section" padding="lg" className="flex flex-col gap-section">
         <Title
           title={t("workflow.modelStatus")}
           description={
@@ -91,7 +91,7 @@ export function DeploymentOverviewPage({
               : undefined
           }
         />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-group sm:grid-cols-2 lg:grid-cols-4">
           <InfoItem
             label={t("workflow.version")}
             value={
@@ -115,12 +115,12 @@ export function DeploymentOverviewPage({
         </div>
       </Card>
 
-      <Card as="section" padding="lg" className="space-y-4">
+      <Card as="section" padding="lg" className="flex flex-col gap-section">
         <Title
           title={t("workflow.quickLinksTitle")}
           description={t("workflow.quickLinksDesc")}
         />
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-group">
           <Button
             asChild
             size="sm"

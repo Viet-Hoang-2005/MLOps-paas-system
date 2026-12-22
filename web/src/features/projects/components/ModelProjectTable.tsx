@@ -148,8 +148,8 @@ export function ModelProjectTable({
               variant="ghost"
               icon={<PenLine className="h-4 w-4" />}
               onClick={() => setEditingProject(row.original)}
-              aria-label={t("workflow.editMetadata")}
-              title={t("workflow.editMetadata")}
+              aria-label={t("workflow.editProjectInfo")}
+              title={t("workflow.editProjectInfo")}
             />
             <Button
               size="icon"
@@ -158,8 +158,8 @@ export function ModelProjectTable({
               onClick={() =>
                 navigate(`/dashboard/projects/${row.original.id}/edit`)
               }
-              aria-label={t("workflow.editPreview")}
-              title={t("workflow.editPreview")}
+              aria-label={t("workflow.editProjectPreview")}
+              title={t("workflow.editProjectPreview")}
             />
             <Button
               size="icon"

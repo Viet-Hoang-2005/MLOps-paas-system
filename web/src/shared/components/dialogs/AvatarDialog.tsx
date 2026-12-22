@@ -31,9 +31,9 @@ export function AvatarDialog({
       modal={false}
       className="w-[min(92vw,32rem)]"
     >
-      <div className="space-y-6">
+      <div className="flex flex-col gap-page">
         {avatarPreview ? (
-          <div className="space-y-6">
+          <div className="flex flex-col gap-page">
             <div className="flex justify-center">
               <img
                 src={avatarPreview}
@@ -41,7 +41,7 @@ export function AvatarDialog({
                 className="h-40 w-40 rounded-full object-cover"
               />
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-group sm:grid-cols-2">
               <Button
                 type="button"
                 variant="danger"
@@ -65,11 +65,11 @@ export function AvatarDialog({
             </div>
           </div>
         ) : (
-          <div className="space-y-4 rounded-surface border border-dashed border-border px-5 py-6 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-muted text-color-muted-foreground">
+          <div className="flex flex-col items-center gap-section rounded-surface border border-dashed border-border px-section py-page text-center">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted text-color-muted-foreground">
               <ImageUp className="h-6 w-6" />
             </div>
-            <div className="space-y-1 pb-1">
+            <div className="flex flex-col gap-tight pb-tight">
               <p className="text-style-heading font-semibold text-color-foreground">
                 {t("avatarDialog.set")}
               </p>

@@ -23,7 +23,7 @@ export function Breadcrumb({ items, className, ariaLabel }: BreadcrumbProps) {
       aria-label={ariaLabel ?? t("navigation.breadcrumb")}
       className={cn("min-w-0", className)}
     >
-      <ol className="flex flex-wrap items-center gap-1.5 text-style-caption text-color-muted-foreground">
+      <ol className="flex flex-wrap items-center gap-1.5 text-style-body text-color-muted-foreground">
         {items.map((item, index) => {
           const isLast = index === items.length - 1;
           return (

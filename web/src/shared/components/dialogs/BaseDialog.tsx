@@ -59,11 +59,11 @@ export function BaseDialog({
         >
           <div
             className={cn(
-              "flex shrink-0 justify-between gap-4 border-b border-border px-5 py-4",
+              "flex shrink-0 justify-between gap-section border-b border-border px-page py-section",
               description ? "items-start" : "items-center",
             )}
           >
-            <div className="space-y-1">
+            <div className="flex flex-col gap-tight">
               <Dialog.Title className="text-style-section-title text-color-foreground">
                 {title}
               </Dialog.Title>
@@ -84,11 +84,11 @@ export function BaseDialog({
               <X className="h-5 w-5" />
             </Dialog.Close>
           </div>
-          <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-5">
+          <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-page">
             {children}
           </div>
           {footer && (
-            <div className="flex shrink-0 items-center justify-end gap-3 border-t border-border px-5 py-4">
+            <div className="flex shrink-0 items-center justify-end gap-group border-t border-border px-page py-section">
               {footer}
             </div>
           )}

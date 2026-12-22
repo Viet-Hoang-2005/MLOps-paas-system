@@ -89,7 +89,7 @@ export function Automation({
   const canTrial =
     base?.baseline === "ready" && Boolean(base.document.bindings.recipe_id);
   return (
-    <section className="min-w-0 space-y-4">
+    <section className="flex flex-col min-w-0 gap-section">
       <Title
         title={t("p4.automation")}
         description={t("p4.intro")}
@@ -283,8 +283,8 @@ function AutomationDraft({
 
   return (
     <Card padding="md">
-      <form className="space-y-5" onSubmit={(event) => void save(event)}>
-        <fieldset className="min-w-0 space-y-5" disabled={busy}>
+      <form className="flex flex-col gap-page" onSubmit={(event) => void save(event)}>
+        <fieldset className="flex flex-col min-w-0 gap-page" disabled={busy}>
           <div className="grid items-end gap-4 sm:grid-cols-2">
             <Select
               size="lg"

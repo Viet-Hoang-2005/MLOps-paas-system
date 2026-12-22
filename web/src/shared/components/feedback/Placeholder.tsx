@@ -102,7 +102,7 @@ export function Placeholder({
           <HeadingTag
             className={cn(
               compact
-                ? "mb-1.5 text-style-heading text-color-foreground"
+                ? "mb-2 text-style-heading text-color-foreground"
                 : "mb-3 text-style-page-title font-bold text-color-foreground",
             )}
           >

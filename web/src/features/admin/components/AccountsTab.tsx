@@ -124,7 +124,7 @@ export function AccountsTab() {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-section">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-style-heading">{t("accounts.title")}</h3>
         <div className="w-full max-w-xs">
@@ -144,13 +144,13 @@ export function AccountsTab() {
       ) : !(accountsQuery.data ?? []).length ? (
         <Placeholder title={t("accounts.empty")} />
       ) : (
-        <div className="space-y-3">
+        <div className="flex flex-col gap-group">
           {(accountsQuery.data ?? []).map((account) => {
             const currentPerms = permsFor(account);
             const dirty = Boolean(draftPerms[account.id]);
             const busy = busyId === account.id;
             return (
-              <Card key={account.id} className="space-y-3 p-4">
+              <Card key={account.id} className="flex flex-col gap-group p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
@@ -216,7 +216,7 @@ export function AccountsTab() {
             open
             title={t("accounts.confirmPermTitle")}
             description={
-              <div className="space-y-3">
+              <div className="flex flex-col gap-group">
                 <p>
                   {t("accounts.confirmPermDescription", {
                     email: pendingConfirm.email,

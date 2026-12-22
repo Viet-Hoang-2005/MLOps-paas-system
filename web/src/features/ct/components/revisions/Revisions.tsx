@@ -395,7 +395,7 @@ export function Revisions({
   const canPublish = !dirty && selected?.state === "validated" && !conflict;
 
   return (
-    <fieldset disabled={busy} className="min-w-0 space-y-4">
+    <fieldset disabled={busy} className="flex flex-col min-w-0 gap-section">
       <Title
         title={t("self.policy")}
         className="mb-0"
@@ -556,7 +556,7 @@ export function Revisions({
           )}
 
           <Card as="section" padding="none" className="divide-y divide-border">
-            <div className="space-y-3 p-5">
+            <div className="flex flex-col gap-group p-section">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <Badge
@@ -694,7 +694,7 @@ export function Revisions({
             </div>
 
             {modeView === "json" ? (
-              <div className="p-5">
+              <div className="p-section">
                 {locked ? (
                   <CodeBlock copyValue={text}>{text}</CodeBlock>
                 ) : (
@@ -710,12 +710,12 @@ export function Revisions({
                 )}
               </div>
             ) : (
-              <div className="space-y-6 p-5">
+              <div className="flex flex-col gap-page p-section">
                 {ESSENTIAL_GROUPS.map((key) => renderGroup(key))}
                 <CollapsibleSection
                   title={t("ui.advancedSettings")}
                   defaultOpen={hasAdvancedError}
-                  contentClassName="space-y-6"
+                  contentClassName="flex flex-col gap-page"
                 >
                   {ADVANCED_GROUPS.map((key) => renderGroup(key))}
                 </CollapsibleSection>
@@ -778,7 +778,7 @@ function Baseline({
   return (
     <CtContent query={query}>
       {(baseline) => (
-        <div className="space-y-2 rounded-surface border border-border bg-muted p-3">
+        <div className="flex flex-col gap-inline rounded-surface border border-border bg-muted p-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-style-body-strong text-color-foreground">

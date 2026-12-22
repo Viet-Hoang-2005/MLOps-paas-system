@@ -29,6 +29,7 @@ import { Card } from "@/shared/components/ui/Card";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
 
 import {
@@ -70,7 +71,7 @@ export default function EvolutionPage() {
       />
     );
   return (
-    <div className="flex w-full flex-1 flex-col space-y-6">
+    <PageStack fillHeight className="w-full">
       <PageHeader
         title={t("workspace.title")}
         actions={<ProjectPageSelect />}
@@ -90,7 +91,7 @@ export default function EvolutionPage() {
           </Button>
         }
       />
-    </div>
+    </PageStack>
   );
 }
 
@@ -137,18 +138,18 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
 
   if (state.loading) {
     return (
-      <div className="flex w-full flex-1 flex-col space-y-6">
+      <PageStack fillHeight className="w-full">
         <PageHeader title={t("workspace.title")} />
         <Placeholder>
           <Loading size="lg" text={t("workspace.loading")} />
         </Placeholder>
-      </div>
+      </PageStack>
     );
   }
 
   if (blocked) {
     return (
-      <div className="flex w-full flex-1 flex-col space-y-6">
+      <PageStack fillHeight className="w-full">
         <PageHeader title={t("workspace.title")} />
         <Placeholder
           variant="error"
@@ -158,13 +159,13 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
           )}
           onRetry={() => void state.refresh()}
         />
-      </div>
+      </PageStack>
     );
   }
 
   if ((state.versions.data?.length ?? 0) === 0) {
     return (
-      <div className="flex w-full flex-1 flex-col space-y-6">
+      <PageStack fillHeight className="w-full">
         <PageHeader title={t("workspace.title")} />
         <Placeholder
           title={t("workspace.title")}
@@ -180,12 +181,15 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
             </Button>
           }
         />
-      </div>
+      </PageStack>
     );
   }
 
   return (
-    <div className="flex flex-col w-full flex-1 min-h-0 h-[calc(100vh-7.5rem)] max-h-[calc(100vh-7.5rem)] space-y-6 overflow-hidden">
+    <PageStack
+      fillHeight
+      className="h-[calc(100vh-7.5rem)] max-h-[calc(100vh-7.5rem)] w-full overflow-hidden"
+    >
       <div className="shrink-0">
         <PageHeader title={t("workspace.title")} />
       </div>
@@ -244,10 +248,10 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
               <Card
                 as="section"
                 padding="lg"
-                className="shrink-0 space-y-4 shadow-control"
+                className="flex shrink-0 flex-col gap-section shadow-control"
               >
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="space-y-2 min-w-0 flex-1">
+                <div className="flex flex-wrap items-start justify-between gap-section">
+                  <div className="flex min-w-0 flex-1 flex-col gap-inline">
                     <h1 className="text-style-page-title text-color-foreground">
                       {state.project.data?.name}
                     </h1>
@@ -450,7 +454,7 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
             version: version.version,
           })}
           description={
-            <div className="space-y-3">
+            <div className="flex flex-col gap-group">
               <p>{t("workspace.deleteVersionDescription")}</p>
               {version.id === state.runningId && (
                 <p className="font-medium text-color-danger">
@@ -468,7 +472,7 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
           }}
         />
       )}
-    </div>
+    </PageStack>
   );
 }
 import { ProjectPageSelect } from "@/features/projects/components/ProjectPageSelect";

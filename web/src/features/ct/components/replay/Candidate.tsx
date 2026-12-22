@@ -126,7 +126,7 @@ export function Candidate({
   });
 
   return (
-    <section className="min-w-0 space-y-4">
+    <section className="flex flex-col min-w-0 gap-section">
       <Divider />
       <div className="flex flex-wrap items-center gap-2" aria-live="polite">
         <h3
@@ -309,7 +309,7 @@ function GateResults({ gate }: { gate: CandidateView["gate"] }) {
     },
   ];
   return (
-    <div className="min-w-0 space-y-3">
+    <div className="flex flex-col min-w-0 gap-group">
       {gate.reason && (
         <p className="wrap-anywhere text-style-body text-color-foreground">
           {t(`reasons.${gate.reason}`, { defaultValue: gate.reason })}

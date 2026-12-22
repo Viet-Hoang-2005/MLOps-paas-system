@@ -47,7 +47,7 @@ export function PolicyDiffPanel({
   }
 
   return (
-    <Card padding="md" className="min-w-0 space-y-4">
+    <Card padding="md" className="flex flex-col min-w-0 gap-section">
       <div className="max-w-md">
         <Select
           size="md"

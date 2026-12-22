@@ -92,7 +92,7 @@ export function SinglePredictionTest({ model }: { model: ModelProject }) {
   };
 
   return (
-    <Card as="section" padding="lg" className="space-y-5">
+    <Card as="section" padding="lg" className="flex flex-col gap-page">
       <Title
         title={t("testingPage.singleTitle")}
         description={t("testingPage.singleDescription")}
@@ -139,7 +139,7 @@ export function SinglePredictionTest({ model }: { model: ModelProject }) {
       </div>
 
       {result && (
-        <div className="space-y-3 border-t border-border pt-4">
+        <div className="flex flex-col gap-group border-t border-border pt-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-style-body-strong text-color-foreground">
               {t("testingPage.response")}

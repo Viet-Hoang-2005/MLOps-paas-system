@@ -49,6 +49,7 @@ export const projectsEn = {
       "calibrationFileError": "Select a nonempty JSON file up to 16 KiB.",
       "calibrationHint": "Calibration parameters (calibration.json) paired with label mapping.",
       "calibrationLabelMappingRequired": "Binary label mapping (.json) is required when Calibration is uploaded.",
+      "calibrationUnsupportedHint": "Only supported for raw scikit-learn and PyTorch models.",
       "choosePackage": "Choose model package ZIP",
       "chooseRaw": "Choose raw model artifact",
       "flavorDescription": "Select the framework used to load the uploaded model.",
@@ -90,7 +91,7 @@ export const projectsEn = {
       "sourceHint": "Optional .py (max 5 MB)",
       "sourcesDescription": "Keep optional source code and reference data with this project for retraining and monitoring.",
       "sourcesTitle": "Code & Data (Optional)",
-      "title": "Model metadata"
+      "title": "Model Project info",
     }
   },
   "workflow": {
@@ -100,8 +101,8 @@ export const projectsEn = {
     "delete_failed": "Cleanup failed — retry deletion",
     "deleting": "Deleting…",
     "editHint": "Changes are saved to Preview only. Your Running version is not changed.",
-    "editMetadata": "Edit metadata",
-    "editPreview": "Edit Preview",
+    "editProjectInfo": "Edit Project info",
+    "editProjectPreview": "Edit Project preview",
     "failed": "Failed",
     "leaveHint": "Leave and discard unsaved changes?",
     "modelStatus": "Model status",
@@ -139,7 +140,7 @@ export const projectsEn = {
     "noProjectsDesc": "Create your first model project by uploading trained artifacts or starting a training workspace.",
     "chooseModeTitle": "Create a model project",
     "chooseModeDesc": "Choose how you want to bring your model onto the platform.",
-    "uploadModeTitle": "Upload trained model",
+    "uploadModeTitle": "Upload existing model",
     "uploadModeDesc": "Upload model artifacts, optional transformer/schema, and configure serving.",
     "trainModeTitle": "Train a new model",
     "trainModeDesc": "Open a training workspace to run Python training jobs on CPU or GPU and assign outputs.",
@@ -150,7 +151,6 @@ export const projectsEn = {
       "review": "Review & Create",
       "reviewTitle": "Review project configuration",
       "reviewDesc": "Verify metadata, selected artifacts, and serving requirements before creating this project.",
-      "selectedFiles": "Selected files",
       "noOptionalFiles": "No optional files selected.",
       "createProject": "Create project",
       "createdTitle": "Project created successfully",
@@ -160,7 +160,7 @@ export const projectsEn = {
     },
     "settings": {
       "title": "Project Settings",
-      "generalTab": "General",
+      "generalTab": "Model Info",
       "previewTab": "Model Preview",
       "accessTab": "Access",
       "dangerTab": "Danger Zone",

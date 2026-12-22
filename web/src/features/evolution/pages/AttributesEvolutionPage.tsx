@@ -77,8 +77,8 @@ export function AttributesEvolutionPage({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+    <div className="flex flex-col gap-page">
+      <div className="grid grid-cols-1 items-stretch gap-page lg:grid-cols-2">
         <FeatureImportanceCard
           featureImportance={featureImportance}
           insights={insights}
@@ -115,7 +115,7 @@ export function AttributesEvolutionPage({
         />
       </div>
 
-      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-stretch gap-page lg:grid-cols-2">
         <InputSchemaCard
           inputSchema={inputSchema}
           filename={getArtifactFilename("input_schema")}
@@ -147,7 +147,7 @@ export function AttributesEvolutionPage({
         />
       </div>
 
-      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-stretch gap-page lg:grid-cols-2">
         <MetricsCard
           metrics={metrics}
           summarySources={attributes?.summary_sources?.metrics}

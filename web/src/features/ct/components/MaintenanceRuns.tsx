@@ -248,7 +248,7 @@ function RunDetails({
         <CardHeader className="border-b border-border pb-4">
           <CtHeading title={t("runs.run")} status={run.state} />
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="flex flex-col gap-section">
           {run.reason && (
             <Callout
               variant={ctStatusTone[run.state] ?? "neutral"}
@@ -340,7 +340,7 @@ function RunDetails({
         <CardHeader className="border-b border-border pb-4">
           <CtHeading title={t("runs.gate")} status={gate?.status} />
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="flex flex-col gap-section">
           {gate ? (
             <>
               {gate.reason && gate.reason !== run.reason && (

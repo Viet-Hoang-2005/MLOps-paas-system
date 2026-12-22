@@ -27,7 +27,7 @@ export function WorkspaceRuntimeControls({
     framework: t("studio.framework"),
   };
   return (
-    <Card padding="sm" className="space-y-4">
+    <Card padding="sm" className="flex flex-col gap-section">
       <div className="grid gap-4 sm:grid-cols-1 lg:grid-cols-2">
         {fields.map(({ key, ...field }) => (
           <Select

@@ -77,7 +77,7 @@ export function EvaluatorTokenDialog({
         </>
       }
     >
-      <div className="space-y-4">
+      <div className="flex flex-col gap-section">
         {error && <Callout variant="danger" description={error} />}
         {!result && !error && (
           <p className="text-style-body text-color-muted-foreground">

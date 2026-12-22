@@ -65,8 +65,8 @@ export function CompareRuns({
   }
 
   return (
-    <div className="min-w-0 space-y-5 tabular-nums" data-testid="compare-runs">
-      <Card padding="md" className="space-y-4">
+    <div className="flex flex-col min-w-0 gap-page tabular-nums" data-testid="compare-runs">
+      <Card padding="md" className="flex flex-col gap-section">
         <Title
           title={t("r3.compare.title")}
           description={t("r3.compare.description")}
@@ -95,7 +95,7 @@ export function CompareRuns({
                 key={s.id}
                 className="flex items-center justify-between gap-2 rounded-surface border border-border p-3"
               >
-                <div className="min-w-0 flex-1 space-y-1">
+                <div className="min-w-0 flex flex-col-1 gap-tight">
                   <Checkbox
                     checked={selectedIds.includes(s.id)}
                     onCheckedChange={(checked) => toggle(s.id, checked)}
@@ -132,7 +132,7 @@ export function CompareRuns({
       </Card>
 
       {result && (
-        <Card padding="md" className="space-y-4">
+        <Card padding="md" className="flex flex-col gap-section">
           {!result.compatibility.compatible && (
             <Callout
               variant="warning"

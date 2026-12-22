@@ -14,6 +14,7 @@ import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { FilterBar } from "@/shared/components/layout/FilterBar";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
@@ -332,7 +333,7 @@ export default function TrainingModelPage() {
   );
 
   return (
-    <section className="space-y-5">
+    <PageStack>
       <PageHeader
         title={t("title")}
         actions={
@@ -561,6 +562,6 @@ export default function TrainingModelPage() {
           }
         }}
       />
-    </section>
+    </PageStack>
   );
 }

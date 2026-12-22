@@ -9,9 +9,10 @@ export interface CardProps extends HTMLAttributes<HTMLElement> {
 
 const paddingClasses: Record<NonNullable<CardProps["padding"]>, string> = {
   none: "",
-  sm: "p-4",
+  sm: "p-section",
+  /* spacing-ignore: Card medium surface padding (20px) */
   md: "p-5",
-  lg: "p-6",
+  lg: "p-page",
 };
 
 export function Card({
@@ -41,7 +42,8 @@ export function CardHeader({
 }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("flex flex-col gap-1.5 p-5 pb-0", className)}
+      /* spacing-ignore: CardHeader matches Card medium surface padding */
+      className={cn("flex flex-col gap-tight p-5 pb-0", className)}
       {...props}
     />
   );
@@ -51,6 +53,7 @@ export function CardContent({
   className,
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
+  /* spacing-ignore: CardContent matches Card medium surface padding */
   return <div className={cn("p-5", className)} {...props} />;
 }
 
@@ -60,7 +63,8 @@ export function CardFooter({
 }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("flex items-center gap-3 p-5 pt-0", className)}
+      /* spacing-ignore: CardFooter matches Card medium surface padding */
+      className={cn("flex items-center gap-group p-5 pt-0", className)}
       {...props}
     />
   );
@@ -93,27 +97,29 @@ export function CardSummary({
             : "text-color-muted-foreground";
 
   return (
-    <Card padding="sm" className={className}>
+    <Card padding="sm" className={cn("flex flex-col gap-inline", className)}>
       <div className="flex items-center justify-between">
         <p className="text-style-overline uppercase text-color-muted-foreground">
           {label}
         </p>
         <div className={iconColor}>{icon}</div>
       </div>
-      <p
-        className="mt-2 truncate text-style-metric text-color-foreground"
-        title={typeof value === "string" ? value : undefined}
-      >
-        {value}
-      </p>
-      {helper && (
+      <div className="flex flex-col gap-tight">
         <p
-          className="mt-1 truncate text-style-caption text-color-muted-foreground"
-          title={helper}
+          className="truncate text-style-metric text-color-foreground"
+          title={typeof value === "string" ? value : undefined}
         >
-          {helper}
+          {value}
         </p>
-      )}
+        {helper && (
+          <p
+            className="truncate text-style-caption text-color-muted-foreground"
+            title={helper}
+          >
+            {helper}
+          </p>
+        )}
+      </div>
     </Card>
   );
 }

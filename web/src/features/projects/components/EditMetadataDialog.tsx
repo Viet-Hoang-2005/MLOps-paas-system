@@ -61,7 +61,7 @@ function EditMetadataDialogContent({
 
   return (
     <BaseDialog
-      title={t("workflow.editMetadata")}
+      title={t("workflow.editProjectInfo")}
       onClose={onClose}
       footer={
         <>
@@ -84,7 +84,7 @@ function EditMetadataDialogContent({
         </>
       }
     >
-      <form id="edit-metadata-form" onSubmit={handleSubmit} className="space-y-4">
+      <form id="edit-metadata-form" onSubmit={handleSubmit} className="flex flex-col gap-section">
         {error ? (
           <Callout
             variant="danger"

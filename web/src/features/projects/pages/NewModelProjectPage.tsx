@@ -16,6 +16,8 @@ import {
   type StepLineStep,
 } from "@/shared/components/feedback/StepLine";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
+import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
@@ -189,14 +191,14 @@ export default function NewModelProjectPage() {
 
   if (createdProjectId) {
     return (
-      <div className="space-y-6">
+      <PageStack>
         <PageHeader title={t("workflow.newProject")} breadcrumbs={breadcrumbs} />
         <Placeholder
           icon={<CheckCircle2 className="h-8 w-8 text-color-success" />}
           title={t("workflow.wizard.createdTitle")}
           description={t("workflow.wizard.createdDesc")}
           action={
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-group">
               <Button
                 size="md"
                 variant="secondary"
@@ -216,26 +218,26 @@ export default function NewModelProjectPage() {
             </div>
           }
         />
-      </div>
+      </PageStack>
     );
   }
 
   if (mode === "choose") {
     return (
-      <div className="space-y-6">
+      <PageStack>
         <PageHeader
           title={t("workflow.chooseModeTitle")}
           description={t("workflow.chooseModeDesc")}
           breadcrumbs={breadcrumbs}
           back
         />
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-page md:grid-cols-2">
           <Card
             as="section"
             padding="lg"
-            className="flex flex-col justify-between gap-6"
+            className="flex flex-col justify-between gap-page"
           >
-            <div className="space-y-3">
+            <Stack gap="group">
               <div className="flex h-12 w-12 items-center justify-center rounded-surface bg-info-subtle text-color-info">
                 <UploadCloud className="h-6 w-6" />
               </div>
@@ -245,7 +247,7 @@ export default function NewModelProjectPage() {
               <p className="text-style-body text-color-muted-foreground">
                 {t("workflow.uploadModeDesc")}
               </p>
-            </div>
+            </Stack>
             <div>
               <Button
                 size="md"
@@ -260,9 +262,9 @@ export default function NewModelProjectPage() {
           <Card
             as="section"
             padding="lg"
-            className="flex flex-col justify-between gap-6"
+            className="flex flex-col justify-between gap-page"
           >
-            <div className="space-y-3">
+            <Stack gap="group">
               <div className="flex h-12 w-12 items-center justify-center rounded-surface bg-muted text-color-foreground">
                 <BrainCircuit className="h-6 w-6" />
               </div>
@@ -272,7 +274,7 @@ export default function NewModelProjectPage() {
               <p className="text-style-body text-color-muted-foreground">
                 {t("workflow.trainModeDesc")}
               </p>
-            </div>
+            </Stack>
             <div>
               <Button
                 size="md"
@@ -285,7 +287,7 @@ export default function NewModelProjectPage() {
             </div>
           </Card>
         </div>
-      </div>
+      </PageStack>
     );
   }
 
@@ -346,7 +348,7 @@ export default function NewModelProjectPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <PageStack>
       <PageHeader
         title={t("workflow.newProject")}
         breadcrumbs={breadcrumbs}
@@ -371,7 +373,7 @@ export default function NewModelProjectPage() {
       </Card>
 
       <form
-        className="space-y-6"
+        className="flex flex-col gap-page"
         onSubmit={(event) => {
           event.preventDefault();
           if (step !== "review") return;
@@ -382,7 +384,7 @@ export default function NewModelProjectPage() {
           save.mutate();
         }}
       >
-        <Card padding="lg" className="space-y-6">
+        <Card padding="lg" className="flex flex-col gap-page">
           {step === "info" && (
             <ModelMetadataFields
               form={form}
@@ -412,12 +414,12 @@ export default function NewModelProjectPage() {
           )}
 
           {step === "review" && (
-            <div className="space-y-6">
+            <Stack gap="page">
               <Title
                 title={t("workflow.wizard.reviewTitle")}
                 description={t("workflow.wizard.reviewDesc")}
               />
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-section sm:grid-cols-2">
                 <InfoItem label={t("workflow.name")} value={form.name || "—"} />
                 <InfoItem label={t("flavor")} value={form.flavor} />
                 <InfoItem
@@ -430,20 +432,17 @@ export default function NewModelProjectPage() {
                 />
               </div>
               <Divider />
-              <div className="space-y-3">
-                <h3 className="text-style-body-strong text-color-foreground">
-                  {t("workflow.wizard.selectedFiles")}
-                </h3>
+              <Stack gap="group">
                 {selectedFiles.length === 0 ? (
                   <p className="text-style-body text-color-muted-foreground">
                     {t("workflow.wizard.noOptionalFiles")}
                   </p>
                 ) : (
-                  <ul className="space-y-2">
+                  <ul className="flex flex-col gap-inline">
                     {selectedFiles.map(({ label, file }) => (
                       <li
                         key={label}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-compact border border-border bg-muted/30 px-3 py-2 text-style-body"
+                        className="flex flex-wrap items-center justify-between gap-inline rounded-compact border border-border bg-muted/30 px-3 py-2 text-style-body"
                       >
                         <span className="text-color-muted-foreground">
                           {label}
@@ -455,14 +454,14 @@ export default function NewModelProjectPage() {
                     ))}
                   </ul>
                 )}
-              </div>
+              </Stack>
               {missingTransformerSchema && (
                 <Callout
                   variant="danger"
                   description={t("workflow.transformerSchemaRequired")}
                 />
               )}
-            </div>
+            </Stack>
           )}
 
           {save.isError && (
@@ -505,6 +504,7 @@ export default function NewModelProjectPage() {
           </Button>
           {step !== "review" ? (
             <Button
+              key="wizard-next"
               type="button"
               fullWidth
               disabled={!canAdvance}
@@ -516,6 +516,7 @@ export default function NewModelProjectPage() {
             </Button>
           ) : (
             <Button
+              key="wizard-submit"
               type="submit"
               fullWidth
               loading={save.isPending}
@@ -538,6 +539,6 @@ export default function NewModelProjectPage() {
         onConfirm={() => blocker.state === "blocked" && blocker.proceed()}
         onCancel={() => blocker.state === "blocked" && blocker.reset()}
       />
-    </div>
+    </PageStack>
   );
 }

@@ -52,7 +52,7 @@ export function LabelMappingCard({
       removeLabel={t("modelAttributes.removeLabelMapping")}
       className={className}
     >
-      <div className="space-y-3">
+      <div className="flex flex-col gap-group">
         {labelMappingEntries.map(([k, v]) => (
           <div key={k} className="flex items-center gap-2 py-1">
             <div

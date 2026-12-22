@@ -13,6 +13,7 @@ import { DataViewer } from "@/shared/components/viewers/DataViewer";
 import { FileDropzone } from "@/shared/components/files/FileDropzone";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Select } from "@/shared/components/ui/Select";
 import { Slider } from "@/shared/components/ui/Slider";
@@ -185,7 +186,7 @@ function CreateDriftMonitorContent({
   );
   if (form.deleting || form.existing.data === null) {
     return (
-      <div className="flex flex-1 flex-col space-y-6">
+      <PageStack fillHeight>
         {pageHeader}
         {form.deleting ? (
           <Placeholder>
@@ -197,21 +198,21 @@ function CreateDriftMonitorContent({
         ) : (
           <Placeholder role="status" title={t("jobNotFound")} />
         )}
-      </div>
+      </PageStack>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <PageStack>
       {pageHeader}
       <form
-        className="space-y-6"
+        className="flex flex-col gap-page"
         onSubmit={(event) => {
           event.preventDefault();
           form.save.mutate();
         }}
       >
-        <Card padding="lg" className="space-y-6">
+        <Card padding="lg" className="flex flex-col gap-page">
           <Select
             value={form.projectId}
             disabled={Boolean(monitorId) || form.save.isPending}
@@ -232,7 +233,7 @@ function CreateDriftMonitorContent({
                 ),
               }))}
           />
-          <section className="space-y-4">
+          <section className="flex flex-col gap-section">
             <Title
               title={t("createPage.referenceTitle")}
               description={t("referenceSnapshotHint")}
@@ -284,7 +285,7 @@ function CreateDriftMonitorContent({
               onRetry={() => void form.referenceQuery.refetch()}
             />
           </section>
-          <section className="space-y-4 border-t border-border pt-6">
+          <section className="flex flex-col gap-section border-t border-border pt-page">
             <Title
               title={t("createPage.thresholdTitle")}
               description={t("createPage.thresholdDescription")}
@@ -312,7 +313,7 @@ function CreateDriftMonitorContent({
               />
             </div>
           </section>
-          <section className="space-y-4 border-t border-border pt-6">
+          <section className="flex flex-col gap-section border-t border-border pt-page">
             <Title
               title={t("createPage.previewTitle")}
               description={t("createPage.previewDescription")}
@@ -393,6 +394,6 @@ function CreateDriftMonitorContent({
         onConfirm={() => blocker.state === "blocked" && blocker.proceed()}
         onCancel={() => blocker.state === "blocked" && blocker.reset()}
       />
-    </div>
+    </PageStack>
   );
 }

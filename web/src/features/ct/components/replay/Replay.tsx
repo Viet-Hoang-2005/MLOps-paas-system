@@ -180,7 +180,7 @@ export function Replay({
   }
 
   return (
-    <div className="min-w-0 space-y-4">
+    <div className="flex flex-col min-w-0 gap-section">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Button asChild size="sm" variant="secondary">
@@ -277,7 +277,7 @@ export function Replay({
                     </div>
                   )}
                   {session && readingReport ? (
-                    <Card as="section" padding="md" className="min-w-0 space-y-5">
+                    <Card as="section" padding="md" className="flex flex-col min-w-0 gap-page">
                       <div>
                         <Button
                           variant="secondary"
@@ -289,7 +289,7 @@ export function Replay({
                       <SessionReport key={session.id} session={session} />
                     </Card>
                   ) : session ? (
-                    <Card as="section" padding="md" className="min-w-0 space-y-4">
+                    <Card as="section" padding="md" className="flex flex-col min-w-0 gap-section">
                       <Title
                         title={t("self.replayConsole.progress")}
                         className="mb-0"
@@ -621,7 +621,7 @@ function LaunchReplay({
   const id = chosen.id;
   const isTrial = chosen.document.execution_mode === "candidate_only";
   return (
-    <Card padding="md" className="space-y-3">
+    <Card padding="md" className="flex flex-col gap-group">
       <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
         <Select
           size="lg"
@@ -687,7 +687,7 @@ function ReplayActivity({
     wasRunning.current = running;
   }, [running, refreshWindows, refreshRuns]);
   return (
-    <div className="min-w-0 space-y-3">
+    <div className="flex flex-col min-w-0 gap-group">
       <h4 className="text-style-heading text-color-foreground">
         {t("tabs.windows")}
       </h4>
@@ -744,7 +744,7 @@ function ReplayActivity({
               (session.state === "stopping" && row.id === session.run_id),
           );
           return active.length ? (
-            <ul className="space-y-2">
+            <ul className="flex flex-col gap-inline">
               {active.map((row) => (
                 <li key={row.id} className="flex flex-wrap items-center gap-2">
                   <CtStatusBadge status={row.state} />

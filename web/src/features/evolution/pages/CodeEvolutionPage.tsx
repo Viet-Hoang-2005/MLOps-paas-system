@@ -145,7 +145,7 @@ export function CodeEvolutionPage({
     <Card
       as="section"
       padding="lg"
-      className="flex h-full min-h-0 w-full flex-1 flex-col space-y-6"
+      className="flex h-full min-h-0 w-full flex-1 flex-col gap-page"
     >
       <div className="shrink-0">
         <Title

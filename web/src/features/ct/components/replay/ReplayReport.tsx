@@ -75,7 +75,7 @@ export function ReplayReport({
 
   return (
     <section
-      className="min-w-0 space-y-5 tabular-nums"
+      className="flex flex-col min-w-0 gap-page tabular-nums"
       data-testid="replay-report"
     >
       <Title
@@ -177,7 +177,7 @@ export function ReplayReport({
       />
 
       <Divider />
-      <div className="space-y-3">
+      <div className="flex flex-col gap-group">
         <h4 className="text-style-heading text-color-foreground">
           {t("p4.report.pins")}
         </h4>
@@ -205,7 +205,7 @@ export function ReplayReport({
       </div>
 
       <Divider />
-      <div className="space-y-3">
+      <div className="flex flex-col gap-group">
         <h4 className="text-style-heading text-color-foreground">
           {t("p4.report.labelCost")} ·{" "}
           {t("p4.report.labelsUsed", { count: details.label_units_used })}
@@ -222,7 +222,7 @@ export function ReplayReport({
       </div>
 
       <Divider />
-      <div className="space-y-4">
+      <div className="flex flex-col gap-section">
         <h4 className="text-style-heading text-color-foreground">
           {t("p4.report.windowResults")}
         </h4>
@@ -276,7 +276,7 @@ export function ReplayReport({
               }) => {
                 const detail = windowDetails.get(ordinal);
                 return (
-                  <ul className="min-w-36 space-y-1">
+                  <ul className="flex flex-col min-w-36 gap-tight">
                     <li>
                       {quality
                         ? `${t(`p4.report.estimators.${quality.estimator}`)} · ${t(`self.options.${quality.metric}`)} · ${percent(quality.value)} [${percent(quality.lower)}, ${percent(quality.upper)}]`
@@ -316,12 +316,12 @@ export function ReplayReport({
                   original.ordinal,
                 )?.decisions;
                 return (
-                  <ul className="min-w-40 space-y-2">
+                  <ul className="flex flex-col min-w-40 gap-inline">
                     {(decisions?.length
                       ? decisions
                       : [{ action: original.decision, reason: original.reason }]
                     ).map(({ action, reason }, index) => (
-                      <li className="space-y-1 wrap-anywhere" key={index}>
+                      <li className="flex flex-col gap-tight wrap-anywhere" key={index}>
                         <div>
                           <CtStatusBadge status={action as CtStatus} />
                         </div>

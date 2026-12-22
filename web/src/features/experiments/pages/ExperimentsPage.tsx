@@ -27,6 +27,8 @@ import { Table } from "@/shared/components/data-display/Table";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
+import { Stack } from "@/shared/components/layout/Stack";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
@@ -259,7 +261,10 @@ export default function ExperimentsPage() {
     ) : null;
 
   return (
-    <div className="flex flex-col w-full flex-1 min-h-0 h-[calc(100vh-7.5rem)] max-h-[calc(100vh-7.5rem)] space-y-6 overflow-hidden">
+    <PageStack
+      fillHeight
+      className="h-[calc(100vh-7.5rem)] max-h-[calc(100vh-7.5rem)] w-full overflow-hidden"
+    >
       <div className="shrink-0">
         <PageHeader title={t("common:navigation.experiments")} />
       </div>
@@ -272,20 +277,20 @@ export default function ExperimentsPage() {
           className="flex min-h-0 flex-1 flex-col overflow-hidden shadow-control"
         >
           {pageTabs.length > 0 && (
-            <div className="border-b border-border px-6 pt-2 shrink-0 bg-surface">
+            <div className="border-b border-border px-page pt-inline shrink-0 bg-surface">
               <PageTabs tabs={pageTabs} />
             </div>
           )}
 
-          <div className="flex-1 min-h-0 overflow-y-auto p-6 custom-scrollbar overscroll-contain flex flex-col space-y-5">
+          <div className="flex-1 min-h-0 overflow-y-auto p-page custom-scrollbar overscroll-contain flex flex-col gap-page">
             {projectContextBar}
 
             {activeSection === "runs" && (
-              <div className="space-y-5">
+              <Stack gap="page">
                 {activeProject && tabs.length > 0 && (
-                  <Card padding="md" className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="min-w-0 space-y-1">
+                  <Card padding="md" className="flex flex-col gap-section">
+                    <div className="flex flex-wrap items-center justify-between gap-group">
+                      <div className="flex min-w-0 flex-col gap-tight">
                         <p className="text-style-body-strong text-color-foreground">
                           {t("ui.selfServiceTitle", {
                             project: activeProject.name,
@@ -295,7 +300,7 @@ export default function ExperimentsPage() {
                           {t("ui.selfServiceDescription")}
                         </p>
                       </div>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap gap-inline">
                         {tabs.map((tab) => (
                           <Button
                             key={tab}
@@ -330,7 +335,7 @@ export default function ExperimentsPage() {
                 )}
 
                 {hasDemoReplay && (
-                  <div className="space-y-4">
+                  <Stack>
                     {replays.isPending ? (
                       <Loading className="min-h-48" />
                     ) : replays.isError ? (
@@ -341,9 +346,9 @@ export default function ExperimentsPage() {
                     ) : (
                       <ReplayCatalogSection catalog={replays.data} />
                     )}
-                  </div>
+                  </Stack>
                 )}
-              </div>
+              </Stack>
             )}
 
             {activeSection === "compare" &&
@@ -378,7 +383,7 @@ export default function ExperimentsPage() {
               ))}
 
             {!noReports && activeSection === "benchmarks" && (
-              <div className="space-y-4">
+              <Stack>
                 <Title title={t("title")} className="mb-0" />
                 {reports.isPending ? (
                   <Loading className="min-h-48" />
@@ -390,7 +395,10 @@ export default function ExperimentsPage() {
                   <Card padding="none">
                     <ul className="divide-y divide-border">
                       {reports.data.map((report) => (
-                        <li key={report.id} className="space-y-3 p-5">
+                        <li
+                          key={report.id}
+                          className="flex flex-col gap-group p-section"
+                        >
                           <Button asChild variant="link" size="inline">
                             <Link
                               className="wrap-anywhere text-style-heading"
@@ -405,11 +413,11 @@ export default function ExperimentsPage() {
                     </ul>
                   </Card>
                 )}
-              </div>
+              </Stack>
             )}
           </div>
         </Card>
       )}
-    </div>
+    </PageStack>
   );
 }

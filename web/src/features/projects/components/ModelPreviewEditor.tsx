@@ -35,6 +35,7 @@ export function ModelPreviewEditor({
   onSaved?: () => void;
 }) {
   const { t } = useTranslation("projects");
+  const { t: tCommon } = useTranslation("common");
   const preview = usePreview(modelId);
   const [form, setForm] = useState<ModelBuildFormValues>(emptyPreviewForm);
   const [dirty, setDirty] = useState(false);
@@ -207,8 +208,20 @@ export function ModelPreviewEditor({
     },
   );
 
+  const handleCancel = () => {
+    const data = preview.data;
+    setForm({
+      ...emptyPreviewForm,
+      flavor: data?.flavor || "sklearn",
+      artifact_format: data?.artifact_format ?? "raw",
+      requirements_text: data?.requirements_text ?? "",
+    });
+    setRemovedAssetKinds(new Set());
+    setDirty(false);
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-page">
       <Callout
         variant="info"
         title={t("workflow.settings.previewNoticeTitle")}
@@ -216,7 +229,7 @@ export function ModelPreviewEditor({
       />
 
       <form
-        className="space-y-6"
+        className="flex flex-col gap-page"
         onSubmit={(event) => {
           event.preventDefault();
           if (!preview.data) return;
@@ -227,7 +240,7 @@ export function ModelPreviewEditor({
           save.mutate();
         }}
       >
-        <Card padding="lg" className="space-y-8">
+        <Card padding="lg" className="flex flex-col gap-relaxed">
           <ModelArtifactFields
             form={form}
             setField={(field, value) => setField(field, value)}
@@ -280,14 +293,30 @@ export function ModelPreviewEditor({
           </Card>
         )}
 
-        <div className="flex justify-end">
+        <div className="grid grid-cols-2 gap-4">
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            fullWidth
+            disabled={!dirty || save.isPending}
+            onClick={handleCancel}
+          >
+            {tCommon("actions.cancel")}
+          </Button>
           <Button
             type="submit"
             size="md"
+            fullWidth
             loading={save.isPending}
-            disabled={missingTransformerSchema || !preview.data || !hasArtifact}
+            disabled={
+              missingTransformerSchema ||
+              !preview.data ||
+              !hasArtifact ||
+              !dirty
+            }
           >
-            {t("workflow.savePreview")}
+            {t("workflow.settings.saveChanges")}
           </Button>
         </div>
       </form>

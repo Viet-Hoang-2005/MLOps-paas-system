@@ -94,7 +94,7 @@ export function DeploymentsEvolutionPage({
   ];
 
   return (
-    <section className="space-y-4">
+    <section className="flex flex-col gap-section">
       <Title
         title={t("workspace.deploymentsTitle")}
         description={t("workspace.deploymentsDesc")}

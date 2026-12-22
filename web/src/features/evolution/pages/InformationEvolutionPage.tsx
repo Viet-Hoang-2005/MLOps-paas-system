@@ -6,6 +6,7 @@ import { Badge } from "@/shared/components/ui/Badge";
 import { CardSummary } from "@/shared/components/ui/Card";
 import { Table } from "@/shared/components/data-display/Table";
 import { TextArea } from "@/shared/components/ui/TextArea";
+import { MetricGrid } from "@/shared/components/layout/MetricGrid";
 import { Title } from "@/shared/components/layout/Title";
 import { formatBytes, formatDateTime } from "@/shared/i18n/formatters";
 import { Button } from "@/shared/components/ui/Button";
@@ -128,9 +129,9 @@ export function InformationEvolutionPage({
   );
 
   return (
-    <div className="space-y-8">
+    <div className="flex flex-col gap-relaxed">
       {/* 4 CardSummary */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <MetricGrid>
         <CardSummary
           label={t("workspace.modelStatus")}
           value={<span className={statusColor}>{statusText}</span>}
@@ -163,10 +164,10 @@ export function InformationEvolutionPage({
           }
           icon={<Calendar className="h-5 w-5" />}
         />
-      </div>
+      </MetricGrid>
 
       {/* Build & Register Details */}
-      <section className="space-y-4">
+      <section className="flex flex-col gap-section">
         <Title
           title={t("workspace.buildAndRegisterTitle")}
           description={t("workspace.buildAndRegisterDesc")}
@@ -182,7 +183,7 @@ export function InformationEvolutionPage({
             ) : null
           }
         />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-group sm:grid-cols-2">
           <CardSummary
             label={t("workspace.image")}
             value={
@@ -211,7 +212,7 @@ export function InformationEvolutionPage({
       </section>
 
       {/* Artifacts Table */}
-      <section className="space-y-4">
+      <section className="flex flex-col gap-section">
         <Title
           title={t("workspace.artifacts")}
           description={t("workspace.artifactsDesc")}
@@ -225,7 +226,7 @@ export function InformationEvolutionPage({
       </section>
 
       {/* Requirements */}
-      <section className="space-y-4">
+      <section className="flex flex-col gap-section">
         <Title
           title={t("workspace.requirements")}
           description={t("workspace.requirementsDesc")}

@@ -10,6 +10,7 @@ import { adminQueryKeys } from "@/features/admin/queryKeys";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
 
 const adminTabs = ["plans", "accounts", "retention", "audit"] as const;
@@ -37,25 +38,20 @@ export default function AdminPage() {
 
   if (denied || accessCheck.isError) {
     return (
-      <div className="space-y-6">
+      <PageStack>
         <PageHeader title={t("title")} />
         <Placeholder
           variant="error"
           title={denied ? t("deniedTitle") : t("error")}
           description={denied ? t("deniedDescription") : undefined}
         />
-      </div>
+      </PageStack>
     );
   }
 
   return (
-    <div className="min-w-0 space-y-6 tabular-nums">
-      <div className="space-y-1">
-        <PageHeader title={t("title")} />
-        <p className="text-style-body text-color-muted-foreground">
-          {t("subtitle")}
-        </p>
-      </div>
+    <PageStack className="min-w-0 tabular-nums">
+      <PageHeader title={t("title")} description={t("subtitle")} />
       <PageTabs
         bordered
         tabs={adminTabs.map((item) => ({
@@ -68,6 +64,6 @@ export default function AdminPage() {
       {tab === "accounts" && <AccountsTab />}
       {tab === "retention" && <RetentionTab />}
       {tab === "audit" && <AuditLogTab />}
-    </div>
+    </PageStack>
   );
 }

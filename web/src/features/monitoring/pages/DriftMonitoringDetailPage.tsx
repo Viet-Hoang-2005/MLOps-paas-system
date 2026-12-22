@@ -17,7 +17,9 @@ import { Button } from "@/shared/components/ui/Button";
 import { Card, CardSummary } from "@/shared/components/ui/Card";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Loading } from "@/shared/components/feedback/Loading";
+import { MetricGrid } from "@/shared/components/layout/MetricGrid";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Title } from "@/shared/components/layout/Title";
 import { Table } from "@/shared/components/data-display/Table";
@@ -211,7 +213,7 @@ export default function DriftMonitoringDetailPage() {
 
   if (!activeJob) {
     return (
-      <div className="flex w-full flex-1 flex-col space-y-6">
+      <PageStack fillHeight className="w-full">
         <PageHeader
           title={t("detailTitle")}
           breadcrumbs={breadcrumbs}
@@ -228,13 +230,13 @@ export default function DriftMonitoringDetailPage() {
             </Button>
           }
         />
-      </div>
+      </PageStack>
     );
   }
 
   if (activeJob.deletion_requested) {
     return (
-      <div className="flex w-full flex-1 flex-col space-y-6">
+      <PageStack fillHeight className="w-full">
         <PageHeader
           title={t("detailTitle")}
           breadcrumbs={breadcrumbs}
@@ -244,7 +246,7 @@ export default function DriftMonitoringDetailPage() {
         <Placeholder>
           <Loading size="md" text={t("statuses.deleting", { ns: "common" })} />
         </Placeholder>
-      </div>
+      </PageStack>
     );
   }
 
@@ -343,15 +345,15 @@ export default function DriftMonitoringDetailPage() {
   ];
 
   return (
-    <div className="flex w-full flex-1 flex-col space-y-6">
+    <PageStack fillHeight className="w-full">
       <PageHeader
         title={t("detailTitle")}
         breadcrumbs={breadcrumbs}
         back
         onBack={handleBack}
       />
-      <Card as="section" padding="lg" elevated className="flex flex-1 flex-col space-y-6">
-        <div className="flex flex-col space-y-4">
+      <Card as="section" padding="lg" elevated className="flex flex-1 flex-col gap-page">
+        <div className="flex flex-col gap-section">
           <Title
             title={t("configuration")}
             description={t("configurationDescription")}
@@ -402,7 +404,7 @@ export default function DriftMonitoringDetailPage() {
             }
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <MetricGrid>
             <CardSummary
               label={t("trigger")}
               value={formatNumber(activeJob.trigger_threshold, i18n.language)}
@@ -428,7 +430,7 @@ export default function DriftMonitoringDetailPage() {
                   : undefined
               }
             />
-          </div>
+          </MetricGrid>
 
           <TerminalViewer
             key={effectiveRunId ?? "no-run"}
@@ -443,7 +445,7 @@ export default function DriftMonitoringDetailPage() {
           />
         </div>
 
-        <div className="space-y-4 border-t border-border pt-6">
+        <div className="flex flex-col gap-section border-t border-border pt-page">
           <Title title={t("history")} description={t("historyDescription")} />
           <Table
             data={results ?? []}
@@ -502,6 +504,6 @@ export default function DriftMonitoringDetailPage() {
           if (!isDeletingRun) setRunToDelete(null);
         }}
       />
-    </div>
+    </PageStack>
   );
 }

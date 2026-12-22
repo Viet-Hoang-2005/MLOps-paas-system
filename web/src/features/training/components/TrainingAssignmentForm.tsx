@@ -62,8 +62,8 @@ export function TrainingAssignmentForm({ job }: { job: TrainingJob }) {
     t,
   } = form;
   return (
-    <div className="space-y-6">
-      <Card padding="lg" className="space-y-8 shadow-control">
+    <div className="flex flex-col gap-page">
+      <Card padding="lg" className="flex flex-col gap-relaxed shadow-control">
         <AssignmentJobSection form={form} />
 
         <hr className="border-border" />
@@ -204,7 +204,7 @@ function AssignmentJobSection({ form }: SectionProps) {
     t,
   } = form;
   return (
-    <section className="space-y-4">
+    <section className="flex flex-col gap-section">
       <Title
         title={t("assignment.sourceTitle")}
         description={t("assignment.sourceDescription")}
@@ -292,7 +292,7 @@ function AssignmentProjectSection({ form }: SectionProps) {
     t,
   } = form;
   return (
-    <section className="space-y-4">
+    <section className="flex flex-col gap-section">
       <Title
         title={t("assignment.projectTitle")}
         description={t("assignment.projectDescription")}
@@ -310,7 +310,7 @@ function AssignmentProjectSection({ form }: SectionProps) {
         ]}
       />
       {projectId === "new" ? (
-        <div className="space-y-4">
+        <div className="flex flex-col gap-section">
           <Input
             id="target-project-name"
             label={t("fields.name", { ns: "common" })}
@@ -336,7 +336,7 @@ function AssignmentProjectSection({ form }: SectionProps) {
           />
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="flex flex-col gap-section">
           <Input
             id="target-project-name"
             label={t("fields.name", { ns: "common" })}
@@ -410,7 +410,7 @@ function ArtifactSlotField({
     transformerOptions,
   } = form;
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-inline">
       <Select
         label={t(`studio.artifactSelection.${slot}`)}
         value={modes[slot] ?? "none"}
@@ -475,7 +475,7 @@ function ArtifactSlotField({
 function AssignmentArtifactsSection({ form }: SectionProps) {
   const { busy, modelId, modelOptions, modes, setModelId, t } = form;
   return (
-    <section className="space-y-4">
+    <section className="flex flex-col gap-section">
       <Title
         title={t("assignment.artifactsTitle")}
         description={t("assignment.artifactsDescription")}
@@ -488,7 +488,7 @@ function AssignmentArtifactsSection({ form }: SectionProps) {
         onChange={setModelId}
         disabled={busy}
       />
-      <div className="space-y-3">
+      <div className="flex flex-col gap-group">
         {ARTIFACT_GROUPS.map((group) => {
           const selected = group.slots.filter(
             (slot) => (modes[slot] ?? "none") !== "none",
@@ -535,7 +535,7 @@ function AssignmentCodeDataSection({ form }: SectionProps) {
     t,
   } = form;
   return (
-    <section className="space-y-4">
+    <section className="flex flex-col gap-section">
       <Title
         title={t("assignment.codeDataTitle")}
         description={t("assignment.codeDataDescription")}
@@ -545,7 +545,7 @@ function AssignmentCodeDataSection({ form }: SectionProps) {
           const mode = inputModes[kind] ?? "none";
           const existing = !removed.includes(kind) && outputQuery.data?.[kind];
           return (
-            <div key={kind} className="space-y-2">
+            <div key={kind} className="flex flex-col gap-inline">
               <Select
                 label={t(`studio.${kind}`)}
                 value={mode}
@@ -653,7 +653,7 @@ function AssignmentRequirementsSection({ form }: SectionProps) {
     t,
   } = form;
   return (
-    <section className="space-y-4">
+    <section className="flex flex-col gap-section">
       <Title
         title={t("assignment.requirementsTitle")}
         description={t("assignment.requirementsDescription")}

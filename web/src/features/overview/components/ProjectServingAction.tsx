@@ -25,7 +25,7 @@ export function ProjectServingAction({ model }: { model: ModelProject }) {
     return (
       <>
         <Button
-          size="sm"
+          size="md"
           variant="danger"
           icon={<Square className="h-4 w-4" />}
           loading={stop.stopping}
@@ -44,7 +44,7 @@ export function ProjectServingAction({ model }: { model: ModelProject }) {
   if (target.isLoading) return null;
   return (
     <Button
-      size="sm"
+      size="md"
       asChild
       icon={
         target.mode === "deploy" ? (

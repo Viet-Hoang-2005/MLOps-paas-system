@@ -64,7 +64,7 @@ export function ImportPolicyDialog({
         </>
       }
     >
-      <div className="space-y-4">
+      <div className="flex flex-col gap-section">
         <FileDropzone
           accept=".json,application/json"
           title={fileName ?? t("self.import")}

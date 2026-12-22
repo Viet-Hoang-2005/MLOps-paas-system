@@ -49,6 +49,7 @@ export const projectsVi = {
       "calibrationFileError": "Chọn tệp JSON không rỗng, tối đa 16 KiB.",
       "calibrationHint": "Tham số hiệu chuẩn (calibration.json) đi kèm ánh xạ nhãn.",
       "calibrationLabelMappingRequired": "Bắt buộc phải tải lên ánh xạ hai nhãn (.json) khi sử dụng Calibration.",
+      "calibrationUnsupportedHint": "Chỉ hỗ trợ cho mô hình thô scikit-learn và PyTorch.",
       "choosePackage": "Chọn gói ZIP mô hình",
       "chooseRaw": "Chọn artifact mô hình thô",
       "flavorDescription": "Chọn framework dùng để nạp mô hình đã tải lên.",
@@ -160,7 +161,7 @@ export const projectsVi = {
     },
     "settings": {
       "title": "Cài đặt dự án",
-      "generalTab": "Thông tin chung",
+      "generalTab": "Thông tin mô hình",
       "previewTab": "Bản xem trước mô hình",
       "accessTab": "Quyền truy cập",
       "dangerTab": "Vùng nguy hiểm",

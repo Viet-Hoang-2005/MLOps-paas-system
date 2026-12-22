@@ -25,7 +25,7 @@ export const trainingEn = {
     "workspaceId": "Workspace ID",
     "workspaceStatus": "Workspace Status",
     "states": {
-      "all": "All Statuses",
+      "all": "All statuses",
       "ready": "Ready",
       "preparing": "Preparing",
       "running": "Running",

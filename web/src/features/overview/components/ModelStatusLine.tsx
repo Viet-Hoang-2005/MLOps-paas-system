@@ -100,7 +100,7 @@ export function ModelStatusLine({
   }`;
 
   return (
-    <Card as="section" padding="lg" className="space-y-6">
+    <Card as="section" padding="lg" className="flex flex-col gap-page">
       <Title
         title={t("workflow.modelStatus")}
         subtitle={healthSubtitle}
@@ -137,7 +137,7 @@ function RuntimeLogs({ deploymentId }: { deploymentId: string }) {
     source: deploymentId ? { kind: "deployment_runtime", id: deploymentId } : null,
   });
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-inline">
       <TerminalViewer
         title={t("workflow.runtimeLogs")}
         logs={logs.logs}

@@ -42,7 +42,7 @@ export function AuditLogTab() {
   });
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-section">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h3 className="text-style-heading">{t("audit.title")}</h3>
         <div className="flex flex-wrap gap-3">
@@ -80,7 +80,7 @@ export function AuditLogTab() {
       {query.isPending ? (
         <Loading className="min-h-40" />
       ) : (
-        <Card className="space-y-3 p-4">
+        <Card className="flex flex-col gap-group p-4">
           <Table
             data={query.data?.items ?? []}
             getRowId={(row) => row.id}

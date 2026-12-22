@@ -72,7 +72,7 @@ export function ComparisonVersionDialog({
       }}
       className="w-[min(84vw,62rem)]"
     >
-      <div className="space-y-5">
+      <div className="flex flex-col gap-page">
         <div className="grid gap-4 sm:grid-cols-2">
           <Select
             label={t("workspace.left")}

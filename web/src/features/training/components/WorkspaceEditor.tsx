@@ -528,7 +528,7 @@ export const WorkspaceEditor = forwardRef<WorkspaceEditorHandle, Props>(
             onClose={() => setDialog(null)}
           >
             <form
-              className="space-y-4"
+              className="flex flex-col gap-section"
               onSubmit={(event) => {
                 event.preventDefault();
                 const name = folderName.trim();

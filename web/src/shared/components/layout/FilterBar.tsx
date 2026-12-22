@@ -26,11 +26,11 @@ export function FilterBar({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between",
+        "flex flex-col gap-group sm:flex-row sm:flex-wrap sm:items-center sm:justify-between",
         className,
       )}
     >
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-group">
         {children}
         {hasActiveFilters && onReset && (
           <Button
@@ -45,7 +45,7 @@ export function FilterBar({
         )}
       </div>
       {actions && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-inline">
           {actions}
         </div>
       )}

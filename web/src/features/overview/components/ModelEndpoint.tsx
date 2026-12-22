@@ -54,8 +54,8 @@ export function ModelEndpoint({ model }: { model: ModelProject }) {
   ].join("\n");
 
   return (
-    <div className="space-y-6">
-      <Card as="section" padding="lg" className="space-y-5">
+    <div className="flex flex-col gap-page">
+      <Card as="section" padding="lg" className="flex flex-col gap-page">
         <Title
           title={t("workflow.modelEndpoint")}
           subtitle={t("workflow.modelEndpointHint")}
@@ -75,8 +75,8 @@ export function ModelEndpoint({ model }: { model: ModelProject }) {
           )}
         />
 
-        <div className="space-y-3">
-          <div className="space-y-2 rounded-surface border border-border bg-muted/30 p-4">
+        <div className="flex flex-col gap-group">
+          <div className="flex flex-col gap-inline rounded-surface border border-border bg-muted/30 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-style-body-strong text-color-foreground">
@@ -102,7 +102,7 @@ export function ModelEndpoint({ model }: { model: ModelProject }) {
           </div>
 
           {versionUrl && (
-            <div className="space-y-2 rounded-surface border border-border bg-muted/30 p-4">
+            <div className="flex flex-col gap-inline rounded-surface border border-border bg-muted/30 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-style-body-strong text-color-foreground">
@@ -129,7 +129,7 @@ export function ModelEndpoint({ model }: { model: ModelProject }) {
         </div>
       </Card>
 
-      <Card as="section" padding="lg" className="space-y-4">
+      <Card as="section" padding="lg" className="flex flex-col gap-section">
         <Title
           title={t("workflow.codeExamples")}
           action={
@@ -150,7 +150,7 @@ export function ModelEndpoint({ model }: { model: ModelProject }) {
         </CodeBlock>
       </Card>
 
-      <Card as="section" padding="lg" className="space-y-4">
+      <Card as="section" padding="lg" className="flex flex-col gap-section">
         <Title title={t("workflow.samplePayload")} />
         <CodeBlock copyValue={samplePayload}>{samplePayload}</CodeBlock>
       </Card>

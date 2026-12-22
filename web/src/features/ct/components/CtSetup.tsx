@@ -50,7 +50,7 @@ export function CtSetup({
   }
 
   return (
-    <Card as="section" padding="md" className="min-w-0 space-y-6">
+    <Card as="section" padding="md" className="flex flex-col min-w-0 gap-page">
       <Title
         title={t("setup.title")}
         description={t("setup.description")}

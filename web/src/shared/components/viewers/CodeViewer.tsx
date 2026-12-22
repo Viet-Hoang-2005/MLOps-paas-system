@@ -35,7 +35,7 @@ export function CodeViewer({
   const content = (
     <Suspense
       fallback={
-        <div className="space-y-3 p-4">
+        <div className="flex flex-col gap-group p-section">
           <Skeleton className="h-4 w-1/3" />
           <Skeleton className="h-64 w-full" />
         </div>

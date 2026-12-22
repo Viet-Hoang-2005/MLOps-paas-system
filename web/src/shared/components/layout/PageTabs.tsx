@@ -87,7 +87,7 @@ export function PageTabs({
   );
 
   if (bordered) {
-    return <div className="border-b border-border">{nav}</div>;
+    return <div className="w-fit max-w-full border-b border-border">{nav}</div>;
   }
 
   return nav;

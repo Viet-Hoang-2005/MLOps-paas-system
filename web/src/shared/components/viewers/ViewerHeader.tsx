@@ -38,7 +38,7 @@ export function ViewerHeader({
         className,
       )}
     >
-      <div className="flex min-w-0 items-center gap-2.5">
+      <div className="flex min-w-0 items-center gap-group">
         {icon}
         {typeof title === "string" ? (
           <span className="truncate font-mono text-style-body font-semibold text-color-foreground">

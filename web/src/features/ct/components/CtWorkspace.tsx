@@ -182,7 +182,7 @@ export default function CtWorkspace({
   );
 
   const stepLineNode = (
-    <Card padding="sm" className="space-y-3 overflow-x-auto">
+    <Card padding="sm" className="flex flex-col gap-group overflow-x-auto">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl
           value={goalMode}
@@ -240,7 +240,7 @@ export default function CtWorkspace({
 
   if (tab === "setup") {
     return (
-      <section className="min-w-0 space-y-4">
+      <section className="flex flex-col min-w-0 gap-section">
         {stepLineNode}
         <CtSetup
           projectId={projectId}
@@ -252,7 +252,7 @@ export default function CtWorkspace({
     );
   }
   return (
-    <section className="min-w-0 space-y-4">
+    <section className="flex flex-col min-w-0 gap-section">
       {showGuide && stepLineNode}
       {tab === "datasets" ? (
         <CtContent query={datasets}>

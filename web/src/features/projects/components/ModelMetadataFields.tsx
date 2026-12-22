@@ -22,7 +22,7 @@ export function ModelMetadataFields({
   const { t } = useTranslation("projects");
   const { t: tCommon } = useTranslation("common");
   return (
-    <section className="space-y-5">
+    <section className="flex flex-col gap-page">
       <Title
         title={t("uploadFlow.metadata.title")}
         description={t("uploadFlow.metadata.description")}

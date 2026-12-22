@@ -33,7 +33,7 @@ export function ReportMeta({ report }: { report: Benchmark }) {
   const { t } = useTranslation("experiments");
   const missing = report.missing_seeds;
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-inline">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Badge variant={report.source_kind === "fixture" ? "warning" : "info"}>
           {t(`source.${report.source_kind}`)}

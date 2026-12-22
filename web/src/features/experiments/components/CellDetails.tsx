@@ -74,8 +74,8 @@ export function CellDetails({ id, cellId }: { id: string; cellId: string }) {
   const candidate = measured(cell);
 
   return (
-    <div className="min-w-0 space-y-5">
-      <Card padding="md" className="space-y-4">
+    <div className="flex flex-col min-w-0 gap-page">
+      <Card padding="md" className="flex flex-col gap-section">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <InfoItem
             label={t("episode")}
@@ -140,7 +140,7 @@ export function CellDetails({ id, cellId }: { id: string; cellId: string }) {
         </Card>
       )}
 
-      <Card padding="md" className="space-y-4">
+      <Card padding="md" className="flex flex-col gap-section">
         <Title
           title={t("timeline")}
           description={(["cbpe", "atc"] as const)

@@ -35,14 +35,14 @@ export function PageHeader({
 
   return (
     <header
-      className={`flex min-h-10 flex-col gap-3 border-b border-border ${!tabs ? "pb-3" : ""}`}
+      className={`flex min-h-10 flex-col gap-group border-b border-border ${!tabs ? "pb-group" : ""}`}
     >
       {breadcrumbs && breadcrumbs.length > 0 && (
         <Breadcrumb items={breadcrumbs} />
       )}
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div className={`min-w-0 space-y-1 ${tabs ? "mb-2" : ""}`}>
-          <div className="flex items-center gap-1">
+      <div className="flex flex-col gap-section md:flex-row md:items-end md:justify-between">
+        <div className={`flex min-w-0 flex-col gap-tight ${tabs ? "pb-inline" : ""}`}>
+          <div className="flex items-center gap-tight">
             {hasBack && (
               <Back
                 onBack={onBack}

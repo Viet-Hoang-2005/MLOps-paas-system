@@ -123,7 +123,7 @@ export function CtHistory({
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-section">
       <SegmentedControl
         value={section}
         onChange={setSection}

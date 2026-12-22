@@ -75,17 +75,17 @@ export function ExecutionTimeline({
   if (steps.length === 0) return null;
 
   return (
-    <ol className={cn("space-y-3", className)}>
+    <ol className={cn("flex flex-col gap-group", className)}>
       {steps.map((step, index) => {
         const isLast = index === steps.length - 1;
         return (
           <li
             key={step.id}
             data-step-state={step.state}
-            className="relative flex gap-3"
+            className="relative flex gap-group"
           >
             <div className="flex flex-col items-center">
-              <div className="mt-0.5 flex h-5 w-5 items-center justify-center">
+              <div className="flex h-5 w-5 items-center justify-center">
                 <StepIcon state={step.state} />
               </div>
               {!isLast && (
@@ -98,8 +98,8 @@ export function ExecutionTimeline({
                 />
               )}
             </div>
-            <div className="min-w-0 flex-1 pb-2">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div className="flex min-w-0 flex-1 flex-col gap-tight pb-inline">
+              <div className="flex flex-wrap items-baseline justify-between gap-inline">
                 <span
                   className={cn(
                     "text-style-body-strong",
@@ -119,12 +119,12 @@ export function ExecutionTimeline({
                 )}
               </div>
               {step.detail && (
-                <p className="mt-0.5 text-style-caption text-color-muted-foreground">
+                <p className="text-style-caption text-color-muted-foreground">
                   {step.detail}
                 </p>
               )}
               {step.reason && (
-                <p className="mt-1 text-style-caption text-color-danger">
+                <p className="text-style-caption text-color-danger">
                   {step.reason}
                 </p>
               )}

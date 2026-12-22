@@ -83,7 +83,7 @@ export function JobExecutionTimeline({
     isActive || status === "failed" || status === "cancelled";
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-group">
       {(status === "pending" || status === "queued") && (
         <Callout
           variant="info"

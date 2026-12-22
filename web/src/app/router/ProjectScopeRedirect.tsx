@@ -3,6 +3,7 @@ import { RouteFallback } from "@/app/router/RouteFallback";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { Button } from "@/shared/components/ui/Button";
 import { Bot, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -70,7 +71,7 @@ export function ProjectScopeRedirect({
   }
 
   return (
-    <div className="flex w-full flex-1 flex-col space-y-6">
+    <PageStack fillHeight className="w-full">
       <PageHeader title={t(SECTION_TITLE_KEYS[section])} />
       <Placeholder
         title={t("modelSelector.empty")}
@@ -86,6 +87,6 @@ export function ProjectScopeRedirect({
           </Button>
         }
       />
-    </div>
+    </PageStack>
   );
 }

@@ -6,6 +6,7 @@ import { Table } from "@/shared/components/data-display/Table";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
 import { Input } from "@/shared/components/ui/Input";
@@ -126,7 +127,7 @@ export default function ResiliencePage() {
   const { runs, aggregates } = query.data ?? { runs: [], aggregates: [] };
 
   return (
-    <div className="min-w-0 space-y-5 tabular-nums">
+    <PageStack className="min-w-0 tabular-nums">
       <PageHeader
         title={t("resilience.title")}
         breadcrumbs={[
@@ -156,7 +157,7 @@ export default function ResiliencePage() {
       ) : (
         <>
           {aggregates.length > 0 && (
-            <section className="space-y-3">
+            <section className="flex flex-col gap-group">
               <Title
                 title={t("resilience.summary")}
                 description={t("resilience.uncertainty")}
@@ -203,7 +204,7 @@ export default function ResiliencePage() {
               />
             </section>
           )}
-          <section className="space-y-3">
+          <section className="flex flex-col gap-group">
             <Title
               title={t("resilience.runs", { count: runs.length })}
               className="mb-0"
@@ -266,6 +267,6 @@ export default function ResiliencePage() {
           </section>
         </>
       )}
-    </div>
+    </PageStack>
   );
 }

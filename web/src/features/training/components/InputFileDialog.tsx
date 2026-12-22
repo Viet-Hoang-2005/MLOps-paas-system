@@ -136,7 +136,7 @@ export function InputFileDialog({
       }
       onClose={onClose}
     >
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} className="flex flex-col gap-section">
         <Select
           label={t("workspace.fileDialog.type")}
           value={kind}

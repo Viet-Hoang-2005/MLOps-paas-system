@@ -89,7 +89,7 @@ export function RetentionTab() {
   if (query.isPending) return <Loading className="min-h-40" />;
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-section">
       <div>
         <h3 className="text-style-heading">{t("retention.title")}</h3>
         <p className="text-style-body text-color-muted-foreground">
@@ -100,7 +100,7 @@ export function RetentionTab() {
       {error && <Callout variant="danger" title={error} />}
       {notice && <Callout variant="success" title={notice} />}
 
-      <Card className="space-y-4 p-5">
+      <Card className="flex flex-col gap-section p-section">
         <div className="grid gap-4 md:grid-cols-2">
           <Input
             type="number"

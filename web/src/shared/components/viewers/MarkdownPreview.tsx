@@ -56,7 +56,7 @@ export function MarkdownPreview({ content }: { content: string }) {
       while (i + 1 < lines.length && /^[-*] /.test(lines[i + 1]))
         items.push(lines[++i].slice(2));
       nodes.push(
-        <ul key={i} className="list-disc space-y-1 pl-6">
+        <ul key={i} className="flex list-disc flex-col gap-tight pl-6">
           {items.map((item, index) => (
             <li key={index}>{inline(item)}</li>
           ))}
@@ -69,5 +69,9 @@ export function MarkdownPreview({ content }: { content: string }) {
         </p>,
       );
   }
-  return <article className="space-y-3 p-4 text-style-body">{nodes}</article>;
+  return (
+    <article className="flex flex-col gap-group p-section text-style-body">
+      {nodes}
+    </article>
+  );
 }

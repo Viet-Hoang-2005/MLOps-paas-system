@@ -19,7 +19,7 @@ export function Comparisons({
         : "lower";
   const filtered = pairs.filter((pair) => pair.metric === metric);
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-group">
       <p className="text-style-body text-color-muted-foreground">
         {t("delta", { metric: t("metrics." + metric) })} · {t(direction)}
       </p>
