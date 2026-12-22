@@ -1,3 +1,4 @@
+import { routes } from "@/app/router/paths";
 import { RouteFallback } from "@/app/router/RouteFallback";
 import { deploymentStatuses } from "@/features/deployments/buildHistoryStatus";
 import { useRunDeployment } from "@/features/deployments/hooks/useRunDeployment";
@@ -8,10 +9,15 @@ import {
 } from "@/features/deployments/navigation";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
+import {
+  ExecutionTimeline,
+  type ExecutionTimelineStep,
+} from "@/shared/components/feedback/ExecutionTimeline";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Callout } from "@/shared/components/feedback/Callout";
-import { CardSummary } from "@/shared/components/ui/Card";
+import { Card, CardSummary } from "@/shared/components/ui/Card";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { TerminalViewer } from "@/shared/components/viewers/TerminalViewer";
 import { useRuntimeLogStream } from "@/shared/hooks/useRuntimeLogStream";
@@ -41,6 +47,15 @@ function RunDeploymentContent({
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const run = useRunDeployment(projectId, buildId, params.get("deploymentId"));
+  const breadcrumbs = [
+    {
+      label: t("navigation.deployment", { ns: "common" }),
+      to: projectId ? routes.projectDeployment(projectId) : routes.deployment,
+    },
+    {
+      label: t("workflow.runDeployment"),
+    },
+  ];
   const activeId = run.running
     ? run.project.data?.active_endpoint?.deployment_id
     : undefined;
@@ -78,7 +93,11 @@ function RunDeploymentContent({
   if (run.build.data?.registration_status === "registering") {
     return (
       <div className="space-y-6">
-        <PageHeader title={t("workflow.runDeployment")} back />
+        <PageHeader
+        title={t("workflow.runDeployment")}
+        breadcrumbs={breadcrumbs}
+        back
+      />
         <Callout
           variant="info"
           title={t("workflow.registering")}
@@ -101,7 +120,11 @@ function RunDeploymentContent({
   if (run.mismatch || run.error || (!run.loading && !run.eligible)) {
     return (
       <div className="space-y-6">
-        <PageHeader title={t("workflow.runDeployment")} back />
+        <PageHeader
+        title={t("workflow.runDeployment")}
+        breadcrumbs={breadcrumbs}
+        back
+      />
         <Callout
           variant="danger"
           title={
@@ -133,9 +156,52 @@ function RunDeploymentContent({
       </div>
     );
   }
+  const deploymentSteps: ExecutionTimelineStep[] = [
+    {
+      id: "build",
+      label: t("workflow.buildStatus"),
+      state:
+        run.build.data?.status === "ready"
+          ? "completed"
+          : run.build.data?.status === "failed"
+            ? "failed"
+            : "active",
+      detail: run.build.data?.image_uri || undefined,
+    },
+    {
+      id: "register",
+      label: t("workflow.registrationStatus"),
+      state:
+        run.build.data?.registration_status === "registered"
+          ? "completed"
+          : run.build.data?.registration_status === "failed"
+            ? "failed"
+            : "pending",
+    },
+    {
+      id: "deploy",
+      label: t("workflow.deploymentStatus"),
+      state:
+        run.selected?.status === "succeeded"
+          ? "completed"
+          : run.selected?.status === "failed"
+            ? "failed"
+            : run.selected?.status === "deploying" ||
+                run.selected?.status === "pending"
+              ? "active"
+              : "pending",
+      reason: run.selected?.error_message || undefined,
+    },
+  ];
+
   return (
     <div className="flex min-h-full w-full flex-1 flex-col space-y-6">
-      <PageHeader title={t("workflow.runDeployment")} back />
+      <PageHeader
+        title={t("workflow.runDeployment")}
+        breadcrumbs={breadcrumbs}
+        actions={buildId ? <ResourceId value={buildId} /> : undefined}
+        back
+      />
       <ConfirmDialog {...stop.dialog} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -166,6 +232,10 @@ function RunDeploymentContent({
           }
         />
       </div>
+
+      <Card padding="md">
+        <ExecutionTimeline steps={deploymentSteps} />
+      </Card>
 
       <div className="space-y-4">
         <TerminalViewer

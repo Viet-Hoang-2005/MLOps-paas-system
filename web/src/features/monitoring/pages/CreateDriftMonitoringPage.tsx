@@ -1,3 +1,4 @@
+import { routes } from "@/app/router/paths";
 import { monitorReferenceDownloadPath } from "@/features/monitoring/api/driftApi";
 import { useDriftMonitorForm } from "@/features/monitoring/hooks/useDriftMonitorForm";
 import { productionPreview } from "@/features/monitoring/productionPreview";
@@ -166,6 +167,19 @@ function CreateDriftMonitorContent({
   const pageHeader = (
     <PageHeader
       title={t(monitorId ? "createPage.editTitle" : "createPage.createTitle")}
+      breadcrumbs={[
+        {
+          label: tCommon("navigation.driftMonitoring"),
+          to: form.projectId
+            ? routes.projectMonitoring(form.projectId)
+            : routes.monitoring,
+        },
+        {
+          label: t(
+            monitorId ? "createPage.editTitle" : "createPage.createTitle",
+          ),
+        },
+      ]}
       back
     />
   );

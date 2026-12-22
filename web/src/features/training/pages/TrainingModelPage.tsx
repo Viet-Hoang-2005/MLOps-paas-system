@@ -12,7 +12,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Eye, Play, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/shared/components/ui/Button";
-import { Badge } from "@/shared/components/ui/Badge";
+import { StatusBadge } from "@/shared/components/ui/StatusBadge";
+import { FilterBar } from "@/shared/components/layout/FilterBar";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Table } from "@/shared/components/data-display/Table";
@@ -23,25 +24,6 @@ import { getApiErrorMessage } from "@/shared/api/errors";
 import { toast } from "@/shared/lib/toastStore";
 
 import { type TrainingWorkspace } from "@/features/training/workspaceTypes";
-
-const getWorkspaceStatusTone = (
-  status: TrainingWorkspace["status"],
-): "success" | "primary" | "info" | "warning" | "danger" | "neutral" => {
-  switch (status) {
-    case "ready":
-      return "success";
-    case "running":
-      return "primary";
-    case "preparing":
-      return "info";
-    case "deleting":
-      return "warning";
-    case "delete_failed":
-      return "danger";
-    default:
-      return "neutral";
-  }
-};
 
 export default function TrainingModelPage() {
   const { t, i18n } = useTranslation("training");
@@ -103,9 +85,10 @@ export default function TrainingModelPage() {
         accessorKey: "status",
         header: t("workspaceHistory.workspaceStatus"),
         cell: ({ row }) => (
-          <Badge variant={getWorkspaceStatusTone(row.original.status)}>
-            {t("workspaceHistory.states." + row.original.status)}
-          </Badge>
+          <StatusBadge
+            status={row.original.status}
+            label={t("workspaceHistory.states." + row.original.status)}
+          />
         ),
       },
       {
@@ -205,12 +188,27 @@ export default function TrainingModelPage() {
           </div>
         }
       />
-      <div className="flex items-center justify-between gap-4">
+      <FilterBar
+        hasActiveFilters={status !== "all"}
+        onReset={() => setStatus("all")}
+        actions={
+          <Button
+            className="shrink-0"
+            size="md"
+            icon={<Plus className="h-4 w-4" />}
+            loading={create.isPending}
+            disabled={create.isPending}
+            onClick={() => create.mutate()}
+          >
+            {t("workspaceHistory.newWorkspace")}
+          </Button>
+        }
+      >
         <div className="w-full sm:w-60">
           <Select
             aria-label={t("workspaceHistory.workspaceStatus")}
             value={status}
-            size={"md"}
+            size="md"
             onChange={setStatus}
             options={[
               "all",
@@ -225,17 +223,7 @@ export default function TrainingModelPage() {
             }))}
           />
         </div>
-        <Button
-          className="shrink-0"
-          size={"md"}
-          icon={<Plus className="h-4 w-4" />}
-          loading={create.isPending}
-          disabled={create.isPending}
-          onClick={() => create.mutate()}
-        >
-          {t("workspaceHistory.newWorkspace")}
-        </Button>
-      </div>
+      </FilterBar>
       {query.isError ? (
         <Placeholder
           variant="error"

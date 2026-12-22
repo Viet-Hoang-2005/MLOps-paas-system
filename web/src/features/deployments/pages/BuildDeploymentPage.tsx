@@ -1,3 +1,4 @@
+import { routes } from "@/app/router/paths";
 import { useBuildStart } from "@/features/deployments/hooks/useBuildActions";
 
 import {
@@ -391,7 +392,21 @@ function BuildDeploymentContent() {
   }
   return (
     <div className="flex min-h-full w-full flex-1 flex-col space-y-6">
-      <PageHeader title={t("workflow.buildDeployment")} back />
+      <PageHeader
+        title={t("workflow.buildDeployment")}
+        breadcrumbs={[
+          {
+            label: t("navigation.deployment", { ns: "common" }),
+            to: activeProjectId
+              ? routes.projectDeployment(activeProjectId)
+              : routes.deployment,
+          },
+          {
+            label: buildId ? buildId.slice(0, 8) : t("workflow.buildDeployment"),
+          },
+        ]}
+        back
+      />
 
       <Card
         as="section"

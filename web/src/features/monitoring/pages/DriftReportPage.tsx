@@ -1,3 +1,4 @@
+import { routes } from "@/app/router/paths";
 import { useDriftReportData } from "@/features/monitoring/hooks/useDriftMonitoring";
 import { DriftDistributionModal } from "@/features/monitoring/components/DriftDistributionModal";
 import type { DriftColumnReport } from "@/features/monitoring/types";
@@ -25,7 +26,7 @@ import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 
 export default function DriftReportPage() {
-  const { runId } = useParams<{ modelId: string; runId: string }>();
+  const { modelId, runId } = useParams<{ modelId: string; runId: string }>();
   const { t, i18n } = useTranslation("monitoring");
 
   const [searchTerm, setSearchTerm] = useState("");
@@ -162,7 +163,19 @@ export default function DriftReportPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t("reportPage.title")} back></PageHeader>
+      <PageHeader
+        title={t("reportPage.title")}
+        breadcrumbs={[
+          {
+            label: t("navigation.driftMonitoring", { ns: "common" }),
+            to: modelId ? routes.projectMonitoring(modelId) : routes.monitoring,
+          },
+          {
+            label: runId ? runId.slice(0, 8) : t("reportPage.title"),
+          },
+        ]}
+        back
+      />
 
       {isLoading ? (
         <Loading size="lg" text={t("reportPage.loading")} className="py-24" />

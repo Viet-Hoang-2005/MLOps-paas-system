@@ -1,10 +1,10 @@
 const projectSection =
-  /^\/dashboard\/(?:projects\/[^/]+\/)?(overview|deployment|monitoring|training|evolution|ct)\/?$/;
+  /^\/dashboard\/(?:projects\/[^/]+\/)?(overview|deployment|monitoring|training|evolution|ct)(?:\/|$)/;
 
 export function projectSelectionPath(
   pathname: string,
   projectId: string,
 ): string {
   const section = projectSection.exec(pathname)?.[1] ?? "overview";
-  return `/dashboard/projects/${projectId}/${section}`;
+  return `/dashboard/projects/${encodeURIComponent(projectId)}/${section}`;
 }

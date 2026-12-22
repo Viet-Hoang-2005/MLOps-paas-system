@@ -1,3 +1,4 @@
+import { routes } from "@/app/router/paths";
 import { RouteFallback } from "@/app/router/RouteFallback";
 import { summarizeDriftRuns } from "@/features/monitoring/driftMetrics";
 import {
@@ -196,10 +197,27 @@ export default function DriftMonitoringDetailPage() {
     return <RouteFallback />;
   }
 
+  const breadcrumbs = [
+    {
+      label: t("navigation.driftMonitoring", { ns: "common" }),
+      to: projectIdForJob
+        ? routes.projectMonitoring(projectIdForJob)
+        : routes.monitoring,
+    },
+    {
+      label: activeJob?.name || monitorId?.slice(0, 8) || t("detailTitle"),
+    },
+  ];
+
   if (!activeJob) {
     return (
       <div className="flex w-full flex-1 flex-col space-y-6">
-        <PageHeader title={t("detailTitle")} back onBack={handleBack} />
+        <PageHeader
+          title={t("detailTitle")}
+          breadcrumbs={breadcrumbs}
+          back
+          onBack={handleBack}
+        />
         <Placeholder
           title={t("title")}
           description={t("jobNotFound")}
@@ -217,7 +235,12 @@ export default function DriftMonitoringDetailPage() {
   if (activeJob.deletion_requested) {
     return (
       <div className="flex w-full flex-1 flex-col space-y-6">
-        <PageHeader title={t("detailTitle")} back onBack={handleBack} />
+        <PageHeader
+          title={t("detailTitle")}
+          breadcrumbs={breadcrumbs}
+          back
+          onBack={handleBack}
+        />
         <Placeholder>
           <Loading size="md" text={t("statuses.deleting", { ns: "common" })} />
         </Placeholder>
@@ -321,7 +344,12 @@ export default function DriftMonitoringDetailPage() {
 
   return (
     <div className="flex w-full flex-1 flex-col space-y-6">
-      <PageHeader title={t("detailTitle")} back onBack={handleBack} />
+      <PageHeader
+        title={t("detailTitle")}
+        breadcrumbs={breadcrumbs}
+        back
+        onBack={handleBack}
+      />
       <Card as="section" padding="lg" elevated className="flex flex-1 flex-col space-y-6">
         <div className="flex flex-col space-y-4">
           <Title

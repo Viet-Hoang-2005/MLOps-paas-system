@@ -10,12 +10,35 @@ export const routes = {
     projectId
       ? `/dashboard/monitoring/new?${new URLSearchParams({ projectId })}`
       : "/dashboard/monitoring/new",
+  editMonitoring: (monitorId: string) =>
+    `/dashboard/monitoring/${encodeURIComponent(monitorId)}/edit`,
   training: "/dashboard/training",
+  trainingWorkspace: (workspaceId: string) =>
+    `/dashboard/training/workspaces/${encodeURIComponent(workspaceId)}`,
   trainingJob: (workspaceId: string, jobId: string) =>
     `/dashboard/training/workspaces/${encodeURIComponent(workspaceId)}/job/${encodeURIComponent(jobId)}`,
+  trainingJobProject: (workspaceId: string, jobId: string) =>
+    `/dashboard/training/workspaces/${encodeURIComponent(workspaceId)}/job/${encodeURIComponent(jobId)}/project`,
   evolution: "/dashboard/evolution",
   ct: "/dashboard/ct",
-  projectCt: (id: string) => `/dashboard/projects/${encodeURIComponent(id)}/ct`,
+  projectOverview: (id: string) =>
+    `/dashboard/projects/${encodeURIComponent(id)}/overview`,
+  projectEdit: (id: string) =>
+    `/dashboard/projects/${encodeURIComponent(id)}/edit`,
+  projectDeployment: (id: string) =>
+    `/dashboard/projects/${encodeURIComponent(id)}/deployment`,
+  projectMonitoring: (id: string) =>
+    `/dashboard/projects/${encodeURIComponent(id)}/monitoring`,
+  projectMonitoringDetail: (projectId: string, monitorId: string) =>
+    `/dashboard/projects/${encodeURIComponent(projectId)}/monitoring/${encodeURIComponent(monitorId)}`,
+  projectMonitoringReport: (projectId: string, runId: string) =>
+    `/dashboard/projects/${encodeURIComponent(projectId)}/monitoring/report/${encodeURIComponent(runId)}`,
+  projectTraining: (id: string) =>
+    `/dashboard/projects/${encodeURIComponent(id)}/training`,
+  projectEvolution: (id: string) =>
+    `/dashboard/projects/${encodeURIComponent(id)}/evolution`,
+  projectCt: (id: string) =>
+    `/dashboard/projects/${encodeURIComponent(id)}/ct`,
   experiments: "/dashboard/experiments",
   resilience: "/dashboard/experiments/resilience",
   resilienceRun: (id: string) =>
@@ -27,5 +50,7 @@ export const routes = {
   notifications: "/dashboard/notifications",
   profile: "/dashboard/settings/profile",
   apiKeys: "/dashboard/api-keys",
+  apiKeyDetail: (keyId: string) =>
+    `/dashboard/api-keys/${encodeURIComponent(keyId)}`,
   admin: "/dashboard/admin",
 } as const;

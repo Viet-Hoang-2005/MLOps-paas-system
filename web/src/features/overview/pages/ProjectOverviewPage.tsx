@@ -120,7 +120,7 @@ export default function ProjectOverviewPage() {
   if (project.isError && !model)
     return (
       <div className="flex flex-1 flex-col space-y-6">
-        <PageHeader title={t("pageTitle")} actions={<ProjectPageSelect />} />
+        <PageHeader title={t("pageTitle")} />
         <Placeholder
           variant="error"
           description={getApiErrorMessage(project.error, t("workflow.failed"))}
@@ -132,7 +132,7 @@ export default function ProjectOverviewPage() {
   if (!model)
     return (
       <div className="flex flex-1 flex-col space-y-6">
-        <PageHeader title={t("pageTitle")} actions={<ProjectPageSelect />} />
+        <PageHeader title={t("pageTitle")} />
         <Placeholder>
           <Loading size="lg" text={t("statuses.loading", { ns: "common" })} />
         </Placeholder>
@@ -141,7 +141,7 @@ export default function ProjectOverviewPage() {
 
   return (
     <div className="flex w-full flex-1 flex-col space-y-6">
-      <PageHeader title={t("pageTitle")} actions={<ProjectPageSelect />} />
+      <PageHeader title={t("pageTitle")} />
       <Card as="section" padding="lg" className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2">

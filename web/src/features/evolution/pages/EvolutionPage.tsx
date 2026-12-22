@@ -136,10 +136,7 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
   if (state.loading) {
     return (
       <div className="flex w-full flex-1 flex-col space-y-6">
-        <PageHeader
-          title={t("workspace.title")}
-          actions={<ProjectPageSelect />}
-        />
+        <PageHeader title={t("workspace.title")} />
         <Placeholder>
           <Loading size="lg" text={t("workspace.loading")} />
         </Placeholder>
@@ -150,10 +147,7 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
   if (blocked) {
     return (
       <div className="flex w-full flex-1 flex-col space-y-6">
-        <PageHeader
-          title={t("workspace.title")}
-          actions={<ProjectPageSelect />}
-        />
+        <PageHeader title={t("workspace.title")} />
         <Placeholder
           variant="error"
           description={getApiErrorMessage(
@@ -169,10 +163,7 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
   if ((state.versions.data?.length ?? 0) === 0) {
     return (
       <div className="flex w-full flex-1 flex-col space-y-6">
-        <PageHeader
-          title={t("workspace.title")}
-          actions={<ProjectPageSelect />}
-        />
+        <PageHeader title={t("workspace.title")} />
         <Placeholder
           title={t("workspace.title")}
           description={t("workspace.empty")}
@@ -194,10 +185,7 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
   return (
     <div className="flex flex-col w-full flex-1 min-h-0 h-[calc(100vh-7.5rem)] max-h-[calc(100vh-7.5rem)] space-y-6 overflow-hidden">
       <div className="shrink-0">
-        <PageHeader
-          title={t("workspace.title")}
-          actions={<ProjectPageSelect />}
-        />
+        <PageHeader title={t("workspace.title")} />
       </div>
 
       <div className="flex flex-col lg:flex-row items-stretch gap-6 flex-1 min-h-0 overflow-hidden">

@@ -7,6 +7,7 @@ import {
   RouterProvider,
 } from "react-router-dom";
 import { RouteFallback } from "./RouteFallback";
+import { ProjectScopeRedirect } from "./ProjectScopeRedirect";
 
 const AuthLayout = lazy(() => import("@/features/auth/pages/AuthLayout"));
 const LoginPage = lazy(() => import("@/features/auth/pages/LoginPage"));
@@ -146,16 +147,28 @@ const router = createBrowserRouter(
           <Route path="evolution" element={<EvolutionPage />} />
           <Route path="ct" element={<ContinuousTrainingPage />} />
         </Route>
-        <Route path="overview" element={<ProjectOverviewPage />} />
-        <Route path="deployment" element={<DeploymentPage />} />
+        <Route
+          path="overview"
+          element={<ProjectScopeRedirect section="overview" />}
+        />
+        <Route
+          path="deployment"
+          element={<ProjectScopeRedirect section="deployment" />}
+        />
         <Route
           path="deployments"
-          element={<Navigate to="deployment" replace />}
+          element={<Navigate to="/dashboard/deployment" replace />}
         />
-        <Route path="monitoring" element={<DriftMonitoringPage />} />
+        <Route
+          path="monitoring"
+          element={<ProjectScopeRedirect section="monitoring" />}
+        />
         <Route path="training" element={<TrainingModelPage />} />
-        <Route path="evolution" element={<EvolutionPage />} />
-        <Route path="ct" element={<ContinuousTrainingPage />} />
+        <Route
+          path="evolution"
+          element={<ProjectScopeRedirect section="evolution" />}
+        />
+        <Route path="ct" element={<ProjectScopeRedirect section="ct" />} />
         <Route path="experiments" element={<ExperimentsPage />} />
         <Route path="experiments/resilience" element={<ResiliencePage />} />
         <Route

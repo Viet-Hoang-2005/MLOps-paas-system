@@ -1,3 +1,4 @@
+import { routes } from "@/app/router/paths";
 import { TrainingAssignmentForm } from "@/features/training/components/TrainingAssignmentForm";
 
 import { useWorkspaceJob } from "@/features/training/hooks/useTrainingJob";
@@ -18,12 +19,30 @@ export default function TrainingJobProjectPage() {
   const navigate = useNavigate();
   const { t } = useTranslation("training");
   const query = useWorkspaceJob(workspaceId, jobId);
-  const back = () =>
-    navigate(`/dashboard/training/workspaces/${workspaceId}/job/${jobId}`);
+  const back = () => navigate(routes.trainingJob(workspaceId, jobId));
   const job = query.data;
   return (
     <section className="flex flex-1 flex-col space-y-5">
-      <PageHeader title={t("studio.assignProject")} back onBack={back} />
+      <PageHeader
+        title={t("studio.assignProject")}
+        breadcrumbs={[
+          {
+            label: t("navigation.modelTraining", { ns: "common" }),
+            to: routes.training,
+          },
+          {
+            label: workspaceId.slice(0, 8),
+            to: routes.trainingWorkspace(workspaceId),
+          },
+          {
+            label: jobId.slice(0, 8),
+            to: routes.trainingJob(workspaceId, jobId),
+          },
+          { label: t("studio.assignProject") },
+        ]}
+        back
+        onBack={back}
+      />
       {query.isError ? (
         <Placeholder
           variant="error"

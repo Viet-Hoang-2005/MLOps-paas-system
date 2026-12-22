@@ -115,12 +115,15 @@ function renderCt(search = "", language: "en" | "vi" = "en") {
   const queryClient = createTestQueryClient();
   queryClient.setQueryDefaults(ctQueryKeys.all, { retryDelay: 0 });
   return renderWithProviders(
-    <Routes>
-      <Route
-        path="/dashboard/projects/:modelId/ct"
-        element={<ContinuousTrainingPage />}
-      />
-    </Routes>,
+    <>
+      <Link to="/dashboard/projects/other/ct">Other project</Link>
+      <Routes>
+        <Route
+          path="/dashboard/projects/:modelId/ct"
+          element={<ContinuousTrainingPage />}
+        />
+      </Routes>
+    </>,
     { initialEntries: [root + search], language, queryClient },
   );
 }
