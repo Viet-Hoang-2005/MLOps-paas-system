@@ -59,7 +59,16 @@ function RunDeploymentContent({
   const activeId = run.running
     ? run.project.data?.active_endpoint?.deployment_id
     : undefined;
-  const stop = useStopDeployment(projectId, activeId);
+  const viewingActiveAttempt = Boolean(
+    activeId && (!run.selected || run.selected.id === activeId),
+  );
+  const viewingHistoricalAttempt = Boolean(
+    activeId && run.selected && run.selected.id !== activeId,
+  );
+  const stop = useStopDeployment(
+    projectId,
+    viewingActiveAttempt ? activeId : undefined,
+  );
   const stopping =
     stop.stopping ||
     (!activeId &&
@@ -237,6 +246,35 @@ function RunDeploymentContent({
         <ExecutionTimeline steps={deploymentSteps} />
       </Card>
 
+      {viewingHistoricalAttempt && activeId && (
+        <Callout
+          variant="warning"
+          title={t("workflow.viewingHistoricalAttemptTitle")}
+          description={t("workflow.viewingHistoricalAttemptDesc")}
+          action={
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() =>
+                navigate(runDeploymentPath(projectId, buildId, activeId))
+              }
+            >
+              {t("workflow.openActiveDeployment")}
+            </Button>
+          }
+        />
+      )}
+
+      {(run.selected?.status === "pending" ||
+        run.selected?.status === "deploying") &&
+        logs.logs.length === 0 && (
+          <Callout
+            variant="info"
+            title={t("workflow.coldStartTitle")}
+            description={t("workflow.coldStartDesc")}
+          />
+        )}
+
       <div className="space-y-4">
         <TerminalViewer
           bodyClassName="h-96 max-h-[45vh] min-h-72"
@@ -245,7 +283,7 @@ function RunDeploymentContent({
             <Badge variant={attemptTone}>{attemptLabel}</Badge>
           }
           actionButtons={
-            activeId || stopping
+            viewingActiveAttempt || stopping
               ? [
                   {
                     label: t(

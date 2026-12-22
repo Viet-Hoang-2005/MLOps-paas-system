@@ -1,71 +1,106 @@
+import { routes } from "@/app/router/paths";
+import { useTrainingJobsList } from "@/features/training/hooks/useTrainingJobsList";
 import {
   useTrainingWorkspaces,
   useTrainingWorkspaceActions,
 } from "@/features/training/hooks/useTrainingWorkspaces";
 import { useProjectList } from "@/features/projects/hooks/useModelProjects";
-
-import { routes } from "@/app/router/paths";
-import { useCallback, useMemo, useState } from "react";
-
-import type { ColumnDef } from "@tanstack/react-table";
-import { useNavigate, useParams } from "react-router-dom";
-import { useTranslation } from "react-i18next";
-import { Eye, Play, Plus, Trash2, X } from "lucide-react";
-import { Button } from "@/shared/components/ui/Button";
-import { StatusBadge } from "@/shared/components/ui/StatusBadge";
+import type { TrainingJob } from "@/features/training/types";
+import { type TrainingWorkspace } from "@/features/training/workspaceTypes";
+import { getApiErrorMessage } from "@/shared/api/errors";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
+import { Table } from "@/shared/components/data-display/Table";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { FilterBar } from "@/shared/components/layout/FilterBar";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
-import { Placeholder } from "@/shared/components/feedback/Placeholder";
-import { Table } from "@/shared/components/data-display/Table";
+import { PageTabs } from "@/shared/components/layout/PageTabs";
+import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
 import { Select } from "@/shared/components/ui/Select";
-import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
-import { formatDateTime } from "@/shared/i18n/formatters";
-import { getApiErrorMessage } from "@/shared/api/errors";
+import { StatusBadge } from "@/shared/components/ui/StatusBadge";
+import { formatDateTime, formatDuration } from "@/shared/i18n/formatters";
 import { toast } from "@/shared/lib/toastStore";
-
-import { type TrainingWorkspace } from "@/features/training/workspaceTypes";
+import type { ColumnDef } from "@tanstack/react-table";
+import {
+  Cpu,
+  Eye,
+  FolderCode,
+  Link2,
+  ListChecks,
+  Play,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 export default function TrainingModelPage() {
   const { t, i18n } = useTranslation("training");
+  const { t: tCommon } = useTranslation("common");
   const { modelId } = useParams<{ modelId?: string }>();
+  const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+
+  const tab: "workspaces" | "jobs" =
+    params.get("tab") === "jobs" ? "jobs" : "workspaces";
+
   const [unscopedProject, setUnscopedProject] = useState<"all" | "unassigned">(
     "all",
   );
   const project = modelId ?? unscopedProject;
   const handleProjectChange = useCallback(
     (nextProject: string) => {
+      const search = tab === "jobs" ? "?tab=jobs" : "";
       if (nextProject === "all" || nextProject === "unassigned") {
         setUnscopedProject(nextProject);
-        if (modelId) navigate(routes.training);
+        if (modelId) navigate(`${routes.training}${search}`);
         return;
       }
       setUnscopedProject("all");
-      navigate(
-        `${routes.projects}/${encodeURIComponent(nextProject)}/training`,
-      );
+      navigate(`${routes.projectTraining(nextProject)}${search}`);
     },
-    [modelId, navigate],
+    [modelId, navigate, tab],
   );
-  const [status, setStatus] = useState("all");
+
+  const [workspaceStatus, setWorkspaceStatus] = useState("all");
+  const [jobStatus, setJobStatus] = useState("all");
+  const [computeFilter, setComputeFilter] = useState<"all" | "cpu" | "gpu">(
+    "all",
+  );
   const [deleting, setDeleting] = useState<TrainingWorkspace | null>(null);
   const [busy, setBusy] = useState(false);
+
   const { create, remove, refresh, clear } = useTrainingWorkspaceActions(
     (workspace) => {
-      void navigate("/dashboard/training/workspaces/" + workspace.id);
+      void navigate(routes.trainingWorkspace(workspace.id));
     },
     (error) => toast.error(getApiErrorMessage(error, t("studio.failed"))),
   );
+
   const projects = useProjectList();
-  const query = useTrainingWorkspaces(project);
+  const workspacesQuery = useTrainingWorkspaces(project);
+  const jobsQuery = useTrainingJobsList(tab === "jobs");
+
+  const projectNameMap = useMemo(
+    () =>
+      new Map(
+        (projects.data?.models ?? []).map((item) => [item.id, item.name]),
+      ),
+    [projects.data?.models],
+  );
+
   const open = useCallback(
     (id: string, run = false) =>
       navigate(
-        "/dashboard/training/workspaces/" + id + (run ? "?focus=terminal" : ""),
+        `${routes.trainingWorkspace(id)}${run ? "?focus=terminal" : ""}`,
       ),
     [navigate],
   );
-  const columns = useMemo<ColumnDef<TrainingWorkspace>[]>(
+
+  const workspaceColumns = useMemo<ColumnDef<TrainingWorkspace>[]>(
     () => [
       {
         accessorKey: "id",
@@ -93,7 +128,7 @@ export default function TrainingModelPage() {
       },
       {
         accessorKey: "created_at",
-        header: t("fields.createdAt", { ns: "common" }),
+        header: tCommon("fields.createdAt"),
         cell: ({ row }) =>
           formatDateTime(row.original.created_at, i18n.language),
       },
@@ -105,7 +140,7 @@ export default function TrainingModelPage() {
       },
       {
         id: "actions",
-        header: t("fields.actions", { ns: "common" }),
+        header: tCommon("fields.actions"),
         cell: ({ row }) => (
           <div className="flex gap-2">
             <Button
@@ -151,8 +186,151 @@ export default function TrainingModelPage() {
         ),
       },
     ],
-    [t, i18n.language, open],
+    [t, tCommon, i18n.language, open],
   );
+
+  const filteredJobs = useMemo(() => {
+    const list = jobsQuery.data?.training_jobs ?? [];
+    return list.filter((job) => {
+      if (project === "unassigned") {
+        if (job.project_id) return false;
+      } else if (project !== "all" && job.project_id !== project) {
+        return false;
+      }
+      if (jobStatus !== "all" && job.status !== jobStatus) return false;
+      const isGpu = job.accelerator_type === "gpu";
+      if (computeFilter === "gpu" && !isGpu) return false;
+      if (computeFilter === "cpu" && isGpu) return false;
+      return true;
+    });
+  }, [computeFilter, jobStatus, jobsQuery.data?.training_jobs, project]);
+
+  const jobColumns = useMemo<ColumnDef<TrainingJob>[]>(
+    () => [
+      {
+        accessorKey: "id",
+        header: t("workspaceHistory.jobId"),
+        cell: ({ row }) => (
+          <Button
+            asChild
+            variant="link"
+            size="inline"
+            className="font-mono"
+          >
+            <Link
+              to={routes.trainingJob(row.original.workspace_id, row.original.id)}
+            >
+              {row.original.id.slice(0, 12)}
+            </Link>
+          </Button>
+        ),
+      },
+      {
+        accessorKey: "workspace_id",
+        header: t("workspaceHistory.workspaceId"),
+        cell: ({ row }) => <ResourceId value={row.original.workspace_id} />,
+      },
+      {
+        id: "project",
+        header: t("workspaceHistory.project"),
+        cell: ({ row }) => {
+          const name =
+            row.original.project_name ||
+            (row.original.project_id
+              ? projectNameMap.get(row.original.project_id)
+              : null);
+          return (
+            <span className="text-color-foreground">{name || "—"}</span>
+          );
+        },
+      },
+      {
+        id: "compute",
+        header: t("workspaceHistory.compute"),
+        cell: ({ row }) => {
+          const isGpu = row.original.accelerator_type === "gpu";
+          return (
+            <Badge variant={isGpu ? "info" : "neutral"}>
+              <Cpu className="h-3 w-3" />
+              {isGpu
+                ? row.original.accelerator_model
+                  ? row.original.accelerator_model.toUpperCase()
+                  : t("studio.gpu")
+                : t("workspaceHistory.computeCpu")}
+            </Badge>
+          );
+        },
+      },
+      {
+        accessorKey: "status",
+        header: t("workspaceHistory.status"),
+        cell: ({ row }) => <StatusBadge status={row.original.status} />,
+      },
+      {
+        accessorKey: "runtime_seconds",
+        header: t("workspaceHistory.duration"),
+        cell: ({ row }) => (
+          <span className="font-mono text-color-muted-foreground">
+            {formatDuration(row.original.runtime_seconds)}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "created_at",
+        header: t("workspaceHistory.trainingAt"),
+        cell: ({ row }) => (
+          <span className="text-color-muted-foreground">
+            {formatDateTime(row.original.created_at, i18n.language)}
+          </span>
+        ),
+      },
+      {
+        id: "actions",
+        header: tCommon("fields.actions"),
+        enableSorting: false,
+        cell: ({ row }) => (
+          <div className="flex items-center gap-1">
+            <Button
+              asChild
+              size="icon"
+              variant="ghost"
+              icon={<Eye className="h-4 w-4" />}
+              aria-label={t("workspaceHistory.view")}
+              title={t("workspaceHistory.view")}
+            >
+              <Link
+                to={routes.trainingJob(
+                  row.original.workspace_id,
+                  row.original.id,
+                )}
+              />
+            </Button>
+            {row.original.status === "completed" &&
+              row.original.output_available &&
+              !row.original.deletion_pending && (
+                <Button
+                  asChild
+                  size="icon"
+                  variant="ghost"
+                  icon={<Link2 className="h-4 w-4" />}
+                  aria-label={t("studio.assignProject")}
+                  title={t("studio.assignProject")}
+                >
+                  <Link
+                    to={routes.trainingJobProject(
+                      row.original.workspace_id,
+                      row.original.id,
+                    )}
+                  />
+                </Button>
+              )}
+          </div>
+        ),
+      },
+    ],
+    [i18n.language, projectNameMap, t, tCommon],
+  );
+
   return (
     <section className="space-y-5">
       <PageHeader
@@ -188,63 +366,178 @@ export default function TrainingModelPage() {
           </div>
         }
       />
-      <FilterBar
-        hasActiveFilters={status !== "all"}
-        onReset={() => setStatus("all")}
-        actions={
-          <Button
-            className="shrink-0"
-            size="md"
-            icon={<Plus className="h-4 w-4" />}
-            loading={create.isPending}
-            disabled={create.isPending}
-            onClick={() => create.mutate()}
+
+      <PageTabs
+        bordered
+        tabs={[
+          {
+            label: t("workspaceHistory.tabs.workspaces"),
+            icon: FolderCode,
+            isActive: tab === "workspaces",
+            onClick: () => setParams({ tab: "workspaces" }),
+          },
+          {
+            label: t("workspaceHistory.tabs.jobs"),
+            icon: ListChecks,
+            isActive: tab === "jobs",
+            onClick: () => setParams({ tab: "jobs" }),
+          },
+        ]}
+      />
+
+      {tab === "workspaces" && (
+        <>
+          <FilterBar
+            hasActiveFilters={workspaceStatus !== "all"}
+            onReset={() => setWorkspaceStatus("all")}
+            actions={
+              <Button
+                className="shrink-0"
+                size="md"
+                icon={<Plus className="h-4 w-4" />}
+                loading={create.isPending}
+                disabled={create.isPending}
+                onClick={() => create.mutate()}
+              >
+                {t("workspaceHistory.newWorkspace")}
+              </Button>
+            }
           >
-            {t("workspaceHistory.newWorkspace")}
-          </Button>
-        }
-      >
-        <div className="w-full sm:w-60">
-          <Select
-            aria-label={t("workspaceHistory.workspaceStatus")}
-            value={status}
-            size="md"
-            onChange={setStatus}
-            options={[
-              "all",
-              "ready",
-              "preparing",
-              "running",
-              "deleting",
-              "delete_failed",
-            ].map((value) => ({
-              value,
-              label: t("workspaceHistory.states." + value),
-            }))}
-          />
-        </div>
-      </FilterBar>
-      {query.isError ? (
-        <Placeholder
-          variant="error"
-          description={getApiErrorMessage(query.error, t("studio.failed"))}
-          action={
-            <Button variant="secondary" onClick={() => void query.refetch()}>
-              {t("studio.reload")}
-            </Button>
-          }
-        />
-      ) : (
-        <Table
-          data={(query.data?.workspaces ?? []).filter(
-            (row) => status === "all" || row.status === status,
+            <div className="w-full sm:w-60">
+              <Select
+                aria-label={t("workspaceHistory.workspaceStatus")}
+                value={workspaceStatus}
+                size="md"
+                onChange={setWorkspaceStatus}
+                options={[
+                  "all",
+                  "ready",
+                  "preparing",
+                  "running",
+                  "deleting",
+                  "delete_failed",
+                ].map((value) => ({
+                  value,
+                  label: t("workspaceHistory.states." + value),
+                }))}
+              />
+            </div>
+          </FilterBar>
+
+          {workspacesQuery.isError ? (
+            <Placeholder
+              variant="error"
+              description={getApiErrorMessage(
+                workspacesQuery.error,
+                t("studio.failed"),
+              )}
+              action={
+                <Button
+                  variant="secondary"
+                  onClick={() => void workspacesQuery.refetch()}
+                >
+                  {t("studio.reload")}
+                </Button>
+              }
+            />
+          ) : (
+            <Table
+              data={(workspacesQuery.data?.workspaces ?? []).filter(
+                (row) =>
+                  workspaceStatus === "all" || row.status === workspaceStatus,
+              )}
+              columns={workspaceColumns}
+              getRowId={(row) => row.id}
+              loading={workspacesQuery.isLoading}
+              emptyMessage={t("workspaceHistory.noWorkspaces")}
+            />
           )}
-          columns={columns}
-          getRowId={(row) => row.id}
-          loading={query.isLoading}
-          emptyMessage={t("workspaceHistory.noWorkspaces")}
-        />
+        </>
       )}
+
+      {tab === "jobs" && (
+        <>
+          <FilterBar
+            hasActiveFilters={jobStatus !== "all" || computeFilter !== "all"}
+            onReset={() => {
+              setJobStatus("all");
+              setComputeFilter("all");
+            }}
+            actions={
+              <Button
+                className="shrink-0"
+                size="md"
+                icon={<Plus className="h-4 w-4" />}
+                loading={create.isPending}
+                disabled={create.isPending}
+                onClick={() => create.mutate()}
+              >
+                {t("workspaceHistory.newWorkspace")}
+              </Button>
+            }
+          >
+            <div className="w-full sm:w-52">
+              <Select
+                aria-label={t("workspaceHistory.status")}
+                value={jobStatus}
+                size="md"
+                onChange={setJobStatus}
+                options={[
+                  { value: "all", label: t("workspaceHistory.allJobStatuses") },
+                  { value: "pending", label: tCommon("statuses.pending") },
+                  { value: "queued", label: tCommon("statuses.queued") },
+                  { value: "running", label: tCommon("statuses.running") },
+                  { value: "completed", label: tCommon("statuses.completed") },
+                  { value: "failed", label: tCommon("statuses.failed") },
+                  { value: "cancelled", label: tCommon("statuses.cancelled") },
+                ]}
+              />
+            </div>
+            <div className="w-full sm:w-44">
+              <Select
+                aria-label={t("workspaceHistory.compute")}
+                value={computeFilter}
+                size="md"
+                onChange={(val) =>
+                  setComputeFilter(val as "all" | "cpu" | "gpu")
+                }
+                options={[
+                  { value: "all", label: t("workspaceHistory.allCompute") },
+                  { value: "cpu", label: t("workspaceHistory.computeCpu") },
+                  { value: "gpu", label: t("studio.gpu") },
+                ]}
+              />
+            </div>
+          </FilterBar>
+
+          {jobsQuery.isError ? (
+            <Placeholder
+              variant="error"
+              description={getApiErrorMessage(
+                jobsQuery.error,
+                t("studio.failed"),
+              )}
+              action={
+                <Button
+                  variant="secondary"
+                  onClick={() => void jobsQuery.refetch()}
+                >
+                  {t("studio.reload")}
+                </Button>
+              }
+            />
+          ) : (
+            <Table
+              data={filteredJobs}
+              columns={jobColumns}
+              getRowId={(row) => row.id}
+              loading={jobsQuery.isLoading}
+              emptyMessage={t("workspaceHistory.empty")}
+            />
+          )}
+        </>
+      )}
+
       <ConfirmDialog
         open={Boolean(deleting)}
         title={t("workspaceHistory.deleteWorkspace")}

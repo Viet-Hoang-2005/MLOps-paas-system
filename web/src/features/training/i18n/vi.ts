@@ -38,7 +38,16 @@ export const trainingVi = {
     "deleteWorkspace": "Xóa Workspace",
     "deleteWorkspaceDescription": "Xóa Workspace cùng các file và secret của nó? Chỉ có thể xóa khi Workspace đã hết Training Job.",
     "deleteWorkspaceBlocked": "Hãy xóa tất cả Training Job trong Workspace này trước.",
-    "deleteJobDescription": "Xóa Training Job cùng snapshot, log và Output? Workspace hiện tại vẫn được giữ lại."
+    "deleteJobDescription": "Xóa Training Job cùng snapshot, log và Output? Workspace hiện tại vẫn được giữ lại.",
+    "tabs": {
+      "workspaces": "Không gian làm việc",
+      "jobs": "Tác vụ huấn luyện"
+    },
+    "compute": "Tài nguyên",
+    "computeCpu": "CPU",
+    "allCompute": "Tất cả tài nguyên",
+    "allJobStatuses": "Tất cả trạng thái tác vụ",
+    "duration": "Thời lượng"
   },
   "assignment": {
     "sourceTitle": "Nguồn lần chạy huấn luyện",
@@ -99,6 +108,14 @@ export const trainingVi = {
     "output": "Đầu ra",
     "cpu": "CPU / RAM",
     "gpu": "GPU",
+    "readOnlySnapshotTitle": "Bản chụp Training Job chỉ đọc",
+    "readOnlySnapshotDesc": "Bạn đang xem bản chụp đầu vào và đầu ra bất biến của lần chạy huấn luyện này. Quay về Workspace chỉnh sửa để sửa mã nguồn hoặc chạy tác vụ mới.",
+    "openEditableWorkspace": "Mở Workspace chỉnh sửa",
+    "executionTimelineTitle": "Tiến trình thực thi",
+    "executionTimelineDesc": "Các sự kiện vòng đời thực tế được hệ thống điều phối huấn luyện ghi nhận cho lần chạy này.",
+    "noTimelineEvents": "Chưa có sự kiện vòng đời nào được ghi nhận.",
+    "coldStartTitle": "Đang chờ cấp phát tài nguyên compute",
+    "coldStartDesc": "Hệ thống đang khởi tạo tài nguyên tính toán (node CPU hoặc GPU) cho tác vụ huấn luyện này.",
     "cpuOnly": "Không dùng GPU",
     "runtime": "Thời gian chạy tối đa",
     "minutes": "phút",

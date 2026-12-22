@@ -83,6 +83,29 @@ export const deploymentsVi = {
     "trained": "Mô hình đã huấn luyện",
     "trainedBadge": "Đã huấn luyện",
     "unconfirmedHint": "Chưa xác nhận kết quả. Kiểm tra runtime, xử lý hoặc dừng bản triển khai này trước khi tạo bản khác.",
-    "unregistered": "Chưa đăng ký"
+    "unregistered": "Chưa đăng ký",
+    "tabs": {
+      "deployments": "Lượt triển khai",
+      "builds": "Lượt đóng gói (Builds)"
+    },
+    "activeDeploymentTitle": "Bản triển khai đang hoạt động",
+    "activeDeploymentDesc": "Phiên bản {{version}} hiện đang phục vụ dự đoán.",
+    "viewLogs": "Nhật ký",
+    "deployLatest": "Triển khai phiên bản",
+    "deploymentId": "ID triển khai",
+    "version": "Phiên bản",
+    "startedAt": "Bắt đầu lúc",
+    "duration": "Thời lượng",
+    "allDeploymentStatuses": "Tất cả trạng thái triển khai",
+    "filterDeploymentStatus": "Lọc theo trạng thái triển khai",
+    "noDeployments": "Chưa có lượt triển khai nào cho dự án này.",
+    "noBuilds": "Chưa có lượt build nào cho dự án này.",
+    "diagnose": "Chẩn đoán",
+    "redeploy": "Triển khai lại",
+    "viewingHistoricalAttemptTitle": "Đang xem lượt triển khai trước đó",
+    "viewingHistoricalAttemptDesc": "Một lượt triển khai khác hiện đang phục vụ cho dự án này. Hãy mở bản đang hoạt động để dừng phục vụ.",
+    "openActiveDeployment": "Mở bản đang hoạt động",
+    "coldStartTitle": "Đang chờ cấp phát tài nguyên compute",
+    "coldStartDesc": "Container hoặc node thực thi đang được khởi tạo. Nhật ký sẽ tự động xuất hiện ngay khi container sẵn sàng."
   }
 } as const;

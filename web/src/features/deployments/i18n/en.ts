@@ -83,6 +83,29 @@ export const deploymentsEn = {
     "trained": "Trained model",
     "trainedBadge": "Trained",
     "unconfirmedHint": "The result is unconfirmed. Check the runtime and resolve or stop this deployment before starting another.",
-    "unregistered": "Not registered"
+    "unregistered": "Not registered",
+    "tabs": {
+      "deployments": "Deployments",
+      "builds": "Builds"
+    },
+    "activeDeploymentTitle": "Active deployment",
+    "activeDeploymentDesc": "Version {{version}} is currently serving traffic.",
+    "viewLogs": "Logs",
+    "deployLatest": "Deploy version",
+    "deploymentId": "Deployment ID",
+    "version": "Version",
+    "startedAt": "Started",
+    "duration": "Duration",
+    "allDeploymentStatuses": "All deployment statuses",
+    "filterDeploymentStatus": "Filter by deployment status",
+    "noDeployments": "No deployment attempts recorded for this project yet.",
+    "noBuilds": "No builds recorded for this project yet.",
+    "diagnose": "Diagnose",
+    "redeploy": "Redeploy",
+    "viewingHistoricalAttemptTitle": "Viewing historical deployment attempt",
+    "viewingHistoricalAttemptDesc": "A different deployment is currently active for this project. Open the active deployment to stop serving.",
+    "openActiveDeployment": "Open active deployment",
+    "coldStartTitle": "Waiting for compute capacity",
+    "coldStartDesc": "A runtime container or node is being provisioned. Logs will stream automatically once the container starts."
   }
 } as const;

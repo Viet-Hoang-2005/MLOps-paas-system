@@ -14,7 +14,14 @@ class DeploymentListCreateEndpoint(generics.ListCreateAPIView):
     serializer_class = DeploymentSerializer
 
     def get_queryset(self):
-        return deployments_for_user(self.request.user)
+        queryset = deployments_for_user(self.request.user)
+        project_id = self.request.query_params.get("project_id")
+        if project_id:
+            queryset = queryset.filter(version__project__public_id=project_id)
+        version_id = self.request.query_params.get("version_id")
+        if version_id:
+            queryset = queryset.filter(version__public_id=version_id)
+        return queryset
 
     def perform_create(self, serializer):
         build = serializer.validated_data["build"]
