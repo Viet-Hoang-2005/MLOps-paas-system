@@ -206,6 +206,7 @@ describe("Evolution State & Lifecycle Utilities", () => {
       "attributes",
       "code",
       "data",
+      "deployments",
     ]);
   });
 });

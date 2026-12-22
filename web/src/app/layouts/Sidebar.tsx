@@ -24,6 +24,7 @@ import {
   Menu,
   RefreshCw,
   Settings,
+  Settings2,
   Shield,
   X,
 } from "lucide-react";
@@ -53,6 +54,7 @@ const projectSectionItems = [
   { key: "modelEvolution", section: "evolution", icon: GitBranch },
   { key: "driftMonitoring", section: "monitoring", icon: LineChart },
   { key: "continuousTraining", section: "ct", icon: RefreshCw },
+  { key: "projectSettings", section: "settings", icon: Settings2 },
 ] as const;
 
 const accountItems: SidebarNavItem[] = [
@@ -181,6 +183,11 @@ export default function Sidebar({
       );
     }
     if (item.section) {
+      if (item.section === "settings") {
+        return /^\/dashboard\/projects\/[^/]+\/settings(?:\/|$)/.test(
+          location.pathname,
+        );
+      }
       const regex = new RegExp(
         `^/dashboard/(?:projects/[^/]+/)?${item.section}(?:/|$)`,
       );

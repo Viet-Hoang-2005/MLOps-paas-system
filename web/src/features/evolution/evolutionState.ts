@@ -11,6 +11,7 @@ export const EVOLUTION_TABS = [
   "attributes",
   "code",
   "data",
+  "deployments",
 ] as const;
 export type EvolutionTab = (typeof EVOLUTION_TABS)[number];
 
@@ -22,6 +23,7 @@ export function normalizeEvolutionTab(tab?: string | null): EvolutionTab {
   if (tab === "attributes") return "attributes";
   if (tab === "code" || tab === "source_code") return "code";
   if (tab === "data" || tab === "reference_data") return "data";
+  if (tab === "deployments") return "deployments";
   if (EVOLUTION_TABS.some((t) => t === tab)) return tab as EvolutionTab;
   return "information";
 }
