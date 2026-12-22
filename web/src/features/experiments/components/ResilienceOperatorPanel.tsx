@@ -175,7 +175,7 @@ export function ResilienceOperatorPanel({
               : t("resilience.operator.disabled")}
           </Badge>
         }
-        contentClassName="space-y-4"
+        contentClassName="flex flex-col gap-section"
       >
         {!data.enabled && (
           <Callout
@@ -188,7 +188,7 @@ export function ResilienceOperatorPanel({
         {notice && <Callout role="status" variant="success" title={notice} />}
 
         {data.enabled && (
-          <div className="space-y-3 rounded-surface border border-border p-4">
+          <div className="flex flex-col gap-group rounded-surface border border-border p-4">
             {data.target_projects.length === 0 ? (
               <Callout
                 role="status"
@@ -260,7 +260,7 @@ export function ResilienceOperatorPanel({
         )}
 
         {data.executions.length > 0 && (
-          <div className="space-y-2">
+          <div className="flex flex-col gap-inline">
             <h3 className="text-style-body-strong text-color-foreground">
               {t("resilience.operator.executionsTitle")}
             </h3>

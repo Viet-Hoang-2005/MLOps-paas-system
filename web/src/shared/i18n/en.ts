@@ -51,7 +51,7 @@ export const commonEn = {
     deployment: "Deployments",
     driftMonitoring: "Monitoring",
     modelTraining: "Training",
-    modelEvolution: "Model Versions",
+    modelEvolution: "Versions",
     continuousTraining: "Continuous Training",
     projectSettings: "Project Settings",
     experiments: "Experiments",

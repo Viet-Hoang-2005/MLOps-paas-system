@@ -53,7 +53,7 @@ beforeEach(() => {
 });
 
 describe("ProjectSettingsPage", () => {
-  it("switches across General, Model Preview, Access, and Danger Zone tabs", async () => {
+  it("merges Access into Model Info, supports Cancel state, and switches tabs", async () => {
     const { user } = renderWithProviders(
       <Routes>
         <Route
@@ -64,13 +64,26 @@ describe("ProjectSettingsPage", () => {
       { initialEntries: ["/dashboard/projects/p1/settings"] },
     );
 
+    const nameInput = screen.getByDisplayValue("Diabetes-logreg");
+    expect(nameInput).toBeVisible();
+    expect(screen.getByText("Access mode")).toBeVisible();
+
+    const cancelButton = screen.getByRole("button", { name: "Cancel" });
+    const saveButton = screen.getByRole("button", { name: "Save changes" });
+    expect(cancelButton).toBeDisabled();
+    expect(saveButton).toBeDisabled();
+
+    await user.clear(nameInput);
+    await user.type(nameInput, "Diabetes-v2");
+    expect(cancelButton).toBeEnabled();
+    expect(saveButton).toBeEnabled();
+
+    await user.click(cancelButton);
     expect(screen.getByDisplayValue("Diabetes-logreg")).toBeVisible();
+    expect(cancelButton).toBeDisabled();
 
     await user.click(screen.getByRole("button", { name: "Model Preview" }));
     expect(screen.getByTestId("preview-editor")).toBeVisible();
-
-    await user.click(screen.getByRole("button", { name: "Access" }));
-    expect(screen.getByText("API access mode")).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Danger Zone" }));
     expect(screen.getByText("Delete this model project")).toBeVisible();

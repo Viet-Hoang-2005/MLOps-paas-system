@@ -40,7 +40,7 @@ export function Configuration({ projectId }: { projectId: string }) {
         const { current, missing, champion_id } = data;
         return (
           <>
-            <Card as="section" padding="md" className="space-y-4">
+            <Card as="section" padding="md" className="flex flex-col gap-section">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CtHeading title={t("configuration.current")} />
                 <Button
@@ -91,7 +91,7 @@ export function Configuration({ projectId }: { projectId: string }) {
               />
               {current && (
                 <CollapsibleSection title={t("configuration.savedSettings")}>
-                  <div className="space-y-4">
+                  <div className="flex flex-col gap-section">
                     <CtMetadata
                       fields={[
                         [
@@ -336,12 +336,12 @@ function EpisodeForm({
   }
 
   return (
-    <form onSubmit={activate} className="space-y-5">
+    <form onSubmit={activate} className="flex flex-col gap-page">
       {stale && !pending && !conflict && (
         <Callout variant="warning" title={t("configuration.conflict")} />
       )}
-      <fieldset disabled={locked} className="min-w-0 space-y-5">
-        <Card as="section" padding="md" className="space-y-4">
+      <fieldset disabled={locked} className="flex flex-col min-w-0 gap-page">
+        <Card as="section" padding="md" className="flex flex-col gap-section">
           <CtHeading title={t("configuration.resources")} />
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             <Select
@@ -405,14 +405,14 @@ function EpisodeForm({
             <PilotFields choice={choice} />
           </CollapsibleSection>
         </Card>
-        <Card as="section" padding="md" className="space-y-5">
+        <Card as="section" padding="md" className="flex flex-col gap-page">
           <CtHeading title={t("configuration.settings")} />
           {current && (
             <p className="text-style-body text-color-muted-foreground">
               {t("configuration.history")}
             </p>
           )}
-          <div className="space-y-3">
+          <div className="flex flex-col gap-group">
             <p className="text-style-overline uppercase text-color-muted-foreground">
               {t("ui.sectionEpisodeSchedule")}
             </p>
@@ -451,7 +451,7 @@ function EpisodeForm({
             </div>
           </div>
           <Divider />
-          <div className="space-y-3">
+          <div className="flex flex-col gap-group">
             <p className="text-style-overline uppercase text-color-muted-foreground">
               {t("ui.sectionWindowTiming")}
             </p>
@@ -489,7 +489,7 @@ function EpisodeForm({
             </div>
           </div>
           <Divider />
-          <div className="space-y-3">
+          <div className="flex flex-col gap-group">
             <p className="text-style-overline uppercase text-color-muted-foreground">
               {t("ui.sectionLabelQuotas")}
             </p>

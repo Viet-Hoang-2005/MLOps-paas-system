@@ -77,7 +77,7 @@ export function DirectoryTree({
   currentParentPath = "",
 }: DirectoryTreeProps) {
   return (
-    <ul className="space-y-0.5">
+    <ul className="flex flex-col gap-tight">
       {nodes.map((node) => {
         const isSelected = selectedPath === node.path;
         const isModified =

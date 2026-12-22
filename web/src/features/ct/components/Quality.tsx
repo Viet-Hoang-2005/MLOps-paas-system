@@ -47,7 +47,7 @@ function Events({
 }) {
   const { t, date } = useCtFormatters();
   return (
-    <div className="space-y-1">
+    <div className="flex flex-col gap-tight">
       {point.has_drift && (
         <div>
           <CtDetailLink to={detail(point)}>{t("evidence.drift")}</CtDetailLink>
@@ -127,7 +127,7 @@ function QualityChart({ points }: { points: QualityPoint[] }) {
   );
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-group">
       <Chart
         series={chartSeries}
         markers={markers}
@@ -276,7 +276,7 @@ export function QualityTimeline(props: QualityTimelineProps) {
           />
         </div>
       </CardHeader>
-      <CardContent className="min-w-0 space-y-4">
+      <CardContent className="flex flex-col min-w-0 gap-section">
         <QualityPage
           key={JSON.stringify([props.projectId, props.episodeKey])}
           view={view}
@@ -307,14 +307,14 @@ export function DecisionEvidence({ decisions }: DecisionEvidenceProps) {
       <CardHeader className="border-b border-border pb-4">
         <CtHeading title={t("windows.decisions")} />
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="flex flex-col gap-group">
         {!decisions.length && (
           <Placeholder compact title={t("windows.noDecisions")} />
         )}
         <ol className="divide-y divide-border">
           {decisions.map(
             ({ id, action, reason, labels, decided_at, evidence }) => (
-              <li key={id} className="space-y-2 py-4 first:pt-0 last:pb-0">
+              <li key={id} className="flex flex-col gap-inline py-4 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <CtStatusBadge status={action} />
                   <span className="text-style-body-strong text-color-foreground">

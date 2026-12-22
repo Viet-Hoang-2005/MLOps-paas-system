@@ -70,7 +70,7 @@ export function RecipeFields({
   );
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-page">
       <Divider />
       <div className={group}>
         <h3 className="col-span-full text-style-heading text-color-foreground">
@@ -251,7 +251,7 @@ export function RecipeFields({
       <CollapsibleSection
         title={t("ui.advancedFiles")}
         defaultOpen={hasFileMappingError}
-        contentClassName="space-y-5"
+        contentClassName="flex flex-col gap-page"
       >
         <div className={group}>
           {workspaceFiles.map((key) => (
@@ -369,7 +369,7 @@ export function GateFields({
 }) {
   const { t } = useTranslation("ct");
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-section">
       <Divider />
       <div className={group}>
         <h3 className="col-span-full text-style-heading text-color-foreground">

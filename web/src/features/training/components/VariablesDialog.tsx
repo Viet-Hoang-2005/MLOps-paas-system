@@ -108,7 +108,7 @@ export function VariablesSecretDialog({
         className="flex min-h-120 w-[min(92vw,40rem)] flex-col"
         onClose={onClose}
       >
-        <div className="flex flex-1 flex-col space-y-5">
+        <div className="flex flex-1 flex-col gap-page">
           <PageTabs
             bordered
             tabs={[
@@ -166,7 +166,7 @@ export function VariablesSecretDialog({
                   {t("studio.noMatchingVariables")}
                 </p>
               ) : (
-                <div className="space-y-3">
+                <div className="flex flex-col gap-group">
                   {filteredEnvEntries.map(([key, text]) => (
                     <div key={key} className="flex items-center gap-2">
                       <div className="min-w-0 flex-1">
@@ -256,7 +256,7 @@ export function VariablesSecretDialog({
                   {t("studio.noMatchingSecrets")}
                 </p>
               ) : (
-                <div className="space-y-3">
+                <div className="flex flex-col gap-group">
                   {filteredSecretEntries.map((item) => (
                     <div key={item.name} className="flex items-center gap-2">
                       <Button
@@ -298,7 +298,7 @@ export function VariablesSecretDialog({
           onClose={() => setEnvModalOpen(false)}
         >
           <form
-            className="space-y-4"
+            className="flex flex-col gap-section"
             onSubmit={(e) => {
               e.preventDefault();
               void handleSaveEnvironment();
@@ -346,7 +346,7 @@ export function VariablesSecretDialog({
           onClose={closeSecret}
         >
           <form
-            className="space-y-4"
+            className="flex flex-col gap-section"
             onSubmit={(e) => {
               e.preventDefault();
               void handleSaveSecret();

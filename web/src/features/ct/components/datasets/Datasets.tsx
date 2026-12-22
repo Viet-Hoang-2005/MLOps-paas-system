@@ -19,7 +19,7 @@ export function Datasets({
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="min-w-0 space-y-4">
+    <div className="flex flex-col min-w-0 gap-section">
       <Title
         title={t("self.snapshots")}
         className="mb-0"

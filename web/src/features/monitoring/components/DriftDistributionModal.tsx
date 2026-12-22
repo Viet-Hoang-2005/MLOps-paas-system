@@ -87,7 +87,7 @@ export function DriftDistributionModal({
       onClose={onClose}
       className="w-[min(94vw,48rem)]"
     >
-      <div className="space-y-4">
+      <div className="flex flex-col gap-section">
         <Card className="flex items-center gap-6 p-3 text-style-body">
           <div className="flex items-center gap-2">
             <div className="h-3 w-3 rounded-compact bg-chart-1" />
@@ -105,7 +105,7 @@ export function DriftDistributionModal({
 
         {isNumerical ? (
           numBins.length > 0 ? (
-            <div className="space-y-4">
+            <div className="flex flex-col gap-section">
               <Card padding="sm" className="bg-muted">
                 <div className="mb-3 text-style-body-strong text-color-foreground">
                   {t("reportPage.density")}
@@ -148,10 +148,10 @@ export function DriftDistributionModal({
             <Placeholder compact description={t("reportPage.noDistributionData")} />
           )
         ) : catCategories.length > 0 ? (
-          <div className="space-y-4">
-            <Card padding="sm" className="space-y-3">
+          <div className="flex flex-col gap-section">
+            <Card padding="sm" className="flex flex-col gap-group">
               {catCategories.map((cat) => (
-                <div key={cat.category} className="space-y-1.5">
+                <div key={cat.category} className="flex flex-col gap-tight">
                   <div className="flex items-center justify-between text-style-body-strong text-color-foreground">
                     <span>{cat.category}</span>
                     <div className="flex items-center gap-4 text-style-caption">
@@ -167,7 +167,7 @@ export function DriftDistributionModal({
                       </span>
                     </div>
                   </div>
-                  <div className="space-y-1">
+                  <div className="flex flex-col gap-tight">
                     <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                       <div
                         className="h-full rounded-full bg-chart-1 transition-all"

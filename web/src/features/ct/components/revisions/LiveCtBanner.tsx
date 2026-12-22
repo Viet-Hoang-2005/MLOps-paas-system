@@ -33,7 +33,7 @@ export function LiveCtBanner({
 
   return (
     <>
-      <Card padding="md" className="min-w-0 space-y-3">
+      <Card padding="md" className="flex flex-col min-w-0 gap-group">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-style-heading text-color-foreground">

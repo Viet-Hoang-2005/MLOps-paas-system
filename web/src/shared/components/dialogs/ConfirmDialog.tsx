@@ -49,7 +49,7 @@ export function ConfirmDialog({
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="fixed inset-0 z-50 bg-overlay animate-fade-in" />
         <AlertDialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(92vw,32rem)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-overlay border border-border bg-surface text-color-foreground shadow-overlay animate-fade-in">
-          <div className="flex items-center gap-3 border-b border-border px-5 py-4">
+          <div className="flex items-center gap-group border-b border-border px-page py-section">
             <span
               className={
                 danger
@@ -67,13 +67,13 @@ export function ConfirmDialog({
               {title}
             </AlertDialog.Title>
           </div>
-          <div className="space-y-8 px-6 py-6">
+          <div className="flex flex-col gap-relaxed p-page">
             <AlertDialog.Description asChild>
               <div className="text-style-body-lg text-color-muted-foreground">
                 {description}
               </div>
             </AlertDialog.Description>
-            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <div className="flex flex-col-reverse gap-group sm:flex-row sm:justify-end">
               <AlertDialog.Cancel asChild>
                 <Button variant="secondary">{resolvedCancelText}</Button>
               </AlertDialog.Cancel>

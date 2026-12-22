@@ -9,6 +9,7 @@ import { useForm } from "@/features/auth/hooks/useForm";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { clearAuthSession } from "@/shared/api/authSession";
 import { Back } from "@/shared/components/ui/Back";
+import { Stack } from "@/shared/components/layout/Stack";
 import { Button } from "@/shared/components/ui/Button";
 import { Input, InputPassword } from "@/shared/components/ui/Input";
 import { toast } from "@/shared/lib/toastStore";
@@ -59,23 +60,26 @@ function ForgotPasswordResetStep({
   });
 
   return (
-    <div className="max-w-sm w-full mx-auto">
-      <div className="flex justify-start mb-8">
+    <Stack gap="page" className="mx-auto w-full max-w-sm">
+      <div className="flex justify-start">
         <Back onBack={onBack} title={t("recovery.startOver")} />
       </div>
 
-      <div className="mb-4 rounded-surface flex items-center justify-center mx-auto">
-        <LockKeyhole className="h-8 w-8 text-color-foreground" />
-      </div>
+      <Stack gap="section" className="items-center text-center">
+        <div className="flex items-center justify-center rounded-surface">
+          <LockKeyhole className="h-8 w-8 text-color-foreground" />
+        </div>
+        <Stack gap="inline">
+          <h2 className="text-style-page-title font-bold text-color-foreground">
+            {t("recovery.newTitle")}
+          </h2>
+          <p className="text-style-body text-color-muted-foreground">
+            {t("recovery.newDescription", { email })}
+          </p>
+        </Stack>
+      </Stack>
 
-      <h2 className="mb-2 text-center text-style-page-title font-bold text-color-foreground">
-        {t("recovery.newTitle")}
-      </h2>
-      <p className="mb-8 text-center text-style-body text-color-muted-foreground">
-        {t("recovery.newDescription", { email })}
-      </p>
-
-      <div className="flex flex-col gap-4">
+      <Stack gap="section">
         <InputPassword
           id="input-reset-password"
           name="new-password"
@@ -105,12 +109,11 @@ function ForgotPasswordResetStep({
           fullWidth
           loading={loading}
           onClick={onSubmit}
-          className="mt-4"
         >
           {t("recovery.reset")}
         </Button>
-      </div>
-    </div>
+      </Stack>
+    </Stack>
   );
 }
 
@@ -142,9 +145,9 @@ export default function ForgotPasswordPage() {
   return (
     <AuthCard>
       {step === "email" && (
-        <div className="max-w-sm w-full mx-auto">
+        <Stack gap="page" className="mx-auto w-full max-w-sm">
           {/* Back to Login */}
-          <div className="flex justify-start mb-8">
+          <div className="flex justify-start">
             <Back
               to="/login"
               title={t("recovery.backToSignIn")}
@@ -152,18 +155,21 @@ export default function ForgotPasswordPage() {
           </div>
 
           {/* Icon */}
-          <div className="mb-4 rounded-surface flex items-center justify-center mx-auto">
-            <Mail className="h-8 w-8 text-color-foreground" />
-          </div>
+          <Stack gap="section" className="items-center text-center">
+            <div className="flex items-center justify-center rounded-surface">
+              <Mail className="h-8 w-8 text-color-foreground" />
+            </div>
+            <Stack gap="inline">
+              <h2 className="text-style-page-title font-bold text-color-foreground">
+                {t("recovery.title")}
+              </h2>
+              <p className="text-style-body text-color-muted-foreground">
+                {t("recovery.description")}
+              </p>
+            </Stack>
+          </Stack>
 
-          <h2 className="mb-2 text-center text-style-page-title font-bold text-color-foreground">
-            {t("recovery.title")}
-          </h2>
-          <p className="mb-6 text-center text-style-body text-color-muted-foreground">
-            {t("recovery.description")}
-          </p>
-
-          <div className="flex flex-col gap-4">
+          <Stack gap="section">
             <Input
               id="input-forgot-email"
               name="email"
@@ -182,12 +188,11 @@ export default function ForgotPasswordPage() {
               fullWidth
               loading={loading}
               onClick={() => void handleSendOTP()}
-              className="mt-4"
             >
               {t("recovery.send")}
             </Button>
-          </div>
-        </div>
+          </Stack>
+        </Stack>
       )}
 
       {step === "otp" && (

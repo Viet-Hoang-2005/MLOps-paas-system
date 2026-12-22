@@ -388,7 +388,9 @@ export default function Sidebar({
           aria-label={t("navigation.primary")}
         >
           {/* 1. WORKSPACE */}
-          <div className="space-y-1">{workspaceItems.map(renderItem)}</div>
+          <div className="flex flex-col gap-tight">
+            {workspaceItems.map(renderItem)}
+          </div>
 
           {/* 2. MODEL PROJECT */}
           {renderGroupHeader(
@@ -398,7 +400,7 @@ export default function Sidebar({
           )}
 
           {isGroupVisible(projectGroupOpen) && (
-            <div className="space-y-2">
+            <div className="flex flex-col gap-inline">
               <div className={expandedContentClass}>
                 <Select
                   size="sm"
@@ -416,7 +418,9 @@ export default function Sidebar({
                   disabled={loading || models.length === 0}
                 />
               </div>
-              <div className="space-y-1">{modelItems.map(renderItem)}</div>
+              <div className="flex flex-col gap-tight">
+                {modelItems.map(renderItem)}
+              </div>
             </div>
           )}
 
@@ -428,7 +432,9 @@ export default function Sidebar({
           )}
 
           {isGroupVisible(accountGroupOpen) && (
-            <div className="space-y-1">{accountItems.map(renderItem)}</div>
+            <div className="flex flex-col gap-tight">
+              {accountItems.map(renderItem)}
+            </div>
           )}
 
           {/* 4. ADMINISTRATION */}
@@ -440,7 +446,9 @@ export default function Sidebar({
                 () => setAdminGroupOpen((open) => !open),
               )}
               {isGroupVisible(adminGroupOpen) && (
-                <div className="space-y-1">{adminItems.map(renderItem)}</div>
+                <div className="flex flex-col gap-tight">
+                  {adminItems.map(renderItem)}
+                </div>
               )}
             </>
           )}

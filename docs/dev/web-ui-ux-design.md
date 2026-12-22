@@ -86,7 +86,7 @@ Tìm model cần xử lý hoặc bắt đầu từ model có sẵn hay một Wor
 │ Diabetes         sklearn      Private    v3         Healthy    2m ago    │
 │ BAF              PyTorch      Private    v1         Unknown    1h ago    │
 ├──────────────────────────────────────────────────────────────────────────┤
-│ New project     [Upload trained model]   [Train a new model]             │
+│ New project     [Upload existing model]   [Train a new model]             │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 

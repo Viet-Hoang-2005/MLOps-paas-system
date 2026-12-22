@@ -143,7 +143,7 @@ export function TrainingJobDialog({
       onClose={onClose}
       className="w-[min(96vw,80rem)]"
     >
-      <div className="space-y-4">
+      <div className="flex flex-col gap-section">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Button
             variant="primary"

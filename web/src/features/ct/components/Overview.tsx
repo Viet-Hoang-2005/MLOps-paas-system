@@ -38,7 +38,7 @@ export function Overview({
 
   return (
     <>
-      <Card as="section" padding="md" className="space-y-5">
+      <Card as="section" padding="md" className="flex flex-col gap-page">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0 wrap-anywhere">
             <p className="text-style-caption text-color-muted-foreground">
@@ -140,7 +140,7 @@ function Budget({ budget }: { budget: LabelBudget }) {
   const allocated = pools.verify.quota + pools.train.quota + pools.gate.quota;
 
   return (
-    <Card as="section" padding="md" className="space-y-4">
+    <Card as="section" padding="md" className="flex flex-col gap-section">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <CtHeading title={t("budget.title")} />
         {unallocated > 0 && (
@@ -164,7 +164,7 @@ function Budget({ budget }: { budget: LabelBudget }) {
         />
       )}
       {total.quota > 0 && allocated <= total.quota && (
-        <div className="space-y-2">
+        <div className="flex flex-col gap-inline">
           <div
             id={allocationId}
             className="flex flex-wrap items-center gap-x-4 gap-y-1 text-style-caption text-color-muted-foreground"
@@ -210,7 +210,7 @@ function Budget({ budget }: { budget: LabelBudget }) {
               className="grid items-center gap-3 py-4 first:pt-0 last:pb-0 @2xl:grid-cols-2 @2xl:gap-8"
             >
               {row.quota > 0 ? (
-                <div className="space-y-1.5">
+                <div className="flex flex-col gap-tight">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-style-body-strong text-color-foreground">
                     <span>{label}</span>
                     <span className="text-style-caption text-color-muted-foreground">

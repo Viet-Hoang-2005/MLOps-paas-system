@@ -30,6 +30,7 @@ import { Callout } from "@/shared/components/feedback/Callout";
 
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { type SelectOption } from "@/shared/components/ui/Select";
 import { getJobStatusVariant } from "@/features/training/lib/status";
@@ -651,7 +652,7 @@ function TrainingTrainingWorkspace() {
 
   if (workspaceQuery.isError || jobQuery.isError)
     return (
-      <section className="flex flex-1 flex-col space-y-5">
+      <PageStack fillHeight>
         <PageHeader
           title={t("studio.title")}
           breadcrumbs={breadcrumbs}
@@ -676,11 +677,11 @@ function TrainingTrainingWorkspace() {
             </Button>
           }
         />
-      </section>
+      </PageStack>
     );
   if (!workspace || (jobId && !selectedJob))
     return (
-      <section className="space-y-5">
+      <PageStack>
         <PageHeader
           title={t("studio.title")}
           breadcrumbs={breadcrumbs}
@@ -688,11 +689,11 @@ function TrainingTrainingWorkspace() {
           onBack={handleBack}
         />
         <WorkspaceEditorLoading />
-      </section>
+      </PageStack>
     );
 
   return (
-    <section className="space-y-5">
+    <PageStack>
       <PageHeader
         title={t("studio.title")}
         breadcrumbs={breadcrumbs}
@@ -710,7 +711,7 @@ function TrainingTrainingWorkspace() {
         }
       />
       {jobId && selectedJob && (
-        <div className="space-y-3">
+        <div className="flex flex-col gap-group">
           <Callout
             variant="info"
             title={t("studio.readOnlySnapshotTitle")}
@@ -847,7 +848,7 @@ function TrainingTrainingWorkspace() {
         }
       />
       {isDraft && saveError && (
-        <div className="space-y-2">
+        <div className="flex flex-col gap-inline">
           <Callout variant="danger" description={saveError} />
           <Button variant="secondary" onClick={() => window.location.reload()}>
             {t("studio.reload")}
@@ -924,6 +925,6 @@ function TrainingTrainingWorkspace() {
           if (blocker.state === "blocked") blocker.proceed();
         }}
       />
-    </section>
+    </PageStack>
   );
 }

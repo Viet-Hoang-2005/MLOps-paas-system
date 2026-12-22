@@ -347,8 +347,8 @@ export function DatasetUploadDialog({
         </div>
       }
     >
-      <div className="space-y-4">
-        <fieldset disabled={busy} className="min-w-0 space-y-4">
+      <div className="flex flex-col gap-section">
+        <fieldset disabled={busy} className="flex flex-col min-w-0 gap-section">
           <Select
             size="lg"
             placeholder={t("self.choose")}
@@ -619,7 +619,7 @@ export function DatasetUploadDialog({
                 onChange={(value) => setPurpose(value as typeof purpose)}
               />
               {purpose === "hash" && (
-                <div className="space-y-3">
+                <div className="flex flex-col gap-group">
                   <div className="grid gap-4 sm:grid-cols-3">
                     <Input
                       controlSize="lg"

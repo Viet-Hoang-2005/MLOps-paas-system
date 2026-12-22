@@ -16,6 +16,7 @@ import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { formatDateTime } from "@/shared/i18n/formatters";
@@ -24,7 +25,7 @@ export default function ReplayPage() {
   const { replayId = "" } = useParams();
   const { t } = useTranslation("experiments");
   return (
-    <div className="min-w-0 space-y-5">
+    <PageStack className="min-w-0">
       <PageHeader
         title={t("replay.title")}
         breadcrumbs={[
@@ -40,7 +41,7 @@ export default function ReplayPage() {
         }}
       />
       <ReplayConsole key={replayId} id={replayId} />
-    </div>
+    </PageStack>
   );
 }
 
@@ -61,7 +62,7 @@ function ReplayConsole({ id }: { id: string }) {
   const paused = session.state === "paused" || session.state === "pausing";
   return (
     <>
-      <Card padding="md" className="space-y-4">
+      <Card padding="md" className="flex flex-col gap-section">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 wrap-anywhere">
             <h2 className="text-style-section-title text-color-foreground">
@@ -147,7 +148,7 @@ function ReplayConsole({ id }: { id: string }) {
           </p>
         )}
       </Card>
-      <Card padding="md" className="space-y-4">
+      <Card padding="md" className="flex flex-col gap-section">
         <ReplayDetails source={session} />
       </Card>
       <ConfirmDialog

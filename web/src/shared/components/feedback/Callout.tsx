@@ -94,7 +94,7 @@ export function Callout({
     <div
       role="alert"
       className={cn(
-        "flex items-start gap-3 rounded-r-surface p-4 shadow-card transition-all",
+        "flex items-start gap-group rounded-r-surface p-section shadow-card transition-all",
         config.container,
         className,
       )}
@@ -105,7 +105,7 @@ export function Callout({
           {icon ?? <IconComponent className="h-5 w-5" />}
         </span>
       )}
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="flex min-w-0 flex-1 flex-col gap-tight">
         {title && (
           <h5
             className={cn(

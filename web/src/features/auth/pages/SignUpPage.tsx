@@ -13,6 +13,7 @@ import { getApiErrorMessage } from "@/shared/api/errors";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { AvatarDialog } from "@/shared/components/dialogs/AvatarDialog";
 import { Back } from "@/shared/components/ui/Back";
+import { Stack } from "@/shared/components/layout/Stack";
 import { Button } from "@/shared/components/ui/Button";
 import { CropDialog } from "@/shared/components/dialogs/CropDialog";
 import { Divider } from "@/shared/components/ui/Divider";
@@ -137,33 +138,35 @@ function SignUpProfileStep({
   });
 
   return (
-    <div className="max-w-sm w-full mx-auto">
-      <div className="flex justify-start mb-4">
+    <Stack gap="page" className="mx-auto w-full max-w-sm">
+      <div className="flex justify-start">
         <Back onBack={onBack} title={t("profile.back")} />
       </div>
 
-      <h2 className="mb-1 text-style-page-title font-bold text-color-foreground">
-        {t("profile.title")}
-      </h2>
-      <p className="mb-6 text-style-body text-color-muted-foreground">
-        {t("profile.registering", { email })}
-      </p>
+      <Stack gap="tight">
+        <h2 className="text-style-page-title font-bold text-color-foreground">
+          {t("profile.title")}
+        </h2>
+        <p className="text-style-body text-color-muted-foreground">
+          {t("profile.registering", { email })}
+        </p>
+      </Stack>
 
       <form
         onSubmit={(e) => {
           e.preventDefault();
           onSubmit();
         }}
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-section"
       >
         <button
           type="button"
           onClick={openAvatarModal}
           aria-label={t("profile.setAvatar")}
           title={t("profile.setAvatar")}
-          className="flex w-full items-center justify-between gap-4 rounded-control border border-border bg-surface px-4 py-3 text-left transition-colors hover:border-primary focus:border-primary focus:outline-none"
+          className="flex w-full items-center justify-between gap-section rounded-control border border-border bg-surface px-4 py-3 text-left transition-colors hover:border-primary focus:border-primary focus:outline-none"
         >
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-group">
             <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-color-muted-foreground">
               {avatarPreview ? (
                 <Avatar
@@ -234,7 +237,6 @@ function SignUpProfileStep({
           variant="primary"
           fullWidth
           loading={loading}
-          className="mt-6"
         >
           {t("profile.submit")}
         </Button>
@@ -254,7 +256,7 @@ function SignUpProfileStep({
         onConfirm={confirmAvatarCrop}
         onError={() => toast.error(t("profile.cropFailed"))}
       />
-    </div>
+    </Stack>
   );
 }
 
@@ -313,19 +315,22 @@ export default function SignUpPage() {
   return (
     <AuthCard>
       {step === "email" && (
-        <>
-          <div className="mb-2 rounded-surface flex items-center justify-center mx-auto">
-            <UserPlus className="h-8 w-8 text-color-foreground" />
-          </div>
+        <Stack gap="page">
+          <Stack gap="inline" className="items-center text-center">
+            <div className="flex items-center justify-center rounded-surface">
+              <UserPlus className="h-8 w-8 text-color-foreground" />
+            </div>
+            <Stack gap="tight">
+              <h2 className="text-style-page-title font-bold text-color-foreground">
+                {t("signup.title")}
+              </h2>
+              <p className="text-style-body text-color-muted-foreground">
+                {t("signup.description")}
+              </p>
+            </Stack>
+          </Stack>
 
-          <h2 className="mb-1 text-center text-style-page-title font-bold text-color-foreground">
-            {t("signup.title")}
-          </h2>
-          <p className="mb-8 text-center text-style-body text-color-muted-foreground">
-            {t("signup.description")}
-          </p>
-
-          <div className="flex gap-3 mb-6">
+          <div className="flex gap-group">
             <OAuthButton
               provider="google"
               label={t("login.google")}
@@ -340,11 +345,9 @@ export default function SignUpPage() {
             />
           </div>
 
-          <div className="mb-6">
-            <Divider label={t("signup.divider")} />
-          </div>
+          <Divider label={t("signup.divider")} />
 
-          <div className="flex flex-col gap-4">
+          <Stack gap="section">
             <Input
               id="input-signup-email"
               name="email"
@@ -364,13 +367,12 @@ export default function SignUpPage() {
               fullWidth
               loading={loading}
               onClick={() => void handleRequestOTP()}
-              className="mt-4"
             >
               {t("signup.submit")}
             </Button>
-          </div>
+          </Stack>
 
-          <p className="mt-8 text-center text-style-body text-color-muted-foreground">
+          <p className="text-center text-style-body text-color-muted-foreground">
             {t("signup.hasAccount")}{" "}
             <Link
               to="/login"
@@ -379,7 +381,7 @@ export default function SignUpPage() {
               {t("signup.signIn")}
             </Link>
           </p>
-        </>
+        </Stack>
       )}
 
       {step === "otp" && (

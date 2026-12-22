@@ -7,7 +7,9 @@ import { Button } from "@/shared/components/ui/Button";
 import { CardSummary } from "@/shared/components/ui/Card";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Loading } from "@/shared/components/feedback/Loading";
+import { MetricGrid } from "@/shared/components/layout/MetricGrid";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Search } from "@/shared/components/ui/Search";
 import { Select } from "@/shared/components/ui/Select";
@@ -163,7 +165,7 @@ export default function DriftReportPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <PageStack>
       <PageHeader
         title={t("reportPage.title")}
         breadcrumbs={[
@@ -224,7 +226,7 @@ export default function DriftReportPage() {
           />
 
           {/* Top 4 KPI Summary Cards */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <MetricGrid>
             <CardSummary
               label={t("reportPage.datasetDrift")}
               tone={data.dataset_drift ? "error" : "success"}
@@ -267,10 +269,10 @@ export default function DriftReportPage() {
               value={formatNumber(data.production_records, i18n.language)}
               helper={`${t("reportPage.dataQuality")}: ${data.data_quality?.status === "healthy" ? t("reportPage.schemaHealthy") : "Alert"}`}
             />
-          </div>
+          </MetricGrid>
 
           {/* Filter toolbar & Features Table */}
-          <div className="space-y-4">
+          <div className="flex flex-col gap-section">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap gap-3">
                 <div className="w-full sm:w-40">
@@ -349,6 +351,6 @@ export default function DriftReportPage() {
           />
         </>
       )}
-    </div>
+    </PageStack>
   );
 }

@@ -18,7 +18,9 @@ import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Card, CardSummary } from "@/shared/components/ui/Card";
+import { MetricGrid } from "@/shared/components/layout/MetricGrid";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { TerminalViewer } from "@/shared/components/viewers/TerminalViewer";
 import { useRuntimeLogStream } from "@/shared/hooks/useRuntimeLogStream";
 import { Play, Square } from "lucide-react";
@@ -101,7 +103,7 @@ function RunDeploymentContent({
   if (run.loading && !run.build.data) return <RouteFallback />;
   if (run.build.data?.registration_status === "registering") {
     return (
-      <div className="space-y-6">
+      <PageStack>
         <PageHeader
         title={t("workflow.runDeployment")}
         breadcrumbs={breadcrumbs}
@@ -123,12 +125,12 @@ function RunDeploymentContent({
             </Button>
           }
         />
-      </div>
+      </PageStack>
     );
   }
   if (run.mismatch || run.error || (!run.loading && !run.eligible)) {
     return (
-      <div className="space-y-6">
+      <PageStack>
         <PageHeader
         title={t("workflow.runDeployment")}
         breadcrumbs={breadcrumbs}
@@ -162,7 +164,7 @@ function RunDeploymentContent({
             </Button>
           }
         />
-      </div>
+      </PageStack>
     );
   }
   const deploymentSteps: ExecutionTimelineStep[] = [
@@ -204,7 +206,7 @@ function RunDeploymentContent({
   ];
 
   return (
-    <div className="flex min-h-full w-full flex-1 flex-col space-y-6">
+    <PageStack fillHeight className="min-h-full w-full">
       <PageHeader
         title={t("workflow.runDeployment")}
         breadcrumbs={breadcrumbs}
@@ -213,7 +215,7 @@ function RunDeploymentContent({
       />
       <ConfirmDialog {...stop.dialog} />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <MetricGrid>
         <CardSummary
           label={t("workflow.modelName")}
           value={run.project.data?.name || "-"}
@@ -240,7 +242,7 @@ function RunDeploymentContent({
             <Badge variant={attemptTone}>{attemptLabel}</Badge>
           }
         />
-      </div>
+      </MetricGrid>
 
       <Card padding="md">
         <ExecutionTimeline steps={deploymentSteps} />
@@ -275,7 +277,7 @@ function RunDeploymentContent({
           />
         )}
 
-      <div className="space-y-4">
+      <div className="flex flex-col gap-section">
         <TerminalViewer
           bodyClassName="h-96 max-h-[45vh] min-h-72"
           logs={logs.logs}
@@ -393,6 +395,6 @@ function RunDeploymentContent({
           {t("workflow.finish")}
         </Button>
       </div>
-    </div>
+    </PageStack>
   );
 }

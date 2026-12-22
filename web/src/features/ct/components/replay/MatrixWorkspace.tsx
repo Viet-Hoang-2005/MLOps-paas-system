@@ -354,7 +354,7 @@ export function MatrixWorkspace({
 
   return (
     <div
-      className="min-w-0 space-y-5 tabular-nums"
+      className="flex flex-col min-w-0 gap-page tabular-nums"
       data-testid="matrix-workspace"
     >
       <Title
@@ -377,7 +377,7 @@ export function MatrixWorkspace({
       {error && <Callout variant="danger" title={error} />}
 
       {creating ? (
-        <Card padding="md" className="space-y-5">
+        <Card padding="md" className="flex flex-col gap-page">
           {eligible.length === 0 ? (
             <Placeholder
               title={t("r3.noEligibleRevisions")}
@@ -407,7 +407,7 @@ export function MatrixWorkspace({
                 />
               </div>
 
-              <div className="space-y-2">
+              <div className="flex flex-col gap-inline">
                 <p className="text-style-body-strong text-color-foreground">
                   {t("r3.selectPolicies")}
                 </p>
@@ -454,7 +454,7 @@ export function MatrixWorkspace({
               </div>
 
               <Divider />
-              <div className="space-y-3">
+              <div className="flex flex-col gap-group">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-style-body-strong text-color-foreground">
                     {t("r3.scenarioVariants")}
@@ -468,7 +468,7 @@ export function MatrixWorkspace({
                     {t("r3.addVariant")}
                   </Button>
                 </div>
-                <div className="space-y-3">
+                <div className="flex flex-col gap-group">
                   {variants.map((v, idx) => (
                     <div
                       key={`${v.key}-${idx}`}
@@ -607,7 +607,7 @@ export function MatrixWorkspace({
               </div>
 
               {preview && (
-                <div className="space-y-3 border-t border-border pt-4">
+                <div className="flex flex-col gap-group border-t border-border pt-4">
                   <Callout
                     variant={preview.valid ? "success" : "danger"}
                     title={
@@ -673,7 +673,7 @@ export function MatrixWorkspace({
                 }
               />
             ) : (
-              <div className="space-y-5">
+              <div className="flex flex-col gap-page">
                 <Card padding="sm">
                   <Table
                     data={matrices}
@@ -721,9 +721,9 @@ export function MatrixWorkspace({
                 </Card>
 
                 {detail && (
-                  <Card padding="md" className="space-y-5" data-testid="matrix-detail">
+                  <Card padding="md" className="flex flex-col gap-page" data-testid="matrix-detail">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="space-y-1">
+                      <div className="flex flex-col gap-tight">
                         <div className="flex flex-wrap items-center gap-2">
                           <h4 className="text-style-heading text-color-foreground">
                             {detail.title}

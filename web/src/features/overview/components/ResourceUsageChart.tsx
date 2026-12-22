@@ -31,7 +31,7 @@ export function ResourceUsageChart({
   };
 
   return (
-    <Card as="section" padding="lg" className="space-y-6">
+    <Card as="section" padding="lg" className="flex flex-col gap-page">
       <Title
         title={t("workflow.resourceUsage")}
         subtitle={

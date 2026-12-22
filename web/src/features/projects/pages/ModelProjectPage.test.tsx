@@ -68,7 +68,7 @@ describe("ModelProjectPage", () => {
     expect(screen.getByText("No model projects yet")).toBeVisible();
   });
 
-  it("renders KPI summary and filters by access and framework with Reset", async () => {
+  it("renders KPI summary and filters by framework with Reset", async () => {
     useModelProjects.mockReturnValue({
       data: {
         models: [
@@ -96,8 +96,8 @@ describe("ModelProjectPage", () => {
     expect(screen.getByText("Diabetes-logreg")).toBeVisible();
     expect(screen.getByText("BAF-MLP")).toBeVisible();
 
-    await user.click(screen.getByRole("combobox", { name: "Access" }));
-    await user.click(screen.getByRole("option", { name: "Public" }));
+    await user.click(screen.getByRole("combobox", { name: "Framework" }));
+    await user.click(screen.getByRole("option", { name: "pytorch" }));
 
     expect(screen.queryByText("Diabetes-logreg")).toBeNull();
     expect(screen.getByText("BAF-MLP")).toBeVisible();

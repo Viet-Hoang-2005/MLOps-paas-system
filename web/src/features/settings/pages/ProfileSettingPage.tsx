@@ -16,6 +16,7 @@ import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { DangerZone } from "@/shared/components/layout/DangerZone";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { Select } from "@/shared/components/ui/Select";
@@ -197,7 +198,7 @@ export default function ProfileSettingPage() {
   };
 
   return (
-    <div className="flex w-full flex-1 flex-col space-y-6">
+    <PageStack fillHeight className="w-full">
       <PageHeader title={tCommon("navigation.setting")} />
       <PageTabs
         bordered
@@ -260,7 +261,7 @@ export default function ProfileSettingPage() {
                   <Camera className="h-7 w-7 text-color-foreground-inverse" />
                 </span>
               </button>
-              <h2 className="mt-5 max-w-full truncate text-style-section-title font-bold text-color-foreground">
+              <h2 className="mt-4 max-w-full truncate text-style-section-title font-bold text-color-foreground">
                 {profile?.full_name || t("profilePage.roleFallback")}
               </h2>
               <p className="mt-1 max-w-full truncate text-style-body text-color-muted-foreground">
@@ -279,8 +280,8 @@ export default function ProfileSettingPage() {
 
             <Divider className="mx-auto w-64" />
 
-            <div className="p-6">
-              <div className="space-y-3">
+            <div className="p-page">
+              <div className="flex flex-col gap-group">
                 <InfoItem
                   variant="muted"
                   icon={<Mail className="h-4 w-4" />}
@@ -341,8 +342,8 @@ export default function ProfileSettingPage() {
         </aside>
 
         <Card padding="lg" className="flex h-full flex-1 flex-col">
-          <div className="flex flex-1 flex-col justify-between space-y-6">
-            <div className="space-y-4">
+          <div className="flex flex-1 flex-col justify-between gap-page">
+            <div className="flex flex-col gap-section">
               <Title
                 title={t("profileInformation")}
                 description={t("profileInformationDescription")}
@@ -520,7 +521,7 @@ export default function ProfileSettingPage() {
       )}
 
       {activeTab === "security" && (
-        <Card as="section" padding="lg" className="space-y-4">
+        <Card as="section" padding="lg" className="flex flex-col gap-section">
           <Title
             title={t("profilePage.securityTitle")}
             description={t("profilePage.securityDesc")}
@@ -540,13 +541,13 @@ export default function ProfileSettingPage() {
       )}
 
       {activeTab === "preferences" && (
-        <Card as="section" padding="lg" className="space-y-6">
+        <Card as="section" padding="lg" className="flex flex-col gap-page">
           <Title
             title={t("profilePage.preferencesTitle")}
             description={t("profilePage.preferencesDesc")}
           />
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-            <div className="space-y-2">
+          <div className="grid grid-cols-1 gap-page sm:grid-cols-2">
+            <div className="flex flex-col gap-inline">
               <p className="text-style-body-strong text-color-foreground">
                 {tCommon("theme.appearance")}
               </p>
@@ -560,7 +561,7 @@ export default function ProfileSettingPage() {
                 ]}
               />
             </div>
-            <div className="space-y-2">
+            <div className="flex flex-col gap-inline">
               <p className="text-style-body-strong text-color-foreground">
                 {tCommon("language.label")}
               </p>
@@ -578,7 +579,7 @@ export default function ProfileSettingPage() {
       )}
 
       {activeTab === "usage" && (
-        <Card as="section" padding="lg" className="space-y-6">
+        <Card as="section" padding="lg" className="flex flex-col gap-page">
           <Title
             title={t("profilePage.usageTitle")}
             description={t("profilePage.usageDesc")}
@@ -588,8 +589,8 @@ export default function ProfileSettingPage() {
           ) : usageQuery.isError || !usageQuery.data ? (
             <Placeholder title={t("profilePage.usageUnavailable")} />
           ) : (
-            <div className="space-y-5">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-section">
+              <div className="grid grid-cols-1 gap-group sm:grid-cols-2">
                 <CardSummary
                   label={t("profilePage.activeJobs")}
                   value={
@@ -608,9 +609,13 @@ export default function ProfileSettingPage() {
                   value={formatDateTime(usageQuery.data.reset_at, i18n.language)}
                 />
               </div>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-group md:grid-cols-2">
                 {usageQuery.data.resources.map((res) => (
-                  <Card key={res.resource} padding="md" className="space-y-2">
+                  <Card
+                    key={res.resource}
+                    padding="md"
+                    className="flex flex-col gap-inline"
+                  >
                     <p className="text-style-body-strong text-color-foreground">
                       {res.resource}
                     </p>
@@ -724,7 +729,7 @@ export default function ProfileSettingPage() {
             </>
           }
         >
-          <div className="space-y-4">
+          <div className="flex flex-col gap-section">
             <InputPassword
               id="input-change-new-password"
               label={t("profilePage.newPassword")}
@@ -751,7 +756,7 @@ export default function ProfileSettingPage() {
         title={t("deleteTitle")}
         tone="danger"
         description={
-          <div className="space-y-3">
+          <div className="flex flex-col gap-group">
             <p>{t("profilePage.deleteDescription")}</p>
             <p className="font-semibold text-color-foreground">
               {t("profilePage.deleteConfirmation", {
@@ -782,6 +787,6 @@ export default function ProfileSettingPage() {
         onConfirm={confirmAvatarCrop}
         onError={() => toast.error(t("profilePage.cropFailed"))}
       />
-    </div>
+    </PageStack>
   );
 }

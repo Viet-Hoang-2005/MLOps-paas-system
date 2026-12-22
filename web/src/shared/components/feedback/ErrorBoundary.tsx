@@ -14,21 +14,22 @@ type ErrorBoundaryState = {
 function ErrorFallback() {
   const { t } = useTranslation("common");
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-6 text-center text-color-foreground">
-      <section className="max-w-md rounded-surface border border-border bg-surface p-8 shadow-overlay">
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-surface bg-danger-subtle text-color-danger">
+    <main className="flex min-h-screen items-center justify-center bg-background px-page text-center text-color-foreground">
+      <section className="flex max-w-md flex-col items-center gap-section rounded-surface border border-border bg-surface p-relaxed shadow-overlay">
+        <span className="flex h-12 w-12 items-center justify-center rounded-surface bg-danger-subtle text-color-danger">
           <AlertTriangle className="h-6 w-6" />
         </span>
-        <h1 className="mt-5 text-style-section-title font-bold text-color-foreground">
-          {t("errors.title")}
-        </h1>
-        <p className="mt-3 text-style-body text-color-muted-foreground">
-          {t("errors.description")}
-        </p>
+        <div className="flex flex-col gap-inline">
+          <h1 className="text-style-section-title font-bold text-color-foreground">
+            {t("errors.title")}
+          </h1>
+          <p className="text-style-body text-color-muted-foreground">
+            {t("errors.description")}
+          </p>
+        </div>
         <Button
           icon={<RefreshCw className="h-4 w-4" />}
           onClick={() => window.location.reload()}
-          className="mt-6"
         >
           {t("errors.reload")}
         </Button>

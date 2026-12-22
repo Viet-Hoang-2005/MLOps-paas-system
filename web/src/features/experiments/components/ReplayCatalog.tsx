@@ -43,7 +43,7 @@ function CreateReplay({ bundles }: { bundles: ReplayBundle[] }) {
     setParams(next, { replace: true });
   }
   return (
-    <Card padding="md" className="space-y-4">
+    <Card padding="md" className="flex flex-col gap-section">
       <div className="grid gap-3 md:grid-cols-[1fr_2fr_1fr]">
         <Select
           size="lg"
@@ -123,7 +123,7 @@ function CreateReplay({ bundles }: { bundles: ReplayBundle[] }) {
 export function ReplayCatalogSection({ catalog }: { catalog: ReplayCatalog }) {
   const { t } = useTranslation("experiments");
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-section">
       <Title title={t("replay.title")} className="mb-0" />
       {catalog.bundles.length ? (
         <CreateReplay bundles={catalog.bundles} />
@@ -140,7 +140,7 @@ export function ReplayCatalogSection({ catalog }: { catalog: ReplayCatalog }) {
                   to={routes.replay(session.id)}
                   className="flex flex-wrap items-center justify-between gap-3 p-4 transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
-                  <div className="min-w-0 space-y-1 wrap-anywhere">
+                  <div className="flex flex-col min-w-0 gap-tight wrap-anywhere">
                     <p className="text-style-body-strong text-color-primary underline underline-offset-4">
                       {session.project_name} ·{" "}
                       {t("models." + session.model, {

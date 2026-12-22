@@ -28,6 +28,7 @@ import { Callout } from "@/shared/components/feedback/Callout";
 import { Card } from "@/shared/components/ui/Card";
 import { Divider } from "@/shared/components/ui/Divider";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { Select, type SelectOption } from "@/shared/components/ui/Select";
 import { TerminalViewer } from "@/shared/components/viewers/TerminalViewer";
 import { useRuntimeLogStream } from "@/shared/hooks/useRuntimeLogStream";
@@ -391,7 +392,7 @@ function BuildDeploymentContent() {
     );
   }
   return (
-    <div className="flex min-h-full w-full flex-1 flex-col space-y-6">
+    <PageStack fillHeight className="min-h-full w-full">
       <PageHeader
         title={t("workflow.buildDeployment")}
         breadcrumbs={[
@@ -411,7 +412,7 @@ function BuildDeploymentContent() {
       <Card
         as="section"
         padding="lg"
-        className="flex flex-1 flex-col space-y-6"
+        className="flex flex-1 flex-col gap-page"
       >
         <Select
           value={activeModelKey}
@@ -424,7 +425,7 @@ function BuildDeploymentContent() {
         />
 
         {Boolean(activeModelKey && activeProjectId) && (
-          <Card padding="lg" className="space-y-8">
+          <Card padding="lg" className="flex flex-col gap-relaxed">
             <ModelArtifactFields
               form={modelForm}
               setField={() => {}}
@@ -561,6 +562,6 @@ function BuildDeploymentContent() {
           </Button>
         )}
       </div>
-    </div>
+    </PageStack>
   );
 }

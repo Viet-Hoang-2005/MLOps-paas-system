@@ -148,7 +148,7 @@ export function ScenarioFormView({
 
   if (!ready.length) {
     return (
-      <Card as="section" padding="md" className="min-w-0 space-y-4">
+      <Card as="section" padding="md" className="flex flex-col min-w-0 gap-section">
         <Title
           title={t("self.replayConsole.newScenario")}
           className="mb-0"
@@ -164,7 +164,7 @@ export function ScenarioFormView({
   }
 
   return (
-    <Card as="section" padding="md" className="min-w-0 space-y-5">
+    <Card as="section" padding="md" className="flex flex-col min-w-0 gap-page">
       <Title
         title={t("self.replayConsole.newScenario")}
         className="mb-0"

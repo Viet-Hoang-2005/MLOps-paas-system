@@ -11,10 +11,11 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { Button } from "@/shared/components/ui/Button";
 import { getApiErrorMessage } from "@/shared/api/errors";
 
-export default function TrainingJobProjectPage() {
+export default function TrainingJobAssignProjectPage() {
   const { workspaceId = "", jobId = "" } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation("training");
@@ -22,7 +23,7 @@ export default function TrainingJobProjectPage() {
   const back = () => navigate(routes.trainingJob(workspaceId, jobId));
   const job = query.data;
   return (
-    <section className="flex flex-1 flex-col space-y-5">
+    <PageStack fillHeight>
       <PageHeader
         title={t("studio.assignProject")}
         breadcrumbs={[
@@ -64,6 +65,6 @@ export default function TrainingJobProjectPage() {
       ) : (
         <TrainingAssignmentForm key={job.id} job={job} />
       )}
-    </section>
+    </PageStack>
   );
 }

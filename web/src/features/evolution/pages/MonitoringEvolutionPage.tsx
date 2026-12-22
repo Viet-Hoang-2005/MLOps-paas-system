@@ -12,6 +12,7 @@ import { Select } from "@/shared/components/ui/Select";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Table } from "@/shared/components/data-display/Table";
+import { MetricGrid } from "@/shared/components/layout/MetricGrid";
 import { Title } from "@/shared/components/layout/Title";
 import { formatDateTime, formatNumber } from "@/shared/i18n/formatters";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -214,8 +215,8 @@ export function MonitoringEvolutionPage({
   }
 
   return (
-    <div className="space-y-6">
-      <section className="space-y-4">
+    <div className="flex flex-col gap-page">
+      <section className="flex flex-col gap-section">
         <Title
           title={t("workspace.evidentlyRuns", "Evidently Drift Runs")}
           description={t(
@@ -241,7 +242,7 @@ export function MonitoringEvolutionPage({
         />
 
         {/* 4 CardSummary for Evidently Data Drift Job */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <MetricGrid>
           <CardSummary
             label={t("workspace.totalRuns", "Total Runs")}
             value={formatNumber(totalRuns, i18n.language)}
@@ -274,7 +275,7 @@ export function MonitoringEvolutionPage({
             icon={<TrendingUp className="h-5 w-5" />}
             tone={driftRate != null && driftRate > 0 ? "warning" : "default"}
           />
-        </div>
+        </MetricGrid>
 
         <Table
           columns={columns}

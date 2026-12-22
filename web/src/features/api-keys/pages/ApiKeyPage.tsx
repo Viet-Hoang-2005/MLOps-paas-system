@@ -7,6 +7,7 @@ import { Button } from "@/shared/components/ui/Button";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { FilterBar } from "@/shared/components/layout/FilterBar";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { Select, type SelectOption } from "@/shared/components/ui/Select";
 import { Table } from "@/shared/components/data-display/Table";
 import { formatDateTime } from "@/shared/i18n/formatters";
@@ -191,7 +192,7 @@ export default function DeveloperSettingPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <PageStack>
       <PageHeader title={t("developerTitle")} />
 
       <FilterBar
@@ -269,6 +270,6 @@ export default function DeveloperSettingPage() {
         }}
         onCancel={() => setPendingAction(null)}
       />
-    </div>
+    </PageStack>
   );
 }

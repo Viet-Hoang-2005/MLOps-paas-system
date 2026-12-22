@@ -32,13 +32,13 @@ export function VersionLineage({
         className={
           isVertical
             ? "relative flex flex-col items-center w-full flex-1 min-h-full"
-            : "overflow-x-auto rounded-surface border border-border bg-surface p-5"
+            : "overflow-x-auto rounded-surface border border-border bg-surface p-section"
         }
       >
         <ol
           className={
             isVertical
-              ? `relative flex flex-col items-center gap-5 py-2 w-full flex-1 min-h-full ${
+              ? `relative flex flex-col items-center gap-page py-2 w-full flex-1 min-h-full ${
                   hasVersions
                     ? "before:absolute before:top-7 before:bottom-0 before:left-1/2 before:-translate-x-1/2 before:w-0.5 before:bg-border"
                     : ""
@@ -94,7 +94,7 @@ export function VersionLineage({
                     <Tooltip.Content
                       side={isVertical ? "left" : "bottom"}
                       sideOffset={8}
-                      className="z-50 rounded-surface border border-border bg-surface p-3 text-color-foreground shadow-overlay text-style-caption max-w-xs space-y-1.5"
+                      className="flex flex-col z-50 rounded-surface border border-border bg-surface p-3 text-color-foreground shadow-overlay text-style-caption max-w-xs gap-tight"
                     >
                       <div className="flex items-center justify-between gap-3">
                         <p className="font-semibold text-style-body">{`Version v${version.version}`}</p>

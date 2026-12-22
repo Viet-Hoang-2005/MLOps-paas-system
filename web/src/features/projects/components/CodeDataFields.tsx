@@ -47,7 +47,7 @@ export function CodeDataFields({
   );
 
   return (
-    <section className="space-y-5">
+    <section className="flex flex-col gap-page">
       <Title
         title={t("uploadFlow.metadata.sourcesTitle")}
         description={t("uploadFlow.metadata.sourcesDescription")}

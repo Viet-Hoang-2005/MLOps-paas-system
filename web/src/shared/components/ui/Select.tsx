@@ -81,7 +81,7 @@ export function Select({
             className,
           )}
         >
-          <div className="flex min-w-0 flex-1 items-center justify-between gap-2.5">
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-group">
             <div className="flex min-w-0 items-center gap-2">
               {icon && (
                 <span
@@ -130,7 +130,7 @@ export function Select({
                     "cursor-not-allowed opacity-40 hover:bg-transparent pointer-events-none",
                 )}
               >
-                <div className="flex min-w-0 flex-1 items-center justify-between gap-2.5">
+                <div className="flex min-w-0 flex-1 items-center justify-between gap-group">
                   <div className="flex min-w-0 items-center gap-2">
                     <span className="block truncate text-style-body-strong text-color-foreground">
                       {option.label}

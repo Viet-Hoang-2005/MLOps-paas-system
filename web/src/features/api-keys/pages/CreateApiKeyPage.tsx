@@ -13,6 +13,7 @@ import { Divider } from "@/shared/components/ui/Divider";
 import { Input } from "@/shared/components/ui/Input";
 import { ModelStatusBadge } from "@/shared/components/ui/ModelStatusBadge";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { Table } from "@/shared/components/data-display/Table";
 import { TextArea } from "@/shared/components/ui/TextArea";
 import { Title } from "@/shared/components/layout/Title";
@@ -141,15 +142,15 @@ export default function ApiKeyPage() {
   ];
 
   return (
-    <div className="flex w-full flex-col space-y-6">
+    <PageStack className="w-full">
       <PageHeader
         title={keyId ? t("editTitle") : t("createTitle")}
         back
       />
 
-      <div className="space-y-6">
-        <Card padding="lg" className="space-y-8">
-          <section className="space-y-5">
+      <div className="flex flex-col gap-page">
+        <Card padding="lg" className="flex flex-col gap-relaxed">
+          <section className="flex flex-col gap-section">
             <Title
               title={t("metadataTitle")}
               description={t("metadataDescription")}
@@ -172,7 +173,7 @@ export default function ApiKeyPage() {
 
           <Divider />
 
-          <section className="space-y-5">
+          <section className="flex flex-col gap-section">
             <Title
               title={t("scope")}
               description={t("scopeDescription")}
@@ -188,7 +189,7 @@ export default function ApiKeyPage() {
 
           <Divider />
 
-          <section className="space-y-5">
+          <section className="flex flex-col gap-section">
             <Title
               title={t("python")}
               description={t("pythonDescription")}
@@ -287,6 +288,6 @@ export default function ApiKeyPage() {
           onCopy={handleCopyCreatedKey}
         />
       )}
-    </div>
+    </PageStack>
   );
 }

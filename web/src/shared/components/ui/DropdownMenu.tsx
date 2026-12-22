@@ -53,7 +53,7 @@ export function DropdownMenuContent({
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          "z-50 rounded-surface border border-border bg-surface p-1.5 shadow-overlay",
+          "z-50 rounded-surface border border-border bg-surface p-inline shadow-overlay",
           className,
         )}
         {...props}
@@ -89,7 +89,7 @@ export function DropdownMenuItem({
   return (
     <RadixDropdownMenu.Item
       className={cn(
-        "flex cursor-pointer items-center gap-2.5 rounded-compact px-2.5 py-2 text-style-body outline-none transition-colors",
+        "flex cursor-pointer items-center gap-inline rounded-compact px-2.5 py-2 text-style-body outline-none transition-colors",
         tone === "danger"
           ? "text-color-danger focus:bg-danger-subtle"
           : active

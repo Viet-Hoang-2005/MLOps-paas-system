@@ -142,7 +142,7 @@ export function EvidenceWindowDetail({
                 status={window.status}
               />
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="flex flex-col gap-section">
               <CtMetadata
                 fields={[
                   [t("windows.starts"), date(window.starts_at)],

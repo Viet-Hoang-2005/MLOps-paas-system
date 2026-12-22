@@ -96,7 +96,7 @@ export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-section">
       <div className="flex justify-start">
         <SegmentedControl
           value={testMode}
@@ -124,7 +124,7 @@ export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
               blocker.reset?.();
             }}
           />
-          <Card as="section" padding="lg" className="space-y-6">
+          <Card as="section" padding="lg" className="flex flex-col gap-page">
         <Title
           title={t("testingPage.title")}
           subtitle={t("testingPage.description", {
@@ -180,7 +180,7 @@ export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
             />
           </div>
         ) : (
-          <div className="flex flex-col space-y-6">
+          <div className="flex flex-col gap-page">
             <div>
               <p className="mb-4 text-style-body-strong text-color-foreground">
                 {t("testingPage.rowsLoaded", { fileName, count: rows.length })}
@@ -190,7 +190,7 @@ export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
               </div>
             </div>
 
-            <div className="space-y-6 border-t border-border pt-6">
+            <div className="flex flex-col gap-page border-t border-border pt-6">
               <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                 <Title
                   title={t("testingPage.runTitle")}

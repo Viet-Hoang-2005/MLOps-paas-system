@@ -265,7 +265,7 @@ export default function NotificationsPage() {
             description={t("status.emptyDescription")}
           />
         ) : (
-          <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-group">
             {notifications.map((item) => (
               <NotificationItemComponent
                 key={item.id}

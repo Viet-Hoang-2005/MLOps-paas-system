@@ -31,7 +31,7 @@ export function CandidateDetail({ cell }: { cell: Cell }) {
   const format = (n: number | null) =>
     numberText(n, i18n.language, t("unmeasured"));
   return (
-    <div className="min-w-0 space-y-3">
+    <div className="flex flex-col min-w-0 gap-group">
       <div className="flex flex-wrap items-center gap-2">
         <Source source={source} />
         <Badge variant={verdict === "pass" ? "success" : "warning"}>
@@ -59,7 +59,7 @@ export function CandidateDetail({ cell }: { cell: Cell }) {
       </ol>
       <p className="text-style-body-strong">{t("evidence.counts", recovery)}</p>
       {recovery.segments.map((s) => (
-        <div key={s.onset} className="space-y-1 pt-2">
+        <div key={s.onset} className="flex flex-col gap-tight pt-2">
           <Divider className="mb-2" />
           <p className="flex flex-wrap items-center gap-2 text-style-body text-color-foreground">
             <Badge variant={s.recovery === null ? "neutral" : "success"}>
@@ -121,7 +121,7 @@ export function Updates({
           </p>
         ))}
       {scored.map((cell) => (
-        <Card key={cell.cell_id} as="article" padding="sm" className="space-y-3">
+        <Card key={cell.cell_id} as="article" padding="sm" className="flex flex-col gap-group">
           <h3 className="text-style-heading text-color-foreground">
             <CellLink cell={cell}>
               {policyName(cell.policy, cell.ablation) +

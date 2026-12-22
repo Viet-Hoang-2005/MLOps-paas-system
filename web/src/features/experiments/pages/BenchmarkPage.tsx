@@ -4,6 +4,7 @@ import { routes } from "@/app/router/paths";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
@@ -48,24 +49,24 @@ export default function BenchmarkPage() {
 
   if (query.isPending) {
     return (
-      <div className="min-w-0 space-y-5">
+      <PageStack className="min-w-0">
         <PageHeader
           title={t("title")}
           backLink={{ to: routes.experiments, label: t("title") }}
         />
         <Loading className="min-h-64" />
-      </div>
+      </PageStack>
     );
   }
   if (query.isError) {
     return (
-      <div className="min-w-0 space-y-5">
+      <PageStack className="min-w-0">
         <PageHeader
           title={t("title")}
           backLink={{ to: routes.experiments, label: t("title") }}
         />
         <ReportError error={query.error} retry={query.refetch} />
-      </div>
+      </PageStack>
     );
   }
 
@@ -75,7 +76,7 @@ export default function BenchmarkPage() {
     const back = new URLSearchParams(params);
     back.delete("cell");
     return (
-      <div className="min-w-0 space-y-5 tabular-nums">
+      <PageStack className="min-w-0 tabular-nums">
         <PageHeader
           title={benchmark.name}
           breadcrumbs={[
@@ -90,7 +91,7 @@ export default function BenchmarkPage() {
         />
         <ReportMeta report={benchmark} />
         <CellDetails id={benchmarkId} cellId={cellId} />
-      </div>
+      </PageStack>
     );
   }
 
@@ -136,7 +137,7 @@ export default function BenchmarkPage() {
   const hasActiveFilters = filterKeys.some((key) => Boolean(params.get(key)));
 
   return (
-    <div className="min-w-0 space-y-5 tabular-nums">
+    <PageStack className="min-w-0 tabular-nums">
       <PageHeader
         title={benchmark.name}
         backLink={{ to: routes.experiments, label: t("title") }}
@@ -153,7 +154,7 @@ export default function BenchmarkPage() {
           onClick: () => change("tab", key),
         }))}
       />
-      <div className="space-y-2">
+      <div className="flex flex-col gap-inline">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
           {Object.entries(options).map(([key, values]) => (
             <Select
@@ -211,7 +212,7 @@ export default function BenchmarkPage() {
           const completed = cells.filter((cell) => cell.model === model);
           const unavailable = blocked.filter((cell) => cell.model === model);
           return (
-            <section key={model} className="space-y-3">
+            <section key={model} className="flex flex-col gap-group">
               <Title
                 title={t("models." + model, { defaultValue: model })}
                 className="mb-0"
@@ -250,6 +251,6 @@ export default function BenchmarkPage() {
           );
         })
       )}
-    </div>
+    </PageStack>
   );
 }

@@ -194,8 +194,8 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
   const isFiltered = status !== "all" || purpose !== "all";
 
   return (
-    <div className="min-w-0 space-y-4">
-      <Card padding="md" className="min-w-0 space-y-4">
+    <div className="flex flex-col min-w-0 gap-section">
+      <Card padding="md" className="flex flex-col min-w-0 gap-section">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap gap-3">
             <Select
@@ -327,7 +327,7 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
             </>
           }
         >
-          <div className="space-y-4">
+          <div className="flex flex-col gap-section">
             <p className="text-style-body text-color-muted-foreground">
               {t("inbox.uploadHint")}
             </p>
@@ -345,7 +345,7 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
               <Callout role="alert" variant="danger" title={uploadError} />
             )}
             {uploadResult && (
-              <div className="space-y-3">
+              <div className="flex flex-col gap-group">
                 <Callout
                   variant={uploadResult.accepted > 0 ? "success" : "warning"}
                   title={t("inbox.uploadSummary", {
@@ -360,7 +360,7 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
                   })}
                 />
                 {uploadResult.errors.length > 0 && (
-                  <ul className="max-h-48 list-disc space-y-1 overflow-auto rounded-surface border border-danger-border bg-danger-subtle py-2.5 pr-3 pl-7 text-style-caption text-color-danger">
+                  <ul className="flex flex-col max-h-48 list-disc gap-tight overflow-auto rounded-surface border border-danger-border bg-danger-subtle py-2.5 pr-3 pl-7 text-style-caption text-color-danger">
                     {uploadResult.errors.map((err) => (
                       <li key={`${err.row}-${err.prediction_id}-${err.message}`}>
                         {t("self.row", { value: number(err.row) })} ·{" "}

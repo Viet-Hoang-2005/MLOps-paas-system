@@ -8,7 +8,9 @@ import { CardSummary } from "@/shared/components/ui/Card";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { FilterBar } from "@/shared/components/layout/FilterBar";
+import { MetricGrid } from "@/shared/components/layout/MetricGrid";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { Search } from "@/shared/components/ui/Search";
 import { Select } from "@/shared/components/ui/Select";
 import { formatNumber } from "@/shared/i18n/formatters";
@@ -34,13 +36,11 @@ function needsAttention(project: ModelProject): boolean {
 
 export default function ModelProjectPage() {
   const { t, i18n } = useTranslation("projects");
-  const { t: tCommon } = useTranslation("common");
   const navigate = useNavigate();
   const projects = useModelProjects();
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [frameworkFilter, setFrameworkFilter] = useState("all");
-  const [accessFilter, setAccessFilter] = useState("all");
 
   const allProjects = useMemo(
     () => projects.data?.models ?? [],
@@ -87,14 +87,12 @@ export default function ModelProjectPage() {
   const hasActiveFilters =
     Boolean(searchQuery.trim()) ||
     statusFilter !== "all" ||
-    frameworkFilter !== "all" ||
-    accessFilter !== "all";
+    frameworkFilter !== "all";
 
   const resetFilters = () => {
     setSearchQuery("");
     setStatusFilter("all");
     setFrameworkFilter("all");
-    setAccessFilter("all");
   };
 
   const filteredProjects = useMemo(() => {
@@ -123,21 +121,12 @@ export default function ModelProjectPage() {
       if (frameworkFilter !== "all" && project.flavor !== frameworkFilter) {
         return false;
       }
-      if (accessFilter !== "all" && project.access_mode !== accessFilter) {
-        return false;
-      }
       return true;
     });
-  }, [
-    allProjects,
-    searchQuery,
-    statusFilter,
-    frameworkFilter,
-    accessFilter,
-  ]);
+  }, [allProjects, searchQuery, statusFilter, frameworkFilter]);
 
   return (
-    <div className="space-y-6">
+    <PageStack>
       <PageHeader
         title={t("workflow.projects")}
         actions={
@@ -151,7 +140,7 @@ export default function ModelProjectPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <MetricGrid>
         <CardSummary
           label={t("workflow.summaryTotal")}
           value={formatNumber(summary.total, i18n.language)}
@@ -174,9 +163,40 @@ export default function ModelProjectPage() {
           value={formatNumber(summary.stopped, i18n.language)}
           icon={<PauseCircle className="h-5 w-5" />}
         />
-      </div>
+      </MetricGrid>
 
-      <FilterBar hasActiveFilters={hasActiveFilters} onReset={resetFilters}>
+      <FilterBar
+        hasActiveFilters={hasActiveFilters}
+        onReset={resetFilters}
+        actions={
+          <>
+            <div className="w-full sm:w-44">
+              <Select
+                size="md"
+                aria-label={t("workflow.filterStatus")}
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={[
+                  { value: "all", label: t("workflow.allStatuses") },
+                  { value: "running", label: t("workflow.running") },
+                  { value: "registered", label: t("workflow.registered") },
+                  { value: "preview", label: t("workflow.preview") },
+                  { value: "attention", label: t("workflow.statusAttention") },
+                ]}
+              />
+            </div>
+            <div className="w-full sm:w-44">
+              <Select
+                size="md"
+                aria-label={t("workflow.filterFramework")}
+                value={frameworkFilter}
+                onChange={setFrameworkFilter}
+                options={frameworkOptions}
+              />
+            </div>
+          </>
+        }
+      >
         <Search
           wrapperClassName="w-full sm:w-72"
           value={searchQuery}
@@ -185,43 +205,6 @@ export default function ModelProjectPage() {
           placeholder={t("workflow.search")}
           clearAriaLabel={t("workflow.clearSearch")}
         />
-        <div className="w-full sm:w-44">
-          <Select
-            size="md"
-            aria-label={t("workflow.filterStatus")}
-            value={statusFilter}
-            onChange={setStatusFilter}
-            options={[
-              { value: "all", label: t("workflow.allStatuses") },
-              { value: "running", label: t("workflow.running") },
-              { value: "registered", label: t("workflow.registered") },
-              { value: "preview", label: t("workflow.preview") },
-              { value: "attention", label: t("workflow.statusAttention") },
-            ]}
-          />
-        </div>
-        <div className="w-full sm:w-44">
-          <Select
-            size="md"
-            aria-label={t("workflow.filterFramework")}
-            value={frameworkFilter}
-            onChange={setFrameworkFilter}
-            options={frameworkOptions}
-          />
-        </div>
-        <div className="w-full sm:w-40">
-          <Select
-            size="md"
-            aria-label={t("workflow.filterAccess")}
-            value={accessFilter}
-            onChange={setAccessFilter}
-            options={[
-              { value: "all", label: t("workflow.allAccess") },
-              { value: "private", label: tCommon("fields.private") },
-              { value: "public", label: tCommon("fields.public") },
-            ]}
-          />
-        </div>
       </FilterBar>
 
       {projects.isError && (
@@ -268,6 +251,6 @@ export default function ModelProjectPage() {
           />
         )
       )}
-    </div>
+    </PageStack>
   );
 }

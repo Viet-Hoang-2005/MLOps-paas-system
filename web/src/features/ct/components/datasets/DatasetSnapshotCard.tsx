@@ -70,9 +70,9 @@ export function DatasetSnapshotCard({
     active || snapshot.read_only || snapshot.referenced_by > 0;
 
   return (
-    <li className="space-y-3 p-4">
+    <li className="flex flex-col gap-group p-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 space-y-1">
+        <div className="flex flex-col min-w-0 gap-tight">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="wrap-anywhere text-style-heading text-color-foreground">
               {snapshot.title}
@@ -164,7 +164,7 @@ export function DatasetSnapshotCard({
             </Button>
           )}
           {rowErrors.data && (
-            <ul className="list-disc space-y-1 pl-4">
+            <ul className="flex flex-col list-disc gap-tight pl-4">
               {rowErrors.data.map((issue, index) => (
                 <li key={`${issue.row}-${issue.column}-${index}`}>
                   {t("self.row", { value: number(issue.row) })} · {issue.column}{" "}

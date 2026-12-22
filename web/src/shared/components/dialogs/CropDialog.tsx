@@ -105,7 +105,7 @@ export function CropDialog({
       disabled={isBusy}
       className="w-[min(92vw,36rem)]"
     >
-      <div className="space-y-5">
+      <div className="flex flex-col gap-page">
         <div className="relative h-72 overflow-hidden rounded-surface bg-terminal">
           <Cropper
             image={imageSrc}
@@ -123,7 +123,7 @@ export function CropDialog({
         </div>
         <label
           htmlFor="avatar-zoom"
-          className="flex flex-col gap-2 text-style-body-strong text-color-foreground"
+          className="flex flex-col gap-inline text-style-body-strong text-color-foreground"
         >
           {t("avatarDialog.zoom")}
           <input
@@ -138,7 +138,7 @@ export function CropDialog({
             disabled={isBusy}
           />
         </label>
-        <div className="flex justify-end gap-3">
+        <div className="flex justify-end gap-group">
           <Button
             type="button"
             variant="secondary"

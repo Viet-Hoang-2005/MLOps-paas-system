@@ -14,7 +14,10 @@ import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { FilterBar } from "@/shared/components/layout/FilterBar";
+import { MetricGrid } from "@/shared/components/layout/MetricGrid";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
+import { Stack } from "@/shared/components/layout/Stack";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
@@ -379,7 +382,7 @@ export default function DriftMonitoringPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <PageStack>
       <PageHeader
         title={t("title")}
         actions={
@@ -393,7 +396,7 @@ export default function DriftMonitoringPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <MetricGrid>
         <CardSummary
           label={t("summary.monitors")}
           value={formatNumber(summary.monitors, i18n.language)}
@@ -420,7 +423,7 @@ export default function DriftMonitoringPage() {
           icon={<XCircle className="h-5 w-5" />}
           tone={summary.failedRuns > 0 ? "error" : "default"}
         />
-      </div>
+      </MetricGrid>
 
       <PageTabs
         bordered
@@ -454,7 +457,7 @@ export default function DriftMonitoringPage() {
       )}
 
       {tab === "monitors" && (
-        <div className="space-y-4">
+        <Stack>
           <FilterBar
             hasActiveFilters={typeFilter !== "all"}
             onReset={() => setTypeFilter("all")}
@@ -477,11 +480,11 @@ export default function DriftMonitoringPage() {
             loading={isLoadingJobs}
             emptyMessage={t("noMonitors")}
           />
-        </div>
+        </Stack>
       )}
 
       {tab === "overview" && (
-        <div className="space-y-4">
+        <Stack>
           <Title
             title={t("overviewCardsTitle")}
             description={t("overviewCardsDesc")}
@@ -511,7 +514,7 @@ export default function DriftMonitoringPage() {
               }
             />
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-section md:grid-cols-2">
               {monitorList.map((monitor) => {
                 const latest = (monitor.runs ?? []).find(
                   (run) => run.status === "completed",
@@ -520,10 +523,10 @@ export default function DriftMonitoringPage() {
                   <Card
                     key={monitor.id}
                     padding="md"
-                    className="flex flex-col justify-between gap-4"
+                    className="flex flex-col justify-between gap-section"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1">
+                    <div className="flex items-start justify-between gap-group">
+                      <div className="flex flex-col gap-tight">
                         <p className="text-style-body-strong text-color-foreground">
                           {getMonitorTypeLabel(monitor.name)}
                         </p>
@@ -542,7 +545,7 @@ export default function DriftMonitoringPage() {
                         <Badge variant="neutral">{t("summary.never")}</Badge>
                       )}
                     </div>
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center justify-between gap-inline">
                       <span className="text-style-caption text-color-muted-foreground">
                         {latest
                           ? formatRelativeTime(latest.created_at, i18n.language)
@@ -568,7 +571,7 @@ export default function DriftMonitoringPage() {
               })}
             </div>
           )}
-        </div>
+        </Stack>
       )}
 
       {tab === "history" && (
@@ -585,7 +588,7 @@ export default function DriftMonitoringPage() {
         open={Boolean(jobToDelete)}
         title={t("deleteTitle")}
         description={
-          <div className="space-y-3">
+          <div className="flex flex-col gap-group">
             <p>{t("deleteDescription")}</p>
             {Boolean(deleteError) && (
               <Callout
@@ -603,6 +606,6 @@ export default function DriftMonitoringPage() {
           if (!isDeleting) setJobToDelete(null);
         }}
       />
-    </div>
+    </PageStack>
   );
 }

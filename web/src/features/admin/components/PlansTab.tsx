@@ -102,7 +102,7 @@ export function PlansTab() {
   if (query.isPending) return <Loading className="min-h-40" />;
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-section">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-style-heading">{t("plans.title")}</h3>
         <Button variant="primary" onClick={openNew}>
@@ -114,7 +114,7 @@ export function PlansTab() {
       {notice && <Callout variant="success" title={notice} />}
 
       {editing && (
-        <Card className="space-y-4 p-5">
+        <Card className="flex flex-col gap-section p-section">
           <div className="grid gap-4 md:grid-cols-3">
             <Input
               label={t("plans.name")}

@@ -11,8 +11,8 @@ import { Callout } from "@/shared/components/feedback/Callout";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
-import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { ModelStatusBadge } from "@/shared/components/ui/ModelStatusBadge";
@@ -82,35 +82,35 @@ export default function ProjectOverviewPage() {
 
   if (project.isError && !model) {
     return (
-      <div className="flex flex-1 flex-col space-y-6">
+      <PageStack fillHeight>
         <PageHeader title={t("pageTitle")} />
         <Placeholder
           variant="error"
           description={getApiErrorMessage(project.error, t("workflow.failed"))}
           onRetry={() => void project.refetch()}
         />
-      </div>
+      </PageStack>
     );
   }
 
   if (!model) {
     return (
-      <div className="flex flex-1 flex-col space-y-6">
+      <PageStack fillHeight>
         <PageHeader title={t("pageTitle")} />
         <Placeholder>
           <Loading size="lg" text={tCommon("statuses.loading")} />
         </Placeholder>
-      </div>
+      </PageStack>
     );
   }
 
   return (
-    <div className="flex w-full flex-1 flex-col space-y-6">
+    <PageStack fillHeight className="w-full">
       <PageHeader title={t("pageTitle")} />
 
-      <Card as="section" padding="lg" className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 flex-1 space-y-2">
+      <Card as="section" padding="lg" className="flex flex-col gap-section">
+        <div className="flex flex-wrap items-start justify-between gap-section">
+          <div className="flex min-w-0 flex-1 flex-col gap-inline">
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="text-style-page-title text-color-foreground">
                 {model.name}
@@ -119,10 +119,6 @@ export default function ProjectOverviewPage() {
                 deletionState={model.deletion_state}
                 lifecycleStatus={model.lifecycle_status}
               />
-              {model.flavor && <Badge variant="neutral">{model.flavor}</Badge>}
-              <Badge variant={model.access_mode === "private" ? "info" : "success"}>
-                {tCommon(`fields.${model.access_mode}`)}
-              </Badge>
             </div>
             <p className="text-color-muted-foreground">
               {model.description || tCommon("fields.noDescription")}
@@ -131,13 +127,12 @@ export default function ProjectOverviewPage() {
           <div className="flex flex-wrap items-center gap-2">
             <ProjectServingAction key={model.id} model={model} />
             <Button
-              size="sm"
+              size="icon"
               variant="secondary"
               asChild
               icon={<Settings2 className="h-4 w-4" />}
             >
               <Link to={routes.projectSettings(modelId)}>
-                {t("workflow.projectSettings")}
               </Link>
             </Button>
           </div>
@@ -241,6 +236,6 @@ export default function ProjectOverviewPage() {
             description={t("workflow.noLogsRunning")}
           />
         ))}
-    </div>
+    </PageStack>
   );
 }

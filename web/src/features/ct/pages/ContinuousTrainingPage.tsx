@@ -31,6 +31,7 @@ import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
@@ -90,13 +91,13 @@ function SelectProject() {
     );
   }
   return (
-    <div className="space-y-6">
+    <PageStack>
       <PageHeader title={t("title")} actions={<ProjectPageSelect />} />
       <Placeholder
         title={t("selectProject.title")}
         description={t("selectProject.description")}
       />
-    </div>
+    </PageStack>
   );
 }
 
@@ -256,7 +257,10 @@ function CtProject({ projectId }: { projectId: string }) {
     tab === "labels" && labelView === "inbox" ? "inbox" : tab;
 
   return (
-    <div className="flex flex-col w-full flex-1 min-h-0 h-[calc(100vh-7.5rem)] max-h-[calc(100vh-7.5rem)] space-y-6 overflow-hidden tabular-nums">
+    <PageStack
+      fillHeight
+      className="h-[calc(100vh-7.5rem)] max-h-[calc(100vh-7.5rem)] w-full overflow-hidden tabular-nums"
+    >
       <div className="shrink-0">
         <PageHeader
           title={t("title")}
@@ -275,11 +279,11 @@ function CtProject({ projectId }: { projectId: string }) {
         as="section"
         className="flex min-h-0 flex-1 flex-col overflow-hidden shadow-control"
       >
-        <div className="border-b border-border px-6 pt-2 shrink-0 bg-surface">
+        <div className="border-b border-border px-page pt-inline shrink-0 bg-surface">
           <PageTabs tabs={pillarTabs} />
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto p-6 custom-scrollbar overscroll-contain flex flex-col space-y-6">
+        <div className="flex-1 min-h-0 overflow-y-auto p-page custom-scrollbar overscroll-contain flex flex-col gap-page">
 
       {pillar === "operations" && !id && (
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -436,6 +440,6 @@ function CtProject({ projectId }: { projectId: string }) {
       )}
         </div>
       </Card>
-    </div>
+    </PageStack>
   );
 }

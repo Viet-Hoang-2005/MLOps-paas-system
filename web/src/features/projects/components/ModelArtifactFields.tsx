@@ -255,7 +255,7 @@ export function ModelArtifactFields({
 
   return (
     <div className="flex flex-col gap-8">
-      <section className="space-y-5">
+      <section className="flex flex-col gap-page">
         <Title
           title={t("uploadFlow.build.flavorTitle")}
           description={t("uploadFlow.build.flavorDescription")}
@@ -290,7 +290,7 @@ export function ModelArtifactFields({
 
       <Divider />
 
-      <section className="space-y-5">
+      <section className="flex flex-col gap-page">
         <Title
           title={t("uploadFlow.build.artifactTitle")}
           description={t("uploadFlow.build.artifactDescription")}
@@ -374,11 +374,11 @@ export function ModelArtifactFields({
             </CodeBlock>
           </Card>
         ) : (
-          <div className="space-y-4">
+          <div className="flex flex-col gap-section">
             <CollapsibleSection
               title={t("inputContractSection")}
               defaultOpen={hasInputContractAssets}
-              contentClassName="space-y-4"
+              contentClassName="flex flex-col gap-section"
             >
               <div className="grid gap-4 md:grid-cols-2">
                 <FileDropzone
@@ -421,38 +421,48 @@ export function ModelArtifactFields({
             <CollapsibleSection
               title={t("calibrationContractSection")}
               defaultOpen={hasCalibrationContractAssets}
-              contentClassName="space-y-4"
+              contentClassName="flex flex-col gap-section"
             >
               <div className="grid gap-4 md:grid-cols-2">
-                {(form.flavor === "pytorch" || form.flavor === "sklearn") && (
-                  <FileDropzone
-                    accept=".json"
-                    disabled={readOnly}
-                    title={
-                      form.calibration_file?.name ||
-                      existingAssets?.calibration ||
-                      t("uploadFlow.build.calibration")
-                    }
-                    subtitle={t("uploadFlow.build.calibrationHint")}
-                    hasFile={hasCalibration}
-                    onRemove={() => {
-                      onRemoveAsset?.("calibration");
-                      setField("calibration_file", null);
-                    }}
-                    onChange={(file) => {
-                      if (
-                        file &&
-                        (!file.name.toLowerCase().endsWith(".json") ||
-                          !file.size ||
-                          file.size > 16 * 1024)
-                      ) {
-                        toast.error(t("uploadFlow.build.calibrationFileError"));
-                        return;
+                {(() => {
+                  const supportsCalibration =
+                    form.flavor === "pytorch" || form.flavor === "sklearn";
+                  return (
+                    <FileDropzone
+                      accept=".json"
+                      disabled={readOnly || !supportsCalibration}
+                      title={
+                        form.calibration_file?.name ||
+                        existingAssets?.calibration ||
+                        t("uploadFlow.build.calibration")
                       }
-                      setField("calibration_file", file);
-                    }}
-                  />
-                )}
+                      subtitle={
+                        supportsCalibration
+                          ? t("uploadFlow.build.calibrationHint")
+                          : t("uploadFlow.build.calibrationUnsupportedHint")
+                      }
+                      hasFile={hasCalibration}
+                      onRemove={() => {
+                        onRemoveAsset?.("calibration");
+                        setField("calibration_file", null);
+                      }}
+                      onChange={(file) => {
+                        if (
+                          file &&
+                          (!file.name.toLowerCase().endsWith(".json") ||
+                            !file.size ||
+                            file.size > 16 * 1024)
+                        ) {
+                          toast.error(
+                            t("uploadFlow.build.calibrationFileError"),
+                          );
+                          return;
+                        }
+                        setField("calibration_file", file);
+                      }}
+                    />
+                  );
+                })()}
                 <FileDropzone
                   accept=".json"
                   disabled={readOnly}
@@ -585,7 +595,7 @@ export function ModelArtifactFields({
 
       <Divider />
 
-      <section className="space-y-5">
+      <section className="flex flex-col gap-page">
         <Title
           title={t("uploadFlow.build.requirementsTitle")}
           description={t("uploadFlow.build.requirementsDescription")}

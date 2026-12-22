@@ -20,7 +20,7 @@ export default function DashboardLayout() {
             onCloseMobile={() => setMobileSidebarOpen(false)}
           />
           <main id="main-content" className="min-w-0 flex-1 overflow-y-auto">
-            <div className="flex min-h-full flex-col p-4 md:p-6">
+            <div className="flex min-h-full flex-col p-section md:p-page">
               <Outlet />
             </div>
           </main>

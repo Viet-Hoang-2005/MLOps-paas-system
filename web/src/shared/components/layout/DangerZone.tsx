@@ -21,10 +21,10 @@ export function DangerZone({
     <Card
       as="section"
       padding="md"
-      className={cn("border-danger bg-surface space-y-4", className)}
+      className={cn("flex flex-col gap-section border-danger bg-surface", className)}
     >
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0 space-y-1">
+      <div className="flex flex-col gap-section sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-col gap-tight">
           <h3 className="text-style-section-title text-color-danger">
             {title}
           </h3>

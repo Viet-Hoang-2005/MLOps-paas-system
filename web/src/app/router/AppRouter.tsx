@@ -56,7 +56,7 @@ const TrainingWorkspacePage = lazy(
   () => import("@/features/training/pages/TrainingWorkspacePage"),
 );
 const TrainingJobProjectPage = lazy(
-  () => import("@/features/training/pages/TrainingJobProjectPage"),
+  () => import("@/features/training/pages/TrainingJobAssignProjectPage"),
 );
 const EvolutionPage = lazy(
   () => import("@/features/evolution/pages/EvolutionPage"),

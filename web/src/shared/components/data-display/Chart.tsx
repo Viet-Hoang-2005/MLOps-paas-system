@@ -287,7 +287,7 @@ export function Chart({
 
   return (
     <div
-      className={cn("relative flex flex-col space-y-2 select-none", className)}
+      className={cn("relative flex flex-col gap-inline select-none", className)}
     >
       {showLegend && (computedSeries.some((s) => s.name) || (markerLegendLabel && computedMarkers.length > 0)) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-style-caption text-color-muted-foreground">
@@ -501,7 +501,7 @@ export function Chart({
                 {valueFormatter(activePoints[0].value)}
               </div>
             ) : (
-              <div className="mt-1 space-y-1">
+              <div className="mt-1 flex flex-col gap-tight">
                 {activePoints.map((pt, i) => (
                   <div
                     key={i}

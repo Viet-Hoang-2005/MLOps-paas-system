@@ -92,7 +92,7 @@ export function FeatureImportanceCard({
       removeLabel={t("modelAttributes.removeFeatureImportance")}
       className={className}
     >
-      <div className="space-y-3">
+      <div className="flex flex-col gap-group">
         {displayedInsights.map((item, index) => {
           const absVal = Math.abs(item.value);
           const percentage = (absVal / maxInsightValue) * 100;
@@ -103,7 +103,7 @@ export function FeatureImportanceCard({
           return (
             <div
               key={`${item.name}:${item.class_name ?? ""}:${index}`}
-              className="space-y-1.5"
+              className="flex flex-col gap-tight"
             >
               <div className="flex items-center justify-between gap-4 text-style-caption">
                 <span className="font-mono text-color-foreground">

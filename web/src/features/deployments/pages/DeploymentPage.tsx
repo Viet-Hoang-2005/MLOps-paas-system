@@ -27,7 +27,10 @@ import { Table } from "@/shared/components/data-display/Table";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { FilterBar } from "@/shared/components/layout/FilterBar";
+import { Inline } from "@/shared/components/layout/Inline";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
+import { Stack } from "@/shared/components/layout/Stack";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
@@ -418,11 +421,11 @@ export default function DeploymentPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <PageStack>
       <PageHeader
         title={t("workflow.deploymentModel")}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <Inline wrap>
             <Button
               size="md"
               variant="secondary"
@@ -446,14 +449,14 @@ export default function DeploymentPage() {
                 {t("workflow.deployLatest")}
               </Button>
             )}
-          </div>
+          </Inline>
         }
       />
 
       {activeEndpoint && (
-        <Card as="section" padding="md" className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="min-w-0 space-y-1">
+        <Card as="section" padding="md" className="flex flex-col gap-group">
+          <div className="flex flex-wrap items-center justify-between gap-section">
+            <div className="flex min-w-0 flex-col gap-tight">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-style-overline uppercase text-color-muted-foreground">
                   {t("workflow.activeDeploymentTitle")}
@@ -523,7 +526,7 @@ export default function DeploymentPage() {
       />
 
       {tab === "deployments" && (
-        <div className="space-y-4">
+        <Stack>
           <FilterBar
             hasActiveFilters={deployStatusFilter !== "all"}
             onReset={() => setDeployStatusFilter("all")}
@@ -556,11 +559,11 @@ export default function DeploymentPage() {
             loading={deployments.isLoading || builds.isLoading}
             emptyMessage={t("workflow.noDeployments")}
           />
-        </div>
+        </Stack>
       )}
 
       {tab === "builds" && (
-        <div className="space-y-4">
+        <Stack>
           <FilterBar
             hasActiveFilters={buildStatusFilter !== "all"}
             onReset={() => setBuildStatusFilter("all")}
@@ -593,7 +596,7 @@ export default function DeploymentPage() {
             loading={builds.isLoading}
             emptyMessage={t("workflow.noBuilds")}
           />
-        </div>
+        </Stack>
       )}
 
       <ConfirmDialog
@@ -625,6 +628,6 @@ export default function DeploymentPage() {
           if (!actionPending) setAction(null);
         }}
       />
-    </div>
+    </PageStack>
   );
 }

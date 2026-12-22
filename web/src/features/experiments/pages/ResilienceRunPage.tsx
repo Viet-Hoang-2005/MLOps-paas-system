@@ -29,6 +29,7 @@ import {
   type ProgressLineStep,
 } from "@/shared/components/feedback/ProgressLine";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
@@ -56,7 +57,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <Card as="section" padding="md" className="min-w-0 space-y-3">
+    <Card as="section" padding="md" className="flex min-w-0 flex-col gap-group">
       <Title title={title} description={description} className="mb-0" />
       {children}
     </Card>
@@ -158,9 +159,9 @@ function Detail({ run }: { run: ResilienceDetail }) {
   );
 
   return (
-    <div className="min-w-0 space-y-5 tabular-nums">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-1">
+    <div className="flex min-w-0 flex-col gap-page tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-group">
+        <div className="flex flex-col gap-tight">
           <Outcome run={run} />
           <p className="text-style-caption text-color-muted-foreground">
             {t("resilience.meta", {
@@ -200,11 +201,11 @@ function Detail({ run }: { run: ResilienceDetail }) {
           <ProgressLine steps={progressSteps} className="@container min-w-0" />
         </div>
         {run.timeline.length > 0 && (
-          <div className="space-y-2 pt-2">
+          <div className="flex flex-col gap-inline pt-inline">
             <h3 className="text-style-body-strong text-color-foreground">
               {t("resilience.steps")}
             </h3>
-            <ol className="space-y-1">
+            <ol className="flex flex-col gap-tight">
               {run.timeline.map((step, i) => (
                 <li
                   key={i}
@@ -221,12 +222,12 @@ function Detail({ run }: { run: ResilienceDetail }) {
         )}
       </Section>
 
-      <div className={hasBusinessIds ? "grid gap-5 lg:grid-cols-2" : "space-y-5"}>
+      <div className={hasBusinessIds ? "grid gap-page lg:grid-cols-2" : "flex flex-col gap-page"}>
         <Section title={t("resilience.invariants")}>
           {invariants.length === 0 ? (
             <Placeholder compact title={t("resilience.na")} />
           ) : (
-            <ul className="space-y-2">
+            <ul className="flex flex-col gap-inline">
               {invariants.map(([name, ok]) => (
                 <li key={name} className="flex flex-wrap items-center gap-2">
                   <code className="font-mono text-style-code-sm text-color-foreground">
@@ -261,7 +262,7 @@ function Detail({ run }: { run: ResilienceDetail }) {
             title={`${t("resilience.na")} · ${run.reason ?? ""}`}
           />
         ) : (
-          <div className="space-y-4">
+          <div className="flex flex-col gap-section">
             {probeChartData.length >= 2 && (
               <Chart
                 data={probeChartData}
@@ -314,7 +315,7 @@ function Detail({ run }: { run: ResilienceDetail }) {
 
       {run.log_refs.length > 0 && (
         <Section title={t("resilience.logs")}>
-          <ul className="space-y-1.5">
+          <ul className="flex flex-col gap-tight">
             {run.log_refs.map((ref) => (
               <li
                 key={ref}
@@ -343,7 +344,7 @@ export default function ResilienceRunPage() {
     : t("resilience.title");
 
   return (
-    <div className="min-w-0 space-y-5">
+    <PageStack className="min-w-0">
       <PageHeader
         title={headerTitle}
         breadcrumbs={[
@@ -377,6 +378,6 @@ export default function ResilienceRunPage() {
       ) : (
         <Detail run={query.data} />
       )}
-    </div>
+    </PageStack>
   );
 }

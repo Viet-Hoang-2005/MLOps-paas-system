@@ -277,7 +277,7 @@ function RequestItems({
             status={request.status}
           />
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="flex flex-col gap-section">
           <CtMetadata
             fields={[
               [t("labels.purpose"), t(`purpose.${request.purpose}`)],
@@ -368,7 +368,7 @@ function RequestItems({
         >
           <form
             id="ct-add-label-form"
-            className="space-y-4"
+            className="flex flex-col gap-section"
             onSubmit={(event) => {
               event.preventDefault();
               if (!label || !active || busy || selected.status !== "reserved")

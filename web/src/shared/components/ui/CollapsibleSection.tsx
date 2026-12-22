@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 
 export interface CollapsibleSectionProps {
@@ -47,21 +47,21 @@ export function CollapsibleSection({
         aria-expanded={isOpen}
         aria-controls={contentId}
         onClick={toggle}
-        className="flex w-full items-center justify-between gap-3 rounded-surface px-4 py-3 text-left transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex w-full items-center gap-inline rounded-surface px-section py-group text-left transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2 text-style-body-strong text-color-foreground">
+        <ChevronRight
+          aria-hidden="true"
+          className={cn(
+            "h-4 w-4 shrink-0 text-color-muted-foreground transition-transform motion-reduce:transition-none",
+            isOpen && "rotate-90",
+          )}
+        />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-inline text-style-body-strong text-color-foreground">
             <span>{title}</span>
             {badge}
           </div>
         </div>
-        <ChevronDown
-          aria-hidden="true"
-          className={cn(
-            "h-4 w-4 shrink-0 text-color-muted-foreground transition-transform motion-reduce:transition-none",
-            isOpen && "rotate-180",
-          )}
-        />
       </button>
       {isOpen && (
         <div
