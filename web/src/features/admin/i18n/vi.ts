@@ -52,6 +52,12 @@ export const adminVi = {
       view_resilience: "Xem báo cáo RQ2",
       run_resilience: "Chạy phòng lab RQ2 (Operator)",
     },
+    confirmPermTitle: "Xác nhận thay đổi phân quyền",
+    confirmPermDescription:
+      "Kiểm tra lại các thay đổi phân quyền cho {{email}} trước khi áp dụng:",
+    confirmPermAction: "Áp dụng phân quyền",
+    permGrant: "Cấp thêm",
+    permRevoke: "Thu hồi",
   },
   retention: {
     title: "Chính sách lưu trữ & dọn dẹp dữ liệu",

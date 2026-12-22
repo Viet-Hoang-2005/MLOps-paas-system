@@ -1,8 +1,10 @@
+import { useTheme } from "@/app/theme/useTheme";
+import { useAccountUsage } from "@/features/settings/hooks/useAccountUsage";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { AvatarDialog } from "@/shared/components/dialogs/AvatarDialog";
 import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
 import { Button } from "@/shared/components/ui/Button";
-import { Card } from "@/shared/components/ui/Card";
+import { Card, CardSummary } from "@/shared/components/ui/Card";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { CopyButton } from "@/shared/components/ui/CopyButton";
 import { CropDialog } from "@/shared/components/dialogs/CropDialog";
@@ -10,15 +12,25 @@ import { Divider } from "@/shared/components/ui/Divider";
 import { InfoItem } from "@/shared/components/data-display/InfoItem";
 import { Input, InputPassword } from "@/shared/components/ui/Input";
 import { OTPInput } from "@/shared/components/ui/OTPInput";
+import { Loading } from "@/shared/components/feedback/Loading";
+import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { DangerZone } from "@/shared/components/layout/DangerZone";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageTabs } from "@/shared/components/layout/PageTabs";
+import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { Select } from "@/shared/components/ui/Select";
 import { TextArea } from "@/shared/components/ui/TextArea";
 import { Title } from "@/shared/components/layout/Title";
 import { useProfileSettings } from "@/features/settings/hooks/useProfileSettings";
-import { formatDateTime } from "@/shared/i18n/formatters";
+import {
+  formatDateTime,
+  formatDuration,
+  formatNumber,
+} from "@/shared/i18n/formatters";
 import { toast } from "@/shared/lib/toastStore";
 import {
+  Activity,
+  AlertTriangle,
   BriefcaseBusiness,
   Building2,
   CalendarDays,
@@ -30,12 +42,14 @@ import {
   LockKeyhole,
   Mail,
   ShieldCheck,
+  SlidersHorizontal,
   Tags,
   Trash2,
   UserRound,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 
 const formatDate = (
   value: string | undefined,
@@ -74,6 +88,18 @@ type AvatarModalState = "closed" | "options";
 
 export default function ProfileSettingPage() {
   const { t, i18n } = useTranslation("settings");
+  const { t: tCommon } = useTranslation("common");
+  const { mode, setMode } = useTheme();
+  const [params, setParams] = useSearchParams();
+  const rawTab = params.get("tab");
+  const activeTab: "profile" | "security" | "preferences" | "usage" | "danger" =
+    rawTab === "security" ||
+    rawTab === "preferences" ||
+    rawTab === "usage" ||
+    rawTab === "danger"
+      ? rawTab
+      : "profile";
+  const usageQuery = useAccountUsage(activeTab === "usage");
   const {
     profile,
     formValues,
@@ -172,7 +198,44 @@ export default function ProfileSettingPage() {
 
   return (
     <div className="flex w-full flex-1 flex-col space-y-6">
-      <PageHeader title={t("navigation.setting", { ns: "common" })} />
+      <PageHeader title={tCommon("navigation.setting")} />
+      <PageTabs
+        bordered
+        tabs={[
+          {
+            label: t("profilePage.tabs.profile"),
+            icon: UserRound,
+            isActive: activeTab === "profile",
+            onClick: () => setParams({ tab: "profile" }),
+          },
+          {
+            label: t("profilePage.tabs.security"),
+            icon: LockKeyhole,
+            isActive: activeTab === "security",
+            onClick: () => setParams({ tab: "security" }),
+          },
+          {
+            label: t("profilePage.tabs.preferences"),
+            icon: SlidersHorizontal,
+            isActive: activeTab === "preferences",
+            onClick: () => setParams({ tab: "preferences" }),
+          },
+          {
+            label: t("profilePage.tabs.usage"),
+            icon: Activity,
+            isActive: activeTab === "usage",
+            onClick: () => setParams({ tab: "usage" }),
+          },
+          {
+            label: t("profilePage.tabs.danger"),
+            icon: AlertTriangle,
+            isActive: activeTab === "danger",
+            onClick: () => setParams({ tab: "danger" }),
+          },
+        ]}
+      />
+
+      {activeTab === "profile" && (
       <section className="flex flex-1 flex-col gap-6 lg:grid lg:grid-cols-[360px_minmax(0,1fr)]">
         <aside className="flex h-full flex-col">
           <Card className="flex flex-1 flex-col">
@@ -451,35 +514,149 @@ export default function ProfileSettingPage() {
               />
             </div>
 
-            <div className="mt-auto flex justify-end space-x-3 pt-4">
-              <Button
-                id="btn-change-password"
-                variant="secondary"
-                icon={<LockKeyhole className="h-4 w-4" />}
-                onClick={() => setPasswordSendConfirmOpen(true)}
-                disabled={loading}
-              >
-                {t("changePassword")}
-              </Button>
-            </div>
           </div>
         </Card>
       </section>
+      )}
 
-      <DangerZone
-        title={t("deleteAccount")}
-        action={
-          <Button
-            id="btn-delete-account"
-            variant="danger"
-            icon={<Trash2 className="h-4 w-4" />}
-            onClick={() => setDeleteModalOpen(true)}
-            disabled={loading}
-          >
-            {t("deleteAccount")}
-          </Button>
-        }
-      />
+      {activeTab === "security" && (
+        <Card as="section" padding="lg" className="space-y-4">
+          <Title
+            title={t("profilePage.securityTitle")}
+            description={t("profilePage.securityDesc")}
+          />
+          <div>
+            <Button
+              id="btn-change-password"
+              variant="secondary"
+              icon={<LockKeyhole className="h-4 w-4" />}
+              onClick={() => setPasswordSendConfirmOpen(true)}
+              disabled={loading}
+            >
+              {t("changePassword")}
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      {activeTab === "preferences" && (
+        <Card as="section" padding="lg" className="space-y-6">
+          <Title
+            title={t("profilePage.preferencesTitle")}
+            description={t("profilePage.preferencesDesc")}
+          />
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div className="space-y-2">
+              <p className="text-style-body-strong text-color-foreground">
+                {tCommon("theme.appearance")}
+              </p>
+              <SegmentedControl
+                value={mode}
+                onChange={setMode}
+                options={[
+                  { value: "light", label: tCommon("theme.light") },
+                  { value: "dark", label: tCommon("theme.dark") },
+                  { value: "system", label: tCommon("theme.system") },
+                ]}
+              />
+            </div>
+            <div className="space-y-2">
+              <p className="text-style-body-strong text-color-foreground">
+                {tCommon("language.label")}
+              </p>
+              <SegmentedControl
+                value={i18n.resolvedLanguage === "vi" ? "vi" : "en"}
+                onChange={(next) => void i18n.changeLanguage(next)}
+                options={[
+                  { value: "en", label: tCommon("language.en") },
+                  { value: "vi", label: tCommon("language.vi") },
+                ]}
+              />
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {activeTab === "usage" && (
+        <Card as="section" padding="lg" className="space-y-6">
+          <Title
+            title={t("profilePage.usageTitle")}
+            description={t("profilePage.usageDesc")}
+          />
+          {usageQuery.isLoading ? (
+            <Loading size="md" text={tCommon("statuses.loading")} />
+          ) : usageQuery.isError || !usageQuery.data ? (
+            <Placeholder title={t("profilePage.usageUnavailable")} />
+          ) : (
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <CardSummary
+                  label={t("profilePage.activeJobs")}
+                  value={
+                    usageQuery.data.active_jobs_count != null
+                      ? usageQuery.data.max_active_jobs != null
+                        ? `${formatNumber(usageQuery.data.active_jobs_count, i18n.language)} / ${formatNumber(usageQuery.data.max_active_jobs, i18n.language)}`
+                        : formatNumber(
+                            usageQuery.data.active_jobs_count,
+                            i18n.language,
+                          )
+                      : "—"
+                  }
+                />
+                <CardSummary
+                  label={t("profilePage.resetsAt")}
+                  value={formatDateTime(usageQuery.data.reset_at, i18n.language)}
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {usageQuery.data.resources.map((res) => (
+                  <Card key={res.resource} padding="md" className="space-y-2">
+                    <p className="text-style-body-strong text-color-foreground">
+                      {res.resource}
+                    </p>
+                    <div className="grid grid-cols-3 gap-2 text-style-caption">
+                      <InfoItem
+                        label={t("profilePage.used")}
+                        value={formatDuration(res.used_seconds)}
+                      />
+                      <InfoItem
+                        label={t("profilePage.reserved")}
+                        value={formatDuration(res.reserved_seconds)}
+                      />
+                      <InfoItem
+                        label={t("profilePage.limit")}
+                        value={
+                          res.limit_seconds != null
+                            ? formatDuration(res.limit_seconds)
+                            : t("profilePage.unlimited")
+                        }
+                      />
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {activeTab === "danger" && (
+        <DangerZone
+          title={t("deleteAccount")}
+          description={t("profilePage.deleteDescription")}
+          action={
+            <Button
+              id="btn-delete-account"
+              variant="danger"
+              icon={<Trash2 className="h-4 w-4" />}
+              onClick={() => setDeleteModalOpen(true)}
+              disabled={loading}
+            >
+              {t("deleteAccount")}
+            </Button>
+          }
+        />
+      )}
 
       <ConfirmDialog
         open={passwordSendConfirmOpen}

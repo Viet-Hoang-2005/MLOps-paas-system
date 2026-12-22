@@ -1,7 +1,9 @@
 import { Loading } from "@/shared/components/feedback/Loading";
+import { FilterBar } from "@/shared/components/layout/FilterBar";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { Pagination } from "@/shared/components/data-display/Pagination";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Button } from "@/shared/components/ui/Button";
 import { Search } from "@/shared/components/ui/Search";
 import { Select, type SelectOption } from "@/shared/components/ui/Select";
 import {
@@ -11,6 +13,7 @@ import {
   Bot,
   Box,
   Check,
+  CheckCheck,
   X,
   Cpu,
   Funnel,
@@ -22,8 +25,10 @@ import { useTranslation } from "react-i18next";
 import { NotificationItemComponent } from "@/features/notifications/components/NotificationItem";
 import {
   useDeleteNotification,
+  useMarkAllNotificationsRead,
   useMarkNotificationRead,
   useNotifications,
+  useUnreadNotificationCount,
 } from "@/features/notifications/hooks/useNotifications";
 import type { NotificationType } from "@/features/notifications/types";
 
@@ -54,8 +59,12 @@ export default function NotificationsPage() {
   }, [readStatus, selectedType, searchQuery, page]);
 
   const { data: listData, isLoading } = useNotifications(filterParams);
+  const { data: countData } = useUnreadNotificationCount();
+  const unreadCount = countData?.unread_count ?? 0;
 
   const { mutate: markRead } = useMarkNotificationRead();
+  const { mutate: markAllRead, isPending: isMarkingAll } =
+    useMarkAllNotificationsRead();
   const { mutate: deleteItem } = useDeleteNotification();
   const notifications = listData?.results ?? [];
   const totalCount = listData?.count ?? 0;
@@ -167,23 +176,49 @@ export default function NotificationsPage() {
     [t],
   );
 
+  const hasActiveFilters =
+    Boolean(searchQuery.trim()) ||
+    readStatus !== "all" ||
+    selectedType !== "all";
+
   return (
     <section className="flex flex-1 flex-col gap-6">
-      <PageHeader title={t("title")} />
+      <PageHeader
+        title={t("title")}
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<CheckCheck className="h-4 w-4" />}
+            disabled={unreadCount === 0 || isMarkingAll}
+            loading={isMarkingAll}
+            onClick={() => markAllRead()}
+          >
+            {t("actions.markAllAsRead")}
+          </Button>
+        }
+      />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
-        <div className="flex flex-1 items-center gap-2">
-          <div className="w-full sm:w-72">
-            <Search
-              placeholder={t("searchPlaceholder")}
-              value={searchQuery}
-              onChange={handleSearchChange}
-              onClear={() => {
-                setSearchQuery("");
-                setPage(1);
-              }}
-            />
-          </div>
+      <FilterBar
+        hasActiveFilters={hasActiveFilters}
+        onReset={() => {
+          setSearchQuery("");
+          setReadStatus("all");
+          setSelectedType("all");
+          setPage(1);
+        }}
+        className="border-b border-border pb-4"
+      >
+        <div className="w-full sm:w-72">
+          <Search
+            placeholder={t("searchPlaceholder")}
+            value={searchQuery}
+            onChange={handleSearchChange}
+            onClear={() => {
+              setSearchQuery("");
+              setPage(1);
+            }}
+          />
         </div>
 
         <div className="w-full sm:w-40 shrink-0">
@@ -207,14 +242,13 @@ export default function NotificationsPage() {
             value={selectedType}
             onChange={(val) => {
               setSelectedType(val as TypeFilter);
-
               setPage(1);
             }}
             options={typeOptions}
             placeholder={t("filters.all")}
           />
         </div>
-      </div>
+      </FilterBar>
 
       {/* Notifications List */}
       <div className="flex flex-col gap-3">

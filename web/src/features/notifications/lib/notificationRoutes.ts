@@ -1,22 +1,29 @@
+import { routes } from "@/app/router/paths";
+import {
+  buildDeploymentPath,
+  runDeploymentPath,
+} from "@/features/deployments/navigation";
 import type { NotificationItem } from "@/features/notifications/types";
+
+const SAFE_ID = /^[a-zA-Z0-9_-]+$/;
+
+function safeMetaId(
+  metadata: Record<string, unknown> | undefined,
+  key: string,
+): string | undefined {
+  const value = metadata?.[key];
+  return typeof value === "string" && SAFE_ID.test(value) ? value : undefined;
+}
 
 /**
  * Resolves the destination URL for a given notification item based on its type.
- *
- * Rules:
- * - Model project: /dashboard/projects
- * - Training: /dashboard/training/workspaces/<workspaceId>/job/<jobId>
- * - Packaging (build) & Deployment: /dashboard/projects/<projectId>/deployment
- * - Data drift: /dashboard/projects/<projectId>/monitoring
- * - Alert: /dashboard/projects/<projectId>/overview
+ * Deep-links directly to specific resources when IDs exist in metadata, and
+ * falls back cleanly to the scoped list page otherwise.
  */
 export function getNotificationDestination(
   notification: NotificationItem,
 ): string {
-  const metadataProjectId =
-    typeof notification.metadata?.project_id === "string"
-      ? notification.metadata.project_id
-      : undefined;
+  const metadataProjectId = safeMetaId(notification.metadata, "project_id");
 
   const linkProjectId = notification.link
     ? notification.link.match(/\/projects\/([a-zA-Z0-9_-]+)/)?.[1]
@@ -26,34 +33,58 @@ export function getNotificationDestination(
 
   switch (notification.type) {
     case "project":
-      return "/dashboard/projects";
+      return routes.projects;
 
     case "training": {
-      const workspaceId = notification.metadata?.workspace_id;
-      const jobId = notification.metadata?.job_id;
-      return typeof workspaceId === "string" &&
-        typeof jobId === "string" &&
-        /^[a-zA-Z0-9_-]+$/.test(workspaceId) &&
-        /^[a-zA-Z0-9_-]+$/.test(jobId)
-        ? `/dashboard/training/workspaces/${workspaceId}/job/${jobId}`
-        : "/dashboard/training";
+      const workspaceId = safeMetaId(notification.metadata, "workspace_id");
+      const jobId = safeMetaId(notification.metadata, "job_id");
+      return workspaceId && jobId
+        ? routes.trainingJob(workspaceId, jobId)
+        : routes.training;
     }
 
-    case "build":
-    case "deployment":
+    case "build": {
+      const buildId = safeMetaId(notification.metadata, "build_id");
+      if (projectId && buildId) {
+        return buildDeploymentPath({ projectId, buildId });
+      }
       return projectId
-        ? `/dashboard/projects/${projectId}/deployment`
-        : "/dashboard/deployment";
+        ? routes.projectDeployment(projectId)
+        : routes.deployment;
+    }
 
-    case "drift":
+    case "deployment": {
+      const buildId = safeMetaId(notification.metadata, "build_id");
+      const deploymentId = safeMetaId(notification.metadata, "deployment_id");
+      if (projectId && buildId) {
+        return runDeploymentPath(projectId, buildId, deploymentId);
+      }
       return projectId
-        ? `/dashboard/projects/${projectId}/monitoring`
-        : "/dashboard/monitoring";
+        ? routes.projectDeployment(projectId)
+        : routes.deployment;
+    }
 
-    case "alert":
+    case "drift": {
+      const runId = safeMetaId(notification.metadata, "run_id");
+      const monitorId = safeMetaId(notification.metadata, "monitor_id");
+      if (projectId && runId) {
+        return routes.projectMonitoringReport(projectId, runId);
+      }
+      if (projectId && monitorId) {
+        return routes.projectMonitoringDetail(projectId, monitorId);
+      }
       return projectId
-        ? `/dashboard/projects/${projectId}/overview`
-        : "/dashboard/overview";
+        ? routes.projectMonitoring(projectId)
+        : routes.monitoring;
+    }
+
+    case "alert": {
+      const ctRunId = safeMetaId(notification.metadata, "ct_run_id");
+      if (projectId && ctRunId) {
+        return `${routes.projectCt(projectId)}?${new URLSearchParams({ tab: "runs", id: ctRunId })}`;
+      }
+      return projectId ? routes.projectOverview(projectId) : routes.overview;
+    }
 
     default:
       if (notification.link) {
@@ -65,6 +96,6 @@ export function getNotificationDestination(
           ? sanitized
           : `/dashboard${sanitized.startsWith("/") ? "" : "/"}${sanitized}`;
       }
-      return "/dashboard/projects";
+      return routes.projects;
   }
 }

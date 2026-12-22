@@ -108,4 +108,50 @@ describe("getNotificationDestination", () => {
       getNotificationDestination({ ...baseNotification, type: "alert" }),
     ).toBe("/dashboard/overview");
   });
+
+  it("deep-links to specific build, deployment, drift report, monitor, and CT run when IDs exist", () => {
+    expect(
+      getNotificationDestination({
+        ...baseNotification,
+        type: "build",
+        metadata: { project_id: "proj-1", build_id: "build-9" },
+      }),
+    ).toBe("/dashboard/deployment/build/new?projectId=proj-1&buildId=build-9");
+
+    expect(
+      getNotificationDestination({
+        ...baseNotification,
+        type: "deployment",
+        metadata: {
+          project_id: "proj-1",
+          build_id: "build-9",
+          deployment_id: "dep-3",
+        },
+      }),
+    ).toBe("/dashboard/deployment/run/proj-1/build-9?deploymentId=dep-3");
+
+    expect(
+      getNotificationDestination({
+        ...baseNotification,
+        type: "drift",
+        metadata: { project_id: "proj-1", run_id: "run-77" },
+      }),
+    ).toBe("/dashboard/projects/proj-1/monitoring/report/run-77");
+
+    expect(
+      getNotificationDestination({
+        ...baseNotification,
+        type: "drift",
+        metadata: { project_id: "proj-1", monitor_id: "mon-5" },
+      }),
+    ).toBe("/dashboard/projects/proj-1/monitoring/mon-5");
+
+    expect(
+      getNotificationDestination({
+        ...baseNotification,
+        type: "alert",
+        metadata: { project_id: "proj-1", ct_run_id: "ct-run-4" },
+      }),
+    ).toBe("/dashboard/projects/proj-1/ct?tab=runs&id=ct-run-4");
+  });
 });

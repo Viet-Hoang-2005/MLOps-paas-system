@@ -65,6 +65,27 @@ export const settingsVi = {
     "otpDescription": "Nhập mã xác minh sáu chữ số đã gửi đến {{email}}.",
     "verifyOtpAction": "Xác minh mã",
     "deleteDescription": "Thao tác này tạm thời vô hiệu hóa tài khoản, tạm dừng quyền truy cập API mô hình liên quan và đăng xuất bạn.",
-    "deleteConfirmation": "Bạn có chắc muốn xóa tài khoản {{email}}?"
+    "deleteConfirmation": "Bạn có chắc muốn xóa tài khoản {{email}}?",
+    "tabs": {
+      "profile": "Hồ sơ",
+      "security": "Bảo mật",
+      "preferences": "Tùy chọn hiển thị",
+      "usage": "Hạn mức & Sử dụng",
+      "danger": "Vùng nguy hiểm"
+    },
+    "securityTitle": "Mật khẩu & Bảo mật",
+    "securityDesc": "Đổi mật khẩu tài khoản qua mã xác minh OTP gửi về email.",
+    "preferencesTitle": "Tùy chọn giao diện & ngôn ngữ",
+    "preferencesDesc": "Tùy chỉnh chế độ sáng/tối và ngôn ngữ hiển thị. Thay đổi được đồng bộ tức thì với thanh công cụ.",
+    "usageTitle": "Mức sử dụng tài nguyên huấn luyện theo tuần",
+    "usageDesc": "Hạn mức và thời lượng sử dụng CPU/GPU thực tế của tài khoản trong chu kỳ tuần hiện tại.",
+    "usageUnavailable": "Hiện chưa thể tải thông tin mức sử dụng tài nguyên.",
+    "activeJobs": "Tác vụ huấn luyện đang chạy",
+    "resetsAt": "Đặt lại hạn mức vào",
+    "resource": "Tài nguyên",
+    "used": "Đã dùng",
+    "reserved": "Đang giữ chỗ",
+    "limit": "Giới hạn",
+    "unlimited": "Không giới hạn"
   }
 } as const;
