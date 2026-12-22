@@ -274,10 +274,7 @@ export default function DeploymentPage() {
   }
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t("workflow.deploymentModel")}
-        actions={<ProjectPageSelect />}
-      />
+      <PageHeader title={t("workflow.deploymentModel")} />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="w-full sm:w-60">

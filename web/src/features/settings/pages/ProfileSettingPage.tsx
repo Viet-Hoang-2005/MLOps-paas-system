@@ -10,6 +10,7 @@ import { Divider } from "@/shared/components/ui/Divider";
 import { InfoItem } from "@/shared/components/data-display/InfoItem";
 import { Input, InputPassword } from "@/shared/components/ui/Input";
 import { OTPInput } from "@/shared/components/ui/OTPInput";
+import { DangerZone } from "@/shared/components/layout/DangerZone";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { Select } from "@/shared/components/ui/Select";
 import { TextArea } from "@/shared/components/ui/TextArea";
@@ -460,19 +461,25 @@ export default function ProfileSettingPage() {
               >
                 {t("changePassword")}
               </Button>
-              <Button
-                id="btn-delete-account"
-                variant="danger"
-                icon={<Trash2 className="h-4 w-4" />}
-                onClick={() => setDeleteModalOpen(true)}
-                disabled={loading}
-              >
-                {t("deleteAccount")}
-              </Button>
             </div>
           </div>
         </Card>
       </section>
+
+      <DangerZone
+        title={t("deleteAccount")}
+        action={
+          <Button
+            id="btn-delete-account"
+            variant="danger"
+            icon={<Trash2 className="h-4 w-4" />}
+            onClick={() => setDeleteModalOpen(true)}
+            disabled={loading}
+          >
+            {t("deleteAccount")}
+          </Button>
+        }
+      />
 
       <ConfirmDialog
         open={passwordSendConfirmOpen}

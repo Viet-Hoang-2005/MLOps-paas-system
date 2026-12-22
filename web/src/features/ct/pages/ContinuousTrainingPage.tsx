@@ -250,7 +250,6 @@ function CtProject({ projectId }: { projectId: string }) {
       <div className="shrink-0">
         <PageHeader
           title={t("title")}
-          actions={<ProjectPageSelect />}
           showBack={Boolean(id)}
           onBack={() =>
             setParams(

@@ -14,6 +14,7 @@ import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { FilterBar } from "@/shared/components/layout/FilterBar";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { Select, type SelectOption } from "@/shared/components/ui/Select";
 import { Table } from "@/shared/components/data-display/Table";
@@ -262,9 +263,21 @@ export default function DriftMonitoringPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t("title")} actions={<ProjectPageSelect />} />
+      <PageHeader title={t("title")} />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <FilterBar
+        hasActiveFilters={typeFilter !== "all"}
+        onReset={() => setTypeFilter("all")}
+        actions={
+          <Button
+            size="md"
+            icon={<Plus className="h-4 w-4" />}
+            onClick={() => navigate(routes.newMonitoring(modelId))}
+          >
+            {t("createDriftMonitor")}
+          </Button>
+        }
+      >
         <div className="w-full sm:w-60">
           <Select
             size="md"
@@ -275,14 +288,7 @@ export default function DriftMonitoringPage() {
             placeholder={t("filterMonitorType")}
           />
         </div>
-        <Button
-          size="md"
-          icon={<Plus className="h-4 w-4" />}
-          onClick={() => navigate(routes.newMonitoring(modelId))}
-        >
-          {t("createDriftMonitor")}
-        </Button>
-      </div>
+      </FilterBar>
 
       {Boolean(jobsError) && (
         <Callout

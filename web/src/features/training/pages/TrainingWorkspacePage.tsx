@@ -1,3 +1,4 @@
+import { routes } from "@/app/router/paths";
 import { WorkspaceRuntimeControls } from "@/features/training/components/WorkspaceRuntimeControls";
 import { WorkspaceTerminal } from "@/features/training/components/WorkspaceTerminal";
 import { useWorkspaceWrites } from "@/features/training/hooks/useWorkspaceWrites";
@@ -629,12 +630,33 @@ function TrainingTrainingWorkspace() {
         onClick: () => void start(),
       };
 
-  const handleBack = () => navigate("/dashboard/training");
+  const handleBack = () => navigate(routes.training);
+
+  const breadcrumbs = [
+    {
+      label: t("navigation.modelTraining", { ns: "common" }),
+      to: routes.training,
+    },
+    ...(workspaceId
+      ? [
+          {
+            label: workspaceId.slice(0, 8),
+            to: jobId ? routes.trainingWorkspace(workspaceId) : undefined,
+          },
+        ]
+      : []),
+    ...(jobId ? [{ label: jobId.slice(0, 8) }] : []),
+  ];
 
   if (workspaceQuery.isError || jobQuery.isError)
     return (
       <section className="flex flex-1 flex-col space-y-5">
-        <PageHeader title={t("studio.title")} back onBack={handleBack} />
+        <PageHeader
+          title={t("studio.title")}
+          breadcrumbs={breadcrumbs}
+          back
+          onBack={handleBack}
+        />
         <Placeholder
           variant="error"
           description={getApiErrorMessage(
@@ -658,7 +680,12 @@ function TrainingTrainingWorkspace() {
   if (!workspace || (jobId && !selectedJob))
     return (
       <section className="space-y-5">
-        <PageHeader title={t("studio.title")} back onBack={handleBack} />
+        <PageHeader
+          title={t("studio.title")}
+          breadcrumbs={breadcrumbs}
+          back
+          onBack={handleBack}
+        />
         <WorkspaceEditorLoading />
       </section>
     );
@@ -667,6 +694,7 @@ function TrainingTrainingWorkspace() {
     <section className="space-y-5">
       <PageHeader
         title={t("studio.title")}
+        breadcrumbs={breadcrumbs}
         back
         onBack={handleBack}
         actions={
