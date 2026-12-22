@@ -35,7 +35,7 @@ export function CodeBlock({
     >
       <pre
         className={cn(
-          "custom-scrollbar max-h-80 overflow-auto p-4 font-mono text-style-code-sm",
+          "custom-scrollbar max-h-80 overflow-auto p-4 font-mono text-style-code-md",
           copyValue && "pr-12",
           preClassName,
         )}

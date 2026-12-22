@@ -17,6 +17,19 @@ export function deriveSampleFeatures(
   return Object.keys(sample).length > 0 ? sample : { feature_1: 0 };
 }
 
+export function deriveProjectEndpointUrl(
+  rawUrl: string,
+  projectId?: string,
+): string {
+  if (!rawUrl || !projectId) return rawUrl;
+  try {
+    const parsed = new URL(rawUrl);
+    return `${parsed.origin}/projects/${encodeURIComponent(projectId)}/champion/predict`;
+  } catch {
+    return `/projects/${encodeURIComponent(projectId)}/champion/predict`;
+  }
+}
+
 export function deriveVersionEndpointUrl(
   championUrl: string,
   versionId?: string,

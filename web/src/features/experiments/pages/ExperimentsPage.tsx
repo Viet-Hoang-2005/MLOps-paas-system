@@ -261,29 +261,16 @@ export default function ExperimentsPage() {
     ) : null;
 
   return (
-    <PageStack
-      fillHeight
-      className="h-[calc(100vh-7.5rem)] max-h-[calc(100vh-7.5rem)] w-full overflow-hidden"
-    >
-      <div className="shrink-0">
-        <PageHeader title={t("common:navigation.experiments")} />
-      </div>
+    <PageStack className="w-full">
+      <PageHeader title={t("common:navigation.experiments")} />
 
       {deniedAll ? (
         <Placeholder variant="error" title={t("denied")} />
       ) : (
-        <Card
-          as="section"
-          className="flex min-h-0 flex-1 flex-col overflow-hidden shadow-control"
-        >
-          {pageTabs.length > 0 && (
-            <div className="border-b border-border px-page pt-inline shrink-0 bg-surface">
-              <PageTabs tabs={pageTabs} />
-            </div>
-          )}
+        <>
+          {pageTabs.length > 0 && <PageTabs bordered tabs={pageTabs} />}
 
-          <div className="flex-1 min-h-0 overflow-y-auto p-page custom-scrollbar overscroll-contain flex flex-col gap-page">
-            {projectContextBar}
+          {projectContextBar}
 
             {activeSection === "runs" && (
               <Stack gap="page">
@@ -291,12 +278,12 @@ export default function ExperimentsPage() {
                   <Card padding="md" className="flex flex-col gap-section">
                     <div className="flex flex-wrap items-center justify-between gap-group">
                       <div className="flex min-w-0 flex-col gap-tight">
-                        <p className="text-style-body-strong text-color-foreground">
+                        <p className="text-style-heading text-color-foreground">
                           {t("ui.selfServiceTitle", {
                             project: activeProject.name,
                           })}
                         </p>
-                        <p className="text-style-caption text-color-muted-foreground">
+                        <p className="text-style-body text-color-muted-foreground">
                           {t("ui.selfServiceDescription")}
                         </p>
                       </div>
@@ -304,8 +291,8 @@ export default function ExperimentsPage() {
                         {tabs.map((tab) => (
                           <Button
                             key={tab}
-                            size="sm"
-                            variant="secondary"
+                            size="md"
+                            variant="primary"
                             asChild
                           >
                             <Link
@@ -415,8 +402,7 @@ export default function ExperimentsPage() {
                 )}
               </Stack>
             )}
-          </div>
-        </Card>
+        </>
       )}
     </PageStack>
   );

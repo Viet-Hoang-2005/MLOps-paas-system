@@ -1,17 +1,21 @@
 import { screen } from "@testing-library/react";
-import { Route, Routes, useLocation } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test/renderWithProviders";
 import ProjectOverviewPage from "./ProjectOverviewPage";
 import type { ModelProject } from "@/features/projects/types";
 
-const { useModelProject, useRunningAttributes } = vi.hoisted(() => ({
-  useModelProject: vi.fn(),
+const { useProjectOverview, useRunningAttributes } = vi.hoisted(() => ({
+  useProjectOverview: vi.fn(),
   useRunningAttributes: vi.fn(),
 }));
 
-vi.mock("@/features/projects/hooks/useModelProject", () => ({
-  useModelProject,
+vi.mock("@/features/projects/components/ProjectPageSelect", () => ({
+  ProjectPageSelect: () => <div data-testid="project-page-select" />,
+}));
+
+vi.mock("@/features/overview/hooks/useProjectOverview", () => ({
+  useProjectOverview,
 }));
 
 vi.mock("@/features/projects/hooks/useProjectAssets", () => ({
@@ -30,14 +34,11 @@ vi.mock("@/features/overview/components/ResourceUsageChart", () => ({
   ResourceUsageChart: () => <div data-testid="metrics-chart">Metrics</div>,
 }));
 
-vi.mock("@/features/overview/components/RuntimeLogsPanel", () => ({
-  RuntimeLogsPanel: () => <div data-testid="runtime-logs">Logs</div>,
+vi.mock("@/features/overview/components/ModelPredictionsTesting", () => ({
+  ModelPredictionsTesting: () => (
+    <div data-testid="prediction-testing">PredictionTesting</div>
+  ),
 }));
-
-function LocationEcho() {
-  const loc = useLocation();
-  return <div data-testid="location">{`${loc.pathname}${loc.search}`}</div>;
-}
 
 const runningModel: ModelProject = {
   id: "p1",
@@ -69,11 +70,20 @@ const runningModel: ModelProject = {
 };
 
 beforeEach(() => {
-  useModelProject.mockReturnValue({
-    data: runningModel,
-    isLoading: false,
-    isError: false,
-    refetch: vi.fn(),
+  useProjectOverview.mockReturnValue({
+    project: { data: runningModel, isLoading: false, isError: false, refetch: vi.fn() },
+    model: runningModel,
+    hasRunning: true,
+    isPreview: false,
+    effectiveVersionId: "ver-1",
+    source: { data: undefined, isLoading: false, isError: false, refetch: vi.fn() },
+    reference: { data: undefined, isLoading: false, isError: false, refetch: vi.fn() },
+    attributes: { data: undefined, isLoading: false, isError: false, refetch: vi.fn() },
+    preview: { data: undefined, isLoading: false, isError: false },
+    previewSourceAsset: undefined,
+    previewRefAsset: undefined,
+    previewSource: { data: undefined, isLoading: false, isError: false },
+    previewReference: { data: undefined, isLoading: false, isError: false },
   });
   useRunningAttributes.mockReturnValue({
     data: { input_schema: { properties: { age: { type: "integer" } } } },
@@ -82,7 +92,7 @@ beforeEach(() => {
 });
 
 describe("ProjectOverviewPage", () => {
-  it("renders 5 runtime tabs and displays both Champion and Version endpoints", async () => {
+  it("renders classic tabs with standalone Prediction Test tab", async () => {
     const { user } = renderWithProviders(
       <Routes>
         <Route
@@ -94,41 +104,36 @@ describe("ProjectOverviewPage", () => {
     );
 
     expect(screen.getByTestId("status-line")).toBeVisible();
-
-    await user.click(screen.getByRole("button", { name: "Endpoints" }));
+    expect(screen.getByTestId("metrics-chart")).toBeVisible();
     expect(
       screen.getByText("https://api.example.com/projects/p1/champion/predict"),
     ).toBeVisible();
-    expect(
-      screen.getByText(
-        "https://api.example.com/model-versions/ver-1/predict",
-      ),
-    ).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "Metrics" }));
-    expect(screen.getByTestId("metrics-chart")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Prediction Test" }));
+    expect(screen.getByTestId("prediction-testing")).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "Logs" }));
-    expect(screen.getByTestId("runtime-logs")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Information" }));
+    expect(screen.getAllByText("Diabetes-logreg").length).toBeGreaterThanOrEqual(
+      2,
+    );
   });
 
-  it("redirects legacy ?tab=code URL to Model Versions", () => {
-    renderWithProviders(
+  it("opens the Edit Project info dialog from the banner button", async () => {
+    const { user } = renderWithProviders(
       <Routes>
         <Route
           path="/dashboard/projects/:modelId/overview"
           element={<ProjectOverviewPage />}
         />
-        <Route
-          path="/dashboard/projects/:modelId/evolution"
-          element={<LocationEcho />}
-        />
       </Routes>,
-      { initialEntries: ["/dashboard/projects/p1/overview?tab=code"] },
+      { initialEntries: ["/dashboard/projects/p1/overview"] },
     );
 
-    expect(screen.getByTestId("location")).toHaveTextContent(
-      "/dashboard/projects/p1/evolution?tab=code",
+    await user.click(
+      screen.getByRole("button", { name: "Edit Project info" }),
     );
+    expect(
+      screen.getByRole("dialog", { name: "Edit Project info" }),
+    ).toBeVisible();
   });
 });

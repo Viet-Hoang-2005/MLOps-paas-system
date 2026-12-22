@@ -12,12 +12,14 @@ const {
   useModelProject,
   useBuildActions,
   useStopDeployment,
+  useDeleteDeployment,
 } = vi.hoisted(() => ({
   useBuildHistory: vi.fn(),
   useDeployments: vi.fn(),
   useModelProject: vi.fn(),
   useBuildActions: vi.fn(),
   useStopDeployment: vi.fn(),
+  useDeleteDeployment: vi.fn(),
 }));
 
 vi.mock("@/features/deployments/hooks/useBuildQueries", () => ({
@@ -29,11 +31,17 @@ vi.mock("@/features/deployments/hooks/useDeploymentQueries", () => ({
 vi.mock("@/features/projects/hooks/useModelProject", () => ({
   useModelProject,
 }));
+vi.mock("@/features/projects/components/ProjectPageSelect", () => ({
+  ProjectPageSelect: () => <div data-testid="project-page-select" />,
+}));
 vi.mock("@/features/deployments/hooks/useBuildActions", () => ({
   useBuildActions,
 }));
 vi.mock("@/features/deployments/hooks/useStopDeployment", () => ({
   useStopDeployment,
+}));
+vi.mock("@/features/deployments/hooks/useDeleteDeployment", () => ({
+  useDeleteDeployment,
 }));
 
 const project: ModelProject = {
@@ -149,10 +157,16 @@ beforeEach(() => {
       onCancel: vi.fn(),
     },
   });
+  useDeleteDeployment.mockReturnValue({
+    mutate: vi.fn(),
+    isPending: false,
+    error: null,
+    reset: vi.fn(),
+  });
 });
 
 describe("DeploymentPage", () => {
-  it("shows Active Deployment banner and separates Deployments attempts from Builds", async () => {
+  it("separates Deployments attempts from Builds without Active deployment banner", async () => {
     const { user } = renderWithProviders(
       <Routes>
         <Route
@@ -163,15 +177,16 @@ describe("DeploymentPage", () => {
       { initialEntries: ["/dashboard/projects/proj-1/deployment"] },
     );
 
-    expect(screen.getByText("Active deployment")).toBeVisible();
-    expect(screen.getByText("dep-1")).toBeVisible();
-    expect(screen.getByText("dep-2")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Diagnose" })).toHaveAttribute(
-      "href",
-      "/dashboard/deployment/run/proj-1/build-1?deploymentId=dep-1",
-    );
+    expect(screen.queryByText("Active deployment")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "dep-1" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "dep-2" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Stop" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Delete deployment dep-1" }),
+    ).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Builds" }));
     expect(screen.getByRole("button", { name: "build-1" })).toBeVisible();
+    expect(screen.queryByText("Deployment status")).not.toBeInTheDocument();
   });
 });

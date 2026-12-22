@@ -24,7 +24,7 @@ export const THRESHOLD_VALUES = [500, 1000, 2000, 5000, 10000, 20000];
 export function useDriftMonitorForm(
   monitorId: string | undefined,
   requestedProjectId: string,
-  onSaved: (projectId: string) => void,
+  onSaved: (projectId: string, savedMonitorId: string) => void,
 ) {
   const { t } = useTranslation("monitoring");
   const client = useQueryClient();
@@ -146,7 +146,7 @@ export function useDriftMonitorForm(
         ? updateDriftMonitoringJob({ ...payload, id: monitorId })
         : createDriftMonitoringJob(payload);
     },
-    onSuccess: async () => {
+    onSuccess: async (savedMonitor) => {
       await Promise.all([
         client.invalidateQueries({
           queryKey: driftQueryKeys.monitors(projectId),
@@ -162,7 +162,7 @@ export function useDriftMonitorForm(
           client.invalidateQueries({ queryKey: evolutionQueryKeys.versions(projectId) }),
         ] : []),
       ]);
-      onSaved(projectId);
+      onSaved(projectId, savedMonitor.id);
     },
   });
   return {

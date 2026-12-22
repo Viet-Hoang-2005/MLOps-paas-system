@@ -1,6 +1,7 @@
 import { routes } from "@/app/router/paths";
 import { RouteFallback } from "@/app/router/RouteFallback";
 import { deploymentStatuses } from "@/features/deployments/buildHistoryStatus";
+import { DeploymentStepLine } from "@/features/deployments/components/DeploymentStepLine";
 import { useRunDeployment } from "@/features/deployments/hooks/useRunDeployment";
 import { useStopDeployment } from "@/features/deployments/hooks/useStopDeployment";
 import {
@@ -10,14 +11,10 @@ import {
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { ResourceId } from "@/shared/components/data-display/ResourceId";
-import {
-  ExecutionTimeline,
-  type ExecutionTimelineStep,
-} from "@/shared/components/feedback/ExecutionTimeline";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Callout } from "@/shared/components/feedback/Callout";
-import { Card, CardSummary } from "@/shared/components/ui/Card";
+import { CardSummary } from "@/shared/components/ui/Card";
 import { MetricGrid } from "@/shared/components/layout/MetricGrid";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { PageStack } from "@/shared/components/layout/PageStack";
@@ -167,44 +164,6 @@ function RunDeploymentContent({
       </PageStack>
     );
   }
-  const deploymentSteps: ExecutionTimelineStep[] = [
-    {
-      id: "build",
-      label: t("workflow.buildStatus"),
-      state:
-        run.build.data?.status === "ready"
-          ? "completed"
-          : run.build.data?.status === "failed"
-            ? "failed"
-            : "active",
-      detail: run.build.data?.image_uri || undefined,
-    },
-    {
-      id: "register",
-      label: t("workflow.registrationStatus"),
-      state:
-        run.build.data?.registration_status === "registered"
-          ? "completed"
-          : run.build.data?.registration_status === "failed"
-            ? "failed"
-            : "pending",
-    },
-    {
-      id: "deploy",
-      label: t("workflow.deploymentStatus"),
-      state:
-        run.selected?.status === "succeeded"
-          ? "completed"
-          : run.selected?.status === "failed"
-            ? "failed"
-            : run.selected?.status === "deploying" ||
-                run.selected?.status === "pending"
-              ? "active"
-              : "pending",
-      reason: run.selected?.error_message || undefined,
-    },
-  ];
-
   return (
     <PageStack fillHeight className="min-h-full w-full">
       <PageHeader
@@ -214,6 +173,14 @@ function RunDeploymentContent({
         back
       />
       <ConfirmDialog {...stop.dialog} />
+
+      <DeploymentStepLine
+        currentStage="deploy"
+        buildStatus={run.build.data?.status}
+        registrationStatus={run.build.data?.registration_status}
+        deploymentStatus={run.selected?.status}
+        deploymentError={run.selected?.error_message}
+      />
 
       <MetricGrid>
         <CardSummary
@@ -243,10 +210,6 @@ function RunDeploymentContent({
           }
         />
       </MetricGrid>
-
-      <Card padding="md">
-        <ExecutionTimeline steps={deploymentSteps} />
-      </Card>
 
       {viewingHistoricalAttempt && activeId && (
         <Callout

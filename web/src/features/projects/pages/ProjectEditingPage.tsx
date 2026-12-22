@@ -1,6 +1,7 @@
 import { routes } from "@/app/router/paths";
 import { ModelMetadataFields } from "@/features/projects/components/ModelMetadataFields";
 import { ModelPreviewEditor } from "@/features/projects/components/ModelPreviewEditor";
+import { ProjectPageSelect } from "@/features/projects/components/ProjectPageSelect";
 import { useModelProject } from "@/features/projects/hooks/useModelProject";
 import { useProjectActions } from "@/features/projects/hooks/useProjectActions";
 import type { ModelAccessMode } from "@/features/projects/types";
@@ -30,7 +31,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 const settingsTabs = ["general", "preview", "danger"] as const;
 type SettingsTab = (typeof settingsTabs)[number];
 
-export default function ProjectSettingsPage() {
+export default function ProjectEditingPage() {
   const { modelId = "" } = useParams();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -70,7 +71,10 @@ export default function ProjectSettingsPage() {
   if (projectQuery.isLoading && !model) {
     return (
       <PageStack fillHeight>
-        <PageHeader title={t("workflow.settings.title")} />
+        <PageHeader
+        title={t("workflow.settings.title")}
+        actions={<ProjectPageSelect />}
+      />
         <Placeholder>
           <Loading size="lg" text={tCommon("statuses.loading")} />
         </Placeholder>
@@ -81,7 +85,10 @@ export default function ProjectSettingsPage() {
   if (projectQuery.isError && !model) {
     return (
       <PageStack fillHeight>
-        <PageHeader title={t("workflow.settings.title")} />
+        <PageHeader
+        title={t("workflow.settings.title")}
+        actions={<ProjectPageSelect />}
+      />
         <Placeholder
           variant="error"
           description={getApiErrorMessage(
@@ -111,6 +118,7 @@ export default function ProjectSettingsPage() {
     <PageStack fillHeight className="w-full">
       <PageHeader
         title={t("workflow.settings.title")}
+        actions={<ProjectPageSelect />}
         breadcrumbs={[
           { label: t("workflow.projects"), to: routes.projects },
           { label: model.name, to: routes.projectOverview(modelId) },

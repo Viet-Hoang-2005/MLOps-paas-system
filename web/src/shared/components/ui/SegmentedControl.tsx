@@ -47,7 +47,7 @@ export function SegmentedControl<T extends string>({
             className={cn(
               "inline-flex h-8 items-center gap-1.5 rounded-compact px-3 text-style-caption-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
               active
-                ? "bg-surface text-color-foreground shadow-control"
+                ? "bg-primary text-color-primary-foreground shadow-control"
                 : "text-color-muted-foreground hover:text-color-foreground",
             )}
           >

@@ -26,6 +26,9 @@ vi.mock("@/features/monitoring/hooks/useDriftMonitoring", () => ({
 vi.mock("@/features/evolution/hooks/useProjectVersions", () => ({
   useProjectVersions,
 }));
+vi.mock("@/features/projects/components/ProjectPageSelect", () => ({
+  ProjectPageSelect: () => <div data-testid="project-page-select" />,
+}));
 
 const jobs: DriftMonitoringJob[] = [
   {

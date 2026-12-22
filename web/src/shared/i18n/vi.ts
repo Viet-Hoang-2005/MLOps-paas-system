@@ -54,7 +54,7 @@ export const commonVi = {
     modelTraining: "Huấn luyện",
     modelEvolution: "Phiên bản mô hình",
     continuousTraining: "Huấn luyện liên tục",
-    projectSettings: "Cài đặt dự án",
+    projectEditings: "Cài đặt dự án",
     experiments: "Thực nghiệm",
     management: "Dự án mô hình",
     apiKeys: "Khóa API",

@@ -159,7 +159,7 @@ export const projectsEn = {
       "buildImage": "Build image"
     },
     "settings": {
-      "title": "Project Settings",
+      "title": "Project Editing",
       "generalTab": "Model Info",
       "previewTab": "Model Preview",
       "accessTab": "Access",

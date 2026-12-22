@@ -77,7 +77,7 @@ export const NotificationDropdown: React.FC = () => {
           </Button>
         </div>
 
-        <div className="flex max-h-95 flex-col gap-1.5 overflow-y-auto p-2">
+        <div className="custom-scrollbar flex max-h-95 flex-col gap-1.5 overflow-y-auto p-2">
           {isLoading ? (
             <Loading size="sm" text={t("status.loading")} className="py-8" />
           ) : notifications.length === 0 ? (

@@ -34,6 +34,7 @@ import {
 function CsvPreview({
   title,
   badge,
+  actions,
   text,
   loading,
   loadingText,
@@ -43,6 +44,7 @@ function CsvPreview({
 }: {
   title?: ReactNode;
   badge?: ReactNode;
+  actions?: ReactNode;
   text?: string;
   loading: boolean;
   loadingText?: string;
@@ -90,6 +92,7 @@ function CsvPreview({
         key={text}
         title={title}
         badge={badge}
+        actions={actions}
         initialCsvText={text}
         readOnly
       />
@@ -127,9 +130,9 @@ function CreateDriftMonitorContent({
   const form = useDriftMonitorForm(
     monitorId,
     requestedProjectId,
-    (projectId) => {
+    (projectId, savedMonitorId) => {
       saved.current = true;
-      navigate(`/dashboard/projects/${projectId}/monitoring`);
+      navigate(routes.projectMonitoringDetail(projectId, savedMonitorId));
     },
   );
   const blocker = useBlocker(() => form.dirty && !saved.current);
@@ -238,17 +241,6 @@ function CreateDriftMonitorContent({
               title={t("createPage.referenceTitle")}
               description={t("referenceSnapshotHint")}
             />
-            {originalPath && (
-              <Button
-                size="sm"
-                variant="secondary"
-                loading={original.loading}
-                icon={<Download className="h-4 w-4" />}
-                onClick={() => void original.download(originalPath)}
-              >
-                {tCommon("referenceData.downloadOriginal")}
-              </Button>
-            )}
             {form.projectId &&
             !form.project.isLoading &&
             !monitorId &&
@@ -272,6 +264,20 @@ function CreateDriftMonitorContent({
                 <Badge variant="info">
                   {t("createPage.referenceDataBadge")}
                 </Badge>
+              }
+              actions={
+                originalPath ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    loading={original.loading}
+                    icon={<Download className="h-4 w-4" />}
+                    onClick={() => void original.download(originalPath)}
+                  >
+                    {tCommon("referenceData.downloadOriginal")}
+                  </Button>
+                ) : undefined
               }
               text={form.referenceQuery.data}
               loading={isReferenceLoading}
