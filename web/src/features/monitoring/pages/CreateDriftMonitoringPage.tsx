@@ -321,6 +321,23 @@ function CreateDriftMonitorContent({
               onRetry={() => void form.production.refetch()}
             />
           </section>
+          {form.versionChanged && (
+            <Callout
+              variant="warning"
+              title={t("createPage.servingVersionChangedTitle")}
+              description={t("createPage.servingVersionChangedDescription")}
+              action={
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={form.acknowledgeVersionChange}
+                >
+                  {t("createPage.reviewUpdatedVersion")}
+                </Button>
+              }
+            />
+          )}
           {Boolean(error) && (
             <Callout
               variant="danger"

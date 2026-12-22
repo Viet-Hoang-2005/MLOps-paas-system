@@ -15,6 +15,7 @@ export const trainingEn = {
     "title": "Training Jobs",
     "jobId": "Training Job ID",
     "project": "Model Project",
+    "clearProjectFilter": "Clear filter",
     "status": "Training Status",
     "trainingAt": "Training At",
     "view": "Open",

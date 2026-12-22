@@ -1,3 +1,5 @@
+import { routes } from "@/app/router/paths";
+import { summarizeDriftRuns } from "@/features/monitoring/driftMetrics";
 import {
   useDriftMonitoringJobs,
   useDriftMonitor,
@@ -6,6 +8,7 @@ import {
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { CardSummary } from "@/shared/components/ui/Card";
+import { Select } from "@/shared/components/ui/Select";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Table } from "@/shared/components/data-display/Table";
@@ -21,6 +24,7 @@ import {
   Plus,
   TrendingUp,
 } from "lucide-react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
@@ -40,22 +44,26 @@ export function MonitoringEvolutionPage({
   const { data: jobs, isLoading: isLoadingJobs } =
     useDriftMonitoringJobs(projectId);
 
+  const versionJobs = useMemo(
+    () => (jobs ?? []).filter((job) => job.version_id === versionId),
+    [jobs, versionId],
+  );
+  const [selectedMonitorId, setSelectedMonitorId] = useState<string>("");
   const activeJob =
-    jobs?.find((j) => j.version_id === versionId) ??
-    (jobs && jobs.length === 1 ? jobs[0] : undefined);
+    versionJobs.find((job) => job.id === selectedMonitorId) ?? versionJobs[0];
 
   const { data: monitor, isLoading: isLoadingResults } = useDriftMonitor(
     activeJob?.deletion_requested ? undefined : activeJob?.id,
   );
   const results = monitor?.deletion_requested ? undefined : monitor?.runs;
 
-  const totalRuns = results?.length ?? 0;
-  const driftDetectedRuns =
-    results?.filter((run) => run.has_drift === true).length ?? 0;
-  const healthyRuns =
-    results?.filter((run) => run.status === "completed" && !run.has_drift)
-      .length ?? 0;
-  const driftRate = totalRuns > 0 ? (driftDetectedRuns / totalRuns) * 100 : 0;
+  const {
+    totalRuns,
+    evaluatedRuns,
+    driftDetectedRuns,
+    healthyRuns,
+    driftRate,
+  } = summarizeDriftRuns(results);
 
   const handleViewReport = (runId: string) => {
     navigate(`/dashboard/projects/${projectId}/monitoring/report/${runId}`);
@@ -196,9 +204,7 @@ export function MonitoringEvolutionPage({
           <Button
             variant="secondary"
             icon={<Plus className="h-4 w-4" />}
-            onClick={() =>
-              navigate(`/dashboard/projects/${projectId}/monitoring/new`)
-            }
+            onClick={() => navigate(routes.newMonitoring(projectId))}
           >
             {t("workspace.createMonitor", "Configure Drift Monitor")}
           </Button>
@@ -216,6 +222,22 @@ export function MonitoringEvolutionPage({
             "workspace.evidentlyRunsDesc",
             "History of data drift detection executions and quality reports for this model version.",
           )}
+          action={
+            versionJobs.length > 1 ? (
+              <div className="w-full sm:w-64">
+                <Select
+                  size="md"
+                  aria-label={t("workspace.selectMonitor")}
+                  value={activeJob.id}
+                  onChange={setSelectedMonitorId}
+                  options={versionJobs.map((job) => ({
+                    value: job.id,
+                    label: `${job.name} (${job.id.slice(0, 8)})`,
+                  }))}
+                />
+              </div>
+            ) : undefined
+          }
         />
 
         {/* 4 CardSummary for Evidently Data Drift Job */}
@@ -239,9 +261,18 @@ export function MonitoringEvolutionPage({
           />
           <CardSummary
             label={t("workspace.driftDetectionRate", "Drift Detection Rate")}
-            value={`${formatNumber(driftRate, i18n.language, { maximumFractionDigits: 1 })}%`}
+            value={
+              driftRate == null
+                ? t("workspace.insufficientData")
+                : `${formatNumber(driftRate, i18n.language, { maximumFractionDigits: 1 })}%`
+            }
+            helper={
+              evaluatedRuns > 0
+                ? t("workspace.driftRateScope", { count: evaluatedRuns })
+                : undefined
+            }
             icon={<TrendingUp className="h-5 w-5" />}
-            tone={driftRate > 0 ? "warning" : "default"}
+            tone={driftRate != null && driftRate > 0 ? "warning" : "default"}
           />
         </div>
 

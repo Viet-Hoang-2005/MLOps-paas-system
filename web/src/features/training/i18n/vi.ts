@@ -15,6 +15,7 @@ export const trainingVi = {
     "title": "Tác vụ huấn luyện",
     "jobId": "ID tác vụ huấn luyện",
     "project": "Dự án mô hình",
+    "clearProjectFilter": "Bỏ lọc dự án",
     "status": "Trạng thái Training",
     "trainingAt": "Bắt đầu training",
     "view": "Mở",

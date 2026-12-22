@@ -28,6 +28,7 @@ export const overviewEn = {
     "editPreview": "Edit Preview",
     "editMetadata": "Edit metadata",
     "openRunDeployment": "Deploy",
+    "buildImage": "Build image",
     "stopDeployment": "Stop",
     "stoppingDeployment": "Stopping…",
     "buildStatus": "Build status",

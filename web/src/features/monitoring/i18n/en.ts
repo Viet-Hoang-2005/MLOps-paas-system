@@ -49,6 +49,9 @@ export const monitoringEn = {
     "productionDataBadge": "Production Data",
     "runningBadge": "Running",
     "saveFailed": "Unable to save the drift monitor configuration.",
+    "servingVersionChangedTitle": "Serving version changed",
+    "servingVersionChangedDescription": "The active serving model version changed while this form was open. Review the updated version and reference data before saving.",
+    "reviewUpdatedVersion": "Review updated version",
     "update": "Update monitor",
     "create": "Create monitor"
   },
@@ -116,6 +119,8 @@ export const monitoringEn = {
   "productionRecordsTotal": "Production Data Records",
   "totalRuns": "Total Runs",
   "driftDetectionRate": "Drift Detection Rate",
+  "driftRateScope": "Based on {{count}} completed runs",
+  "insufficientData": "Insufficient data",
   "runId": "Run ID",
   "runProductionRecords": "Production records",
   "deleteRun": "Delete run",

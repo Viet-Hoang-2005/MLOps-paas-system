@@ -28,6 +28,7 @@ export const overviewVi = {
     "editPreview": "Chỉnh sửa bản xem trước",
     "editMetadata": "Chỉnh sửa thông tin",
     "openRunDeployment": "Triển khai",
+    "buildImage": "Tạo image",
     "stopDeployment": "Dừng",
     "stoppingDeployment": "Đang dừng…",
     "buildStatus": "Trạng thái tạo image",

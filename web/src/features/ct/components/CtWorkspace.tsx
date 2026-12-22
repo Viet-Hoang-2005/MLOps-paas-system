@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -43,11 +44,13 @@ export default function CtWorkspace({
 }) {
   const { t } = useCtFormatters();
   const [, setParams] = useSearchParams();
+  const [setupVersionId, setSetupVersionId] = useState("");
+  const canViewSetup = Boolean(access.revisions || access.datasets);
   const setupReadiness = useQuery({
-    queryKey: ctQueryKeys.setup(projectId, undefined),
+    queryKey: ctQueryKeys.setup(projectId, setupVersionId || undefined),
     queryFn: ({ signal }) =>
-      ctWorkspaceApi.setup(projectId, undefined, signal),
-    enabled: tab === "setup" && Boolean(projectId),
+      ctWorkspaceApi.setup(projectId, setupVersionId || undefined, signal),
+    enabled: canViewSetup && Boolean(projectId),
     retry: false,
   });
   const datasets = useDatasetSnapshots(
@@ -56,10 +59,14 @@ export default function CtWorkspace({
   );
   const revisions = useRevisions(
     projectId,
-    tab !== "setup" && tab !== "datasets" && access.revisions,
+    access.revisions || access.replay,
   );
 
   const setupReady = Boolean(setupReadiness.data?.ready);
+  const schemaCheck = setupReadiness.data?.checks.find(
+    (check) => check.key === "input_schema",
+  );
+  const hasInputSchema = schemaCheck ? schemaCheck.passed : setupReady;
   const hasReadyDataset = Boolean(
     datasets.data?.some((item) => item.state === "ready"),
   );
@@ -73,40 +80,52 @@ export default function CtWorkspace({
   );
 
   const workflowSteps: StepLineStep[] = [
-    {
-      id: "setup",
-      label: t("ui.workflowSteps.setup"),
-      icon: CheckCircle2,
-      state:
-        tab === "setup"
-          ? "active"
-          : setupReady || hasReadyDataset || hasPublishedPolicy
-            ? "completed"
-            : "pending",
-    },
-    {
-      id: "datasets",
-      label: t("ui.workflowSteps.datasets"),
-      icon: Database,
-      state:
-        tab === "datasets"
-          ? "active"
-          : hasReadyDataset
-            ? "completed"
-            : "pending",
-    },
-    {
-      id: "revisions",
-      label: t("ui.workflowSteps.policy"),
-      icon: SlidersHorizontal,
-      state:
-        tab === "revisions"
-          ? "active"
-          : hasPublishedPolicy
-            ? "completed"
-            : "pending",
-    },
-    ...(candidateEnabled
+    ...(canViewSetup
+      ? [
+          {
+            id: "setup",
+            label: t("ui.workflowSteps.setup"),
+            icon: CheckCircle2,
+            state:
+              tab === "setup"
+                ? ("active" as const)
+                : setupReady
+                  ? ("completed" as const)
+                  : ("pending" as const),
+          },
+        ]
+      : []),
+    ...(access.datasets
+      ? [
+          {
+            id: "datasets",
+            label: t("ui.workflowSteps.datasets"),
+            icon: Database,
+            state:
+              tab === "datasets"
+                ? ("active" as const)
+                : hasReadyDataset
+                  ? ("completed" as const)
+                  : ("pending" as const),
+          },
+        ]
+      : []),
+    ...(access.revisions
+      ? [
+          {
+            id: "revisions",
+            label: t("ui.workflowSteps.policy"),
+            icon: SlidersHorizontal,
+            state:
+              tab === "revisions"
+                ? ("active" as const)
+                : hasPublishedPolicy
+                  ? ("completed" as const)
+                  : ("pending" as const),
+          },
+        ]
+      : []),
+    ...(candidateEnabled && access.revisions && access.replay
       ? [
           {
             id: "automation",
@@ -121,21 +140,30 @@ export default function CtWorkspace({
           },
         ]
       : []),
-    {
-      id: "replay",
-      label: t("ui.workflowSteps.replay"),
-      icon: Play,
-      state: tab === "replay" ? "active" : "pending",
-    },
+    ...(access.replay
+      ? [
+          {
+            id: "replay",
+            label: t("ui.workflowSteps.replay"),
+            icon: Play,
+            state: tab === "replay" ? ("active" as const) : ("pending" as const),
+          },
+        ]
+      : []),
   ];
 
   const activeStepIndex = workflowSteps.findIndex((step) => step.id === tab);
 
   function canNavigateToStep(step: StepLineStep, index: number): boolean {
     if (index <= activeStepIndex) return true;
-    if (step.id === "datasets") return setupReady || hasReadyDataset;
-    if (step.id === "revisions") return hasReadyDataset || hasPublishedPolicy;
-    if (step.id === "automation") return hasReadyDataset || hasAutomation;
+    if (step.id === "datasets") return hasInputSchema;
+    if (step.id === "revisions")
+      return hasInputSchema && (hasReadyDataset || hasPublishedPolicy);
+    if (step.id === "automation")
+      return (
+        hasInputSchema &&
+        (hasReadyDataset || hasPublishedPolicy || hasAutomation)
+      );
     if (step.id === "replay") return hasPublishedPolicy;
     return false;
   }
@@ -195,7 +223,11 @@ export default function CtWorkspace({
     return (
       <section className="min-w-0 space-y-4">
         {stepLineNode}
-        <CtSetup projectId={projectId} />
+        <CtSetup
+          projectId={projectId}
+          versionId={setupVersionId}
+          onVersionChange={setSetupVersionId}
+        />
         {stepFooterNode}
       </section>
     );
