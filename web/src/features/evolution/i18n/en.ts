@@ -1,6 +1,6 @@
 export const evolutionEn = {
   "workspace": {
-    "title": "Evolution Model",
+    "title": "Model Versions",
     "lineage": "Version lineage",
     "running": "Running",
     "details": "Details",
@@ -11,6 +11,14 @@ export const evolutionEn = {
     "attributes": "Attributes",
     "code": "Source Code",
     "data": "References Data",
+    "deployments": "Deployments",
+    "deploymentsTitle": "Version Deployments",
+    "deploymentsDesc": "Deployment history recorded for this model version.",
+    "deploymentId": "Deployment ID",
+    "deployedAt": "Deployed at",
+    "stoppedAt": "Stopped at",
+    "noDeployments": "No deployments recorded for this version.",
+    "viewDeployment": "Open",
     "modelStatus": "Model Status",
     "modelVersion": "Model Version",
     "buildAndRegisterTitle": "Build & Register",

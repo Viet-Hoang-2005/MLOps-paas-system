@@ -13,6 +13,7 @@ import { MonitoringEvolutionPage } from "@/features/evolution/pages/MonitoringEv
 import { AttributesEvolutionPage } from "@/features/evolution/pages/AttributesEvolutionPage";
 import { CodeEvolutionPage } from "@/features/evolution/pages/CodeEvolutionPage";
 import { DataEvolutionPage } from "@/features/evolution/pages/DataEvolutionPage";
+import { DeploymentsEvolutionPage } from "@/features/evolution/pages/DeploymentsEvolutionPage";
 import { ComparisonVersionDialog } from "@/features/evolution/components/ComparisonVersionDialog";
 import {
   buildDeploymentPath,
@@ -32,6 +33,7 @@ import { PageTabs } from "@/shared/components/layout/PageTabs";
 
 import {
   Activity,
+  Box,
   Code,
   FileSpreadsheet,
   GitBranch,
@@ -352,6 +354,12 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
                         isActive: tab === "data",
                         onClick: () => changeTab("data"),
                       },
+                      {
+                        label: t("workspace.deployments"),
+                        icon: Box,
+                        isActive: tab === "deployments",
+                        onClick: () => changeTab("deployments"),
+                      },
                     ]}
                   />
                 </div>
@@ -390,6 +398,12 @@ function EvolutionWorkspace({ projectId }: { projectId: string }) {
                     <DataEvolutionPage
                       projectId={projectId}
                       version={version}
+                    />
+                  )}
+                  {tab === "deployments" && (
+                    <DeploymentsEvolutionPage
+                      projectId={projectId}
+                      versionId={version.id}
                     />
                   )}
                 </div>

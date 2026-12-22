@@ -1,5 +1,6 @@
+import { SinglePredictionTest } from "@/features/overview/components/SinglePredictionTest";
 import { useModelPrediction } from "@/features/overview/hooks/useModelPrediction";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useBlocker } from "react-router-dom";
 import Papa from "papaparse";
@@ -22,12 +23,14 @@ import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { DataViewer } from "@/shared/components/viewers/DataViewer";
 import { FileDropzone } from "@/shared/components/files/FileDropzone";
+import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { Title } from "@/shared/components/layout/Title";
 import { TerminalViewer } from "@/shared/components/viewers/TerminalViewer";
 import { formatNumber } from "@/shared/i18n/formatters";
 
 export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
   const { t, i18n } = useTranslation("overview");
+  const [testMode, setTestMode] = useState<"batch" | "single">("batch");
   const {
     rows,
     csvText,
@@ -93,21 +96,35 @@ export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
   };
 
   return (
-    <>
-      <ConfirmDialog
-        open={blocker.state === "blocked"}
-        title={t("testingPage.leaveTitle")}
-        description={t("testingPage.leaveDescription")}
-        tone="danger"
-        confirmText={t("testingPage.leaveConfirm")}
-        onConfirm={() => {
-          blocker.proceed?.();
-        }}
-        onCancel={() => {
-          blocker.reset?.();
-        }}
-      />
-      <Card as="section" padding="lg" className="space-y-6">
+    <div className="space-y-4">
+      <div className="flex justify-start">
+        <SegmentedControl
+          value={testMode}
+          onChange={(next) => setTestMode(next)}
+          options={[
+            { value: "batch", label: t("testingPage.modeBatch") },
+            { value: "single", label: t("testingPage.modeSingle") },
+          ]}
+        />
+      </div>
+      {testMode === "single" ? (
+        <SinglePredictionTest model={model} />
+      ) : (
+        <>
+          <ConfirmDialog
+            open={blocker.state === "blocked"}
+            title={t("testingPage.leaveTitle")}
+            description={t("testingPage.leaveDescription")}
+            tone="danger"
+            confirmText={t("testingPage.leaveConfirm")}
+            onConfirm={() => {
+              blocker.proceed?.();
+            }}
+            onCancel={() => {
+              blocker.reset?.();
+            }}
+          />
+          <Card as="section" padding="lg" className="space-y-6">
         <Title
           title={t("testingPage.title")}
           subtitle={t("testingPage.description", {
@@ -292,6 +309,8 @@ export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
           </div>
         )}
       </Card>
-    </>
+        </>
+      )}
+    </div>
   );
 }

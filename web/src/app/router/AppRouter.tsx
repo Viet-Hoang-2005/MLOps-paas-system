@@ -34,6 +34,9 @@ const ModelProjectPage = lazy(
 const NewModelProjectPage = lazy(
   () => import("@/features/projects/pages/NewModelProjectPage"),
 );
+const ProjectSettingsPage = lazy(
+  () => import("@/features/projects/pages/ProjectSettingsPage"),
+);
 const ProjectOverviewPage = lazy(
   () => import("@/features/overview/pages/ProjectOverviewPage"),
 );
@@ -127,7 +130,11 @@ const router = createBrowserRouter(
         <Route path="projects" element={<ModelProjectPage />} />
         <Route path="projects/new" element={<NewModelProjectPage />} />
         <Route path="projects/:modelId" element={<ProjectRouteBoundary />}>
-          <Route path="edit" element={<NewModelProjectPage />} />
+          <Route
+            path="edit"
+            element={<Navigate to="../settings?tab=preview" replace />}
+          />
+          <Route path="settings" element={<ProjectSettingsPage />} />
           <Route path="overview" element={<ProjectOverviewPage />} />
           <Route path="deployment" element={<DeploymentPage />} />
           <Route
@@ -169,6 +176,10 @@ const router = createBrowserRouter(
           element={<ProjectScopeRedirect section="evolution" />}
         />
         <Route path="ct" element={<ProjectScopeRedirect section="ct" />} />
+        <Route
+          path="settings"
+          element={<ProjectScopeRedirect section="settings" />}
+        />
         <Route path="experiments" element={<ExperimentsPage />} />
         <Route path="experiments/resilience" element={<ResiliencePage />} />
         <Route
