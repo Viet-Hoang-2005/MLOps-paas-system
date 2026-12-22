@@ -8,4 +8,4 @@ resources:
 images:
 - name: mlops-paas-web
   newName: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-web
-  newTag: 7d89a64bb28de0246a2d0375080d3a90de0601a3
+  newTag: c47843ad9742d25a7cca919f7dad75f3acdddbfb
