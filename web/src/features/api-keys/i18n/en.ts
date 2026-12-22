@@ -29,6 +29,8 @@ export const apiKeysEn = {
   "createdDescription": "This key is shown once. Store it now before closing this modal.",
   "developerTitle": "Developer Access",
   "modelScope": "Model scope",
+  "keyPrefix": "Key prefix",
+  "removedModel": "Removed project ({{id}})",
   "allModels": "All models",
   "allScopes": "All scopes",
   "filterByScope": "Filter by model scope",

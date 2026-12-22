@@ -9,6 +9,7 @@ import {
   type ManagedPermissionKey,
 } from "@/features/admin/types";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
@@ -29,6 +30,9 @@ export function AccountsTab() {
   const [draftPerms, setDraftPerms] = useState<
     Record<string, Record<ManagedPermissionKey, boolean>>
   >({});
+  const [pendingConfirm, setPendingConfirm] = useState<AdminAccount | null>(
+    null,
+  );
 
   const plansQuery = useQuery({
     queryKey: adminQueryKeys.plans(),
@@ -76,6 +80,17 @@ export function AccountsTab() {
     } finally {
       setBusyId(null);
     }
+  }
+
+  function permissionDiff(account: AdminAccount) {
+    const next = permsFor(account);
+    const granted: ManagedPermissionKey[] = [];
+    const revoked: ManagedPermissionKey[] = [];
+    for (const key of managedPermissionKeys) {
+      if (!account.permissions[key] && next[key]) granted.push(key);
+      if (account.permissions[key] && !next[key]) revoked.push(key);
+    }
+    return { granted, revoked };
   }
 
   async function savePermissions(account: AdminAccount) {
@@ -182,7 +197,7 @@ export function AccountsTab() {
                       size="sm"
                       variant="primary"
                       disabled={busy}
-                      onClick={() => void savePermissions(account)}
+                      onClick={() => setPendingConfirm(account)}
                     >
                       {t("accounts.savePermissions")}
                     </Button>
@@ -193,6 +208,51 @@ export function AccountsTab() {
           })}
         </div>
       )}
+
+      {pendingConfirm && (() => {
+        const diff = permissionDiff(pendingConfirm);
+        return (
+          <ConfirmDialog
+            open
+            title={t("accounts.confirmPermTitle")}
+            description={
+              <div className="space-y-3">
+                <p>
+                  {t("accounts.confirmPermDescription", {
+                    email: pendingConfirm.email,
+                  })}
+                </p>
+                {diff.granted.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {diff.granted.map((key) => (
+                      <Badge key={key} variant="success">
+                        {`+ ${t("accounts.permGrant")}: ${t(`accounts.permLabels.${key}`)}`}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+                {diff.revoked.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {diff.revoked.map((key) => (
+                      <Badge key={key} variant="danger">
+                        {`- ${t("accounts.permRevoke")}: ${t(`accounts.permLabels.${key}`)}`}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+            }
+            confirmText={t("accounts.confirmPermAction")}
+            loading={busyId === pendingConfirm.id}
+            onConfirm={() => {
+              const target = pendingConfirm;
+              setPendingConfirm(null);
+              void savePermissions(target);
+            }}
+            onCancel={() => setPendingConfirm(null)}
+          />
+        );
+      })()}
     </div>
   );
 }

@@ -52,6 +52,12 @@ export const adminEn = {
       view_resilience: "View RQ2 Reports",
       run_resilience: "Run RQ2 Operator Lab",
     },
+    confirmPermTitle: "Confirm permission changes",
+    confirmPermDescription:
+      "Review the permission changes for {{email}} before applying:",
+    confirmPermAction: "Apply permissions",
+    permGrant: "Grant",
+    permRevoke: "Revoke",
   },
   retention: {
     title: "Data retention & cleanup",

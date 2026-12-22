@@ -29,6 +29,8 @@ export const apiKeysVi = {
   "createdDescription": "Khóa chỉ hiển thị một lần. Lưu lại trước khi đóng hộp thoại.",
   "developerTitle": "Quyền truy cập nhà phát triển",
   "modelScope": "Phạm vi mô hình",
+  "keyPrefix": "Tiền tố khóa",
+  "removedModel": "Dự án đã xóa ({{id}})",
   "allModels": "Tất cả mô hình",
   "allScopes": "Tất cả phạm vi",
   "filterByScope": "Lọc theo phạm vi mô hình",

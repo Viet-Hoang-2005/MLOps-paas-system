@@ -1,4 +1,5 @@
 import { apiClient } from "@/shared/api/client";
+import { controlPlaneURL } from "@/shared/api/config";
 import type { MessageResponse } from "@/shared/types";
 import type {
   PasswordChangeVerifyResponse,
@@ -60,5 +61,32 @@ export const completePasswordChange = async (
         password_change_token: passwordChangeToken,
         new_password: newPassword,
       },
+    )
+  ).data;
+
+export interface AccountUsageResource {
+  resource: string;
+  limit_seconds: number | null;
+  used_seconds: number;
+  reserved_seconds: number;
+  remaining_seconds: number | null;
+}
+
+export interface AccountUsageSummary {
+  backend: string;
+  week_start: string;
+  reset_at: string;
+  active_jobs_count: number | null;
+  max_active_jobs: number | null;
+  resources: AccountUsageResource[];
+}
+
+export const getAccountUsage = async (
+  signal?: AbortSignal,
+): Promise<AccountUsageSummary> =>
+  (
+    await apiClient.get<AccountUsageSummary>(
+      controlPlaneURL("/training-jobs/usage/"),
+      { signal },
     )
   ).data;

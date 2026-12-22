@@ -5,6 +5,7 @@ import { useModelProjects } from "@/features/projects/hooks/useModelProjects";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { FilterBar } from "@/shared/components/layout/FilterBar";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { Select, type SelectOption } from "@/shared/components/ui/Select";
 import { Table } from "@/shared/components/data-display/Table";
@@ -95,6 +96,15 @@ export default function DeveloperSettingPage() {
       ),
     },
     {
+      accessorKey: "key_prefix",
+      header: t("keyPrefix"),
+      cell: ({ row }) => (
+        <code className="font-mono text-style-caption text-color-foreground">
+          {row.original.key_prefix ? `${row.original.key_prefix}…` : "—"}
+        </code>
+      ),
+    },
+    {
       accessorKey: "description",
       header: tCommon("fields.description"),
       cell: ({ row }) => (
@@ -118,11 +128,14 @@ export default function DeveloperSettingPage() {
         }
         return (
           <div className="flex max-w-xs flex-wrap gap-1">
-            {record.allowed_models.map((id) => (
-              <Badge key={id}>
-                {modelIdToName[id] || t("unknownModel", { id })}
-              </Badge>
-            ))}
+            {record.allowed_models.map((id) => {
+              const name = modelIdToName[id];
+              return (
+                <Badge key={id} variant={name ? "neutral" : "warning"}>
+                  {name || t("removedModel", { id: id.slice(0, 8) })}
+                </Badge>
+              );
+            })}
           </div>
         );
       },
@@ -181,7 +194,20 @@ export default function DeveloperSettingPage() {
     <div className="space-y-6">
       <PageHeader title={t("developerTitle")} />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <FilterBar
+        hasActiveFilters={scopeFilter !== "all"}
+        onReset={() => setScopeFilter("all")}
+        actions={
+          <Button
+            id="btn-create-api-key"
+            size="md"
+            icon={<Plus className="h-4 w-4" />}
+            onClick={() => navigate("/dashboard/api-keys/new")}
+          >
+            {t("createTitle")}
+          </Button>
+        }
+      >
         <div className="w-full sm:w-64">
           <Select
             size="md"
@@ -192,15 +218,7 @@ export default function DeveloperSettingPage() {
             placeholder={t("filterByScope")}
           />
         </div>
-        <Button
-          id="btn-create-api-key"
-          size="md"
-          icon={<Plus className="h-4 w-4" />}
-          onClick={() => navigate("/dashboard/api-keys/new")}
-        >
-          {t("createTitle")}
-        </Button>
-      </div>
+      </FilterBar>
 
       <Table
         columns={columns}

@@ -65,6 +65,27 @@ export const settingsEn = {
     "otpDescription": "Enter the six-digit verification code sent to {{email}}.",
     "verifyOtpAction": "Verify code",
     "deleteDescription": "This action temporarily disables your account, pauses related model API access, and signs you out.",
-    "deleteConfirmation": "Are you sure you want to delete the account {{email}}?"
+    "deleteConfirmation": "Are you sure you want to delete the account {{email}}?",
+    "tabs": {
+      "profile": "Profile",
+      "security": "Security",
+      "preferences": "Preferences",
+      "usage": "Usage & Plan",
+      "danger": "Danger Zone"
+    },
+    "securityTitle": "Password & Security",
+    "securityDesc": "Change your account password using email OTP verification.",
+    "preferencesTitle": "Display Preferences",
+    "preferencesDesc": "Customize theme appearance and interface language. Changes stay synchronized with the top bar.",
+    "usageTitle": "Weekly Compute Usage",
+    "usageDesc": "Live training compute quota and usage for your account during the current weekly window.",
+    "usageUnavailable": "Compute usage details are currently unavailable.",
+    "activeJobs": "Active training jobs",
+    "resetsAt": "Resets at",
+    "resource": "Resource",
+    "used": "Used",
+    "reserved": "Reserved",
+    "limit": "Limit",
+    "unlimited": "Unlimited"
   }
 } as const;
