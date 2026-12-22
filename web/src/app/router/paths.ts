@@ -25,7 +25,7 @@ export const routes = {
     `/dashboard/projects/${encodeURIComponent(id)}/overview`,
   projectEdit: (id: string) =>
     `/dashboard/projects/${encodeURIComponent(id)}/edit`,
-  projectSettings: (id: string, tab?: "general" | "preview" | "access" | "danger") =>
+  projectEditings: (id: string, tab?: "general" | "preview" | "access" | "danger") =>
     tab
       ? `/dashboard/projects/${encodeURIComponent(id)}/settings?${new URLSearchParams({ tab })}`
       : `/dashboard/projects/${encodeURIComponent(id)}/settings`,

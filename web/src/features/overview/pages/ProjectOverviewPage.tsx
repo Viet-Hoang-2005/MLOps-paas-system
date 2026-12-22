@@ -1,11 +1,17 @@
 import { routes } from "@/app/router/paths";
-import { ModelEndpoint } from "@/features/overview/components/ModelEndpoint";
+import { useTheme } from "@/app/theme/useTheme";
 import { ModelPredictionsTesting } from "@/features/overview/components/ModelPredictionsTesting";
 import { ProjectServingAction } from "@/features/overview/components/ProjectServingAction";
-import { ResourceUsageChart } from "@/features/overview/components/ResourceUsageChart";
-import { RuntimeLogsPanel } from "@/features/overview/components/RuntimeLogsPanel";
-import { DeploymentOverviewPage } from "@/features/overview/pages/DeploymentOverviewPage";
-import { useModelProject } from "@/features/projects/hooks/useModelProject";
+import { useProjectOverview } from "@/features/overview/hooks/useProjectOverview";
+import { AttributesOverview } from "@/features/overview/components/AttributesOverview";
+import { CodeOverview } from "@/features/overview/components/CodeOverview";
+import { DataOverview } from "@/features/overview/components/DataOverview";
+import { DeploymentOverview } from "@/features/overview/components/DeploymentOverview";
+import { InformationOverview } from "@/features/overview/components/InformationOverview";
+import { invalidatePreview } from "@/features/projects/cache";
+import { EditMetadataDialog } from "@/features/projects/components/EditMetadataDialog";
+import { ProjectPageSelect } from "@/features/projects/components/ProjectPageSelect";
+import { useProjectActions } from "@/features/projects/hooks/useProjectActions";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Loading } from "@/shared/components/feedback/Loading";
@@ -16,28 +22,29 @@ import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { ModelStatusBadge } from "@/shared/components/ui/ModelStatusBadge";
+import { toast } from "@/shared/lib/toastStore";
+import { useQueryClient } from "@tanstack/react-query";
 import {
-  Activity,
   Box,
+  Code,
+  FileSpreadsheet,
   FlaskConical,
-  Link2,
+  Info,
+  PenLine,
   Settings2,
-  Terminal,
+  SlidersHorizontal,
 } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Link,
-  Navigate,
-  useParams,
-  useSearchParams,
-} from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 
 const overviewTabs = [
-  "overview",
-  "endpoints",
+  "deployment",
   "test",
-  "metrics",
-  "logs",
+  "attributes",
+  "code",
+  "data",
+  "information",
 ] as const;
 type OverviewTab = (typeof overviewTabs)[number];
 
@@ -45,45 +52,40 @@ export default function ProjectOverviewPage() {
   const { modelId = "" } = useParams();
   const { t } = useTranslation("overview");
   const { t: tCommon } = useTranslation("common");
+  const { resolvedTheme } = useTheme();
+  const client = useQueryClient();
   const [params, setParams] = useSearchParams();
   const rawTab = params.get("tab");
-
-  const project = useModelProject(modelId);
-  const model = project.data;
-  const hasRunning = Boolean(
-    model &&
-      model.active_endpoint?.deployment_status === "succeeded" &&
-      model.deletion_state !== "deleting",
-  );
-  const deploymentId = model?.active_endpoint?.deployment_id ?? "";
-
-  if (
-    rawTab === "attributes" ||
-    rawTab === "code" ||
-    rawTab === "data"
-  ) {
-    if (model && !model.latest_version_id) {
-      return (
-        <Navigate to={routes.projectSettings(modelId, "preview")} replace />
-      );
-    }
-    return (
-      <Navigate
-        to={`${routes.projectEvolution(modelId)}?tab=${rawTab}`}
-        replace
-      />
-    );
-  }
-
   const tab: OverviewTab =
-    rawTab === "deployment" || rawTab === "information"
-      ? "overview"
-      : (overviewTabs.find((item) => item === rawTab) ?? "overview");
+    overviewTabs.find((item) => item === rawTab) ?? "deployment";
+
+  const {
+    project,
+    model,
+    hasRunning,
+    isPreview,
+    effectiveVersionId,
+    source,
+    reference,
+    attributes,
+    preview,
+    previewSourceAsset,
+    previewRefAsset,
+    previewSource,
+    previewReference,
+  } = useProjectOverview(modelId, tab);
+
+  const [editInfoOpen, setEditInfoOpen] = useState(false);
+
+  const { update } = useProjectActions({
+    onUpdated: () => setEditInfoOpen(false),
+    afterUpdate: () => toast.success(t("messages.updateSuccess")),
+  });
 
   if (project.isError && !model) {
     return (
       <PageStack fillHeight>
-        <PageHeader title={t("pageTitle")} />
+        <PageHeader title={t("pageTitle")} actions={<ProjectPageSelect />} />
         <Placeholder
           variant="error"
           description={getApiErrorMessage(project.error, t("workflow.failed"))}
@@ -96,7 +98,7 @@ export default function ProjectOverviewPage() {
   if (!model) {
     return (
       <PageStack fillHeight>
-        <PageHeader title={t("pageTitle")} />
+        <PageHeader title={t("pageTitle")} actions={<ProjectPageSelect />} />
         <Placeholder>
           <Loading size="lg" text={tCommon("statuses.loading")} />
         </Placeholder>
@@ -106,7 +108,7 @@ export default function ProjectOverviewPage() {
 
   return (
     <PageStack fillHeight className="w-full">
-      <PageHeader title={t("pageTitle")} />
+      <PageHeader title={t("pageTitle")} actions={<ProjectPageSelect />} />
 
       <Card as="section" padding="lg" className="flex flex-col gap-section">
         <div className="flex flex-wrap items-start justify-between gap-section">
@@ -129,11 +131,18 @@ export default function ProjectOverviewPage() {
             <Button
               size="icon"
               variant="secondary"
+              icon={<PenLine className="h-4 w-4" />}
+              onClick={() => setEditInfoOpen(true)}
+              aria-label={t("workflow.editProjectInfo")}
+              title={t("workflow.editProjectInfo")}
+            />
+            <Button
+              size="icon"
+              variant="secondary"
               asChild
               icon={<Settings2 className="h-4 w-4" />}
             >
-              <Link to={routes.projectSettings(modelId)}>
-              </Link>
+              <Link to={routes.projectEditings(modelId)} />
             </Button>
           </div>
         </div>
@@ -149,16 +158,10 @@ export default function ProjectOverviewPage() {
         bordered
         tabs={[
           {
-            label: t("workflow.tabs.overview"),
+            label: t("workflow.deployment"),
             icon: Box,
-            isActive: tab === "overview",
-            onClick: () => setParams({ tab: "overview" }),
-          },
-          {
-            label: t("workflow.tabs.endpoints"),
-            icon: Link2,
-            isActive: tab === "endpoints",
-            onClick: () => setParams({ tab: "endpoints" }),
+            isActive: tab === "deployment",
+            onClick: () => setParams({ tab: "deployment" }),
           },
           {
             label: t("workflow.tabs.test"),
@@ -167,39 +170,40 @@ export default function ProjectOverviewPage() {
             onClick: () => setParams({ tab: "test" }),
           },
           {
-            label: t("workflow.tabs.metrics"),
-            icon: Activity,
-            isActive: tab === "metrics",
-            onClick: () => setParams({ tab: "metrics" }),
+            label: t("workflow.attributes"),
+            icon: SlidersHorizontal,
+            isActive: tab === "attributes",
+            onClick: () => setParams({ tab: "attributes" }),
           },
           {
-            label: t("workflow.tabs.logs"),
-            icon: Terminal,
-            isActive: tab === "logs",
-            onClick: () => setParams({ tab: "logs" }),
+            label: t("workflow.code"),
+            icon: Code,
+            isActive: tab === "code",
+            onClick: () => setParams({ tab: "code" }),
+          },
+          {
+            label: t("workflow.data"),
+            icon: FileSpreadsheet,
+            isActive: tab === "data",
+            onClick: () => setParams({ tab: "data" }),
+          },
+          {
+            label: t("fields.information", { ns: "common" }),
+            icon: Info,
+            isActive: tab === "information",
+            onClick: () => setParams({ tab: "information" }),
           },
         ]}
       />
 
-      {tab === "overview" && (
-        <DeploymentOverviewPage
+      {tab === "deployment" && (
+        <DeploymentOverview
           model={model}
           modelId={modelId}
           hasRunning={hasRunning}
           healthUnavailable={project.isError}
         />
       )}
-
-      {tab === "endpoints" &&
-        (hasRunning ? (
-          <ModelEndpoint model={model} />
-        ) : (
-          <Placeholder
-            icon={<Link2 className="h-6 w-6" />}
-            title={t("workflow.tabs.endpoints")}
-            description={t("workflow.noEndpointsRunning")}
-          />
-        ))}
 
       {tab === "test" &&
         (hasRunning ? (
@@ -215,27 +219,108 @@ export default function ProjectOverviewPage() {
           />
         ))}
 
-      {tab === "metrics" &&
-        (hasRunning && deploymentId ? (
-          <ResourceUsageChart projectId={modelId} deploymentId={deploymentId} />
-        ) : (
-          <Placeholder
-            icon={<Activity className="h-6 w-6" />}
-            title={t("workflow.tabs.metrics")}
-            description={t("workflow.noMetricsRunning")}
-          />
-        ))}
+      {tab === "attributes" && (
+        <AttributesOverview
+          modelId={modelId}
+          effectiveVersionId={effectiveVersionId}
+          isPreview={isPreview}
+          attributes={attributes.data}
+          isLoading={attributes.isLoading}
+          isError={attributes.isError}
+          onRetry={() => attributes.refetch()}
+        />
+      )}
 
-      {tab === "logs" &&
-        (hasRunning && deploymentId ? (
-          <RuntimeLogsPanel deploymentId={deploymentId} />
-        ) : (
-          <Placeholder
-            icon={<Terminal className="h-6 w-6" />}
-            title={t("workflow.tabs.logs")}
-            description={t("workflow.noLogsRunning")}
-          />
-        ))}
+      {tab === "code" && (
+        <CodeOverview
+          modelId={modelId}
+          effectiveVersionId={effectiveVersionId}
+          isPreview={isPreview}
+          sourceCodeName={model.source_code?.name}
+          source={{
+            data: source.data,
+            isLoading: source.isLoading,
+            isError: source.isError,
+          }}
+          previewSource={{
+            asset: previewSourceAsset,
+            data: previewSource.data,
+            isLoading:
+              preview.isLoading ||
+              (Boolean(previewSourceAsset) && previewSource.isLoading),
+            isError: previewSource.isError,
+          }}
+          theme={resolvedTheme}
+          onUploadSuccess={async () => {
+            if (isPreview) {
+              await invalidatePreview(client, modelId);
+            } else {
+              await project.refetch();
+              await source.refetch();
+            }
+          }}
+        />
+      )}
+
+      {tab === "data" && (
+        <DataOverview
+          modelId={modelId}
+          effectiveVersionId={effectiveVersionId}
+          isPreview={isPreview}
+          referenceDataName={model.reference_data?.name}
+          reference={{
+            data: reference.data,
+            sizeBytes: model?.reference_data?.size_bytes,
+            isLoading: reference.isLoading,
+            isError: reference.isError,
+          }}
+          previewReference={{
+            asset: previewRefAsset,
+            data: previewReference.data,
+            isLoading:
+              preview.isLoading ||
+              (Boolean(previewRefAsset) && previewReference.isLoading),
+            isError: previewReference.isError,
+          }}
+          onUploadSuccess={async () => {
+            if (isPreview) {
+              await invalidatePreview(client, modelId);
+            } else {
+              await project.refetch();
+              await reference.refetch();
+            }
+          }}
+        />
+      )}
+
+      {tab === "information" && (
+        <InformationOverview
+          model={model}
+          onUpdateAccessMode={(accessMode) =>
+            update.mutate({
+              id: modelId,
+              payload: {
+                name: model.name,
+                description: model.description,
+                access_mode: accessMode,
+              },
+            })
+          }
+        />
+      )}
+
+      <EditMetadataDialog
+        open={editInfoOpen}
+        onClose={() => setEditInfoOpen(false)}
+        project={{
+          name: model.name,
+          description: model.description,
+          access_mode: model.access_mode,
+        }}
+        onSave={(payload) => update.mutateAsync({ id: model.id, payload })}
+        loading={update.isPending}
+        error={update.error}
+      />
     </PageStack>
   );
 }

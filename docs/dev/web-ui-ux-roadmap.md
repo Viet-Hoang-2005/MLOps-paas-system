@@ -90,7 +90,7 @@ Có thể làm Profile, API Keys và khung Admin ngay sau Đợt 1. Phần Notif
 | /dashboard/overview hoặc /dashboard/ct | Chọn Project hợp lệ rồi chuyển URL có ID, giữ tab hợp lệ |
 | /dashboard/projects/:modelId/evolution | Giữ đường dẫn, đổi nhãn Model Versions |
 | /dashboard/projects/:modelId/training | Mở Training có bộ lọc Project nhìn thấy được |
-| /dashboard/projects/:modelId/edit | Giữ link tới form Preview trong Project Settings |
+| /dashboard/projects/:modelId/edit | Giữ link tới form Preview trong Editing |
 | /dashboard/deployment/run/:projectId/:buildId | Giữ deploymentId khi xem attempt, xác thực quan hệ |
 | /dashboard/training/workspaces/:workspaceId/job/:jobId | Snapshot chỉ đọc, refresh vẫn giữ đúng Job |
 
@@ -99,8 +99,8 @@ Có thể làm Profile, API Keys và khung Admin ngay sau Đợt 1. Phần Notif
 ## Đợt 2 — Projects, Overview và Model Versions
 
 - [ ] **2.1** Projects có lọc status/framework/access, thống kê đúng phạm vi, phân biệt chưa tạo và tìm không thấy. Chọn Upload hoặc Training.
-- [ ] **2.2** Tách form thành thông tin → artifact → cấu hình → review. Kiểm tra từng file, tiến độ upload, lỗi và retry từng mục khi có thể. Dùng lại form Preview ở Project Settings.
-- [ ] **2.3** Đưa General, Access, Danger Zone vào Project Settings. Giữ shortcut từ Overview. Hiển thị ảnh hưởng xóa và trạng thái cleanup sau khi đóng dialog.
+- [ ] **2.2** Tách form thành thông tin → artifact → cấu hình → review. Kiểm tra từng file, tiến độ upload, lỗi và retry từng mục khi có thể. Dùng lại form Preview ở Editing.
+- [ ] **2.3** Đưa General, Access, Danger Zone vào Editing. Giữ shortcut từ Overview. Hiển thị ảnh hưởng xóa và trạng thái cleanup sau khi đóng dialog.
 - [ ] **2.4** Tách Summary, Endpoints, Prediction Test, Metrics và Logs. Link đúng snapshot Version. Kiểm tra request mẫu theo schema, route Champion và route cố định.
 - [ ] **2.5** Đưa nội dung chi tiết model về Model Versions. Giữ compare, artifact bổ sung theo quyền, lineage, Monitor và lịch sử deploy. Chỉ hiện chênh lệch có ý nghĩa khi cùng thước đo.
 

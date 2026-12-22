@@ -1,3 +1,4 @@
+import { routes } from "@/app/router/paths";
 import {
   buildDeploymentPath,
   runDeploymentPath,
@@ -11,14 +12,15 @@ import {
 import {
   buildStatuses,
   deploymentStatuses,
-  getBuildDeploymentStatus,
   matchesBuildStatus,
   registrationStatuses,
 } from "@/features/deployments/buildHistoryStatus";
 import { useBuildActions } from "@/features/deployments/hooks/useBuildActions";
 import { useBuildHistory } from "@/features/deployments/hooks/useBuildQueries";
+import { useDeleteDeployment } from "@/features/deployments/hooks/useDeleteDeployment";
 import { useDeployments } from "@/features/deployments/hooks/useDeploymentQueries";
 import { useStopDeployment } from "@/features/deployments/hooks/useStopDeployment";
+import { ProjectPageSelect } from "@/features/projects/components/ProjectPageSelect";
 import { useModelProject } from "@/features/projects/hooks/useModelProject";
 import type { Build, Deployment } from "@/features/deployments/types";
 import { getApiErrorMessage } from "@/shared/api/errors";
@@ -34,24 +36,23 @@ import { Stack } from "@/shared/components/layout/Stack";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
-import { Card } from "@/shared/components/ui/Card";
 import { Select, type SelectOption } from "@/shared/components/ui/Select";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { formatDateTime, formatDuration } from "@/shared/i18n/formatters";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   Box,
-  ExternalLink,
   Layers,
   Play,
   Plus,
   RotateCcw,
   Square,
+  Terminal,
   Trash2,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 function deploymentDurationSeconds(deployment: Deployment): number | null {
   if (!deployment.deployed_at) return null;
@@ -86,12 +87,16 @@ export default function DeploymentPage() {
       ? project.data.active_endpoint
       : undefined;
   const stop = useStopDeployment(modelId, activeEndpoint?.deployment_id);
+  const deleteDeployment = useDeleteDeployment(modelId);
+  const [deletingDeployment, setDeletingDeployment] =
+    useState<Deployment | null>(null);
 
   const [action, setAction] = useState<{
     kind: "rebuild" | "delete";
     build: Build;
   } | null>(null);
-  const actionPending = rebuild.isPending || remove.isPending;
+  const actionPending =
+    rebuild.isPending || remove.isPending || deleteDeployment.isPending;
 
   const projectBuilds = useMemo(() => builds.data ?? [], [builds.data]);
   const buildById = useMemo(
@@ -123,10 +128,6 @@ export default function DeploymentPage() {
         ? "deployments"
         : "builds";
 
-  const activeDeploymentRecord = activeEndpoint
-    ? projectDeployments.find((item) => item.id === activeEndpoint.deployment_id)
-    : undefined;
-
   const confirmAction = () => {
     if (!action || actionPending) return;
     if (action.kind === "delete") {
@@ -150,7 +151,19 @@ export default function DeploymentPage() {
     {
       accessorKey: "id",
       header: t("workflow.deploymentId"),
-      cell: ({ row }) => <ResourceId value={row.original.id} />,
+      cell: ({ row }) => (
+        <Button
+          variant="link"
+          size="inline"
+          onClick={() =>
+            navigate(
+              runDeploymentPath(modelId, row.original.build_id, row.original.id),
+            )
+          }
+        >
+          {row.original.id}
+        </Button>
+      ),
     },
     {
       id: "version",
@@ -208,23 +221,73 @@ export default function DeploymentPage() {
       enableSorting: false,
       cell: ({ row }) => {
         const item = row.original;
-        const labelKey =
-          item.status === "failed"
-            ? "workflow.diagnose"
-            : item.status === "stopped"
-              ? "workflow.redeploy"
-              : "workflow.viewLogs";
+        const isActive = activeEndpoint?.deployment_id === item.id;
         return (
-          <Button
-            asChild
-            size="sm"
-            variant="secondary"
-            icon={<ExternalLink className="h-3.5 w-3.5" />}
-          >
-            <Link to={runDeploymentPath(modelId, item.build_id, item.id)}>
-              {t(labelKey)}
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-1">
+            {isActive ? (
+              <Button
+                size="icon"
+                variant="ghost"
+                icon={<Square className="h-4 w-4" />}
+                loading={stop.stopping}
+                disabled={actionPending || stop.stopping}
+                title={t(
+                  stop.stopping
+                    ? "workflow.stoppingDeployment"
+                    : "workflow.stopDeployment",
+                )}
+                aria-label={t(
+                  stop.stopping
+                    ? "workflow.stoppingDeployment"
+                    : "workflow.stopDeployment",
+                )}
+                onClick={stop.openDialog}
+              />
+            ) : (
+              <Button
+                size="icon"
+                variant="ghost"
+                icon={<Play className="h-4 w-4" />}
+                disabled={actionPending}
+                title={t(
+                  item.status === "stopped"
+                    ? "workflow.redeploy"
+                    : "workflow.openRunDeployment",
+                )}
+                aria-label={t(
+                  item.status === "stopped"
+                    ? "workflow.redeploy"
+                    : "workflow.openRunDeployment",
+                )}
+                onClick={() =>
+                  navigate(runDeploymentPath(modelId, item.build_id, item.id))
+                }
+              />
+            )}
+            <Button
+              size="icon"
+              variant="ghost"
+              icon={<Terminal className="h-4 w-4" />}
+              title={t("workflow.openLogsInOverview")}
+              aria-label={t("workflow.openLogsInOverview")}
+              onClick={() =>
+                navigate(`${routes.projectOverview(modelId)}?tab=logs`)
+              }
+            />
+            <Button
+              size="icon"
+              variant="ghost"
+              icon={<Trash2 className="h-4 w-4" />}
+              className="text-color-danger hover:text-color-danger-hover"
+              disabled={actionPending}
+              title={t("workflow.deleteDeployment")}
+              aria-label={t("workflow.deleteDeploymentLabel", { id: item.id })}
+              onClick={() => {
+                deleteDeployment.reset();
+                setDeletingDeployment(item);
+              }}
+            />
+          </div>
         );
       },
     },
@@ -284,31 +347,6 @@ export default function DeploymentPage() {
       header: t("workflow.registrationStatus"),
       cell: ({ row }) => {
         const status = registrationStatuses[row.original.registration_status];
-        return <Badge variant={status.tone}>{t(status.label)}</Badge>;
-      },
-    },
-    {
-      id: "deployment_status",
-      header: t("workflow.deploymentStatus"),
-      accessorFn: (build) =>
-        deployments.data
-          ? getBuildDeploymentStatus(build.id, deployments.data)
-          : undefined,
-      cell: ({ row }) => {
-        if (deployments.isError) {
-          return (
-            <Badge variant="warning">
-              {t("workflow.deploymentStatusUnavailable")}
-            </Badge>
-          );
-        }
-        if (!deployments.data) {
-          return <Badge>{tCommon("statuses.loading")}</Badge>;
-        }
-        const status =
-          deploymentStatuses[
-            getBuildDeploymentStatus(row.original.id, deployments.data)
-          ];
         return <Badge variant={status.tone}>{t(status.label)}</Badge>;
       },
     },
@@ -420,92 +458,41 @@ export default function DeploymentPage() {
     [projectDeployments, deployStatusFilter],
   );
 
+  const deploymentActions = (
+    <Inline wrap>
+      <Button
+        size="md"
+        variant="primary"
+        icon={<Plus className="h-4 w-4" />}
+        disabled={project.data?.deletion_state !== "active"}
+        onClick={() => navigate(buildDeploymentPath({ projectId: modelId }))}
+      >
+        {t("workflow.build")}
+      </Button>
+      {deployableLatest && (
+        <Button
+          size="md"
+          variant="primary"
+          icon={<Play className="h-4 w-4" />}
+          disabled={project.data?.deletion_state !== "active"}
+          onClick={() =>
+            navigate(runDeploymentPath(modelId, deployableLatest.id))
+          }
+        >
+          {t("workflow.deployLatest")}
+        </Button>
+      )}
+    </Inline>
+  );
+
   return (
     <PageStack>
       <PageHeader
         title={t("workflow.deploymentModel")}
-        actions={
-          <Inline wrap>
-            <Button
-              size="md"
-              variant="secondary"
-              icon={<Plus className="h-4 w-4" />}
-              disabled={project.data?.deletion_state !== "active"}
-              onClick={() =>
-                navigate(buildDeploymentPath({ projectId: modelId }))
-              }
-            >
-              {t("workflow.build")}
-            </Button>
-            {deployableLatest && (
-              <Button
-                size="md"
-                icon={<Play className="h-4 w-4" />}
-                disabled={project.data?.deletion_state !== "active"}
-                onClick={() =>
-                  navigate(runDeploymentPath(modelId, deployableLatest.id))
-                }
-              >
-                {t("workflow.deployLatest")}
-              </Button>
-            )}
-          </Inline>
-        }
+        actions={<ProjectPageSelect />}
       />
 
-      {activeEndpoint && (
-        <Card as="section" padding="md" className="flex flex-col gap-group">
-          <div className="flex flex-wrap items-center justify-between gap-section">
-            <div className="flex min-w-0 flex-col gap-tight">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-style-overline uppercase text-color-muted-foreground">
-                  {t("workflow.activeDeploymentTitle")}
-                </span>
-                <StatusBadge status={activeEndpoint.health_status} />
-              </div>
-              <p className="text-style-body-strong text-color-foreground">
-                {t("workflow.activeDeploymentDesc", {
-                  version: activeEndpoint.version_number,
-                })}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {activeDeploymentRecord && (
-                <Button
-                  asChild
-                  size="sm"
-                  variant="secondary"
-                  icon={<ExternalLink className="h-4 w-4" />}
-                >
-                  <Link
-                    to={runDeploymentPath(
-                      modelId,
-                      activeDeploymentRecord.build_id,
-                      activeDeploymentRecord.id,
-                    )}
-                  >
-                    {t("workflow.viewLogs")}
-                  </Link>
-                </Button>
-              )}
-              <Button
-                size="sm"
-                variant="danger"
-                icon={<Square className="h-4 w-4" />}
-                loading={stop.stopping}
-                onClick={stop.openDialog}
-              >
-                {t(
-                  stop.stopping
-                    ? "workflow.stoppingDeployment"
-                    : "workflow.stopDeployment",
-                )}
-              </Button>
-            </div>
-          </div>
-          <ConfirmDialog {...stop.dialog} />
-        </Card>
-      )}
+      <ConfirmDialog {...stop.dialog} />
 
       <PageTabs
         bordered
@@ -530,6 +517,7 @@ export default function DeploymentPage() {
           <FilterBar
             hasActiveFilters={deployStatusFilter !== "all"}
             onReset={() => setDeployStatusFilter("all")}
+            actions={deploymentActions}
           >
             <div className="w-full sm:w-60">
               <Select
@@ -542,12 +530,14 @@ export default function DeploymentPage() {
             </div>
           </FilterBar>
 
-          {deployments.isError && (
+          {(deployments.isError || deleteDeployment.error) && (
             <Callout
               variant="danger"
               description={getApiErrorMessage(
-                deployments.error,
-                t("workflow.deploymentStatusUnavailable"),
+                deleteDeployment.error || deployments.error,
+                deleteDeployment.error
+                  ? t("workflow.deleteDeploymentFailed")
+                  : t("workflow.deploymentStatusUnavailable"),
               )}
             />
           )}
@@ -567,6 +557,7 @@ export default function DeploymentPage() {
           <FilterBar
             hasActiveFilters={buildStatusFilter !== "all"}
             onReset={() => setBuildStatusFilter("all")}
+            actions={deploymentActions}
           >
             <div className="w-full sm:w-60">
               <Select
@@ -626,6 +617,30 @@ export default function DeploymentPage() {
         onConfirm={confirmAction}
         onCancel={() => {
           if (!actionPending) setAction(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deletingDeployment)}
+        title={t("workflow.deleteDeploymentTitle")}
+        description={
+          deletingDeployment
+            ? t("workflow.deleteDeploymentDescription", {
+                id: deletingDeployment.id,
+              })
+            : ""
+        }
+        confirmText={t("workflow.deleteDeployment")}
+        tone="danger"
+        loading={deleteDeployment.isPending}
+        onConfirm={() => {
+          if (!deletingDeployment || deleteDeployment.isPending) return;
+          deleteDeployment.mutate(deletingDeployment.id, {
+            onSuccess: () => setDeletingDeployment(null),
+          });
+        }}
+        onCancel={() => {
+          if (!deleteDeployment.isPending) setDeletingDeployment(null);
         }}
       />
     </PageStack>

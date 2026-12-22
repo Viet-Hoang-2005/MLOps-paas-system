@@ -1,4 +1,5 @@
 import { routes } from "@/app/router/paths";
+import { DeploymentStepLine } from "@/features/deployments/components/DeploymentStepLine";
 import { useBuildStart } from "@/features/deployments/hooks/useBuildActions";
 
 import {
@@ -8,6 +9,7 @@ import {
 import { isRegisteredBuild } from "@/features/deployments/deploymentEligibility";
 import { useBuildRegistration } from "@/features/deployments/hooks/useBuildRegistration";
 import { useBuild } from "@/features/deployments/hooks/useBuildQueries";
+import { useDeployments } from "@/features/deployments/hooks/useDeploymentQueries";
 import { useBuildTrainingSources } from "@/features/training/hooks/useBuildTrainingSources";
 import {
   buildDeploymentPath,
@@ -51,6 +53,10 @@ function BuildDeploymentContent() {
   const projects = useModelProjects();
   const buildId = params.get("buildId");
   const build = useBuild(buildId);
+  const deployments = useDeployments();
+  const buildDeployment = buildId
+    ? deployments.data?.find((item) => item.build_id === buildId)
+    : undefined;
   const activeProjectId =
     build.data?.project_id || params.get("projectId") || "";
   const activeModelKey = build.data?.source_job_id
@@ -407,6 +413,15 @@ function BuildDeploymentContent() {
           },
         ]}
         back
+      />
+
+      <DeploymentStepLine
+        currentStage="build"
+        buildStatus={build.data?.status}
+        imageMissing={imageMissing}
+        registrationStatus={build.data?.registration_status}
+        deploymentStatus={buildDeployment?.status}
+        deploymentError={buildDeployment?.error_message}
       />
 
       <Card

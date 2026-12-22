@@ -188,7 +188,7 @@ export function InformationEvolutionPage({
             label={t("workspace.image")}
             value={
               <span
-                className="block truncate font-mono text-style-code-sm-strong"
+                className="block truncate font-mono text-style-code-md"
                 title={imageUri}
               >
                 {imageUri}
@@ -200,7 +200,7 @@ export function InformationEvolutionPage({
             label={t("workspace.buildId")}
             value={
               <span
-                className="block truncate font-mono text-style-code-sm-strong"
+                className="block truncate font-mono text-style-code-md"
                 title={buildId}
               >
                 {buildId}

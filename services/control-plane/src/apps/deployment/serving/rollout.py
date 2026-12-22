@@ -2,7 +2,13 @@ from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from apps.deployment.models import Deployment
-from apps.deployment.serving.rollout_tasks import claim_deployment_stop, execute_deployment
+from apps.deployment.serving.rollout_tasks import (
+    STOP_CLAIMABLE,
+    _sync_ct_champion,
+    claim_deployment_stop,
+    execute_deployment,
+    stop_deployment,
+)
 from common.api.exceptions import Conflict
 from common.telemetry.logging import runtime_line
 from infrastructure.execution import deployment_backend
@@ -52,6 +58,48 @@ def request_stop(deployment):
             raise Conflict("The previous Champion is retained for rollback.")
         claim_deployment_stop(project, deployment)
     return deployment
+
+
+def delete_deployment(deployment):
+    """Stop any active/unstopped runtime and then delete the deployment record."""
+    from apps.catalog.models import ModelProject
+    from apps.deployment.models import Endpoint
+    from apps.deployment.serving.model_server_cache import invalidate_model_server_cache
+
+    with transaction.atomic():
+        project = ModelProject.objects.select_for_update().get(pk=deployment.version.project_id)
+        locked = Deployment.objects.select_for_update(of=("self",)).select_related("version").get(pk=deployment.pk)
+        if project.maintenance_runs.filter(state="verifying_cutover", previous_deployment=locked).exists():
+            raise Conflict("The previous Champion is retained for rollback.")
+        needs_stop = (
+            locked.status in STOP_CLAIMABLE
+            or project.active_deployment_id == locked.pk
+            or locked.stopped_at is None
+            or (locked.backend == "argo" and locked.argo_stop_confirmed_at is None)
+        )
+        if locked.status in STOP_CLAIMABLE:
+            locked.status = "stopped"
+            locked.save(update_fields=["status", "updated_at"])
+        Endpoint.objects.filter(deployment=locked).update(
+            health_status="unknown", last_checked_at=None, health_check_token=None, health_check_lease_until=None
+        )
+        if project.active_deployment_id == locked.pk:
+            project.active_deployment = None
+            project.save(update_fields=["active_deployment", "updated_at"])
+            _sync_ct_champion(project)
+        version_id = str(locked.version.public_id)
+        public_id = str(locked.public_id)
+        backend_name = locked.backend
+
+    if needs_stop:
+        result = deployment_backend(backend_name).stop(locked)
+        if backend_name == "argo" and (not isinstance(result, dict) or not result.get("confirmed")):
+            stop_deployment.delay(public_id)
+            raise Conflict("Deployment is still stopping; retry delete once stopped.")
+
+    invalidate_model_server_cache(version_id)
+    with transaction.atomic():
+        Deployment.objects.filter(pk=locked.pk).delete()
 
 
 def endpoint_logs(endpoint):

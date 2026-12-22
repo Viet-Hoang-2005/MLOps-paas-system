@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import { Fragment, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink } from "react-router-dom";
 import { cn } from "@/shared/lib/cn";
@@ -36,50 +36,58 @@ export function PageTabs({
           const Icon = tab.icon;
           const key = tab.to || tab.label + idx;
 
-          if (tab.to) {
-            return (
-              <NavLink
-                key={key}
-                to={tab.to}
-                onClick={(e) => {
-                  (e.currentTarget as HTMLElement).blur();
-                  tab.onClick?.();
-                }}
-                className={({ isActive }) =>
-                  cn(
-                    "inline-flex h-10 items-center justify-center gap-2 border-b-2 px-3 text-style-body-strong transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                    isActive
+          return (
+            <Fragment key={key}>
+              {idx > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="h-4 w-px shrink-0 bg-border"
+                />
+              )}
+              {tab.to ? (
+                <NavLink
+                  to={tab.to}
+                  onClick={(e) => {
+                    (e.currentTarget as HTMLElement).blur();
+                    tab.onClick?.();
+                  }}
+                  className={({ isActive }) =>
+                    cn(
+                      "inline-flex h-10 items-center justify-center gap-2 border-b-2 px-3 text-style-body-strong transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                      isActive
+                        ? "border-primary text-color-primary"
+                        : "border-transparent text-color-muted-foreground hover:border-border hover:text-color-foreground",
+                      tabClassName,
+                      tab.className,
+                    )
+                  }
+                >
+                  {Icon && (
+                    <Icon className="h-4 w-4 shrink-0 -translate-y-0.5" />
+                  )}
+                  <span className="whitespace-nowrap">{tab.label}</span>
+                </NavLink>
+              ) : (
+                <button
+                  type="button"
+                  aria-current={tab.isActive ? "page" : undefined}
+                  onClick={tab.onClick}
+                  className={cn(
+                    "inline-flex h-10 items-center justify-center gap-2 border-b-2 px-3 text-style-body-strong transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    tab.isActive
                       ? "border-primary text-color-primary"
                       : "border-transparent text-color-muted-foreground hover:border-border hover:text-color-foreground",
                     tabClassName,
                     tab.className,
-                  )
-                }
-              >
-                {Icon && <Icon className="h-4 w-4 shrink-0 -translate-y-0.5" />}
-                <span className="whitespace-nowrap">{tab.label}</span>
-              </NavLink>
-            );
-          }
-
-          return (
-            <button
-              key={key}
-              type="button"
-              aria-current={tab.isActive ? "page" : undefined}
-              onClick={tab.onClick}
-              className={cn(
-                "inline-flex h-10 items-center justify-center gap-2 border-b-2 px-3 text-style-body-strong transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                tab.isActive
-                  ? "border-primary text-color-primary"
-                  : "border-transparent text-color-muted-foreground hover:border-border hover:text-color-foreground",
-                tabClassName,
-                tab.className,
+                  )}
+                >
+                  {Icon && (
+                    <Icon className="h-4 w-4 shrink-0 -translate-y-0.5" />
+                  )}
+                  <span className="whitespace-nowrap">{tab.label}</span>
+                </button>
               )}
-            >
-              {Icon && <Icon className="h-4 w-4 shrink-0 -translate-y-0.5" />}
-              <span className="whitespace-nowrap">{tab.label}</span>
-            </button>
+            </Fragment>
           );
         })}
       </div>

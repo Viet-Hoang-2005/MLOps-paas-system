@@ -7,7 +7,6 @@ import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
 import { getProfile } from "@/features/settings/api/profileApi";
 import { settingsQueryKeys } from "@/features/settings/queryKeys";
 import { Button } from "@/shared/components/ui/Button";
-import { Select } from "@/shared/components/ui/Select";
 import { cn } from "@/shared/lib/cn";
 import {
   Bell,
@@ -51,10 +50,10 @@ interface SidebarNavItem {
 const projectSectionItems = [
   { key: "home", section: "overview", icon: Home },
   { key: "deployment", section: "deployment", icon: Box },
-  { key: "modelEvolution", section: "evolution", icon: GitBranch },
   { key: "driftMonitoring", section: "monitoring", icon: LineChart },
   { key: "continuousTraining", section: "ct", icon: RefreshCw },
-  { key: "projectSettings", section: "settings", icon: Settings2 },
+  { key: "modelEvolution", section: "evolution", icon: GitBranch },
+  { key: "projectEditings", section: "settings", icon: Settings2 },
 ] as const;
 
 const accountItems: SidebarNavItem[] = [
@@ -96,7 +95,7 @@ export default function Sidebar({
   const location = useLocation();
   const { logout } = useAuth();
   const { t } = useTranslation("common");
-  const { models, selectedModel, selectModel, loading } = useModelSelection();
+  const { selectedModel } = useModelSelection();
   const [projectGroupOpen, setProjectGroupOpen] = useState(true);
   const [accountGroupOpen, setAccountGroupOpen] = useState(true);
   const [adminGroupOpen, setAdminGroupOpen] = useState(true);
@@ -400,27 +399,8 @@ export default function Sidebar({
           )}
 
           {isGroupVisible(projectGroupOpen) && (
-            <div className="flex flex-col gap-inline">
-              <div className={expandedContentClass}>
-                <Select
-                  size="sm"
-                  value={selectedModel?.id ?? ""}
-                  onChange={(nextId) => {
-                    selectModel(nextId);
-                    handleCloseAll();
-                  }}
-                  options={models.map((model) => ({
-                    value: model.id,
-                    label: model.name,
-                  }))}
-                  placeholder={t("modelSelector.empty")}
-                  aria-label={t("modelSelector.label")}
-                  disabled={loading || models.length === 0}
-                />
-              </div>
-              <div className="flex flex-col gap-tight">
-                {modelItems.map(renderItem)}
-              </div>
+            <div className="flex flex-col gap-tight">
+              {modelItems.map(renderItem)}
             </div>
           )}
 

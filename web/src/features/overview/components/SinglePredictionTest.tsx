@@ -1,7 +1,7 @@
 import { predictWithModelProject } from "@/features/overview/api/predictionApi";
 import {
+  deriveProjectEndpointUrl,
   deriveSampleFeatures,
-  deriveVersionEndpointUrl,
 } from "@/features/overview/endpointHelpers";
 import { useRunningAttributes } from "@/features/projects/hooks/useProjectAssets";
 import type { ModelProject } from "@/features/projects/types";
@@ -11,7 +11,6 @@ import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
-import { Select } from "@/shared/components/ui/Select";
 import { TextArea } from "@/shared/components/ui/TextArea";
 import { CodeBlock } from "@/shared/components/viewers/CodeBlock";
 import { formatNumber } from "@/shared/i18n/formatters";
@@ -21,9 +20,9 @@ import { useTranslation } from "react-i18next";
 
 export function SinglePredictionTest({ model }: { model: ModelProject }) {
   const { t, i18n } = useTranslation("overview");
-  const championUrl = model.endpoint_url || model.active_endpoint?.url || "";
+  const rawEndpointUrl = model.endpoint_url || model.active_endpoint?.url || "";
+  const activeUrl = deriveProjectEndpointUrl(rawEndpointUrl, model.id);
   const versionId = model.active_endpoint?.version_id;
-  const versionUrl = deriveVersionEndpointUrl(championUrl, versionId);
 
   const attributes = useRunningAttributes(
     model.id,
@@ -31,9 +30,6 @@ export function SinglePredictionTest({ model }: { model: ModelProject }) {
     Boolean(versionId),
   );
 
-  const [targetEndpoint, setTargetEndpoint] = useState<"champion" | "version">(
-    "champion",
-  );
   const [draftPayload, setDraftPayload] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,9 +46,6 @@ export function SinglePredictionTest({ model }: { model: ModelProject }) {
   }, [attributes.data?.input_schema]);
 
   const payloadText = draftPayload ?? defaultPayload;
-
-  const activeUrl =
-    targetEndpoint === "version" && versionUrl ? versionUrl : championUrl;
 
   const handleSubmit = async () => {
     setError(null);
@@ -97,23 +90,6 @@ export function SinglePredictionTest({ model }: { model: ModelProject }) {
         title={t("testingPage.singleTitle")}
         description={t("testingPage.singleDescription")}
       />
-
-      {versionUrl && (
-        <div className="max-w-sm">
-          <Select
-            size="md"
-            label={t("testingPage.endpointSelect")}
-            value={targetEndpoint}
-            onChange={(value) =>
-              setTargetEndpoint(value as "champion" | "version")
-            }
-            options={[
-              { value: "champion", label: t("workflow.championEndpoint") },
-              { value: "version", label: t("workflow.versionEndpoint") },
-            ]}
-          />
-        </div>
-      )}
 
       <TextArea
         label={t("testingPage.jsonPayload")}

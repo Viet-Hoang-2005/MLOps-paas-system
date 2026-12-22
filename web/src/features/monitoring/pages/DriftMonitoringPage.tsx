@@ -1,4 +1,5 @@
 import { routes } from "@/app/router/paths";
+import { ProjectPageSelect } from "@/features/projects/components/ProjectPageSelect";
 import { useProjectVersions } from "@/features/evolution/hooks/useProjectVersions";
 import {
   useDeleteDriftMonitoringJob,
@@ -383,18 +384,7 @@ export default function DriftMonitoringPage() {
 
   return (
     <PageStack>
-      <PageHeader
-        title={t("title")}
-        actions={
-          <Button
-            size="md"
-            icon={<Plus className="h-4 w-4" />}
-            onClick={() => navigate(routes.newMonitoring(modelId))}
-          >
-            {t("createDriftMonitor")}
-          </Button>
-        }
-      />
+      <PageHeader title={t("title")} actions={<ProjectPageSelect />} />
 
       <MetricGrid>
         <CardSummary
@@ -461,6 +451,15 @@ export default function DriftMonitoringPage() {
           <FilterBar
             hasActiveFilters={typeFilter !== "all"}
             onReset={() => setTypeFilter("all")}
+            actions={
+              <Button
+                size="md"
+                icon={<Plus className="h-4 w-4" />}
+                onClick={() => navigate(routes.newMonitoring(modelId))}
+              >
+                {t("createDriftMonitor")}
+              </Button>
+            }
           >
             <div className="w-full sm:w-60">
               <Select
@@ -491,8 +490,8 @@ export default function DriftMonitoringPage() {
             action={
               <Button
                 asChild
-                size="sm"
-                variant="secondary"
+                size="md"
+                variant="primary"
                 icon={<RefreshCw className="h-4 w-4" />}
               >
                 <Link to={routes.projectCt(modelId)}>{t("openCt")}</Link>

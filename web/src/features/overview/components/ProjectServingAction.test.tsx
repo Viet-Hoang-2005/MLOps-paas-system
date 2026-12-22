@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test/renderWithProviders";
 import { ProjectServingAction } from "./ProjectServingAction";
-import { DeploymentOverviewPage } from "@/features/overview/pages/DeploymentOverviewPage";
+import { DeploymentOverview } from "@/features/overview/components/DeploymentOverview";
 import type { ModelProject } from "@/features/projects/types";
 import type { Build } from "@/features/deployments/types";
 
@@ -74,7 +74,7 @@ beforeEach(() => {
   });
 });
 
-describe("ProjectServingAction and DeploymentOverviewPage empty state", () => {
+describe("ProjectServingAction and DeploymentOverview empty state", () => {
   it("both link to Run Deployment for a project with a deployable build", () => {
     useBuildHistory.mockReturnValue({
       data: [deployableBuild],
@@ -84,7 +84,7 @@ describe("ProjectServingAction and DeploymentOverviewPage empty state", () => {
     renderWithProviders(
       <>
         <ProjectServingAction model={baseModel} />
-        <DeploymentOverviewPage
+        <DeploymentOverview
           model={baseModel}
           modelId={baseModel.id}
           hasRunning={false}
@@ -111,7 +111,7 @@ describe("ProjectServingAction and DeploymentOverviewPage empty state", () => {
     renderWithProviders(
       <>
         <ProjectServingAction model={projectB} />
-        <DeploymentOverviewPage
+        <DeploymentOverview
           model={projectB}
           modelId={projectB.id}
           hasRunning={false}

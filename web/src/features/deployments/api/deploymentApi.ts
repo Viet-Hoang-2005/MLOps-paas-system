@@ -18,3 +18,7 @@ export const getDeployment = async (id: string) =>
 export const stopDeployment = async (id: string) =>
   (await apiClient.post<Deployment>(controlPlaneURL(`/deployments/${id}/stop/`)))
     .data;
+
+export const deleteDeployment = async (id: string): Promise<void> => {
+  await apiClient.delete(controlPlaneURL(`/deployments/${id}/`));
+};

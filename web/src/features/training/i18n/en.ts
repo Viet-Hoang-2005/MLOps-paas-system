@@ -41,7 +41,7 @@ export const trainingEn = {
     "deleteJobDescription": "Delete this training job, its snapshot, logs and Output? The current workspace will be kept.",
     "tabs": {
       "workspaces": "Workspaces",
-      "jobs": "Jobs"
+      "jobs": "Training jobs"
     },
     "compute": "Compute",
     "computeCpu": "CPU",

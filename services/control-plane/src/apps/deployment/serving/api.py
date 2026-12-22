@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.deployment.execution.logs import deployment_logs
-from apps.deployment.serving.rollout import request_deployment, request_stop
+from apps.deployment.serving.rollout import delete_deployment, request_deployment, request_stop
 from apps.deployment.serving.selectors import deployment_for_user, deployments_for_user
 from apps.deployment.serving.serializers import DeploymentSerializer
 from infrastructure.telemetry.runtime_logs import runtime_log_page
@@ -28,13 +28,16 @@ class DeploymentListCreateEndpoint(generics.ListCreateAPIView):
         serializer.instance = request_deployment(build, settings.DEPLOYMENT_BACKEND)
 
 
-class DeploymentDetailEndpoint(generics.RetrieveAPIView):
+class DeploymentDetailEndpoint(generics.RetrieveDestroyAPIView):
     serializer_class = DeploymentSerializer
     lookup_field = "public_id"
     lookup_url_kwarg = "deployment_id"
 
     def get_queryset(self):
         return deployments_for_user(self.request.user)
+
+    def perform_destroy(self, instance):
+        delete_deployment(instance)
 
 
 class DeploymentStopEndpoint(APIView):

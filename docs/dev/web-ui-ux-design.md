@@ -12,7 +12,7 @@ Các hình dưới đây là wireframe đề xuất. Tên, thời gian và số 
 | --- | --- | --- |
 | Phục vụ model có sẵn | Projects → Upload → Preview | Build → Register → Deploy → Test |
 | Tự huấn luyện | Training → Workspace → Job | Outputs → Assign → Build từ Job |
-| Cập nhật model | Project Settings → Preview | Build mới → Version mới → Compare → Deploy |
+| Cập nhật model | Editing → Preview | Build mới → Version mới → Compare → Deploy |
 | Điều tra dự đoán lỗi | Overview → Endpoints → Prediction Test | Logs → Deployment → Version → Artifact nguồn |
 | Xử lý cảnh báo | Notifications → Drift Report | Xem phân phối và bằng chứng chất lượng trong CT |
 | Tự động bảo trì | CT → Live → Policy và baseline | Maintenance Run → Gate → Quyết định → Xác minh |
@@ -38,7 +38,7 @@ Các hình dưới đây là wireframe đề xuất. Tên, thời gian và số 
 │ Monitoring      │                                                    │
 │ Continuous      │  [Open deployment console]                         │
 │ Training        │                                                    │
-│ Project Settings│                                                    │
+│ Editing│                                                    │
 │ ACCOUNT         │                                                    │
 │ Notifications   │                                                    │
 │ API Keys        │                                                    │
@@ -107,13 +107,13 @@ flowchart TD
 - Với model upload, kiểm tra định dạng và dung lượng từng file. Khi chọn Transformer, giải thích yêu cầu schema đầu vào thô. Thu gọn metrics, params, insights và feature importance. Review hiển thị file nào đã tải xong, lỗi nào cần sửa.
 - Chỉ tạo Project sau khi xác nhận. Chọn Training mở Workspace, tránh tạo Project rỗng trước khi Assign.
 
-### 02 — Project Settings
+### 02 — Editing
 
 Màn hình bổ sung thuộc Projects, tái sử dụng form chỉnh Preview và thao tác metadata hiện có. [Mã nguồn liên quan](../../web/src/features/projects/pages/NewModelProjectPage.tsx).
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ Diabetes / Project Settings                                              │
+│ Diabetes / Editing                                              │
 │ General    Model Preview    Access    Danger Zone                        │
 ├──────────────────────────────────────────────────────────────────────────┤
 │ Serving v3                               Preview · Saved changes         │
@@ -128,7 +128,7 @@ Màn hình bổ sung thuộc Projects, tái sử dụng form chỉnh Preview và
 
 ```mermaid
 flowchart TD
-    A[Project Settings] --> B{Mục đích}
+    A[Editing] --> B{Mục đích}
     B -->|Thông tin hoặc Access| C[Xem phạm vi rồi lưu]
     B -->|Preview| D[Chỉnh artifact và kiểm tra]
     D --> E[Lưu Preview]

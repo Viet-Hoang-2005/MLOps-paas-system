@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test/renderWithProviders";
-import ProjectSettingsPage from "./ProjectSettingsPage";
+import ProjectEditingPage from "./ProjectEditingPage";
 import type { ModelProject } from "@/features/projects/types";
 
 const { useModelProject, useProjectActions } = vi.hoisted(() => ({
@@ -22,6 +22,9 @@ vi.mock("@/features/projects/components/ModelPreviewEditor", () => ({
   ModelPreviewEditor: () => (
     <div data-testid="preview-editor">Preview editor ready</div>
   ),
+}));
+vi.mock("@/features/projects/components/ProjectPageSelect", () => ({
+  ProjectPageSelect: () => <div data-testid="project-page-select" />,
 }));
 
 const model: ModelProject = {
@@ -52,13 +55,13 @@ beforeEach(() => {
   });
 });
 
-describe("ProjectSettingsPage", () => {
+describe("ProjectEditingPage", () => {
   it("merges Access into Model Info, supports Cancel state, and switches tabs", async () => {
     const { user } = renderWithProviders(
       <Routes>
         <Route
           path="/dashboard/projects/:modelId/settings"
-          element={<ProjectSettingsPage />}
+          element={<ProjectEditingPage />}
         />
       </Routes>,
       { initialEntries: ["/dashboard/projects/p1/settings"] },

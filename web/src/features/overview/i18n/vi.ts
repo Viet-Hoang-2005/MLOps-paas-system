@@ -139,7 +139,7 @@ export const overviewVi = {
       "metrics": "Chỉ số tài nguyên",
       "logs": "Nhật ký vận hành"
     },
-    "projectSettings": "Cài đặt dự án",
+    "projectEditings": "Cài đặt dự án",
     "quickLinksTitle": "Điều hướng nhanh vòng đời mô hình",
     "quickLinksDesc": "Truy cập nhanh artifact theo phiên bản, giám sát drift, huấn luyện liên tục hoặc cài đặt dự án.",
     "viewModelVersions": "Phiên bản mô hình (Mã nguồn, Dữ liệu & Thuộc tính)",
@@ -153,6 +153,7 @@ export const overviewVi = {
     "authNoticePrivate": "Yêu cầu xác thực: truyền Bearer JWT token hoặc khóa API của dự án.",
     "authNoticePublic": "Endpoint công khai: cho phép gửi yêu cầu dự đoán không cần xác thực.",
     "codeExamples": "Ví dụ tích hợp API",
+    "help": "Hướng dẫn",
     "curlLabel": "cURL",
     "pythonLabel": "Python",
     "samplePayload": "JSON đầu vào mẫu",

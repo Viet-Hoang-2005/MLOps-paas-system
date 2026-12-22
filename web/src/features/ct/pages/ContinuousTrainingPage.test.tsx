@@ -225,7 +225,9 @@ describe("Continuous Training page", () => {
     });
     const { user } = renderCt();
     await screen.findByText("Not allocated");
-    await user.click(screen.getByRole("link", { name: "Other project" }));
+    await user.click(
+      screen.getAllByRole("link", { name: "Other project" })[0],
+    );
     expect(ctApi.overview).toHaveBeenLastCalledWith(
       "other",
       undefined,

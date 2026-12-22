@@ -185,70 +185,70 @@ export default function NotificationsPage() {
     <section className="flex flex-1 flex-col gap-6">
       <PageHeader
         title={t("title")}
-        actions={
-          <Button
-            variant="secondary"
-            size="sm"
+      />
+
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+        <FilterBar
+          hasActiveFilters={hasActiveFilters}
+          onReset={() => {
+            setSearchQuery("");
+            setReadStatus("all");
+            setSelectedType("all");
+            setPage(1);
+          }}
+        > 
+          <div className="w-full sm:w-72">
+            <Search
+              placeholder={t("searchPlaceholder")}
+              value={searchQuery}
+              onChange={handleSearchChange}
+              onClear={() => {
+                setSearchQuery("");
+                setPage(1);
+              }}
+            />
+          </div>
+
+          <div className="w-full sm:w-40 shrink-0">
+            <Select
+              size="md"
+              className="text-style-body"
+              value={readStatus}
+              onChange={(val) => {
+                setReadStatus(val as ReadStatus);
+                setPage(1);
+              }}
+              options={readStatusOptions}
+              placeholder={t("readStatus.all")}
+            />
+          </div>
+
+          <div className="w-full sm:w-45 shrink-0">
+            <Select
+              size="md"
+              className="text-style-body"
+              value={selectedType}
+              onChange={(val) => {
+                setSelectedType(val as TypeFilter);
+                setPage(1);
+              }}
+              options={typeOptions}
+              placeholder={t("filters.all")}
+            />
+          </div>
+        </FilterBar>
+      
+        <Button
+            variant="primary"
+            size="md"
             icon={<CheckCheck className="h-4 w-4" />}
             disabled={unreadCount === 0 || isMarkingAll}
             loading={isMarkingAll}
             onClick={() => markAllRead()}
           >
             {t("actions.markAllAsRead")}
-          </Button>
-        }
-      />
-
-      <FilterBar
-        hasActiveFilters={hasActiveFilters}
-        onReset={() => {
-          setSearchQuery("");
-          setReadStatus("all");
-          setSelectedType("all");
-          setPage(1);
-        }}
-        className="border-b border-border pb-4"
-      >
-        <div className="w-full sm:w-72">
-          <Search
-            placeholder={t("searchPlaceholder")}
-            value={searchQuery}
-            onChange={handleSearchChange}
-            onClear={() => {
-              setSearchQuery("");
-              setPage(1);
-            }}
-          />
-        </div>
-
-        <div className="w-full sm:w-40 shrink-0">
-          <Select
-            size="md"
-            className="text-style-body"
-            value={readStatus}
-            onChange={(val) => {
-              setReadStatus(val as ReadStatus);
-              setPage(1);
-            }}
-            options={readStatusOptions}
-            placeholder={t("readStatus.all")}
-          />
-        </div>
-
-        <div className="w-full sm:w-45 shrink-0">
-          <Select
-            size="md"
-            className="text-style-body"
-            value={selectedType}
-            onChange={(val) => {
-              setSelectedType(val as TypeFilter);
-              setPage(1);
-            }}
-            options={typeOptions}
-            placeholder={t("filters.all")}
-          />
-        </div>
-      </FilterBar>
+        </Button>
+      </div>
 
       {/* Notifications List */}
       <div className="flex flex-col gap-3">
