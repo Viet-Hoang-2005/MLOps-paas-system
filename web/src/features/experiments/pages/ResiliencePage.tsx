@@ -129,6 +129,13 @@ export default function ResiliencePage() {
     <div className="min-w-0 space-y-5 tabular-nums">
       <PageHeader
         title={t("resilience.title")}
+        breadcrumbs={[
+          {
+            label: t("common:navigation.experiments"),
+            to: routes.experiments,
+          },
+          { label: t("resilience.title") },
+        ]}
         backLink={{
           to: routes.experiments,
           label: t("common:navigation.experiments"),

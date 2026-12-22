@@ -53,3 +53,12 @@ export function useReplaySessions(projectId: string, enabled: boolean) {
     retry: false,
   });
 }
+
+export function useReplayScenarios(projectId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ctQueryKeys.replayScenarios(projectId),
+    queryFn: ({ signal }) => replayApi.scenarios(projectId, signal),
+    enabled,
+    retry: false,
+  });
+}
