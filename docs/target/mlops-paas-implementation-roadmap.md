@@ -4,7 +4,7 @@ Tài liệu này theo dõi **toàn bộ tiến độ đã hoàn thành** và **c
 
 - **Cập nhật tiến độ:** **19/12/2026**
 - **Mốc hoàn thành trong đề cương:** **25/12/2026**
-- **Môi trường phát triển:** Docker Compose (`docker-compose.self-service.yml`, `docker-compose.rq1-replay.yml`) + MinIO + Redpanda + PostgreSQL
+- **Môi trường phát triển:** Docker Compose (`docker-compose.yml` tích hợp sẵn CT/Replay self-service, `docker-compose.rq1-replay.yml` cho đối chiếu RQ1 tĩnh) + MinIO + Redpanda + PostgreSQL
 - **Môi trường Production & nghiệm thu:** AWS/K3s (`https://mlops-nids-nt114.id.vn`), Argo Workflows (Kaniko + Skopeo), Kubeflow Trainer v2, Karpenter (CPU & GPU), Prometheus/Loki/Grafana
 - **Tài liệu đối chiếu:**
   - [Tổng quan mục tiêu & kết quả đạt được](mlops-paas-overview-and-progress.md)

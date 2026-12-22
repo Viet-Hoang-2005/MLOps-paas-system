@@ -7,7 +7,6 @@ import { Pagination } from "@/shared/components/data-display/Pagination";
 import { Table } from "@/shared/components/data-display/Table";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Badge } from "@/shared/components/ui/Badge";
-import { Card } from "@/shared/components/ui/Card";
 import { Select } from "@/shared/components/ui/Select";
 
 const actionOptions = [
@@ -43,34 +42,40 @@ export function AuditLogTab() {
 
   return (
     <div className="flex flex-col gap-section">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h3 className="text-style-heading">{t("audit.title")}</h3>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-style-section-title">{t("audit.title")}</h3>
         <div className="flex flex-wrap gap-3">
-          <div className="w-52">
+          <div className="w-70">
             <Select
-              label={t("audit.filterAction")}
+              size="md"
               value={action}
               onChange={(val) => {
                 setAction(val);
                 setPage(1);
               }}
               options={[
-                { value: "", label: t("audit.all") },
-                ...actionOptions.map((a) => ({ value: a, label: a })),
+                { value: "", label: t("audit.allActions") },
+                ...actionOptions.map((a) => ({
+                  value: a,
+                  label: t(`audit.actions.${a}`),
+                })),
               ]}
             />
           </div>
-          <div className="w-52">
+          <div className="w-56">
             <Select
-              label={t("audit.filterTarget")}
+              size="md"
               value={targetType}
               onChange={(val) => {
                 setTargetType(val);
                 setPage(1);
               }}
               options={[
-                { value: "", label: t("audit.all") },
-                ...targetOptions.map((item) => ({ value: item, label: item })),
+                { value: "", label: t("audit.allTargets") },
+                ...targetOptions.map((item) => ({
+                  value: item,
+                  label: t(`audit.targets.${item}`),
+                })),
               ]}
             />
           </div>
@@ -80,7 +85,7 @@ export function AuditLogTab() {
       {query.isPending ? (
         <Loading className="min-h-40" />
       ) : (
-        <Card className="flex flex-col gap-group p-4">
+        <div className="flex flex-col gap-group">
           <Table
             data={query.data?.items ?? []}
             getRowId={(row) => row.id}
@@ -95,15 +100,23 @@ export function AuditLogTab() {
               {
                 header: t("audit.action"),
                 cell: ({ row: { original } }) => (
-                  <Badge variant="neutral">{original.action}</Badge>
+                  <Badge variant="neutral">
+                    {t(`audit.actions.${original.action}`, {
+                      defaultValue: original.action,
+                    })}
+                  </Badge>
                 ),
               },
               {
                 header: t("audit.target"),
-                accessorFn: (row) =>
-                  row.target_id
-                    ? `${row.target_type} · ${row.target_id.slice(0, 12)}`
-                    : row.target_type,
+                accessorFn: (row) => {
+                  const targetLabel = t(`audit.targets.${row.target_type}`, {
+                    defaultValue: row.target_type,
+                  });
+                  return row.target_id
+                    ? `${targetLabel} · ${row.target_id.slice(0, 12)}`
+                    : targetLabel;
+                },
               },
               { header: t("audit.summary"), accessorKey: "summary" },
             ]}
@@ -115,7 +128,7 @@ export function AuditLogTab() {
               onPageChange={setPage}
             />
           )}
-        </Card>
+        </div>
       )}
     </div>
   );

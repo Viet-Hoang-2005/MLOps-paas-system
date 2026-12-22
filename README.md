@@ -112,8 +112,7 @@ mlops-paas-system/
 ├── INSTALL.md                         # Hướng dẫn cài đặt chi tiết (Local Docker Compose & AWS K3s)
 ├── TESTING.md                         # Hướng dẫn kiểm thử toàn diện & Quality Gates
 ├── README.md                          # Tổng quan dự án
-├── docker-compose.yml                 # Môi trường Local Development tiêu chuẩn
-├── docker-compose.self-service.yml    # Môi trường Local Self-Service (không cần bundle RQ1 tĩnh)
+├── docker-compose.yml                 # Môi trường Local Development tích hợp sẵn CT/Replay Self-Service
 ├── docker-compose.rq1-replay.yml      # Overlay Local đối chiếu thực nghiệm RQ1 KLTN
 │
 ├── services/                          # 9 dịch vụ Backend Python
@@ -152,10 +151,8 @@ mlops-paas-system/
 # 1. Chuẩn bị file môi trường
 cp .env.example .env
 
-# 2. Khởi chạy hệ sinh thái dịch vụ (chế độ dev chuẩn hoặc self-service sạch)
+# 2. Khởi chạy hệ sinh thái dịch vụ (đã tích hợp sẵn CT/Replay Self-Service)
 docker compose up --build -d
-# Hoặc chế độ Self-Service CT/Replay:
-# docker compose -f docker-compose.yml -f docker-compose.self-service.yml up --build -d
 
 # 3. Khởi chạy Frontend Dashboard (Terminal riêng)
 cd web && pnpm install && pnpm dev
