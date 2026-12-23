@@ -316,6 +316,8 @@ export const ctEn = {
     splitSum: "Total allocation: {{value}} (must equal 100%)",
     splitSumError: "Split percentages must add up to 100%.",
     snapshots: "Dataset snapshots",
+    snapshotsDescription:
+      "Upload CSV feature and label files to create immutable snapshots for Replay and policy baseline evaluation.",
     upload: "Upload CSV",
     cancel: "Cancel",
     csvError: "Choose a non-empty UTF-8 CSV up to 512 MiB.",
@@ -419,7 +421,7 @@ export const ctEn = {
     policyJson: "Policy JSON",
     parse: "Enter a valid B4 policy document with schema_version 1.",
     paste: "Paste exported policy JSON",
-    mapImport: "Remap project resources",
+    mapImport: "Remap resources",
     sections: {
       general: "Policy details",
       bindings: "Project resources",
@@ -1116,6 +1118,17 @@ export const ctEn = {
     noRevisions: "No policy revisions recorded for this project yet.",
   },
   ui: {
+    configureTitle: "Configure Continuous Training",
+    configureAction: "Configure CT",
+    editConfiguration: "Edit configuration",
+    showAllFeatures: "Show all ({{count}})",
+    showLessFeatures: "Show less",
+    missingFeatures: "{{count}} missing",
+    retryPreview: "Retry preview",
+    finish: "Finish",
+    atcThreshold: "ATC threshold",
+    referenceErrors: "Reference errors",
+    baselineSha256: "SHA-256",
     pillars: {
       overview: "Overview",
       operations: "Operations",
@@ -1124,6 +1137,9 @@ export const ctEn = {
       history: "History",
     },
     goalModes: {
+      title: "Execution mode",
+      description:
+        "Choose whether to test on historical Replay datasets or monitor Live production traffic.",
       replay: "Dataset Replay",
       live: "Live Continuous Training",
       replayHint:
@@ -1177,7 +1193,7 @@ export const ctEn = {
     confirmDryRunDescription:
       "This launches a short real training job ({{flavor}} · {{profile}}) to verify your recipe produces valid artifacts.",
     artifactPreviewMissing:
-      "Select an artifact and fill in title, label column, and class values (with split percentages summing to 100%) to continue.",
+      "Select an artifact and fill in title, label column, and class values (with split percentages summing to 100%).",
     uploadPreviewMissing:
       "Upload a CSV file and map required columns to continue.",
     publishNeedsValidation:

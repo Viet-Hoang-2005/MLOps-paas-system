@@ -47,7 +47,7 @@ export const projectsEn = {
         "paramsIndicators": "(learning_rate, n_estimators, max_depth,...)",
         "paramsSubtitle": "Model training hyperparameters"
       },
-      "calibration": "Calibration (optional)",
+      "calibration": "Choose calibration (optional)",
       "calibrationFileError": "Select a nonempty JSON file up to 16 KiB.",
       "calibrationHint": "Calibration parameters (calibration.json) paired with label mapping.",
       "calibrationLabelMappingRequired": "Binary label mapping (.json) is required when Calibration is uploaded.",

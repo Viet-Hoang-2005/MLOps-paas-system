@@ -1,5 +1,4 @@
 import { routes } from "@/app/router/paths";
-import { JobExecutionTimeline } from "@/features/training/components/JobExecutionTimeline";
 import { WorkspaceRuntimeControls } from "@/features/training/components/WorkspaceRuntimeControls";
 import { WorkspaceTerminal } from "@/features/training/components/WorkspaceTerminal";
 import { useWorkspaceWrites } from "@/features/training/hooks/useWorkspaceWrites";
@@ -718,18 +717,13 @@ function TrainingTrainingWorkspace() {
             description={t("studio.readOnlySnapshotDesc")}
             action={
               <Button
-                size="sm"
-                variant="secondary"
+                size="md"
+                variant="primary"
                 onClick={() => navigate(routes.trainingWorkspace(workspaceId))}
               >
                 {t("studio.openEditableWorkspace")}
               </Button>
             }
-          />
-          <JobExecutionTimeline
-            jobId={selectedJob.id}
-            status={selectedJob.status}
-            errorMessage={selectedJob.error_message || undefined}
           />
         </div>
       )}

@@ -43,6 +43,13 @@ export const routes = {
     `/dashboard/projects/${encodeURIComponent(id)}/versions`,
   projectCt: (id: string) =>
     `/dashboard/projects/${encodeURIComponent(id)}/ct`,
+  projectCtConfigure: (
+    id: string,
+    tab?: "setup" | "datasets" | "revisions" | "automation" | "configuration",
+  ) =>
+    tab
+      ? `/dashboard/projects/${encodeURIComponent(id)}/ct/configure?${new URLSearchParams({ tab })}`
+      : `/dashboard/projects/${encodeURIComponent(id)}/ct/configure`,
   experiments: "/dashboard/experiments",
   resilienceRun: (id: string) =>
     `/dashboard/experiments/resilience/${encodeURIComponent(id)}`,

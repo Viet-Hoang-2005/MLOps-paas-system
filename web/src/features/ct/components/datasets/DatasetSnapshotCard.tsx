@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Eye, RefreshCw, Trash2 } from "lucide-react";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { getApiErrorMessage } from "@/shared/api/errors";
@@ -14,11 +14,15 @@ import type { DatasetView } from "@/features/ct/workspaceTypes";
 export function DatasetSnapshotCard({
   projectId,
   snapshot,
+  isPreviewActive = false,
+  onPreview,
 }: {
   projectId: string;
   snapshot: DatasetView;
+  isPreviewActive?: boolean;
+  onPreview?: () => void;
 }) {
-  const { t, date, number } = useCtFormatters();
+  const { t, number } = useCtFormatters();
   const client = useQueryClient();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -93,13 +97,9 @@ export function DatasetSnapshotCard({
               )}
             </Badge>
           </div>
-          <p className="wrap-anywhere text-style-caption text-color-muted-foreground">
-            {snapshot.file_name} · {date(snapshot.created_at)}
-          </p>
           {snapshot.rows != null && (
-            <p className="text-style-body text-color-foreground">
-              {t("self.rows", { value: number(snapshot.rows) })} ·{" "}
-              {t("self.positive", { value: number(snapshot.positive_rows) })}
+            <p className="wrap-anywhere text-style-caption text-color-muted-foreground">
+              {snapshot.file_name} · {t("self.rows", { value: number(snapshot.rows) })} ·{" "} {t("self.positive", { value: number(snapshot.positive_rows) })}
             </p>
           )}
           {snapshot.referenced_by > 0 && (
@@ -109,11 +109,6 @@ export function DatasetSnapshotCard({
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          {snapshot.state === "ready" && (
-            <Button asChild size="sm" variant="secondary">
-              <Link to="?tab=revisions">{t("ui.nextStepRevisions")}</Link>
-            </Button>
-          )}
           {snapshot.state === "failed" && (
             <>
               <Button
@@ -135,9 +130,27 @@ export function DatasetSnapshotCard({
               </Button>
             </>
           )}
+          {snapshot.state === "ready" && onPreview && (
+            <Button
+              size="sm"
+              variant={"info-outline"}
+              aria-pressed={isPreviewActive}
+              icon={
+                isPreviewActive ? (
+                  <RefreshCw className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )
+              }
+              onClick={onPreview}
+            >
+              {t(isPreviewActive ? "ui.retryPreview" : "self.preview")}
+            </Button>
+          )}
           <Button
             size="sm"
             variant="danger-outline"
+            icon={<Trash2 className="h-4 w-4" />}
             disabled={cannotDelete}
             onClick={() => setConfirmOpen(true)}
           >

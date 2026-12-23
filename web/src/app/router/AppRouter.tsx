@@ -64,6 +64,9 @@ const VersionPage = lazy(
 const ContinuousTrainingPage = lazy(
   () => import("@/features/ct/pages/ContinuousTrainingPage"),
 );
+const CtConfigurePage = lazy(
+  () => import("@/features/ct/pages/CtConfigurePage"),
+);
 const ExperimentsPage = lazy(
   () => import("@/features/experiments/pages/ExperimentsPage"),
 );
@@ -150,6 +153,7 @@ const router = createBrowserRouter(
           <Route path="training" element={<TrainingModelPage />} />
           <Route path="versions" element={<VersionPage />} />
           <Route path="ct" element={<ContinuousTrainingPage />} />
+          <Route path="ct/configure" element={<CtConfigurePage />} />
         </Route>
         <Route
           path="overview"

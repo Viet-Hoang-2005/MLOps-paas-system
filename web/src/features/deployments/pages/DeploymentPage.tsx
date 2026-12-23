@@ -180,7 +180,7 @@ export default function DeploymentPage() {
     {
       accessorKey: "build_id",
       header: t("workflow.buildId"),
-      cell: ({ row }) => <ResourceId value={row.original.build_id} />,
+      cell: ({ row }) => <ResourceId value={row.original.build_id} maxLength={8} />,
     },
     {
       accessorKey: "status",
@@ -499,16 +499,16 @@ export default function DeploymentPage() {
         bordered
         tabs={[
           {
-            label: t("workflow.tabs.deployments"),
-            icon: Box,
-            isActive: tab === "deployments",
-            onClick: () => setParams({ tab: "deployments" }),
-          },
-          {
             label: t("workflow.tabs.builds"),
             icon: Layers,
             isActive: tab === "builds",
             onClick: () => setParams({ tab: "builds" }),
+          },
+          {
+            label: t("workflow.tabs.deployments"),
+            icon: Box,
+            isActive: tab === "deployments",
+            onClick: () => setParams({ tab: "deployments" }),
           },
         ]}
       />

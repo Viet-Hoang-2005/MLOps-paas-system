@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Table as TableIcon } from "lucide-react";
 import Papa from "papaparse";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Loading } from "@/shared/components/feedback/Loading";
 import { Button } from "@/shared/components/ui/Button";
 import { ViewerHeader, type ViewerActionItem } from "./ViewerHeader";
 import { cn } from "@/shared/lib/cn";
@@ -18,6 +19,8 @@ export interface DataViewerProps {
   initialCsvText: string;
   onChange?: (csvText: string) => void;
   readOnly?: boolean;
+  loading?: boolean;
+  loadingText?: ReactNode;
   className?: string;
   containerClassName?: string;
   headerClassName?: string;
@@ -32,6 +35,8 @@ export function DataViewer({
   initialCsvText,
   onChange,
   readOnly = false,
+  loading = false,
+  loadingText,
   className,
   containerClassName,
   headerClassName,
@@ -100,7 +105,11 @@ export function DataViewer({
         />
       )}
 
-      {!hasData ? (
+      {loading ? (
+        <div className="flex flex-1 items-center justify-center p-6">
+          <Loading text={typeof loadingText === "string" ? loadingText : undefined} />
+        </div>
+      ) : !hasData ? (
         <div className="flex flex-1 flex-col items-center justify-center p-6 text-color-muted-foreground">
           <p>{t("csv.empty")}</p>
         </div>

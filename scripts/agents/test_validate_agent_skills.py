@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.validate_agent_skills import validate
+from scripts.agents.validate_agent_skills import validate
 
 
 class SkillChecks(unittest.TestCase):

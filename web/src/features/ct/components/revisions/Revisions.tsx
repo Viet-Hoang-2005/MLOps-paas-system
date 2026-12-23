@@ -8,6 +8,7 @@ import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { CtContent } from "@/features/ct/components/CtContent";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import { InfoItem } from "@/shared/components/data-display/InfoItem";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
@@ -16,6 +17,7 @@ import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
+import { CopyButton } from "@/shared/components/ui/CopyButton";
 import { Input } from "@/shared/components/ui/Input";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { Select } from "@/shared/components/ui/Select";
@@ -373,7 +375,7 @@ export function Revisions({
         className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3"
         aria-label={t("self.sections." + groupKey)}
       >
-        <h3 className="col-span-full text-style-heading text-color-foreground">
+        <h3 className="col-span-full text-style-section-title text-color-foreground">
           {t("self.sections." + groupKey)}
         </h3>
         {paths.map(renderField)}
@@ -500,7 +502,6 @@ export function Revisions({
           <div className="grid items-end gap-3 lg:grid-cols-2">
             <Select
               size="lg"
-              label={t("self.revision")}
               value={selected.id}
               options={(selected.version
                 ? revisions
@@ -514,7 +515,6 @@ export function Revisions({
             <div className="flex flex-wrap items-center gap-2">
               {locked && (
                 <Button
-                  size="md"
                   variant="secondary"
                   onClick={() => draft(selected.document, selected.id)}
                 >
@@ -524,7 +524,6 @@ export function Revisions({
               {!dirty && selected.version > 0 && (
                 <Button
                   variant="secondary"
-                  size="md"
                   onClick={() => exportPolicy(selected)}
                 >
                   {t("self.export")}
@@ -556,19 +555,31 @@ export function Revisions({
 
           <Card as="section" padding="none" className="divide-y divide-border">
             <div className="flex flex-col gap-group p-section">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <Badge
-                    variant={
-                      locked
-                        ? "neutral"
-                        : selected.state === "validated" && !dirty
-                          ? "success"
-                          : "info"
-                    }
-                  >
-                    {t("self." + (dirty ? "draft" : selected.state))}
-                  </Badge>
+              <Title
+                title={
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    <span>{doc?.title || selected.document.title}</span>
+                    <Badge
+                      variant={
+                        locked
+                          ? "neutral"
+                          : selected.state === "validated" && !dirty
+                            ? "success"
+                            : "info"
+                      }
+                    >
+                      {t("self." + (dirty ? "draft" : selected.state))}
+                    </Badge>
+                  </span>
+                }
+                description={t(
+                  locked
+                    ? "self.immutable"
+                    : imported
+                      ? "self.remap"
+                      : "self.b4",
+                )}
+                action={
                   <SegmentedControl
                     value={modeView}
                     onChange={setModeView}
@@ -581,52 +592,8 @@ export function Revisions({
                       { value: "json", label: t("self.json") },
                     ]}
                   />
-                </div>
-                {!locked && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      size="md"
-                      variant="secondary"
-                      loading={busy}
-                      disabled={!doc || conflict}
-                      onClick={() => save("draft")}
-                    >
-                      {t("self.save")}
-                    </Button>
-                    <Button
-                      size="md"
-                      variant="secondary"
-                      loading={busy}
-                      disabled={!doc || conflict}
-                      onClick={() => save("validated")}
-                    >
-                      {t("self.validate")}
-                    </Button>
-                    <Button
-                      size="md"
-                      loading={busy}
-                      disabled={!canPublish}
-                      onClick={() => setConfirmPublish(true)}
-                    >
-                      {t("self.publish")}
-                    </Button>
-                  </div>
-                )}
-              </div>
-              <p className="text-style-body text-color-muted-foreground">
-                {t(
-                  locked
-                    ? "self.immutable"
-                    : imported
-                      ? "self.remap"
-                      : "self.b4",
-                )}
-              </p>
-              {!locked && !canPublish && (
-                <p className="text-style-caption text-color-muted-foreground">
-                  {t("ui.publishNeedsValidation")}
-                </p>
-              )}
+                }
+              />
               {conflict && (
                 <Callout
                   role="alert"
@@ -663,33 +630,6 @@ export function Revisions({
                   ))}
                 />
               )}
-              {validation &&
-                (validation.warnings.length > 0 ||
-                  validation.blocked.length > 0) && (
-                  <Callout
-                    variant="warning"
-                    title={t("self.validationDetails")}
-                    description={[
-                      ...validation.warnings.map((issue) => issue.message),
-                      ...validation.blocked.map(
-                        ({ feature, missing }) =>
-                          `${t("self.options." + feature)} · ${missing.join(", ")}`,
-                      ),
-                    ].map((line, index) => (
-                      <span className="block wrap-anywhere" key={index}>
-                        {line}
-                      </span>
-                    ))}
-                  />
-                )}
-              {locked && (
-                <Baseline
-                  key={selected.id}
-                  projectId={projectId}
-                  revision={selected.id}
-                  canCompute={canComputeBaseline}
-                />
-              )}
             </div>
 
             {modeView === "json" ? (
@@ -718,6 +658,78 @@ export function Revisions({
                 >
                   {ADVANCED_GROUPS.map((key) => renderGroup(key))}
                 </CollapsibleSection>
+              </div>
+            )}
+
+            {validation &&
+              (validation.warnings.length > 0 ||
+                validation.blocked.length > 0) && (
+                <div className="p-section">
+                  <Callout
+                    variant="info"
+                    title={t("self.validationDetails")}
+                    description={[
+                      ...validation.warnings.map((issue) => issue.message),
+                      ...validation.blocked.map(
+                        ({ feature, missing }) =>
+                          `${t("self.options." + feature)} · ${missing.join(", ")}`,
+                      ),
+                    ].map((line, index) => (
+                      <span className="block wrap-anywhere" key={index}>
+                        {line}
+                      </span>
+                    ))}
+                  />
+                </div>
+              )}
+
+            {!locked && (
+              <div className="flex flex-wrap items-center justify-between gap-3 p-section">
+                {!canPublish ? (
+                  <p className="text-style-body text-color-muted-foreground">
+                    {t("ui.publishNeedsValidation")}
+                  </p>
+                ) : (
+                  <span />
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="md"
+                    variant="secondary"
+                    loading={busy}
+                    disabled={!doc || conflict}
+                    onClick={() => save("draft")}
+                  >
+                    {t("self.save")}
+                  </Button>
+                  <Button
+                    size="md"
+                    variant="secondary"
+                    loading={busy}
+                    disabled={!doc || conflict}
+                    onClick={() => save("validated")}
+                  >
+                    {t("self.validate")}
+                  </Button>
+                  <Button
+                    size="md"
+                    loading={busy}
+                    disabled={!canPublish}
+                    onClick={() => setConfirmPublish(true)}
+                  >
+                    {t("self.publish")}
+                  </Button>
+                </div>
+              </div>
+            )}
+            {locked && (
+              <div className="p-section">
+                <Baseline
+                  key={selected.id}
+                  projectId={projectId}
+                  revision={selected.id}
+                  canCompute={canComputeBaseline}
+                />
               </div>
             )}
           </Card>
@@ -750,7 +762,7 @@ function Baseline({
   revision: string;
   canCompute: boolean;
 }) {
-  const { t } = useCtFormatters();
+  const { t, number, percent } = useCtFormatters();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const query = useQuery({
@@ -780,7 +792,7 @@ function Baseline({
         <div className="flex flex-col gap-inline rounded-surface border border-border bg-muted p-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-style-body-strong text-color-foreground">
+              <span className="text-style-section-title text-color-foreground">
                 {t("self.baseline")}
               </span>
               <Badge
@@ -799,7 +811,7 @@ function Baseline({
               baseline.state !== "computing" &&
               baseline.state !== "ready" && (
                 <Button
-                  size="sm"
+                  size="md"
                   loading={busy}
                   disabled={busy}
                   onClick={() => void compute()}
@@ -812,6 +824,50 @@ function Baseline({
             <p className="wrap-anywhere text-style-body text-color-muted-foreground">
               {baseline.reason}
             </p>
+          )}
+          {baseline.state === "ready" && baseline.result && (
+            <div className="grid gap-4 border-t border-border pt-3 sm:grid-cols-3">
+              <InfoItem
+                label={t("ui.atcThreshold")}
+                value={
+                  baseline.result.atc_threshold !== undefined
+                    ? baseline.result.atc_threshold.toFixed(6)
+                    : "—"
+                }
+              />
+              <InfoItem
+                label={t("ui.referenceErrors")}
+                value={
+                  baseline.result.reference_errors
+                    ? `${number(baseline.result.reference_errors.errors)} / ${number(baseline.result.reference_errors.rows)}${
+                        baseline.result.reference_errors.rows > 0
+                          ? ` (${percent(baseline.result.reference_errors.errors / baseline.result.reference_errors.rows)})`
+                          : ""
+                      }`
+                    : "—"
+                }
+              />
+              <InfoItem
+                label={t("ui.baselineSha256")}
+                value={
+                  baseline.result.sha256 ? (
+                    <span className="inline-flex items-center gap-1.5 font-mono">
+                      <span title={baseline.result.sha256}>
+                        {baseline.result.sha256.slice(0, 7)}
+                      </span>
+                      <CopyButton
+                        value={baseline.result.sha256}
+                        size="icon"
+                        variant="ghost"
+                        aria-label={t("actions.copy", { ns: "common" })}
+                      />
+                    </span>
+                  ) : (
+                    "—"
+                  )
+                }
+              />
+            </div>
           )}
           {error && <Callout role="alert" variant="danger" title={error} />}
         </div>

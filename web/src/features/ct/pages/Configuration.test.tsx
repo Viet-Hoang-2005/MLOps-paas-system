@@ -5,6 +5,7 @@ import { renderWithProviders } from "test/renderWithProviders";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import type { CtConfiguration } from "@/features/ct/types";
 import ContinuousTrainingPage from "./ContinuousTrainingPage";
+import CtConfigurePage from "./CtConfigurePage";
 
 vi.mock("@/features/projects/components/ProjectPageSelect", () => ({
   ProjectPageSelect: () => null,
@@ -80,6 +81,10 @@ function page(search = "?tab=configuration", language: "en" | "vi" = "en") {
       <Route
         path="/dashboard/projects/:modelId/ct"
         element={<ContinuousTrainingPage />}
+      />
+      <Route
+        path="/dashboard/projects/:modelId/ct/configure"
+        element={<CtConfigurePage />}
       />
     </Routes>,
     { initialEntries: ["/dashboard/projects/project/ct" + search], language },

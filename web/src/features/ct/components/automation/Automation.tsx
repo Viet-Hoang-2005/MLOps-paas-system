@@ -113,7 +113,7 @@ export function Automation({
             {canTrial && (
               <Button asChild>
                 <Link
-                  to={`?tab=replay&trial_revision=${encodeURIComponent(base.id)}`}
+                  to={`${routes.projectCt(projectId)}?tab=replay&trial_revision=${encodeURIComponent(base.id)}`}
                 >
                   {t("p4.prepareTrial")}
                 </Link>

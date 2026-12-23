@@ -40,6 +40,9 @@ class _MemStorage:
     def compute_sha256(self, uri):
         return hashlib.sha256(self.objects[uri]).hexdigest()
 
+    def presigned_get(self, uri, expires_in=900, *, public=False):
+        return f"https://storage.test/{uri.removeprefix('s3://')}?expires={expires_in}&public={int(public)}"
+
 
 def _put_json(storage, uri, payload):
     raw = json.dumps(payload).encode()
@@ -191,6 +194,7 @@ def test_dataset_schema_returns_reference_artifacts_and_retry_requeues_failed(wo
     assert schema_res.status_code == 200
     refs = schema_res.json()["reference_artifacts"]
     assert len(refs) == 1 and refs[0]["file_name"] == "train_ref.csv" and refs[0]["size_bytes"] == 42
+    assert refs[0]["download_url"].startswith("https://storage.test/")
 
     ds = world.dataset
     ds.state = "failed"
