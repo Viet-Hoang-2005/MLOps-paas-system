@@ -129,6 +129,7 @@ export default function ModelProjectPage() {
     <PageStack>
       <PageHeader
         title={t("workflow.projects")}
+        description={t("pageDescription")}
         actions={
           <Button
             size="md"

@@ -1,7 +1,9 @@
 export const experimentsVi = {
+  pageDescription: "Theo dõi các phiên Replay, so sánh lượt chạy, chạy ma trận thực nghiệm và xem báo cáo RQ1/RQ2.",
   replay: {
     title: "Điều khiển Replay",
     sessions: "Các phiên Replay",
+    selfServiceSessions: "Các phiên Replay Self-Service",
     project: "Dự án demo",
     chooseProject: "Chọn dự án",
     chooseBundle: "Chọn gói dữ liệu",
@@ -26,6 +28,9 @@ export const experimentsVi = {
     window: "Mở cửa sổ bằng chứng",
     progress: "Đã hoàn tất {{done}} trên {{total}} cửa sổ",
     windows: "Số cửa sổ",
+    progressLabel: "Tiến độ",
+    projectModel: "Dự án / Mô hình",
+    scenarioVariant: "Kịch bản / Biến thể",
     waiting: "Đang chờ CT",
     deadline: "Hạn chót CT",
     pauseHint:
@@ -112,6 +117,10 @@ export const experimentsVi = {
     ids: "ID nghiệp vụ",
     logs: "Tham chiếu log",
     meta: "Seed {{seed}} · lần {{attempt}} · revision {{revision}} · {{jobs}} job logic",
+    attempt: "Lần thử",
+    revision: "Revision",
+    logicalJobs: "Job logic",
+    runDetail: "Chi tiết lượt chạy",
     idLabels: {
       policy_id: "Chính sách",
       window_id: "Cửa sổ",
@@ -214,6 +223,10 @@ export const experimentsVi = {
     wallTime: "Thời gian thực (giây)",
     replayTime: "Thời gian Replay (giây)",
     evaluator: "Thời gian chạy Evaluator (giây)",
+    primaryDelta: "Δ chỉ số chính",
+    timelineCol: "Kích hoạt / Train / Gate / Đổi",
+    recoveryIntervals: "Các đoạn phục hồi",
+    onsetRecovery: "Bắt đầu → Phục hồi",
     rate: "Tỷ lệ Gate từ chối {{rate}} ({{failed}}/{{total}})",
     direction: "Δ = Candidate − Champion",
     noCutoff: "Nhóm không ghi ngưỡng chưa có ngưỡng cỡ mẫu được khóa.",
@@ -302,6 +315,7 @@ export const experimentsVi = {
   manifest: "SHA-256 của manifest",
   design: "SHA-256 của thiết kế",
   episode: "Episode",
+  episodeDetail: "Chi tiết Episode",
   run: "Mở lần bảo trì",
   timeline: "Cửa sổ đã chấm",
   ordinal: "Cửa sổ",
@@ -347,6 +361,7 @@ export const experimentsVi = {
       seeds: "Seeds",
       coverage: "Độ phủ",
       checksum: "SHA-256",
+      notes: "Ghi chú",
     },
   },
 } as const;

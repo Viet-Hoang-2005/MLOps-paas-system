@@ -124,7 +124,7 @@ export function ModelPredictionsTesting({ model }: { model: ModelProject }) {
               blocker.reset?.();
             }}
           />
-          <Card as="section" padding="lg" className="flex flex-col gap-page">
+          <Card as="section" padding="lg" gap="group">
         <Title
           title={t("testingPage.title")}
           subtitle={t("testingPage.description", {

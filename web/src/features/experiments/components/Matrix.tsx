@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Table } from "@/shared/components/data-display/Table";
+import { Stack } from "@/shared/components/layout/Stack";
 import { Badge } from "@/shared/components/ui/Badge";
 import type {
   Cell,
@@ -78,12 +79,12 @@ export function Matrix({
               );
             if (item.status === "BLOCKED")
               return (
-                <>
+                <Stack gap="inline" className="items-start">
                   <Badge variant="warning">{item.status}</Badge>
                   <div className="min-w-32 break-words text-style-caption">
                     {item.reason}
                   </div>
-                </>
+                </Stack>
               );
             return (
               <div className="whitespace-nowrap">

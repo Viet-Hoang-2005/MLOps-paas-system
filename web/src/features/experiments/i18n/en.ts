@@ -1,7 +1,9 @@
 export const experimentsEn = {
+  pageDescription: "Inspect Replay sessions, compare runs, execute experiment matrices, and review RQ1/RQ2 reports.",
   replay: {
     title: "Replay Console",
     sessions: "Replay sessions",
+    selfServiceSessions: "Self-Service Replay sessions",
     project: "Demo project",
     chooseProject: "Choose a project",
     chooseBundle: "Choose a bundle",
@@ -25,6 +27,9 @@ export const experimentsEn = {
     window: "Open evidence window",
     progress: "{{done}} of {{total}} windows complete",
     windows: "Windows",
+    progressLabel: "Progress",
+    projectModel: "Project / Model",
+    scenarioVariant: "Scenario / Variant",
     waiting: "Waiting for CT",
     deadline: "CT deadline",
     pauseHint: "Pausing blocks new windows. CT deadlines still apply.",
@@ -52,8 +57,6 @@ export const experimentsEn = {
   resilience: {
     title: "Resilience evidence",
     summary: "Recovery time by variant",
-    uncertainty:
-      "Percentiles use the nearest-rank method on valid samples only. With small samples (N below 20) the median and p95 are rough estimates; read N and valid samples first.",
     error: "Could not load resilience evidence",
     empty: "No matching runs",
     runs: "Runs ({{count}})",
@@ -110,6 +113,10 @@ export const experimentsEn = {
     ids: "Business IDs",
     logs: "Log references",
     meta: "Seed {{seed}} · attempt {{attempt}} · revision {{revision}} · {{jobs}} logical job(s)",
+    attempt: "Attempt",
+    revision: "Revision",
+    logicalJobs: "Logical jobs",
+    runDetail: "Run detail",
     idLabels: {
       policy_id: "Policy",
       window_id: "Window",
@@ -212,6 +219,10 @@ export const experimentsEn = {
     wallTime: "Wall time (s)",
     replayTime: "Replay time (s)",
     evaluator: "Evaluator runtime (s)",
+    primaryDelta: "Primary Δ",
+    timelineCol: "Trigger / Train / Gate / Promote",
+    recoveryIntervals: "Recovery intervals",
+    onsetRecovery: "Onset → Recovery",
     rate: "Gate rejection rate {{rate}} ({{failed}}/{{total}})",
     direction: "Δ = Candidate − Champion",
     noCutoff: "No cutoff was locked for groups without a threshold.",
@@ -300,6 +311,7 @@ export const experimentsEn = {
   manifest: "Manifest SHA-256",
   design: "Design SHA-256",
   episode: "Episode",
+  episodeDetail: "Episode detail",
   run: "Open maintenance run",
   timeline: "Scored windows",
   ordinal: "Window",
@@ -345,6 +357,7 @@ export const experimentsEn = {
       seeds: "Seeds",
       coverage: "Coverage",
       checksum: "SHA-256",
+      notes: "Notes",
     },
   },
 } as const;

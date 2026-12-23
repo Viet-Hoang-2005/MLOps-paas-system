@@ -1,5 +1,6 @@
 export const overviewEn = {
   "pageTitle": "Overview Project",
+  "pageDescription": "View serving status, prediction endpoint, test predictions, model attributes, source code, and reference data.",
   "messages": {
     "updateSuccess": "Model project updated successfully.",
     "deleteStarted": "Model project deletion started."
@@ -54,8 +55,8 @@ export const overviewEn = {
     "noRunningDataTitle": "No reference data snapshot",
     "noRunningDataDesc": "This running version does not have reference data attached.",
     "missingAttributeInVersion": "{{name}} is not available for this version",
-    "missingAttributeInVersionHint": "Add this supplemental attribute in Evolution to enrich this model version.",
-    "openInEvolution": "Add in Evolution",
+    "missingAttributeInVersionHint": "Add this supplemental attribute in Versions to enrich this model version.",
+    "openInVersions": "Add in Versions",
     "uploadSourceTitle": "Upload Source Code",
     "uploadSourceSubtitle": "Drag & drop or browse a .py script (max 5 MB)",
     "uploadRefTitle": "Upload References Data",
@@ -63,8 +64,8 @@ export const overviewEn = {
     "selectSourceFile": "Select Python file (.py)",
     "selectRefFile": "Select CSV dataset (.csv)",
     "uploadPreviewNoticeTitle": "Model Preview",
-    "uploadPreviewNotice": "Upload source code or reference data for this model preview. Once uploaded, it can be previewed here and used when registering into Evolution.",
-    "uploadPreviewHint": "Model Preview asset · Can be updated prior to Evolution registration",
+    "uploadPreviewNotice": "Upload source code or reference data for this model preview. Once uploaded, it can be previewed here and used when registering into Versions.",
+    "uploadPreviewHint": "Model Preview asset · Can be updated prior to Version registration",
     "uploadSuccess": "Supplemental artifact uploaded successfully.",
     "uploadFailed": "Failed to upload supplemental artifact.",
     "formatErrorSource": "Only Python (.py) files are supported.",
@@ -96,7 +97,7 @@ export const overviewEn = {
     "stepBuildImage": "Build Image",
     "stepBuildImageHelper": "Container image built",
     "stepRegisterModel": "Register model",
-    "stepRegisterModelHelper": "Snapshot registered in Evolution",
+    "stepRegisterModelHelper": "Snapshot registered in Versions",
     "healthMonitoringHint": "Runtime checked continuously every 15 seconds; this page refreshes every 5 seconds.",
     "healthLastChecked": "Last checked: {{time}}",
     "healthUnavailable": "Cannot read health from Control Plane. Current API health is unknown.",

@@ -36,7 +36,7 @@ Registration polling continues until the API confirms `registered` and `version_
 then opens `/dashboard/deployment/run/<projectId>/<buildId>` without deploying.
 Run's Terminal Deploy button creates the deployment; `?deploymentId=<uuid>` restores
 its status/logs on reload. Version selection changes the Build in the route.
-Evolution and registered history actions only open Run, never start a deployment.
+Versions and registered history actions only open Run, never start a deployment.
 Run refuses unregistered/deleting builds and mismatched project/version/attempt IDs.
 
 Local Overview metrics use Docker SDK CPU/RAM snapshots and a short-lived shared gateway counter for RPS. Polling runs every 5 seconds while foregrounded; at most 60 samples/5 minutes are held in page memory, not localStorage or a history database. Leaving, refreshing or changing the Running deployment resets the window. Production retains Prometheus history mode.
@@ -67,7 +67,7 @@ The dependency direction is `main.tsx → app → features → shared`. The app 
 | Query consumers reuse the owning feature's exports from `features/<domain>/queryKeys.ts`. Keep key arrays inside the factory and use its canonical name. | ESLint and architecture tests |
 | Production TypeScript modules are reachable from the Web entry point. Module cycles and new two-way feature dependencies fail the graph checks. | Architecture tests |
 
-Use `@/` across directories and `./` within a directory. Keep legacy source roots out of `src/`. Reuse `projectQueryKeys` and `evolutionQueryKeys` for Project and Version caches across features. When a recorded two-way dependency is resolved, remove its exception from the architecture test.
+Use `@/` across directories and `./` within a directory. Keep legacy source roots out of `src/`. Reuse `projectQueryKeys` and `versionQueryKeys` for Project and Version caches across features. When a recorded two-way dependency is resolved, remove its exception from the architecture test.
 
 Read the [Frontend skill](../.agents/skills/mlops-paas-frontend/SKILL.md) for ownership, cache, i18n, and design-system conventions. The [ESLint rules](eslint/architecture.js) and [architecture tests](test/quality/architecture.test.ts) define what the checks enforce.
 
@@ -88,7 +88,7 @@ Read the [Frontend skill](../.agents/skills/mlops-paas-frontend/SKILL.md) for ow
 - Header preserves a main section, but choosing a project from detail/create/account pages goes to its Overview; dirty forms confirm exit
 - New/Edit Preview, immutable source/reference snapshots, explicit Build → Register → Deploy, prediction and runtime logs
 - Training create, list, detail polling, cancel, retry, register, artifacts, and deployment
-- Evolution snapshot comparison/lineage, Running badge and confirmed deploy; deployment failure keeps the old Running version
+- Version snapshot comparison/lineage, Running badge and confirmed deploy; deployment failure keeps the old Running version
 - Drift configure, run, runtime logs, report, and delete
 - Profile, avatar, password, and the separate API Token feature
 - English/Vietnamese on every page, including loading/error/empty states, tables, status badges and confirmation dialogs

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useProjectVersions } from "@/features/evolution/hooks/useProjectVersions";
+import { useProjectVersions } from "@/features/versions/hooks/useProjectVersions";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { getApiErrorMessage } from "@/shared/api/errors";

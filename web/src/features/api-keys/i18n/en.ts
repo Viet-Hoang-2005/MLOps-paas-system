@@ -1,4 +1,5 @@
 export const apiKeysEn = {
+  "pageDescription": "Create, scope, and manage API keys for authenticating prediction requests.",
   "dialog": {
     "label": "API Key",
     "copy": "Copy API key",

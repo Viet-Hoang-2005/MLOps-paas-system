@@ -4,7 +4,7 @@
 - Each domain owns its API modules and DTOs.
 - React Query hooks own fetching, mutations, invalidation, polling, and retries.
 - Define query-key arrays in the owning feature's `queryKeys.ts`. Use the canonical factory for query options, filters, invalidation, and direct cache access. Avoid renamed imports, re-exports, and forwarding aliases.
-- Share Project keys from `projects/queryKeys.ts` and Version keys from `evolution/queryKeys.ts` across features. Use the owning feature's hooks and query options for shared reads. Invalidate the same key or its canonical prefix after a mutation.
+- Share Project keys from `projects/queryKeys.ts` and Version keys from `versions/queryKeys.ts` across features. Use the owning feature's hooks and query options for shared reads. Invalidate the same key or its canonical prefix after a mutation.
 - Pages must not call Axios or the shared HTTP client directly.
 - Prefer PostgreSQL-backed API lifecycle status over Redis log completion guesses.
 

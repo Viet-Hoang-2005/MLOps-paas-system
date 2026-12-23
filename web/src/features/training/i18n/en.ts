@@ -1,4 +1,5 @@
 export const trainingEn = {
+  "pageDescription": "Manage training workspaces, configure compute resources, and monitor training jobs.",
   "directoryTree": {
     "fileFolderName": "File or folder name"
   },

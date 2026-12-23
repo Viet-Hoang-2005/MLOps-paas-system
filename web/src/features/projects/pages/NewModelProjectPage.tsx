@@ -414,7 +414,7 @@ export default function NewModelProjectPage() {
           )}
 
           {step === "review" && (
-            <Stack gap="page">
+            <Stack gap="group">
               <Title
                 title={t("workflow.wizard.reviewTitle")}
                 description={t("workflow.wizard.reviewDesc")}

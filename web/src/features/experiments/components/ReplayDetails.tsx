@@ -131,58 +131,56 @@ export function ReplayDetails({
         <InfoItem
           label={t("model")}
           value={t("models." + source.model, { defaultValue: source.model })}
-          valueClassName="text-style-body-strong"
         />
         <InfoItem
           label={t("scenario")}
           value={source.scenario}
-          valueClassName="text-style-body-strong"
         />
         <InfoItem
           label={t("variant")}
           value={source.variant}
-          valueClassName="text-style-body-strong"
         />
         <InfoItem
           label={t("seed")}
           value={source.seed}
-          valueClassName="text-style-body-strong"
-        />
-        <InfoItem
-          label={t("replay.bundle")}
-          value={
-            <code className="font-mono wrap-anywhere text-style-code-sm">
-              {bundleId}
-            </code>
-          }
-          valueClassName="text-style-code-sm"
         />
         <InfoItem
           label={t("episode")}
-          value={
-            <code className="font-mono wrap-anywhere text-style-code-sm">
-              {source.episode_key}
-            </code>
-          }
-          valueClassName="text-style-code-sm"
+          className="col-span-2"
+          value={source.episode_key}
         />
         <InfoItem
           label={t("policy")}
           value={t("version", { version: source.policy_version })}
-          valueClassName="text-style-body-strong"
         />
         <InfoItem
           label={t("replay.windows")}
           value={formatNumber(source.total_windows, i18n.language)}
-          valueClassName="text-style-body-strong"
         />
       </div>
-      <div className="flex flex-wrap items-center gap-2 text-style-caption text-color-muted-foreground">
-        <span>{t("checksum")}</span>
-        <code className="font-mono break-all text-style-code-sm text-color-foreground">
-          {source.checksum}
-        </code>
-        <CopyButton value={source.checksum} className="h-6 w-6" />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <InfoItem
+          label={t("replay.bundle")}
+          value={
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <code className="font-mono break-all text-style-body">
+                {bundleId}
+              </code>
+              <CopyButton value={bundleId} className="h-6 w-6 shrink-0" />
+            </span>
+          }
+        />
+        <InfoItem
+          label={t("checksum")}
+          value={
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <code className="font-mono break-all text-style-body">
+                {source.checksum}
+              </code>
+              <CopyButton value={source.checksum} className="h-6 w-6 shrink-0" />
+            </span>
+          }
+        />
       </div>
     </>
   );

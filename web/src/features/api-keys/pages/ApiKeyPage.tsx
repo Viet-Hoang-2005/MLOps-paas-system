@@ -193,7 +193,10 @@ export default function DeveloperSettingPage() {
 
   return (
     <PageStack>
-      <PageHeader title={t("developerTitle")} />
+      <PageHeader
+        title={t("developerTitle")}
+        description={t("pageDescription")}
+      />
 
       <FilterBar
         hasActiveFilters={scopeFilter !== "all"}

@@ -1,5 +1,6 @@
 export const notificationsEn = {
   "title": "Notifications",
+  "pageDescription": "Track alerts, job updates, drift detections, and Continuous Training events across your projects.",
   "searchPlaceholder": "Search notifications...",
   "actions": {
     "markAllAsRead": "Mark all as read",

@@ -52,7 +52,7 @@ const projectSectionItems = [
   { key: "deployment", section: "deployment", icon: Box },
   { key: "driftMonitoring", section: "monitoring", icon: LineChart },
   { key: "continuousTraining", section: "ct", icon: RefreshCw },
-  { key: "modelEvolution", section: "evolution", icon: GitBranch },
+  { key: "modelVersions", section: "versions", icon: GitBranch },
   { key: "projectEditings", section: "settings", icon: Settings2 },
 ] as const;
 

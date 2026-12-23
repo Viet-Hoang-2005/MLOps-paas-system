@@ -14,6 +14,7 @@ import { Input } from "@/shared/components/ui/Input";
 import { ModelStatusBadge } from "@/shared/components/ui/ModelStatusBadge";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { PageStack } from "@/shared/components/layout/PageStack";
+import { Stack } from "@/shared/components/layout/Stack";
 import { Table } from "@/shared/components/data-display/Table";
 import { TextArea } from "@/shared/components/ui/TextArea";
 import { Title } from "@/shared/components/layout/Title";
@@ -150,7 +151,7 @@ export default function ApiKeyPage() {
 
       <div className="flex flex-col gap-page">
         <Card padding="lg" className="flex flex-col gap-relaxed">
-          <section className="flex flex-col gap-section">
+          <Stack as="section" gap="group">
             <Title
               title={t("metadataTitle")}
               description={t("metadataDescription")}
@@ -169,11 +170,11 @@ export default function ApiKeyPage() {
               value={apiKeyDescription}
               onChange={(val) => setApiKeyDescription(val)}
             />
-          </section>
+          </Stack>
 
           <Divider />
 
-          <section className="flex flex-col gap-section">
+          <Stack as="section" gap="group">
             <Title
               title={t("scope")}
               description={t("scopeDescription")}
@@ -185,11 +186,11 @@ export default function ApiKeyPage() {
               pageSize={5}
               emptyMessage={t("noPrivateModels")}
             />
-          </section>
+          </Stack>
 
           <Divider />
 
-          <section className="flex flex-col gap-section">
+          <Stack as="section" gap="group">
             <Title
               title={t("python")}
               description={t("pythonDescription")}
@@ -255,7 +256,7 @@ export default function ApiKeyPage() {
               <span className="text-color-syntax-variable">response</span>.
               <span className="text-color-syntax-function">json</span>())
             </CodeBlock>
-          </section>
+          </Stack>
         </Card>
 
         <div className="grid grid-cols-2 gap-4">

@@ -8,6 +8,7 @@ import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
 import { Divider } from "@/shared/components/ui/Divider";
 import { FileDropzone } from "@/shared/components/files/FileDropzone";
 import { Picker } from "@/shared/components/ui/Picker";
+import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { Switch } from "@/shared/components/ui/Switch";
 import { TextArea } from "@/shared/components/ui/TextArea";
@@ -255,7 +256,7 @@ export function ModelArtifactFields({
 
   return (
     <div className="flex flex-col gap-8">
-      <section className="flex flex-col gap-page">
+      <Stack as="section" gap="group">
         <Title
           title={t("uploadFlow.build.flavorTitle")}
           description={t("uploadFlow.build.flavorDescription")}
@@ -286,11 +287,11 @@ export function ModelArtifactFields({
           }}
           options={flavorOptions}
         />
-      </section>
+      </Stack>
 
       <Divider />
 
-      <section className="flex flex-col gap-page">
+      <Stack as="section" gap="group">
         <Title
           title={t("uploadFlow.build.artifactTitle")}
           description={t("uploadFlow.build.artifactDescription")}
@@ -591,11 +592,11 @@ export function ModelArtifactFields({
             </CollapsibleSection>
           </div>
         )}
-      </section>
+      </Stack>
 
       <Divider />
 
-      <section className="flex flex-col gap-page">
+      <Stack as="section" gap="group">
         <Title
           title={t("uploadFlow.build.requirementsTitle")}
           description={t("uploadFlow.build.requirementsDescription")}
@@ -629,7 +630,7 @@ export function ModelArtifactFields({
           placeholder={"scikit-learn==1.7.2\npandas==2.2.1\nnumpy==1.26.4"}
           minHeight="min-h-48"
         />
-      </section>
+      </Stack>
     </div>
   );
 }

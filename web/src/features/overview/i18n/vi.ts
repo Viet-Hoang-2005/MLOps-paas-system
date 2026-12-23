@@ -1,5 +1,6 @@
 export const overviewVi = {
   "pageTitle": "Tổng quan dự án",
+  "pageDescription": "Xem trạng thái phục vụ, endpoint dự đoán, kiểm thử dự đoán, thuộc tính mô hình, mã nguồn và dữ liệu tham chiếu.",
   "messages": {
     "updateSuccess": "Cập nhật dự án mô hình thành công.",
     "deleteStarted": "Đã bắt đầu xóa dự án mô hình."
@@ -54,8 +55,8 @@ export const overviewVi = {
     "noRunningDataTitle": "Chưa có dữ liệu tham chiếu",
     "noRunningDataDesc": "Phiên bản đang chạy này chưa có tệp dữ liệu tham chiếu đính kèm.",
     "missingAttributeInVersion": "Chưa có {{name}} cho phiên bản này",
-    "missingAttributeInVersionHint": "Bổ sung thuộc tính này trong Evolution để làm phong phú phiên bản mô hình.",
-    "openInEvolution": "Bổ sung trong Evolution",
+    "missingAttributeInVersionHint": "Bổ sung thuộc tính này trong Phiên bản mô hình để làm phong phú phiên bản mô hình.",
+    "openInVersions": "Bổ sung trong Phiên bản mô hình",
     "uploadSourceTitle": "Tải lên mã nguồn",
     "uploadSourceSubtitle": "Kéo thả hoặc chọn tệp script .py (tối đa 5 MB)",
     "uploadRefTitle": "Tải lên dữ liệu tham chiếu",
@@ -63,8 +64,8 @@ export const overviewVi = {
     "selectSourceFile": "Chọn tệp Python (.py)",
     "selectRefFile": "Chọn tệp dữ liệu CSV (.csv)",
     "uploadPreviewNoticeTitle": "Bản xem trước mô hình",
-    "uploadPreviewNotice": "Tải lên mã nguồn hoặc dữ liệu tham chiếu cho bản xem trước mô hình này. Sau khi tải lên, bạn có thể xem trước tại đây và sử dụng khi đăng ký vào Evolution.",
-    "uploadPreviewHint": "Tài nguyên bản xem trước · Có thể cập nhật trước khi đăng ký vào Evolution",
+    "uploadPreviewNotice": "Tải lên mã nguồn hoặc dữ liệu tham chiếu cho bản xem trước mô hình này. Sau khi tải lên, bạn có thể xem trước tại đây và sử dụng khi đăng ký phiên bản mô hình.",
+    "uploadPreviewHint": "Tài nguyên bản xem trước · Có thể cập nhật trước khi đăng ký phiên bản",
     "uploadSuccess": "Tải lên artifact bổ sung thành công.",
     "uploadFailed": "Tải lên artifact thất bại.",
     "formatErrorSource": "Chỉ hỗ trợ tệp mã nguồn Python (.py).",

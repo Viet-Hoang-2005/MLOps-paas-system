@@ -11,7 +11,7 @@ import {
 } from "@/features/monitoring/hooks/useDriftMonitoring";
 import { useModelProject } from "@/features/projects/hooks/useModelProject";
 import { useSnapshotText } from "@/features/projects/hooks/useProjectAssets";
-import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
+import { versionQueryKeys } from "@/features/versions/queryKeys";
 import { useModelProjects } from "@/features/projects/hooks/useModelProjects";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -157,9 +157,9 @@ export function useDriftMonitorForm(
         ] : []),
         ...(reference && versionId ? [
           invalidateProject(client, projectId),
-          client.invalidateQueries({ queryKey: evolutionQueryKeys.snapshot(versionId) }),
-          client.invalidateQueries({ queryKey: evolutionQueryKeys.referencePreview(versionId) }),
-          client.invalidateQueries({ queryKey: evolutionQueryKeys.versions(projectId) }),
+          client.invalidateQueries({ queryKey: versionQueryKeys.snapshot(versionId) }),
+          client.invalidateQueries({ queryKey: versionQueryKeys.referencePreview(versionId) }),
+          client.invalidateQueries({ queryKey: versionQueryKeys.versions(projectId) }),
         ] : []),
       ]);
       onSaved(projectId, savedMonitor.id);

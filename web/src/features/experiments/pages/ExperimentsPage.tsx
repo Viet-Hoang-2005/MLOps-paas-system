@@ -36,6 +36,7 @@ import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { CopyButton } from "@/shared/components/ui/CopyButton";
+import { Divider } from "@/shared/components/ui/Divider";
 import { Select } from "@/shared/components/ui/Select";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { ReportError } from "@/features/experiments/components/ReportMeta";
@@ -45,8 +46,14 @@ import { useReplays } from "@/features/experiments/hooks/useReplays";
 import { accessDenied } from "@/features/experiments/api/experimentsApi";
 import { ReplayCatalogSection } from "@/features/experiments/components/ReplayCatalog";
 import { ReplayError } from "@/features/experiments/components/ReplayDetails";
+import { ResilienceSection } from "@/features/experiments/pages/ResiliencePage";
 
-type ExperimentsSection = "runs" | "compare" | "matrix" | "benchmarks";
+type ExperimentsSection =
+  | "runs"
+  | "compare"
+  | "matrix"
+  | "benchmarks"
+  | "resilience";
 
 export default function ExperimentsPage() {
   const { t } = useTranslation("experiments");
@@ -87,7 +94,7 @@ export default function ExperimentsPage() {
   const availableSections: ExperimentsSection[] = [
     ...(hasRunsSection ? (["runs"] as const) : []),
     ...(canReplaySelfService ? (["compare", "matrix"] as const) : []),
-    ...(!noReports ? (["benchmarks"] as const) : []),
+    ...(!noReports ? (["benchmarks", "resilience"] as const) : []),
   ];
 
   const rawSection = params.get("section");
@@ -97,7 +104,8 @@ export default function ExperimentsPage() {
       : rawSection === "runs" ||
           rawSection === "compare" ||
           rawSection === "matrix" ||
-          rawSection === "benchmarks"
+          rawSection === "benchmarks" ||
+          rawSection === "resilience"
         ? rawSection
         : null;
 
@@ -134,6 +142,18 @@ export default function ExperimentsPage() {
   function setSection(nextSection: ExperimentsSection) {
     const next = new URLSearchParams(params);
     next.set("section", nextSection);
+    if (nextSection !== "resilience") {
+      for (const key of [
+        "scenario",
+        "variant",
+        "outcome",
+        "project_id",
+        "from",
+        "to",
+      ]) {
+        next.delete(key);
+      }
+    }
     setParams(next, { replace: true });
   }
 
@@ -182,8 +202,8 @@ export default function ExperimentsPage() {
           {
             label: t("resilience.title"),
             icon: ShieldAlert,
-            isActive: false,
-            onClick: () => navigate(routes.resilience),
+            isActive: activeSection === "resilience",
+            onClick: () => setSection("resilience"),
           },
         ]
       : []),
@@ -279,29 +299,12 @@ export default function ExperimentsPage() {
         const missing = original.missing_seeds;
         const done = original.expected_seeds.length - missing.length;
         const total = original.expected_seeds.length;
-        return (
-          <div className="flex flex-col gap-tight">
-            {total > 0 ? (
-              <Badge variant={missing.length === 0 ? "success" : "warning"}>
-                {t("coverage", { done, total })}
-              </Badge>
-            ) : (
-              <span>—</span>
-            )}
-            {missing.length > 0 && (
-              <span className="inline-flex items-center gap-1 text-style-caption text-color-warning">
-                <TriangleAlert aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-                <span>
-                  {t(
-                    original.source_kind === "pilot"
-                      ? "missingPilot"
-                      : "missing",
-                    { seeds: missing.join(", ") },
-                  )}
-                </span>
-              </span>
-            )}
-          </div>
+        return total > 0 ? (
+          <Badge variant={missing.length === 0 ? "success" : "warning"}>
+            {t("coverage", { done, total })}
+          </Badge>
+        ) : (
+          <span>—</span>
         );
       },
     },
@@ -313,13 +316,37 @@ export default function ExperimentsPage() {
         <div className="flex items-center gap-1.5">
           <code
             title={original.checksum}
-            className="max-w-44 truncate font-mono text-style-code-sm text-color-muted-foreground"
+            className="font-mono text-style-code-md text-color-muted-foreground"
           >
-            {original.checksum}
+            {original.checksum.slice(0, 7)}
           </code>
           <CopyButton value={original.checksum} className="h-6 w-6 shrink-0" />
         </div>
       ),
+    },
+    {
+      id: "notes",
+      header: t("ui.benchmarkColumns.notes"),
+      enableSorting: false,
+      cell: ({ row: { original } }) => {
+        const missing = original.missing_seeds;
+        if (!missing.length) {
+          return <span className="text-color-muted-foreground">—</span>;
+        }
+        return (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap text-style-body text-color-warning">
+            <TriangleAlert aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              {t(
+                original.source_kind === "pilot"
+                  ? "missingPilot"
+                  : "missing",
+                { seeds: missing.join(", ") },
+              )}
+            </span>
+          </span>
+        );
+      },
     },
   ];
 
@@ -344,19 +371,28 @@ export default function ExperimentsPage() {
             }))}
           />
         </div>
-        {activeProjectId && canReplaySelfService && (
-          <Button asChild size="sm" variant="secondary">
-            <Link to={`${routes.projectCt(activeProjectId)}?tab=replay`}>
-              {t("ui.openReplayConsole")}
-            </Link>
-          </Button>
-        )}
+        {activeProjectId &&
+          canReplaySelfService &&
+          !(
+            activeSection === "runs" &&
+            activeProject &&
+            tabs.includes("replay")
+          ) && (
+            <Button asChild size="md" variant="secondary">
+              <Link to={`${routes.projectCt(activeProjectId)}?tab=replay`}>
+                {t("ui.openReplayConsole")}
+              </Link>
+            </Button>
+          )}
       </div>
     ) : null;
 
   return (
     <PageStack className="w-full">
-      <PageHeader title={t("common:navigation.experiments")} />
+      <PageHeader
+        title={t("common:navigation.experiments")}
+        description={t("pageDescription")}
+      />
 
       {deniedAll ? (
         <Placeholder variant="error" title={t("denied")} />
@@ -386,7 +422,7 @@ export default function ExperimentsPage() {
                           <Button
                             key={tab}
                             size="md"
-                            variant="primary"
+                            variant="secondary"
                             asChild
                           >
                             <Link
@@ -406,14 +442,19 @@ export default function ExperimentsPage() {
                 )}
 
                 {canReplaySelfService && (
-                  <Table
-                    columns={sessionColumns}
-                    data={sessionsQuery.data ?? []}
-                    getRowId={(row) => row.id}
-                    loading={sessionsQuery.isLoading}
-                    emptyMessage={t("replay.noSessions")}
-                  />
+                  <Stack as="section" gap="group">
+                    <Title title={t("replay.selfServiceSessions")} />
+                    <Table
+                      columns={sessionColumns}
+                      data={sessionsQuery.data ?? []}
+                      getRowId={(row) => row.id}
+                      loading={sessionsQuery.isLoading}
+                      emptyMessage={t("replay.noSessions")}
+                    />
+                  </Stack>
                 )}
+
+                {canReplaySelfService && hasDemoReplay && <Divider />}
 
                 {hasDemoReplay && (
                   <Stack>
@@ -464,8 +505,8 @@ export default function ExperimentsPage() {
               ))}
 
             {!noReports && activeSection === "benchmarks" && (
-              <Stack>
-                <Title title={t("title")} className="mb-0" />
+              <Stack gap="group">
+                <Title title={t("title")} />
                 {reports.isPending ? (
                   <Loading className="min-h-48" />
                 ) : reports.isError ? (
@@ -481,6 +522,9 @@ export default function ExperimentsPage() {
                   />
                 )}
               </Stack>
+            )}
+            {!noReports && activeSection === "resilience" && (
+              <ResilienceSection models={models} />
             )}
         </>
       )}

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { useProjectVersions } from "@/features/evolution/hooks/useProjectVersions";
+import { useProjectVersions } from "@/features/versions/hooks/useProjectVersions";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { getApiErrorMessage } from "@/shared/api/errors";
@@ -44,17 +44,16 @@ export function CtSetup({
     if (action === "deployments")
       return `${routes.projects}/${projectId}/deployment`;
     if (action === "datasets") return "?tab=datasets";
-    if (action === "evolution")
-      return `${routes.projects}/${projectId}/evolution`;
+    if (action === "versions")
+      return `${routes.projects}/${projectId}/versions`;
     return null;
   }
 
   return (
-    <Card as="section" padding="md" className="flex flex-col min-w-0 gap-page">
+    <Card as="section" padding="md" gap="group" className="min-w-0">
       <Title
         title={t("setup.title")}
         description={t("setup.description")}
-        className="mb-0"
         action={
           <div className="w-full sm:w-72">
             <Select

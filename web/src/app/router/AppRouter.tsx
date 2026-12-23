@@ -55,11 +55,11 @@ const TrainingModelPage = lazy(
 const TrainingWorkspacePage = lazy(
   () => import("@/features/training/pages/TrainingWorkspacePage"),
 );
-const TrainingJobProjectPage = lazy(
+const TrainingJobAssignProjectPage = lazy(
   () => import("@/features/training/pages/TrainingJobAssignProjectPage"),
 );
-const EvolutionPage = lazy(
-  () => import("@/features/evolution/pages/EvolutionPage"),
+const VersionPage = lazy(
+  () => import("@/features/versions/pages/VersionPage"),
 );
 const ContinuousTrainingPage = lazy(
   () => import("@/features/ct/pages/ContinuousTrainingPage"),
@@ -69,9 +69,6 @@ const ExperimentsPage = lazy(
 );
 const ReplayPage = lazy(
   () => import("@/features/experiments/pages/ReplayPage"),
-);
-const ResiliencePage = lazy(
-  () => import("@/features/experiments/pages/ResiliencePage"),
 );
 const ResilienceRunPage = lazy(
   () => import("@/features/experiments/pages/ResilienceRunPage"),
@@ -151,7 +148,7 @@ const router = createBrowserRouter(
             element={<DriftReportPage />}
           />
           <Route path="training" element={<TrainingModelPage />} />
-          <Route path="evolution" element={<EvolutionPage />} />
+          <Route path="versions" element={<VersionPage />} />
           <Route path="ct" element={<ContinuousTrainingPage />} />
         </Route>
         <Route
@@ -172,8 +169,8 @@ const router = createBrowserRouter(
         />
         <Route path="training" element={<TrainingModelPage />} />
         <Route
-          path="evolution"
-          element={<ProjectScopeRedirect section="evolution" />}
+          path="versions"
+          element={<ProjectScopeRedirect section="versions" />}
         />
         <Route path="ct" element={<ProjectScopeRedirect section="ct" />} />
         <Route
@@ -181,7 +178,6 @@ const router = createBrowserRouter(
           element={<ProjectScopeRedirect section="settings" />}
         />
         <Route path="experiments" element={<ExperimentsPage />} />
-        <Route path="experiments/resilience" element={<ResiliencePage />} />
         <Route
           path="experiments/resilience/:runId"
           element={<ResilienceRunPage />}
@@ -215,7 +211,7 @@ const router = createBrowserRouter(
         />
         <Route
           path="training/workspaces/:workspaceId/job/:jobId/project"
-          element={<TrainingJobProjectPage />}
+          element={<TrainingJobAssignProjectPage />}
         />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="settings/profile" element={<ProfileSettingPage />} />

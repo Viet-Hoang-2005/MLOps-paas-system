@@ -5,10 +5,11 @@ import { routes } from "@/app/router/paths";
 import { Table } from "@/shared/components/data-display/Table";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
-import { PageHeader } from "@/shared/components/layout/PageHeader";
-import { PageStack } from "@/shared/components/layout/PageStack";
+import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
+import { CopyButton } from "@/shared/components/ui/CopyButton";
+import { Divider } from "@/shared/components/ui/Divider";
 import { Input } from "@/shared/components/ui/Input";
 import { Select } from "@/shared/components/ui/Select";
 import { ReportError } from "@/features/experiments/components/ReportMeta";
@@ -37,6 +38,8 @@ function Filters() {
       onSubmit={(event) => {
         event.preventDefault();
         const next = new URLSearchParams();
+        const section = params.get("section");
+        if (section) next.set("section", section);
         if (scenario) next.set("scenario", scenario);
         if (outcome) next.set("outcome", outcome);
         new FormData(event.currentTarget).forEach((value, key) => {
@@ -101,13 +104,17 @@ function Filters() {
         />
       ))}
       <div className="flex items-end gap-2 sm:col-span-2">
-        <Button type="submit">{t("resilience.apply")}</Button>
+        <Button size="md" variant="secondary" type="submit">{t("resilience.apply")}</Button>
         <Button
-          variant="ghost"
+          size="md"
+          variant="secondary"
           onClick={() => {
             setScenario("");
             setOutcome("");
-            setParams({});
+            const next = new URLSearchParams();
+            const section = params.get("section");
+            if (section) next.set("section", section);
+            setParams(next);
           }}
           type="reset"
         >
@@ -118,32 +125,26 @@ function Filters() {
   );
 }
 
-export default function ResiliencePage() {
+export interface ResilienceSectionProps {
+  models?: ReadonlyArray<{ id: string; name: string }>;
+}
+
+export function ResilienceSection({ models = [] }: ResilienceSectionProps = {}) {
   const { t } = useTranslation("experiments");
   const { search } = useLocation();
   const [params] = useSearchParams();
   const query = useResilience(params);
   const { seconds, utc } = useEvidenceFormat();
   const { runs, aggregates } = query.data ?? { runs: [], aggregates: [] };
+  const projectNames = new Map(models.map((item) => [item.id, item.name]));
 
   return (
-    <PageStack className="min-w-0 tabular-nums">
-      <PageHeader
-        title={t("resilience.title")}
-        breadcrumbs={[
-          {
-            label: t("common:navigation.experiments"),
-            to: routes.experiments,
-          },
-          { label: t("resilience.title") },
-        ]}
-        backLink={{
-          to: routes.experiments,
-          label: t("common:navigation.experiments"),
-        }}
-      />
-      <ResilienceOperatorPanel enabled={query.isSuccess} />
-      <Filters key={search} />
+    <Stack gap="page" className="min-w-0 tabular-nums">
+      <Stack as="section" gap="group">
+        <Title title={t("resilience.title")} />
+        <ResilienceOperatorPanel enabled={query.isSuccess} />
+        <Filters key={search} />
+      </Stack>
       {query.isPending ? (
         <Loading className="min-h-64" />
       ) : query.isError ? (
@@ -157,12 +158,12 @@ export default function ResiliencePage() {
       ) : (
         <>
           {aggregates.length > 0 && (
-            <section className="flex flex-col gap-group">
-              <Title
-                title={t("resilience.summary")}
-                description={t("resilience.uncertainty")}
-                className="mb-0"
-              />
+            <>
+              <Divider />
+              <Stack as="section" gap="group">
+                <Title
+                  title={t("resilience.summary")}
+                />
               <Table
                 data={aggregates}
                 pageSize={aggregates.length > 15 ? 15 : undefined}
@@ -202,12 +203,13 @@ export default function ResiliencePage() {
                   },
                 ]}
               />
-            </section>
+              </Stack>
+            </>
           )}
-          <section className="flex flex-col gap-group">
+          <Divider />
+          <Stack as="section" gap="group">
             <Title
               title={t("resilience.runs", { count: runs.length })}
-              className="mb-0"
             />
             <Table
               data={runs}
@@ -222,14 +224,58 @@ export default function ResiliencePage() {
                       to={routes.resilienceRun(r.id) + search}
                       className="inline-block rounded-compact whitespace-nowrap text-color-primary underline underline-offset-4 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <span>
-                        {r.scenario} · {r.variant}
-                      </span>
-                      <code className="block font-mono text-style-code-sm text-color-muted-foreground">
-                        {r.id.slice(0, 8)}
-                      </code>
+                      {r.scenario} · {r.variant}
                     </Link>
                   ),
+                },
+                {
+                  id: "id",
+                  header: t("checksum"),
+                  enableSorting: false,
+                  cell: ({ row: { original: r } }) => (
+                    <div className="flex items-center gap-1.5">
+                      <code
+                        title={r.id}
+                        className="font-mono text-style-code-md text-color-muted-foreground"
+                      >
+                        {r.id.slice(0, 7)}
+                      </code>
+                      <CopyButton value={r.id} className="h-6 w-6 shrink-0" />
+                    </div>
+                  ),
+                },
+                {
+                  id: "project_id",
+                  header: t("resilience.project"),
+                  accessorFn: (r) => {
+                    const name = projectNames.get(r.project_id);
+                    return name
+                      ? `${name} (${r.project_id.slice(0, 8)})`
+                      : r.project_id;
+                  },
+                  cell: ({ row: { original: r } }) => {
+                    const name = projectNames.get(r.project_id);
+                    const shortId = r.project_id.slice(0, 8);
+                    return (
+                      <span
+                        title={r.project_id}
+                        className="whitespace-nowrap text-color-foreground"
+                      >
+                        {name ? (
+                          <>
+                            <span>{name}</span>{" "}
+                            <code className="font-mono text-style-code-sm text-color-muted-foreground">
+                              ({shortId})
+                            </code>
+                          </>
+                        ) : (
+                          <code className="font-mono text-style-code-sm">
+                            {shortId}
+                          </code>
+                        )}
+                      </span>
+                    );
+                  },
                 },
                 {
                   id: "outcome",
@@ -252,21 +298,13 @@ export default function ResiliencePage() {
                       ? utc(row.original.injected_at)
                       : t("resilience.na"),
                 },
-                {
-                  id: "project_id",
-                  header: t("resilience.project"),
-                  accessorKey: "project_id",
-                  cell: ({ row }) => (
-                    <code className="font-mono text-style-code-sm">
-                      {row.original.project_id}
-                    </code>
-                  ),
-                },
               ]}
             />
-          </section>
+          </Stack>
         </>
       )}
-    </PageStack>
+    </Stack>
   );
 }
+
+export default ResilienceSection;

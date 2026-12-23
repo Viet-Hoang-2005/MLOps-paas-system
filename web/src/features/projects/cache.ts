@@ -1,12 +1,12 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { deploymentQueryKeys } from "@/features/deployments/queryKeys";
-import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
+import { versionQueryKeys } from "@/features/versions/queryKeys";
 import { driftQueryKeys } from "@/features/monitoring/queryKeys";
 import { notificationQueryKeys } from "@/features/notifications/queryKeys";
 import { overviewQueryKeys } from "@/features/overview/queryKeys";
 import { projectQueryKeys } from "./queryKeys";
-import type { ModelVersion } from "@/features/evolution/types";
+import type { ModelVersion } from "@/features/versions/types";
 
 export function invalidateProject(client: QueryClient, id: string) {
   return Promise.all([
@@ -32,11 +32,11 @@ export function invalidatePreview(client: QueryClient, id: string) {
 }
 
 export function removeProjectCache(client: QueryClient, id: string) {
-  const versions = evolutionQueryKeys.versions(id);
+  const versions = versionQueryKeys.versions(id);
   for (const version of client.getQueryData<ModelVersion[]>(versions) ?? []) {
-    client.removeQueries({ queryKey: evolutionQueryKeys.snapshot(version.id) });
+    client.removeQueries({ queryKey: versionQueryKeys.snapshot(version.id) });
     client.removeQueries({
-      queryKey: evolutionQueryKeys.referencePreview(version.id),
+      queryKey: versionQueryKeys.referencePreview(version.id),
     });
   }
   for (const queryKey of [

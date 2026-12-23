@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams, useSearchParams } from "react-router-dom";
 import { routes } from "@/app/router/paths";
@@ -7,11 +8,14 @@ import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { PageStack } from "@/shared/components/layout/PageStack";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
+import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
+import { Divider } from "@/shared/components/ui/Divider";
 import { Select } from "@/shared/components/ui/Select";
 import {
+  ReportChecksum,
   ReportError,
   ReportMeta,
 } from "@/features/experiments/components/ReportMeta";
@@ -26,12 +30,14 @@ import {
   Updates,
   GroupTable,
   AblationTable,
+  EvidenceSource,
 } from "@/features/experiments/components/BenchmarkEvidence";
+import { formatNumber } from "@/shared/i18n/formatters";
 
 const filterKeys = ["model", "scenario", "variant", "seed", "policy"] as const;
 
 export default function BenchmarkPage() {
-  const { t } = useTranslation("experiments");
+  const { t, i18n } = useTranslation("experiments");
   const { benchmarkId = "" } = useParams();
   const [params, setParams] = useSearchParams();
   const query = useResults(benchmarkId, params);
@@ -80,7 +86,7 @@ export default function BenchmarkPage() {
     return (
       <PageStack className="min-w-0 tabular-nums">
         <PageHeader
-          title={benchmark.name}
+          title={t("episodeDetail")}
           breadcrumbs={[
             {
               label: t("common:navigation.experiments"),
@@ -91,9 +97,6 @@ export default function BenchmarkPage() {
           ]}
           backLink={{ to: `?${back}`, label: t("back") }}
         />
-        <Card padding="md">
-          <ReportMeta report={benchmark} />
-        </Card>
         <CellDetails id={benchmarkId} cellId={cellId} />
       </PageStack>
     );
@@ -143,11 +146,24 @@ export default function BenchmarkPage() {
   return (
     <PageStack className="min-w-0 tabular-nums">
       <PageHeader
-        title={benchmark.name}
-        backLink={{ to: routes.experiments, label: t("title") }}
+        title={t("title")}
+        breadcrumbs={[
+          {
+            label: t("common:navigation.experiments"),
+            to: `${routes.experiments}?section=benchmarks`,
+          },
+          { label: benchmark.name },
+        ]}
+        backLink={{
+          to: `${routes.experiments}?section=benchmarks`,
+          label: t("title"),
+        }}
       />
-      <Card as="section" padding="lg" className="flex flex-col gap-section">
-        <Title title={t("title")} className="mb-0" />
+      <Card as="section" padding="lg" gap="section">
+        <Title
+          title={benchmark.name}
+          badge={<ReportChecksum checksum={benchmark.checksum} />}
+        />
         <ReportMeta report={benchmark} />
         <Callout
           variant="info"
@@ -211,22 +227,52 @@ export default function BenchmarkPage() {
           }
         />
       ) : (
-        models.map((model) => {
+        models.map((model, index) => {
           const completed = cells.filter((cell) => cell.model === model);
           const unavailable = blocked.filter((cell) => cell.model === model);
+          const scored = completed.filter(measured);
+          const modelRates =
+            tab === "updates"
+              ? (query.data.gate_rates ?? []).filter(
+                  (r) =>
+                    r.model === model &&
+                    scored.some((c) => c.source === r.source),
+                )
+              : [];
+          const rateDescription = modelRates.length
+            ? modelRates
+                .map(
+                  ({ total, failed, rejection_rate }) =>
+                    `${t("evidence.rate", {
+                      failed,
+                      total,
+                      rate: formatNumber(rejection_rate, i18n.language, {
+                        style: "percent",
+                        maximumFractionDigits: 2,
+                      }),
+                    })} · ${t("evidence.direction")}`,
+                )
+                .join(" · ")
+            : undefined;
           return (
-            <section key={model} className="flex flex-col gap-group">
+            <Fragment key={model}>
+              {index > 0 && <Divider />}
+              <Stack as="section" gap="group">
               <Title
                 title={t("models." + model, { defaultValue: model })}
-                className="mb-0"
+                badge={
+                  modelRates.length ? (
+                    <>
+                      {modelRates.map((r) => (
+                        <EvidenceSource key={r.source} source={r.source} />
+                      ))}
+                    </>
+                  ) : undefined
+                }
+                description={rateDescription}
               />
               {tab === "updates" ? (
-                <Updates
-                  cells={completed}
-                  rates={(query.data.gate_rates ?? []).filter(
-                    (r) => r.model === model,
-                  )}
-                />
+                <Updates cells={completed} />
               ) : tab === "subgroups" ? (
                 <GroupTable cells={completed} />
               ) : tab === "ablations" ? (
@@ -250,7 +296,8 @@ export default function BenchmarkPage() {
               ) : (
                 <PolicyTable cells={completed} cost={tab === "cost"} />
               )}
-            </section>
+              </Stack>
+            </Fragment>
           );
         })
       )}

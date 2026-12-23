@@ -1,4 +1,5 @@
 export const deploymentsEn = {
+  "pageDescription": "Build container images, register model versions, and manage active serving deployments.",
   "workflow": {
     "allBuildStatuses": "All build statuses",
     "back": "Back to build",
@@ -63,7 +64,7 @@ export const deploymentsEn = {
     "registerFailed": "Failed to register model",
     "registerSuccess": "Model registered successfully",
     "registered": "Registered",
-    "registeredBuildProtected": "Builds registered or registering in Evolution cannot be deleted here.",
+    "registeredBuildProtected": "Builds registered or registering in Versions cannot be deleted here.",
     "registeredBuildRequired": "Choose a successful, registered build that is not being deleted.",
     "registering": "Registering",
     "registrationFailed": "Registration failed",

@@ -422,7 +422,7 @@ it("does not mark Setup ready and blocks advancing to Datasets when Champion lac
                 key: "input_schema",
                 passed: false,
                 detail: "Missing input schema",
-                action: "evolution",
+                action: "versions",
               },
             ],
           },

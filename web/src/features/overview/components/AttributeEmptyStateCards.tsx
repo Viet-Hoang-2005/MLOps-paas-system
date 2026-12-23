@@ -7,6 +7,7 @@ import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { StagedFileDropzone } from "@/shared/components/files/StagedFileDropzone";
+import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { formatBytes } from "@/shared/i18n/formatters";
 import { toast } from "@/shared/lib/toastStore";
@@ -79,7 +80,7 @@ export function AttributeDropzoneCard({
       padding="lg"
       className={`flex flex-col justify-between ${className}`}
     >
-      <div>
+      <Stack gap="group">
         <Title
           icon={icon}
           title={title}
@@ -89,7 +90,6 @@ export function AttributeDropzoneCard({
               {t("workflow.uploadPreviewNoticeTitle")}
             </Badge>
           }
-          className="mb-6"
         />
 
         <StagedFileDropzone
@@ -104,7 +104,7 @@ export function AttributeDropzoneCard({
           clearLabel={t("actions.clear", { ns: "common" })}
           uploadLabel={t("workflow.upload")}
         />
-      </div>
+      </Stack>
     </Card>
   );
 }
@@ -135,7 +135,7 @@ export function AttributeMissingVersionCard({
       padding="lg"
       className={`flex flex-col justify-between ${className}`}
     >
-      <div>
+      <Stack gap="group">
         <Title
           icon={icon}
           title={title}
@@ -145,7 +145,6 @@ export function AttributeMissingVersionCard({
               {t("workflow.immutableBadge")}
             </Badge>
           }
-          className="mb-6"
         />
 
         <Placeholder
@@ -161,16 +160,16 @@ export function AttributeMissingVersionCard({
                 icon={<GitBranch className="h-4 w-4" />}
                 onClick={() =>
                   navigate(
-                    `/dashboard/projects/${projectId}/evolution?versionId=${versionId}&tab=details`,
+                    `/dashboard/projects/${projectId}/versions?versionId=${versionId}&tab=details`,
                   )
                 }
               >
-                {t("workflow.openInEvolution")}
+                {t("workflow.openInVersions")}
               </Button>
             ) : undefined
           }
         />
-      </div>
+      </Stack>
     </Card>
   );
 }

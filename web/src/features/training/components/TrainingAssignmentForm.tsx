@@ -9,6 +9,7 @@ import { Select } from "@/shared/components/ui/Select";
 import { FileDropzone } from "@/shared/components/files/FileDropzone";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 
+import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
 import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
@@ -204,7 +205,7 @@ function AssignmentJobSection({ form }: SectionProps) {
     t,
   } = form;
   return (
-    <section className="flex flex-col gap-section">
+    <Stack as="section" gap="group">
       <Title
         title={t("assignment.sourceTitle")}
         description={t("assignment.sourceDescription")}
@@ -270,7 +271,7 @@ function AssignmentJobSection({ form }: SectionProps) {
           if (pendingJob) selectJob(pendingJob);
         }}
       />
-    </section>
+    </Stack>
   );
 }
 
@@ -292,7 +293,7 @@ function AssignmentProjectSection({ form }: SectionProps) {
     t,
   } = form;
   return (
-    <section className="flex flex-col gap-section">
+    <Stack as="section" gap="group">
       <Title
         title={t("assignment.projectTitle")}
         description={t("assignment.projectDescription")}
@@ -361,7 +362,7 @@ function AssignmentProjectSection({ form }: SectionProps) {
           <Callout variant="info" title={t("studio.metadataReadOnly")} />
         </div>
       )}
-    </section>
+    </Stack>
   );
 }
 
@@ -475,7 +476,7 @@ function ArtifactSlotField({
 function AssignmentArtifactsSection({ form }: SectionProps) {
   const { busy, modelId, modelOptions, modes, setModelId, t } = form;
   return (
-    <section className="flex flex-col gap-section">
+    <Stack as="section" gap="group">
       <Title
         title={t("assignment.artifactsTitle")}
         description={t("assignment.artifactsDescription")}
@@ -515,7 +516,7 @@ function AssignmentArtifactsSection({ form }: SectionProps) {
           );
         })}
       </div>
-    </section>
+    </Stack>
   );
 }
 
@@ -535,7 +536,7 @@ function AssignmentCodeDataSection({ form }: SectionProps) {
     t,
   } = form;
   return (
-    <section className="flex flex-col gap-section">
+    <Stack as="section" gap="group">
       <Title
         title={t("assignment.codeDataTitle")}
         description={t("assignment.codeDataDescription")}
@@ -634,7 +635,7 @@ function AssignmentCodeDataSection({ form }: SectionProps) {
           );
         })}
       </div>
-    </section>
+    </Stack>
   );
 }
 
@@ -653,7 +654,7 @@ function AssignmentRequirementsSection({ form }: SectionProps) {
     t,
   } = form;
   return (
-    <section className="flex flex-col gap-section">
+    <Stack as="section" gap="group">
       <Title
         title={t("assignment.requirementsTitle")}
         description={t("assignment.requirementsDescription")}
@@ -721,6 +722,6 @@ function AssignmentRequirementsSection({ form }: SectionProps) {
           minHeight="min-h-36"
         />
       )}
-    </section>
+    </Stack>
   );
 }

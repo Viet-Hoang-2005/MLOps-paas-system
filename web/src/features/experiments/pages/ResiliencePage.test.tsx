@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Routes, Route } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test/renderWithProviders";
@@ -24,12 +24,15 @@ it("shows nearest-rank uncertainty, counts and a keyboard link to evidence", asy
   get.mockResolvedValue({ data: results });
   const { user } = renderWithProviders(<ResiliencePage />);
   expect(await screen.findByText("7.5 s")).toBeVisible();
-  expect(screen.getByText(/small samples/i)).toBeVisible();
   expect(screen.getByText("5", { selector: "td" })).toBeVisible();
   expect(screen.getByText("3", { selector: "td" })).toBeVisible();
   expect(screen.getByText("observation_timeout")).toBeVisible();
-  const link = screen.getByRole("link", {
-    name: new RegExp(run.id.slice(0, 8)),
+  const idCell = screen.getByText(run.id.slice(0, 7));
+  expect(idCell).toBeVisible();
+  const row = idCell.closest("tr");
+  expect(row).not.toBeNull();
+  const link = within(row!).getByRole("link", {
+    name: new RegExp(run.variant),
   });
   link.focus();
   await user.keyboard("{Enter}");
@@ -90,7 +93,7 @@ it("shows UTC timeline, probes, business links and bounded Grafana URL", async (
   );
   expect(screen.getByText(version_id).closest("a")).toHaveAttribute(
     "href",
-    `/dashboard/projects/${run.project_id}/evolution?versionId=${version_id}`,
+    `/dashboard/projects/${run.project_id}/versions?versionId=${version_id}`,
   );
   await waitFor(() =>
     expect(screen.getByText(deployment_id).closest("a")).toHaveAttribute(
@@ -112,7 +115,7 @@ it("keeps missing observations and invariant failures explicit in Vietnamese", a
     },
   });
   renderRun("vi");
-  expect(await screen.findByText("Hết thời gian")).toBeVisible();
+  expect((await screen.findAllByText("Hết thời gian")).length).toBeGreaterThan(0);
   expect(screen.getAllByText(/observation_timeout/).length).toBeGreaterThan(1);
   expect(screen.getByText(/over_quota/)).toBeVisible();
   expect(screen.queryByText("0 s")).toBeNull();

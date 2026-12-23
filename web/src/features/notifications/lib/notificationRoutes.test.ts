@@ -72,7 +72,7 @@ describe("getNotificationDestination", () => {
     const notif: NotificationItem = {
       ...baseNotification,
       type: "drift",
-      link: "/dashboard/projects/proj-789/evolution",
+      link: "/dashboard/projects/proj-789/versions",
       metadata: { project_id: "proj-789" },
     };
     expect(getNotificationDestination(notif)).toBe(

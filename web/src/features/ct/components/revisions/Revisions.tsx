@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { get, set } from "react-hook-form";
 import { useSearchParams } from "react-router-dom";
-import { useProjectVersions } from "@/features/evolution/hooks/useProjectVersions";
+import { useProjectVersions } from "@/features/versions/hooks/useProjectVersions";
 import { projectQueryKeys } from "@/features/projects/queryKeys";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
@@ -398,7 +398,6 @@ export function Revisions({
     <fieldset disabled={busy} className="flex flex-col min-w-0 gap-section">
       <Title
         title={t("self.policy")}
-        className="mb-0"
         action={
           <div className="flex flex-wrap items-center gap-2">
             {templatesQuery.data && templatesQuery.data.templates.length > 0 && (

@@ -10,6 +10,7 @@ import { InputSchemaCard } from "@/shared/components/model-attributes/InputSchem
 import { InsightsCard } from "@/shared/components/model-attributes/InsightsCard";
 import { LabelMappingCard } from "@/shared/components/model-attributes/LabelMappingCard";
 import { MetricsCard } from "@/shared/components/model-attributes/MetricsCard";
+import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { toast } from "@/shared/lib/toastStore";
 
@@ -245,7 +246,7 @@ export function ModelAttributesView({
       {(["model_insights", "feature_importance"] as const).map((kind) =>
         attributes?.summary_sources?.[kind] === "registered" &&
         attributes.supplemental_summaries?.[kind] !== undefined ? (
-          <section key={kind} className="flex flex-col gap-group">
+          <Stack as="section" key={kind} gap="group">
             <Title
               title={`${tCommon(
                 kind === "model_insights"
@@ -256,7 +257,7 @@ export function ModelAttributesView({
             <CodeBlock>
               {JSON.stringify(attributes.supplemental_summaries[kind], null, 2)}
             </CodeBlock>
-          </section>
+          </Stack>
         ) : null,
       )}
 

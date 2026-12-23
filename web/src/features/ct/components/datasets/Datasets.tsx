@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
@@ -19,10 +20,9 @@ export function Datasets({
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="flex flex-col min-w-0 gap-section">
+    <Stack gap="group" className="min-w-0">
       <Title
         title={t("self.snapshots")}
-        className="mb-0"
         action={
           <Button size="md" onClick={() => setOpen(true)}>{t("self.upload")}</Button>
         }
@@ -53,6 +53,6 @@ export function Datasets({
           </ul>
         </Card>
       )}
-    </div>
+    </Stack>
   );
 }

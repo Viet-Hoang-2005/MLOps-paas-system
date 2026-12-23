@@ -1,3 +1,4 @@
+import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { MAX_REFERENCE_DATA_BYTES } from "@/shared/api/s3Upload";
 import { FileDropzone } from "@/shared/components/files/FileDropzone";
@@ -47,7 +48,7 @@ export function CodeDataFields({
   );
 
   return (
-    <section className="flex flex-col gap-page">
+    <Stack as="section" gap="group">
       <Title
         title={t("uploadFlow.metadata.sourcesTitle")}
         description={t("uploadFlow.metadata.sourcesDescription")}
@@ -116,7 +117,7 @@ export function CodeDataFields({
           setField("reference_data_file", file);
         }}
       />
-    </section>
+    </Stack>
   );
 }
 

@@ -12,8 +12,10 @@ import { useQuery } from "@tanstack/react-query";
 import { routes } from "@/app/router/paths";
 import { deploymentDetailOptions } from "@/features/deployments/queryOptions";
 import { runDeploymentPath } from "@/features/deployments/navigation";
-import { ReportError } from "@/features/experiments/components/ReportMeta";
-import { Outcome } from "@/features/experiments/components/ResilienceEvidence";
+import {
+  ReportChecksum,
+  ReportError,
+} from "@/features/experiments/components/ReportMeta";
 import {
   useEvidenceFormat,
   useResilienceRun,
@@ -22,6 +24,7 @@ import type { ResilienceDetail } from "@/features/experiments/types";
 import { Chart } from "@/shared/components/data-display/Chart";
 import { InfoItem } from "@/shared/components/data-display/InfoItem";
 import { Table } from "@/shared/components/data-display/Table";
+import { Callout } from "@/shared/components/feedback/Callout";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import {
@@ -57,8 +60,8 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <Card as="section" padding="md" className="flex min-w-0 flex-col gap-group">
-      <Title title={title} description={description} className="mb-0" />
+    <Card as="section" padding="md" gap="group" className="min-w-0">
+      <Title title={title} description={description} />
       {children}
     </Card>
   );
@@ -90,7 +93,7 @@ function BusinessIds({ run }: { run: ResilienceDetail }) {
         {entries.map(([key, id]) => {
           const to = {
             maintenance_run_id: `${routes.projectCt(run.project_id)}?tab=runs&id=${encodeURIComponent(id)}`,
-            version_id: `${routes.projects}/${encodeURIComponent(run.project_id)}/evolution?versionId=${encodeURIComponent(id)}`,
+            version_id: `${routes.projects}/${encodeURIComponent(run.project_id)}/versions?versionId=${encodeURIComponent(id)}`,
           }[key];
           return (
             <InfoItem
@@ -125,7 +128,6 @@ function BusinessIds({ run }: { run: ResilienceDetail }) {
 function Detail({ run }: { run: ResilienceDetail }) {
   const { t, i18n } = useTranslation("experiments");
   const { seconds, utc } = useEvidenceFormat();
-  const na = (value: number | null) => seconds(value, run.reason);
   const measures = [
     ["detection", run.detection_seconds],
     ["recovery", run.recovery_seconds],
@@ -136,6 +138,12 @@ function Detail({ run }: { run: ResilienceDetail }) {
   const invariants = Object.entries(run.invariants);
   const hasBusinessIds = Object.keys(run.business_ids).length > 0;
   const grafana = `${grafanaBase}?from=${run.grafana_range.from}&to=${run.grafana_range.to}`;
+  const outcomeVariant =
+    run.outcome === "passed"
+      ? "success"
+      : run.outcome === "timeout"
+        ? "warning"
+        : "danger";
 
   const progressSteps: ProgressLineStep[] = stampStages.map(({ key, icon }) => {
     const at = run[key];
@@ -145,7 +153,7 @@ function Detail({ run }: { run: ResilienceDetail }) {
       icon,
       state: at ? "completed" : run.outcome === "failed" ? "failed" : "pending",
       timestamp: at ? utc(at) : undefined,
-      helper: at ? undefined : seconds(null, run.reason),
+      helper: at ? undefined : t("resilience.na"),
     };
   });
 
@@ -160,38 +168,71 @@ function Detail({ run }: { run: ResilienceDetail }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-page tabular-nums">
-      <div className="flex flex-wrap items-center justify-between gap-group">
-        <div className="flex flex-col gap-tight">
-          <Outcome run={run} />
-          <p className="text-style-caption text-color-muted-foreground">
-            {t("resilience.meta", {
-              seed: run.seed,
-              attempt: run.attempt,
-              revision: run.revision,
-              jobs: run.logical_jobs,
-            })}
-          </p>
+      <Card as="section" padding="md" gap="group">
+        <Title
+          title={`${run.scenario} · ${run.variant}`}
+          badge={
+            <>
+              <ReportChecksum checksum={run.id} />
+              {run.warmup && (
+                <Badge variant="neutral">{t("resilience.warmup")}</Badge>
+              )}
+            </>
+          }
+          action={
+            <Button asChild size="md" variant="secondary">
+              <a
+                href={grafana}
+                target="_blank"
+                rel="noreferrer"
+                lang={i18n.language}
+              >
+                <ExternalLink aria-hidden="true" className="size-4" />
+                {t("resilience.grafana")}
+                <span className="sr-only"> {t("ui.opensNewTab")}</span>
+              </a>
+            </Button>
+          }
+        />
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <InfoItem label={t("seed")} value={run.seed} valueClassName="font-mono" />
+          <InfoItem
+            label={t("resilience.attempt")}
+            value={run.attempt}
+            valueClassName="font-mono"
+          />
+          <InfoItem
+            label={t("resilience.revision")}
+            value={run.revision}
+            valueClassName="font-mono"
+          />
+          <InfoItem
+            label={t("resilience.logicalJobs")}
+            value={run.logical_jobs}
+            valueClassName="font-mono"
+          />
         </div>
-        <Button asChild variant="secondary">
-          <a
-            href={grafana}
-            target="_blank"
-            rel="noreferrer"
-            lang={i18n.language}
-          >
-            <ExternalLink aria-hidden="true" className="size-4" />
-            {t("resilience.grafana")}
-            <span className="sr-only"> {t("ui.opensNewTab")}</span>
-          </a>
-        </Button>
-      </div>
+
+        {run.reason && (
+          <Callout
+            variant={run.outcome === "passed" ? "info" : outcomeVariant}
+            title={t(`resilience.${run.outcome}`)}
+            description={
+              <code className="font-mono break-words text-style-code-sm">
+                {run.reason}
+              </code>
+            }
+          />
+        )}
+      </Card>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {measures.map(([key, value]) => (
           <CardSummary
             key={key}
             label={t(`resilience.${key}`)}
-            value={na(value)}
+            value={seconds(value)}
           />
         ))}
       </div>
@@ -342,31 +383,27 @@ export default function ResilienceRunPage() {
   const headerTitle = query.data
     ? `${query.data.scenario} · ${query.data.variant}`
     : t("resilience.title");
+  const backParams = new URLSearchParams(search);
+  backParams.set("section", "resilience");
+  const backTo = `${routes.experiments}?${backParams.toString()}`;
 
   return (
     <PageStack className="min-w-0">
       <PageHeader
-        title={headerTitle}
+        title={t("resilience.runDetail")}
         breadcrumbs={[
           {
             label: t("common:navigation.experiments"),
             to: routes.experiments,
           },
-          { label: t("resilience.title"), to: routes.resilience + search },
+          { label: t("resilience.title"), to: backTo },
           { label: headerTitle },
         ]}
         backLink={{
-          to: routes.resilience + search,
+          to: backTo,
           label: t("resilience.title"),
         }}
-      >
-        <span className="inline-flex items-center gap-1">
-          <code className="font-mono break-all text-style-code-sm text-color-muted-foreground">
-            {runId}
-          </code>
-          {runId && <CopyButton value={runId} className="h-6 w-6 shrink-0" />}
-        </span>
-      </PageHeader>
+      />
       {query.isPending ? (
         <Loading className="min-h-64" />
       ) : query.isError ? (

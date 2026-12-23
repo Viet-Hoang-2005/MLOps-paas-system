@@ -8,7 +8,7 @@ export const namespaces = [
   "projects",
   "deployments",
   "training",
-  "evolution",
+  "versions",
   "monitoring",
   "settings",
   "notifications",

@@ -148,10 +148,9 @@ export function ScenarioFormView({
 
   if (!ready.length) {
     return (
-      <Card as="section" padding="md" className="flex flex-col min-w-0 gap-section">
+      <Card as="section" padding="md" gap="group" className="min-w-0">
         <Title
           title={t("self.replayConsole.newScenario")}
-          className="mb-0"
           action={
             <Button variant="secondary" onClick={onCancel}>
               {t("ui.backToReplay")}
@@ -164,10 +163,9 @@ export function ScenarioFormView({
   }
 
   return (
-    <Card as="section" padding="md" className="flex flex-col min-w-0 gap-page">
+    <Card as="section" padding="md" gap="group" className="min-w-0">
       <Title
         title={t("self.replayConsole.newScenario")}
-        className="mb-0"
         action={
           <Button variant="secondary" disabled={busy} onClick={onCancel}>
             {t("ui.backToReplay")}

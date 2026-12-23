@@ -5,7 +5,7 @@ Resolve the route in [AppRouter](../../../../web/src/app/router/AppRouter.tsx) a
 | Feature under [features](../../../../web/src/features/) | Trace |
 |---|---|
 | projects, overview | Project metadata and Preview, active deployment, logs and prediction |
-| deployments, evolution | Build console, registration, Run Deployment and Version history |
+| deployments, versions | Build console, registration, Run Deployment and Version history |
 | monitoring | Drift setup, reference, run and report |
 | training | Workspace Editor, autosave, variables, immutable Job and assignment |
 | ct | ContinuousTrainingPage, Setup, Datasets, revisions, Replay, Matrix, Automation and Candidate |

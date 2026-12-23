@@ -1,4 +1,5 @@
 export const ctVi = {
+  pageDescription: "Cấu hình dữ liệu, chính sách và tự động hóa để giám sát chất lượng, huấn luyện lại và chạy Replay.",
   p4: {
     confirmationChanged:
       "Mô hình chính hoặc ứng viên đã thay đổi. Hãy xem lại trạng thái hiện tại trước khi quyết định.",
@@ -663,7 +664,7 @@ export const ctVi = {
     },
     actions: {
       deployments: "Mở Triển khai",
-      evolution: "Mở Tiến hóa mô hình",
+      versions: "Mở Phiên bản mô hình",
       datasets: "Tải lên ở Dữ liệu",
     },
   },

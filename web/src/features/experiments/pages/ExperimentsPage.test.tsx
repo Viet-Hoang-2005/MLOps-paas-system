@@ -89,6 +89,6 @@ it("retries a failed request and links to the versioned, labeled report", async 
     await screen.findByRole("link", { name: benchmark.name }),
   ).toHaveAttribute("href", "/dashboard/experiments/benchmarks/report");
   expect(screen.getByText("Fixture · simulated")).toBeVisible();
-  expect(screen.getByText(benchmark.checksum)).toBeInTheDocument();
+  expect(screen.getByText(benchmark.checksum.slice(0, 7))).toBeInTheDocument();
   expect(screen.getByText(/2101, 2102, 2103/)).toBeVisible();
 });

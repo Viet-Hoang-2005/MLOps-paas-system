@@ -289,10 +289,9 @@ export function Replay({
                       <SessionReport key={session.id} session={session} />
                     </Card>
                   ) : session ? (
-                    <Card as="section" padding="md" className="flex flex-col min-w-0 gap-section">
+                    <Card as="section" padding="md" gap="group" className="min-w-0">
                       <Title
                         title={t("self.replayConsole.progress")}
-                        className="mb-0"
                         badge={
                           <Badge
                             variant={

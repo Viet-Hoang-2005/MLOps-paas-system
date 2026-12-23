@@ -218,9 +218,9 @@ flowchart TD
 - Console có Summary, Timeline, Logs, Configuration. Chỉ ghi “đang cấp node”, “pull image” hoặc “readiness” khi có sự kiện tương ứng. Khi thiếu dữ liệu, hiển thị chờ executor kèm lần cập nhật gần nhất. Không suy ra tiến độ từ thời gian.
 - Stop giữ Version và image nếu hợp đồng cho phép triển khai lại. Trong lúc stopping hoặc unconfirmed không mở thêm lần chạy xung đột.
 
-### 05 — Model Versions (Evolution)
+### 05 — Model Versions
 
-Tra cứu nguồn gốc, so sánh và lựa chọn Version. Giữ tên module evolution trong mã. [Mã nguồn liên quan](../../web/src/features/evolution/pages/EvolutionPage.tsx).
+Tra cứu nguồn gốc, so sánh và lựa chọn Version. [Mã nguồn liên quan](../../web/src/features/versions/pages/VersionPage.tsx).
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐

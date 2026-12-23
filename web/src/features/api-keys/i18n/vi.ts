@@ -1,4 +1,5 @@
 export const apiKeysVi = {
+  "pageDescription": "Tạo, giới hạn phạm vi và quản lý API key để xác thực các yêu cầu dự đoán.",
   "dialog": {
     "label": "Khóa API",
     "copy": "Sao chép khóa API",

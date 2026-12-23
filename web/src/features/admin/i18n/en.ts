@@ -1,5 +1,5 @@
 export const adminEn = {
-  title: "Platform Administration",
+  title: "Admin Console",
   subtitle:
     "Manage Replay plans, quotas, account permissions, data retention policies, and governance audit logs.",
   deniedTitle: "Administrator access required",

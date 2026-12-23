@@ -1,4 +1,5 @@
 export const trainingVi = {
+  "pageDescription": "Quản lý workspace huấn luyện, cấu hình tài nguyên tính toán và theo dõi các training job.",
   "directoryTree": {
     "fileFolderName": "Tên tệp hoặc thư mục"
   },

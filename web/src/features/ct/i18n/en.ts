@@ -1,4 +1,5 @@
 export const ctEn = {
+  pageDescription: "Configure datasets, policies, and automation to monitor quality, retrain candidates, and run Replays.",
   p4: {
     confirmationChanged:
       "The Champion or Candidate changed. Review the current state before deciding.",
@@ -667,7 +668,7 @@ export const ctEn = {
     },
     actions: {
       deployments: "Open Deployments",
-      evolution: "Open Evolution",
+      versions: "Open Versions",
       datasets: "Upload in Datasets",
     },
   },

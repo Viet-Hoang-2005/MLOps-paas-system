@@ -1,4 +1,5 @@
 export const monitoringVi = {
+  "pageDescription": "Cấu hình giám sát lệch dữ liệu, chạy kiểm tra và xem báo cáo drift cho các phiên bản đang phục vụ.",
   "noProjectMonitoring": "Chưa có dự án mô hình nào để giám sát. Hãy tạo một dự án mô hình mới để theo dõi độ lệch dữ liệu và chất lượng mô hình.",
   "leaveHint": "Rời trang và bỏ cấu hình chưa lưu?",
   "selectProject": "Chọn Dự án mô hình đang chạy",

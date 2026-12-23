@@ -106,7 +106,7 @@ def setup_readiness(project, version=None):
                 schema_detail = "input_schema declares no feature columns."
         except (ValueError, KeyError, TypeError, BotoCoreError, ClientError):
             schema_detail = "input_schema artifact could not be verified."
-    checks.append({"key": "input_schema", "passed": schema_ok, "detail": schema_detail, "action": None if schema_ok else "evolution"})
+    checks.append({"key": "input_schema", "passed": schema_ok, "detail": schema_detail, "action": None if schema_ok else "versions"})
 
     mapping_ok = False
     mapping_detail = "Missing label_mapping artifact."
@@ -120,7 +120,7 @@ def setup_readiness(project, version=None):
                 mapping_detail = "label_mapping must define binary classes '0' and '1'."
         except (ValueError, KeyError, TypeError, BotoCoreError, ClientError):
             mapping_detail = "label_mapping artifact could not be verified."
-    checks.append({"key": "label_mapping", "passed": mapping_ok, "detail": mapping_detail, "action": None if mapping_ok else "evolution"})
+    checks.append({"key": "label_mapping", "passed": mapping_ok, "detail": mapping_detail, "action": None if mapping_ok else "versions"})
 
     cal_ok = False
     thr_ok = False
@@ -147,8 +147,8 @@ def setup_readiness(project, version=None):
         except (ValueError, KeyError, TypeError, BotoCoreError, ClientError):
             cal_detail = "calibration artifact could not be verified."
             thr_detail = "calibration artifact could not be verified."
-    checks.append({"key": "calibration", "passed": cal_ok, "detail": cal_detail, "action": None if cal_ok else "evolution"})
-    checks.append({"key": "threshold", "passed": thr_ok, "detail": thr_detail, "action": None if thr_ok else "evolution"})
+    checks.append({"key": "calibration", "passed": cal_ok, "detail": cal_detail, "action": None if cal_ok else "versions"})
+    checks.append({"key": "threshold", "passed": thr_ok, "detail": thr_detail, "action": None if thr_ok else "versions"})
 
     ref_ok = "reference_data" in artifacts
     checks.append({
