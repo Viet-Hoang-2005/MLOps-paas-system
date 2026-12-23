@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import type { EditorProps } from "@monaco-editor/react";
 import { Code } from "lucide-react";
+import { Loading } from "@/shared/components/feedback/Loading";
 import { Skeleton } from "@/shared/components/feedback/Skeleton";
 import { ViewerHeader, type ViewerActionItem } from "./ViewerHeader";
 import { cn } from "@/shared/lib/cn";
@@ -19,6 +20,8 @@ export interface CodeViewerProps extends EditorProps {
   actionButtons?: readonly CodeViewerActionItem[];
   containerClassName?: string;
   headerClassName?: string;
+  loading?: boolean;
+  loadingText?: ReactNode;
 }
 
 export function CodeViewer({
@@ -29,10 +32,16 @@ export function CodeViewer({
   actionButtons,
   containerClassName,
   headerClassName,
+  loading = false,
+  loadingText,
   height,
   ...editorProps
 }: CodeViewerProps) {
-  const content = (
+  const content = loading ? (
+    <div className="flex h-full min-h-40 flex-1 items-center justify-center p-6">
+      <Loading text={typeof loadingText === "string" ? loadingText : undefined} />
+    </div>
+  ) : (
     <Suspense
       fallback={
         <div className="flex flex-col gap-group p-section">

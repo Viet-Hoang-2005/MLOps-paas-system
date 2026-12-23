@@ -8,7 +8,6 @@ import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { CodeViewer } from "@/shared/components/viewers/CodeViewer";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
-import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { useAvailableHeight } from "@/shared/hooks/useAvailableHeight";
 import { toast } from "@/shared/lib/toastStore";
@@ -133,19 +132,13 @@ export function CodeOverview({
     saveRef.current = handleSave;
   });
 
-  if (isPreview ? previewSource.isLoading : source.isLoading) {
-    return (
-      <Placeholder role="tabpanel" className="flex-1 min-h-105">
-        <Loading size="lg" text={t("workflow.loadingCode")} />
-      </Placeholder>
-    );
-  }
+  const isLoading = isPreview ? previewSource.isLoading : source.isLoading;
 
   const hasCode = isPreview
     ? Boolean(previewSource.asset && previewSource.data)
     : Boolean(source.data);
 
-  if ((isPreview ? previewSource.isError : source.isError) && !hasCode) {
+  if (!isLoading && (isPreview ? previewSource.isError : source.isError) && !hasCode) {
     return (
       <Placeholder
         variant="error"
@@ -156,7 +149,7 @@ export function CodeOverview({
     );
   }
 
-  if (!isPreview && !hasCode) {
+  if (!isLoading && !isPreview && !hasCode) {
     return (
       <Placeholder
         role="tabpanel"
@@ -191,7 +184,7 @@ export function CodeOverview({
       className="flex flex-1 flex-col gap-section"
     >
       {isPreview ? (
-        hasCode ? (
+        hasCode || isLoading ? (
           <div
             ref={setEditorContainerEl}
             style={{ height: `${editorHeight}px` }}
@@ -199,6 +192,8 @@ export function CodeOverview({
           >
             <CodeViewer
               title={fileName}
+              loading={isLoading}
+              loadingText={t("workflow.loadingCode")}
               badge={
                 <>
                   <Badge variant="info">{t("workflow.previewBadge")}</Badge>
@@ -289,6 +284,8 @@ export function CodeOverview({
         >
           <CodeViewer
             title={fileName}
+            loading={isLoading}
+            loadingText={t("workflow.loadingCode")}
             badge={
               <Badge variant="neutral">
                 <Lock className="h-3 w-3 mr-1 inline" />

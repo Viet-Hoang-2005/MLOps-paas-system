@@ -29,12 +29,14 @@ GENERATED_KEYS = (
     *JWT_KEYS,
     "CONTROL_PLANE_WEBHOOK_SECRET",
     "ARGO_EVENTS_WEBHOOK_TOKEN",
+    "SCORING_SERVICE_TOKEN",
 )
 ROTATION_KEYS = {
     "django": ("DJANGO_SECRET_KEY",),
     "jwt": JWT_KEYS,
     "control-plane-webhook": ("CONTROL_PLANE_WEBHOOK_SECRET",),
     "argo-events-webhook": ("ARGO_EVENTS_WEBHOOK_TOKEN",),
+    "scoring-service-token": ("SCORING_SERVICE_TOKEN",),
     "redis": ("REDIS_PASSWORD", "REDIS_SENTINEL_PASSWORD"),
     "db": ("DB_PASSWORD",),
 }
@@ -334,6 +336,7 @@ AUTO_GENERATORS: dict[str, Callable[[], str]] = {
     "DJANGO_SECRET_KEY": lambda: secrets.token_urlsafe(64),
     "CONTROL_PLANE_WEBHOOK_SECRET": lambda: secrets.token_urlsafe(48),
     "ARGO_EVENTS_WEBHOOK_TOKEN": lambda: secrets.token_urlsafe(48),
+    "SCORING_SERVICE_TOKEN": lambda: secrets.token_urlsafe(48),
     "REDIS_PASSWORD": lambda: generate_strong_password(32),
     "REDIS_SENTINEL_PASSWORD": lambda: generate_strong_password(32),
     "DB_PASSWORD": lambda: generate_strong_password(32),

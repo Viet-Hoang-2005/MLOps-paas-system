@@ -10,8 +10,6 @@ import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { DataViewer } from "@/shared/components/viewers/DataViewer";
-import { Loading } from "@/shared/components/feedback/Loading";
-import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { StagedFileDropzone } from "@/shared/components/files/StagedFileDropzone";
 import { Title } from "@/shared/components/layout/Title";
 import { useOriginalDownload } from "@/shared/hooks/useOriginalDownload";
@@ -105,19 +103,12 @@ export function DataVersionPage({
   );
 
   if (hasRefData) {
-    if (loadingPreview) {
-      return (
-        <Placeholder role="tabpanel" className="flex-1 min-h-105">
-          <Loading size="lg" text={tCommon("referenceData.loadingData")} />
-          {originalDownload}
-        </Placeholder>
-      );
-    }
-
     return (
       <div className="flex flex-col gap-section">
         <DataViewer
           initialCsvText={csvContent}
+          loading={loadingPreview}
+          loadingText={tCommon("referenceData.loadingData")}
           readOnly={true}
           title={fileName}
           icon={<FileSpreadsheet className="h-5 w-5 text-color-primary" />}

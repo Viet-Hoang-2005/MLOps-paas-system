@@ -55,7 +55,7 @@ export function CtSetup({
         title={t("setup.title")}
         description={t("setup.description")}
         action={
-          <div className="w-full sm:w-72">
+          <div className="w-full sm:w-56">
             <Select
               size="md"
               value={versionId}

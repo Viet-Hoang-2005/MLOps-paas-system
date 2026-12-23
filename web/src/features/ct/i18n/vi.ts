@@ -314,6 +314,8 @@ export const ctVi = {
     splitSum: "Tổng tỷ lệ phân bổ: {{value}} (cần đúng 100%)",
     splitSumError: "Tổng tỷ lệ các tập phải bằng đúng 100%.",
     snapshots: "Bản chụp dữ liệu",
+    snapshotsDescription:
+      "Tải lên tệp CSV đặc trưng và nhãn để tạo bản chụp bất biến phục vụ Replay và đánh giá baseline chính sách.",
     upload: "Tải CSV lên",
     cancel: "Hủy",
     csvError: "Chọn tệp CSV UTF-8 có dữ liệu và không quá 512 MiB.",
@@ -1114,6 +1116,17 @@ export const ctVi = {
     noRevisions: "Chưa có phiên bản chính sách nào được ghi nhận cho dự án này.",
   },
   ui: {
+    configureTitle: "Cấu hình Continuous Training",
+    configureAction: "Cấu hình CT",
+    editConfiguration: "Chỉnh sửa cấu hình",
+    showAllFeatures: "Xem tất cả ({{count}})",
+    showLessFeatures: "Thu gọn",
+    missingFeatures: "Thiếu {{count}} cột",
+    retryPreview: "Tải lại xem trước",
+    finish: "Hoàn tất",
+    atcThreshold: "Ngưỡng ATC",
+    referenceErrors: "Lỗi tham chiếu",
+    baselineSha256: "SHA-256",
     pillars: {
       overview: "Tổng quan",
       operations: "Vận hành",
@@ -1122,6 +1135,9 @@ export const ctVi = {
       history: "Lịch sử",
     },
     goalModes: {
+      title: "Chế độ thực thi",
+      description:
+        "Chọn kiểm thử trên tập dữ liệu Replay lịch sử hoặc giám sát traffic thực tế (Live CT).",
       replay: "Mô phỏng Replay",
       live: "Huấn luyện liên tục trực tiếp (Live CT)",
       replayHint:

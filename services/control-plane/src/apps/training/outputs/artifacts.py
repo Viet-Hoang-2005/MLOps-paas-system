@@ -96,6 +96,18 @@ def get_model_output_summary(job: TrainingJob, storage=None) -> dict[str, Any]:
     )
     can_build = can_edit and bool(job.project_id) and (model_artifact is not None)
 
+    resolved_assets: dict[str, dict[str, Any]] = {}
+    if model_artifact:
+        resolved_assets["source_artifact"] = serialize_output_asset(model_artifact, storage)
+    if source_code:
+        resolved_assets["source_code"] = serialize_output_asset(source_code, storage)
+    if reference_data:
+        resolved_assets["reference_data"] = serialize_output_asset(reference_data, storage)
+    for role, identifier in selection.get("artifacts", {}).items():
+        asset = selected.get(identifier)
+        if asset is not None:
+            resolved_assets[role] = serialize_output_asset(asset, storage)
+
     return {
         "job_id": str(job.public_id),
         "project_id": str(job.project.public_id) if job.project_id else None,
@@ -105,6 +117,7 @@ def get_model_output_summary(job: TrainingJob, storage=None) -> dict[str, Any]:
         "requirements_text": job.requirements_text or "",
         "build_requirements_text": job.build_requirements_text,
         "selection": selection,
+        "resolved_assets": resolved_assets,
         "available_outputs": [serialize_output_asset(a, storage) for a in public_outputs(job)],
         "label_mapping": serialize_output_asset(selected[selection["artifacts"]["label_mapping"]], storage)
         if selection.get("artifacts", {}).get("label_mapping") in selected

@@ -12,6 +12,7 @@ export function useTrainingOutput(jobId: string) {
   const outputQuery = useQuery({
     queryKey: trainingQueryKeys.modelOutput(jobId),
     queryFn: () => getModelOutputSummary(jobId),
+    enabled: Boolean(jobId),
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });

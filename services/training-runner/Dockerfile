@@ -38,7 +38,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && chown app:app /workspace
 
 COPY --from=builder /install /usr/local
-COPY --chown=app:app . .
+COPY --chown=app:app src/ ./src/
 
 USER app
 

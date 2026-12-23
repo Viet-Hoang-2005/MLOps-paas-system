@@ -14,10 +14,16 @@ export const ctQueryKeys = {
   labelingInbox: (id: string, status: string, purpose: string, page: number) =>
     [...project(id), "labeling-inbox", status, purpose, page] as const,
   datasets: (id: string) => [...project(id), "datasets"] as const,
+  datasetDetail: (id: string, snapshot: string) =>
+    [...project(id), "dataset-detail", snapshot] as const,
   datasetErrors: (id: string, snapshot: string) =>
     [...project(id), "dataset-errors", snapshot] as const,
   datasetSchema: (id: string, version: string) =>
     [...project(id), "dataset-schema", version] as const,
+  datasetLocalPreview: (id: string, key: string) =>
+    [...project(id), "dataset-local-preview", key] as const,
+  datasetArtifactPreview: (id: string, artifactId: string, checksum: string) =>
+    [...project(id), "dataset-artifact-preview", artifactId, checksum] as const,
   revisions: (id: string) => [...project(id), "revisions"] as const,
   templates: (id: string) => [...project(id), "templates"] as const,
   revisionDiff: (id: string, from: string, to: string) =>

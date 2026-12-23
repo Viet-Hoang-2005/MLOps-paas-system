@@ -36,6 +36,12 @@ export interface VersionSchema {
   reference_artifacts?: ReferenceArtifact[];
 }
 
+export interface BaselineResult {
+  atc_threshold?: number;
+  reference_errors?: { rows: number; errors: number };
+  sha256?: string;
+}
+
 const project = (id: string) => controlPlaneURL(`/projects/${id}`);
 const datasets = (id: string) => `${project(id)}/datasets/`;
 const configs = (id: string) => `${project(id)}/ct/configurations/`;
@@ -172,6 +178,9 @@ export const ctWorkspaceApi = {
         { headers: headers(key + "-create"), params: { version_id: version } },
       )
     ).data,
+  datasetDetail: async (id: string, dataset: string, signal?: AbortSignal) =>
+    (await apiClient.get<DatasetView>(`${datasets(id)}${dataset}/`, { signal }))
+      .data,
   retryDataset: async (id: string, dataset: string, expected_version: number) =>
     (
       await apiClient.post<DatasetView>(
@@ -271,10 +280,11 @@ export const ctWorkspaceApi = {
     ).data,
   baseline: async (id: string, revision: string, signal: AbortSignal) =>
     (
-      await apiClient.get<{ state: BaselineState; reason: string }>(
-        `${configs(id)}${revision}/baseline/`,
-        { signal },
-      )
+      await apiClient.get<{
+        state: BaselineState;
+        reason: string;
+        result?: BaselineResult;
+      }>(`${configs(id)}${revision}/baseline/`, { signal })
     ).data,
   computeBaseline: (id: string, revision: string) =>
     apiClient.post(

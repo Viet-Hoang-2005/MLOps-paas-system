@@ -9,7 +9,9 @@ import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { FileDropzone } from "@/shared/components/files/FileDropzone";
+import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
+import { CopyButton } from "@/shared/components/ui/CopyButton";
 import { Input } from "@/shared/components/ui/Input";
 import { Select } from "@/shared/components/ui/Select";
 import { requestIssues, ctWorkspaceApi } from "@/features/ct/api/ctWorkspaceApi";
@@ -24,8 +26,13 @@ import {
   splitPurposes,
   type DatasetDocument,
   type Issue,
+  type ReferenceArtifact,
   type SplitPurpose,
 } from "@/features/ct/workspaceTypes";
+
+export type DatasetPreviewSource =
+  | { mode: "upload"; title: string; key: string; file: File }
+  | { mode: "artifact"; title: string; artifact: ReferenceArtifact };
 
 type Selection = Awaited<ReturnType<typeof previewCsv>> & { file: File };
 const grid = "grid gap-4 sm:grid-cols-2 xl:grid-cols-3";
@@ -33,9 +40,11 @@ const grid = "grid gap-4 sm:grid-cols-2 xl:grid-cols-3";
 export function DatasetUploadDialog({
   projectId,
   onClose,
+  onPreviewChange,
 }: {
   projectId: string;
-  onClose: () => void;
+  onClose: (submitted?: boolean) => void;
+  onPreviewChange?: (source: DatasetPreviewSource | null) => void;
 }) {
   const { t, percent } = useCtFormatters();
   const client = useQueryClient();
@@ -83,6 +92,7 @@ export function DatasetUploadDialog({
     (item) => item.id === artifactId,
   );
   const [preview, setPreview] = useState(false);
+  const [showAllFeatures, setShowAllFeatures] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<number>();
   const [error, setError] = useState("");
@@ -243,7 +253,23 @@ export function DatasetUploadDialog({
         setError(t("self.expired"));
         return;
       }
-      onClose();
+      if (onPreviewChange) {
+        if (sourceMode === "upload" && data?.file) {
+          onPreviewChange({
+            mode: "upload",
+            title: title || data.file.name,
+            key: uploadKey,
+            file: data.file,
+          });
+        } else if (sourceMode === "artifact" && selectedArtifact) {
+          onPreviewChange({
+            mode: "artifact",
+            title: title || selectedArtifact.file_name,
+            artifact: selectedArtifact,
+          });
+        }
+      }
+      onClose(true);
     } catch (failure) {
       setError(getApiErrorMessage(failure, t("self.csvError")));
       setIssues(requestIssues(failure));
@@ -297,53 +323,40 @@ export function DatasetUploadDialog({
   return (
     <BaseDialog
       title={t("self.upload")}
-      onClose={onClose}
+      onClose={() => onClose(false)}
       disabled={busy}
       modal={false}
-      className="w-[min(94vw,52rem)]"
+      className="w-[min(94vw,42rem)]"
       footer={
-        <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          {!preview && schema.data && !inputReady ? (
-            <span className="text-style-caption text-color-muted-foreground">
-              {t(
-                sourceMode === "artifact"
-                  ? "ui.artifactPreviewMissing"
-                  : "ui.uploadPreviewMissing",
-              )}
-            </span>
-          ) : (
-            <span />
-          )}
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" disabled={busy} onClick={onClose}>
-              {t("self.cancel")}
-            </Button>
-            {preview ? (
-              <>
-                <Button
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => setPreview(false)}
-                >
-                  {t("self.back")}
-                </Button>
-                <Button
-                  loading={busy}
-                  disabled={busy || !inputReady}
-                  onClick={() => void submit()}
-                >
-                  {t("self.create")}
-                </Button>
-              </>
-            ) : (
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
+          <Button variant="secondary" disabled={busy} onClick={() => onClose(false)}>
+            {t("self.cancel")}
+          </Button>
+          {preview ? (
+            <>
               <Button
-                disabled={busy || !inputReady}
-                onClick={() => setPreview(true)}
+                variant="secondary"
+                disabled={busy}
+                onClick={() => setPreview(false)}
               >
-                {t("self.preview")}
+                {t("self.back")}
               </Button>
-            )}
-          </div>
+              <Button
+                loading={busy}
+                disabled={busy || !inputReady}
+                onClick={() => void submit()}
+              >
+                {t("self.create")}
+              </Button>
+            </>
+          ) : (
+            <Button
+              disabled={busy || !inputReady}
+              onClick={() => setPreview(true)}
+            >
+              {t("self.preview")}
+            </Button>
+          )}
         </div>
       }
     >
@@ -380,7 +393,7 @@ export function DatasetUploadDialog({
           {schema.data && !preview && (
             <>
               {referenceArtifacts.length > 0 && (
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-4">
                   <Select
                     size="lg"
                     label={t("self.sourceMode")}
@@ -420,19 +433,76 @@ export function DatasetUploadDialog({
                 </div>
               )}
               {sourceMode === "upload" && (
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className={data ? "grid gap-4 sm:grid-cols-2" : "flex flex-col gap-4"}>
                   {chooser(false, data)}
                   {data && chooser(true, labels)}
                 </div>
               )}
-              {!!features.order.length && (
-                <p className="wrap-anywhere text-style-body text-color-muted-foreground">
-                  <span className="text-style-body-strong text-color-foreground">
-                    {t("self.features")}
-                  </span>{" "}
-                  · {features.order.join(", ")}
-                </p>
-              )}
+              {!!features.order.length && (() => {
+                const limit = 6;
+                const csvHeaders =
+                  sourceMode === "upload" && data ? new Set(data.headers) : null;
+                const missingCount = csvHeaders
+                  ? features.order.filter((name) => !csvHeaders.has(name)).length
+                  : 0;
+                const visibleFeatures =
+                  showAllFeatures || features.order.length <= limit
+                    ? features.order
+                    : features.order.slice(0, limit);
+                return (
+                  <div className="flex flex-col gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-style-body-strong text-color-foreground">
+                          {t("self.features")} ({features.order.length})
+                        </span>
+                        <CopyButton
+                          value={features.order.join(",")}
+                          size="icon"
+                          variant="ghost"
+                          aria-label={t("actions.copy", { ns: "common" })}
+                        />
+                        {csvHeaders && missingCount > 0 && (
+                          <Badge variant="danger">
+                            {t("ui.missingFeatures", { count: missingCount })}
+                          </Badge>
+                        )}
+                      </div>
+                      {features.order.length > limit && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setShowAllFeatures((prev) => !prev)}
+                        >
+                          {showAllFeatures
+                            ? t("ui.showLessFeatures")
+                            : t("ui.showAllFeatures", {
+                                count: features.order.length,
+                              })}
+                        </Button>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {visibleFeatures.map((name) => (
+                        <Badge
+                          key={name}
+                          variant={
+                            !csvHeaders
+                              ? "neutral"
+                              : csvHeaders.has(name)
+                                ? "success"
+                                : "danger"
+                          }
+                          className="font-mono"
+                        >
+                          {name}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
               {sourceMode === "artifact" && selectedArtifact && (
                 <div className={grid}>
                   <Input
@@ -446,18 +516,6 @@ export function DatasetUploadDialog({
                     label={t("self.label")}
                     value={label}
                     onChange={(event) => setLabel(event.target.value)}
-                  />
-                  <Input
-                    controlSize="lg"
-                    label={t("self.positiveClass")}
-                    value={positive}
-                    onChange={(event) => setPositive(event.target.value)}
-                  />
-                  <Input
-                    controlSize="lg"
-                    label={t("self.negativeClass")}
-                    value={negative}
-                    onChange={(event) => setNegative(event.target.value)}
                   />
                   <Select
                     size="lg"
@@ -474,6 +532,19 @@ export function DatasetUploadDialog({
                         value as DatasetDocument["format"]["delimiter"],
                       )
                     }
+                  />
+
+                  <Input
+                    controlSize="lg"
+                    label={t("self.positiveClass")}
+                    value={positive}
+                    onChange={(event) => setPositive(event.target.value)}
+                  />
+                  <Input
+                    controlSize="lg"
+                    label={t("self.negativeClass")}
+                    value={negative}
+                    onChange={(event) => setNegative(event.target.value)}
                   />
                 </div>
               )}
@@ -668,6 +739,17 @@ export function DatasetUploadDialog({
             </>
           )}
         </fieldset>
+        {!preview && schema.data && !inputReady && (
+          <Callout
+            variant="info"
+            descriptionClassName="text-color-foreground"
+            description={t(
+              sourceMode === "artifact"
+                ? "ui.artifactPreviewMissing"
+                : "ui.uploadPreviewMissing",
+            )}
+          />
+        )}
         {!!error && (
           <Callout
             role="alert"

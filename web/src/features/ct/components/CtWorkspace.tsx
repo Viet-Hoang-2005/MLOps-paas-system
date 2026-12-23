@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { routes } from "@/app/router/paths";
 import {
   CheckCircle2,
   Database,
@@ -17,7 +18,8 @@ import {
 } from "@/shared/components/feedback/StepLine";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
-import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
+import { Picker } from "@/shared/components/ui/Picker";
+import { Title } from "@/shared/components/layout/Title";
 import { CtSetup } from "./CtSetup";
 import { Datasets } from "@/features/ct/components/datasets/Datasets";
 import { Revisions } from "@/features/ct/components/revisions/Revisions";
@@ -44,6 +46,7 @@ export default function CtWorkspace({
   candidateEnabled: boolean;
 }) {
   const { t } = useCtFormatters();
+  const navigate = useNavigate();
   const [, setParams] = useSearchParams();
   const [setupVersionId, setSetupVersionId] = useState("");
   const [goalMode, setGoalMode] = useState<"live" | "replay">("replay");
@@ -181,67 +184,104 @@ export default function CtWorkspace({
     nextStep && canNavigateToStep(nextStep, activeStepIndex + 1),
   );
 
+  function goToStep(stepId: string) {
+    if (stepId === "replay") {
+      navigate(`${routes.projectCt(projectId)}?tab=replay`);
+      return;
+    }
+    setParams({ tab: stepId });
+  }
+
   const stepLineNode = (
-    <Card padding="sm" className="flex flex-col gap-group overflow-x-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedControl
-          value={goalMode}
-          onChange={setGoalMode}
-          options={[
-            { value: "replay", label: t("ui.goalModes.replay") },
-            { value: "live", label: t("ui.goalModes.live") },
-          ]}
-        />
-        <p className="text-style-caption text-color-muted-foreground">
-          {t(
-            goalMode === "live"
-              ? "ui.goalModes.liveHint"
-              : "ui.goalModes.replayHint",
-          )}
-        </p>
-      </div>
+    <Card padding="sm" className="overflow-x-auto">
       <StepLine
         steps={workflowSteps}
         color="primary"
         interactive
         canClickStep={(step, index) => canNavigateToStep(step, index)}
-        onStepClick={(step) => setParams({ tab: step.id })}
+        onStepClick={(step) => goToStep(step.id)}
         className="@container min-w-0"
+      />
+    </Card>
+  );
+
+  const goalModeNode = (
+    <Card as="section" padding="md" gap="group">
+      <Title
+        title={t("ui.goalModes.title")}
+        description={t("ui.goalModes.description")}
+      />
+      <Picker
+        value={goalMode}
+        onChange={setGoalMode}
+        options={[
+          {
+            value: "replay",
+            title: t("ui.goalModes.replay"),
+            description: t("ui.goalModes.replayHint"),
+          },
+          {
+            value: "live",
+            title: t("ui.goalModes.live"),
+            description: t("ui.goalModes.liveHint"),
+          },
+        ]}
       />
     </Card>
   );
 
   const stepFooterNode = (
     <div className="grid grid-cols-2 gap-4">
-      <Button
-        type="button"
-        variant="secondary"
-        fullWidth
-        disabled={!prevStep}
-        onClick={() => {
-          if (prevStep) setParams({ tab: prevStep.id });
-        }}
-      >
-        {t("actions.back", { ns: "common" })}
-      </Button>
-      <Button
-        type="button"
-        variant="primary"
-        fullWidth
-        disabled={!canGoNext}
-        onClick={() => {
-          if (nextStep && canGoNext) setParams({ tab: nextStep.id });
-        }}
-      >
-        {t("actions.next", { ns: "common" })}
-      </Button>
+      {prevStep ? (
+        <Button
+          type="button"
+          variant="secondary"
+          fullWidth
+          onClick={() => goToStep(prevStep.id)}
+        >
+          {t("actions.back", { ns: "common" })}
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          variant="secondary"
+          fullWidth
+          onClick={() => navigate(routes.projectCt(projectId))}
+        >
+          {t("actions.cancel", { ns: "common" })}
+        </Button>
+      )}
+      {nextStep ? (
+        <Button
+          type="button"
+          variant="primary"
+          fullWidth
+          disabled={!canGoNext}
+          onClick={() => {
+            if (canGoNext) goToStep(nextStep.id);
+          }}
+        >
+          {t("actions.next", { ns: "common" })}
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          variant="primary"
+          fullWidth
+          disabled={!hasPublishedPolicy}
+          onClick={() => navigate(routes.projectCt(projectId))}
+        >
+          {t("ui.finish")}
+        </Button>
+      )}
     </div>
   );
 
   if (tab === "setup") {
     return (
-      <section className="flex flex-col min-w-0 gap-section">
+      <section className="flex flex-1 min-h-0 flex-col min-w-0 gap-section">
         {stepLineNode}
+        {goalModeNode}
         <CtSetup
           projectId={projectId}
           versionId={setupVersionId}
@@ -252,7 +292,7 @@ export default function CtWorkspace({
     );
   }
   return (
-    <section className="flex flex-col min-w-0 gap-section">
+    <section className="flex flex-1 min-h-0 flex-col min-w-0 gap-section">
       {showGuide && stepLineNode}
       {tab === "datasets" ? (
         <CtContent query={datasets}>

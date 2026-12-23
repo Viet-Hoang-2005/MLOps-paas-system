@@ -55,15 +55,7 @@ function CsvPreview({
 }) {
   const { t } = useTranslation("monitoring");
 
-  if (loading) {
-    return (
-      <Placeholder className="h-125 justify-center">
-        <Loading size="lg" text={loadingText || t("statuses.loading", { ns: "common" })} />
-      </Placeholder>
-    );
-  }
-
-  if (error) {
+  if (!loading && error) {
     return (
       <Placeholder
         variant="error"
@@ -77,7 +69,7 @@ function CsvPreview({
     );
   }
 
-  if (!text) {
+  if (!loading && !text) {
     return (
       <Placeholder
         className="h-125 justify-center"
@@ -90,11 +82,13 @@ function CsvPreview({
   return (
     <div className="h-125 w-full overflow-hidden">
       <DataViewer
-        key={text}
+        key={loading ? "loading" : text}
         title={title}
         badge={badge}
         actions={actions}
-        initialCsvText={text}
+        initialCsvText={text ?? ""}
+        loading={loading}
+        loadingText={loadingText || t("statuses.loading", { ns: "common" })}
         readOnly
       />
     </div>

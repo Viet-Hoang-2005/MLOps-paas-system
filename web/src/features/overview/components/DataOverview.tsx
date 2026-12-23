@@ -11,7 +11,6 @@ import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { DataViewer } from "@/shared/components/viewers/DataViewer";
-import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { useAvailableHeight } from "@/shared/hooks/useAvailableHeight";
 import { useOriginalDownload } from "@/shared/hooks/useOriginalDownload";
@@ -157,20 +156,13 @@ export function DataOverview({
     }
   };
 
-  if (isPreview ? previewReference.isLoading : reference.isLoading) {
-    return (
-      <Placeholder role="tabpanel" className="flex-1 min-h-105">
-        <Loading size="lg" text={tCommon("referenceData.loadingData")} />
-        {originalDownload}
-      </Placeholder>
-    );
-  }
+  const isLoading = isPreview ? previewReference.isLoading : reference.isLoading;
 
   const hasData = isPreview
     ? Boolean(previewReference.asset && previewReference.data)
     : Boolean(reference.data);
 
-  if ((isPreview ? previewReference.isError : reference.isError) && !hasData) {
+  if (!isLoading && (isPreview ? previewReference.isError : reference.isError) && !hasData) {
     return (
       <Placeholder
         variant="error"
@@ -182,7 +174,7 @@ export function DataOverview({
     );
   }
 
-  if (!isPreview && !hasData) {
+  if (!isLoading && !isPreview && !hasData) {
     return (
       <Placeholder
         role="tabpanel"
@@ -217,7 +209,7 @@ export function DataOverview({
       className="flex flex-1 flex-col gap-section"
     >
       {isPreview ? (
-        hasData ? (
+        hasData || isLoading ? (
           <div
             ref={setViewerContainerEl}
             style={{ height: `${viewerHeight}px` }}
@@ -226,6 +218,8 @@ export function DataOverview({
             <DataViewer
               key={revertKey}
               title={fileName}
+              loading={isLoading}
+              loadingText={tCommon("referenceData.loadingData")}
               badge={
                 <>
                   <Badge variant="info">
@@ -312,6 +306,8 @@ export function DataOverview({
         >
           <DataViewer
             title={fileName}
+            loading={isLoading}
+            loadingText={tCommon("referenceData.loadingData")}
             badge={
               <Badge variant="neutral">
                 <Lock className="h-3 w-3 mr-1 inline" />

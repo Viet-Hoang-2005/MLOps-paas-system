@@ -4,11 +4,11 @@ import {
   useRecipes,
   useCtConfigurationAccess,
 } from "@/features/ct/hooks/useCtWorkspaceQueries";
-import { Navigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { Settings, RefreshCw } from "lucide-react";
 import { routes } from "@/app/router/paths";
 import { CtContent } from "@/features/ct/components/CtContent";
-import { Configuration } from "@/features/ct/components/Configuration";
 import { Overview } from "@/features/ct/components/Overview";
 import { useCtOverview } from "@/features/ct/hooks/useCtQueries";
 import {
@@ -36,6 +36,15 @@ import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
+
+const configTabs = [
+  "setup",
+  "datasets",
+  "revisions",
+  "automation",
+  "configuration",
+] as const;
+type CtConfigTab = (typeof configTabs)[number];
 
 const CtWorkspace = lazy(() => import("@/features/ct/components/CtWorkspace"));
 const tabs = [
@@ -66,11 +75,24 @@ function pillarOf(tab: CtTab): CtPillar {
 
 export default function ContinuousTrainingPage() {
   const { modelId } = useParams();
-  return modelId ? (
-    <CtProject key={modelId} projectId={modelId} />
-  ) : (
-    <SelectProject />
-  );
+  const [params] = useSearchParams();
+  if (!modelId) return <SelectProject />;
+  const tabValue = params.get("tab");
+  const redirectConfigTab = configTabs.find((item) => item === tabValue);
+  if (redirectConfigTab) {
+    const next = new URLSearchParams(params);
+    next.set("tab", redirectConfigTab);
+    return (
+      <Navigate
+        to={{
+          pathname: routes.projectCtConfigure(modelId),
+          search: next.toString(),
+        }}
+        replace
+      />
+    );
+  }
+  return <CtProject key={modelId} projectId={modelId} />;
 }
 
 function SelectProject() {
@@ -106,6 +128,7 @@ function SelectProject() {
 
 function CtProject({ projectId }: { projectId: string }) {
   const { t } = useTranslation("ct");
+  const navigate = useNavigate();
   const query = useCtConfigurationAccess(projectId);
   const access = query.isError ? undefined : query.data;
   const canCheckAutomation = !!access?.replay && !!access.revisions;
@@ -221,21 +244,6 @@ function CtProject({ projectId }: { projectId: string }) {
         else if (id) setParams(listParams());
       },
     },
-    ...(hasConfiguration
-      ? [
-          {
-            label: t("ui.pillars.configuration"),
-            isActive: pillar === "configuration",
-            onClick: () => {
-              const target =
-                pillar === "configuration"
-                  ? tab
-                  : (configSubtabs[0] ?? "revisions");
-              if (target !== tab || id) setParams(tabParams(target));
-            },
-          },
-        ]
-      : []),
     ...(hasReplay
       ? [
           {
@@ -260,7 +268,7 @@ function CtProject({ projectId }: { projectId: string }) {
     tab === "labels" && labelView === "inbox" ? "inbox" : tab;
 
   return (
-    <PageStack className="w-full tabular-nums">
+    <PageStack fillHeight className="w-full tabular-nums">
       <PageHeader
         title={t("title")}
         description={t("pageDescription")}
@@ -275,7 +283,28 @@ function CtProject({ projectId }: { projectId: string }) {
         }
       />
 
-      <PageTabs bordered tabs={pillarTabs} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageTabs bordered tabs={pillarTabs} />
+        {hasConfiguration && configurationTab && (
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() =>
+              navigate(
+                routes.projectCtConfigure(
+                  projectId,
+                  configurationTab as CtConfigTab,
+                ),
+              )
+            }
+          >
+            <Settings className="size-4" />
+            {overview.data?.configured
+              ? t("ui.editConfiguration")
+              : t("ui.configureAction")}
+          </Button>
+        )}
+      </div>
 
       {pillar === "operations" && !id && (
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -309,12 +338,7 @@ function CtProject({ projectId }: { projectId: string }) {
       )}
 
       {isSelfService &&
-        (access &&
-        (tab === "setup"
-          ? access.revisions || access.datasets
-          : tab === "automation"
-            ? candidateEnabled && access.revisions && access.replay
-            : access[tab]) ? (
+        (access && tab === "replay" && access.replay ? (
           <Suspense fallback={<Loading className="min-h-64" />}>
             <CtWorkspace
               key={tab}
@@ -324,8 +348,7 @@ function CtProject({ projectId }: { projectId: string }) {
               candidateEnabled={candidateEnabled}
             />
           </Suspense>
-        ) : query.isPending ||
-          (tab === "automation" && canCheckAutomation && recipes.isPending) ? (
+        ) : query.isPending ? (
           <Loading className="min-h-64" />
         ) : query.isError && !unavailable ? (
           denied ? (
@@ -341,15 +364,6 @@ function CtProject({ projectId }: { projectId: string }) {
           <Placeholder title={t("self.disabled")} />
         ))}
 
-      {tab === "configuration" &&
-        (query.isPending ? (
-          <Loading className="min-h-64" />
-        ) : access?.research ? (
-          <Configuration projectId={projectId} />
-        ) : (
-          <Placeholder title={t("self.disabled")} />
-        ))}
-
       {tab === "overview" && (
         <CtContent query={overview}>
           {(data) =>
@@ -361,12 +375,21 @@ function CtProject({ projectId }: { projectId: string }) {
               />
             ) : (
               <Placeholder
+                className="flex-1"
                 title={t("overview.notConfigured")}
                 description={t("overview.configure")}
+                icon={<RefreshCw className="size-6" />}
                 action={
                   configurationTab && (
                     <Button
-                      onClick={() => setParams(tabParams(configurationTab))}
+                      onClick={() =>
+                        navigate(
+                          routes.projectCtConfigure(
+                            projectId,
+                            configurationTab as CtConfigTab,
+                          ),
+                        )
+                      }
                     >
                       {t("configuration.open")}
                     </Button>

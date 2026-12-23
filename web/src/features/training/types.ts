@@ -256,6 +256,7 @@ export interface TrainingOutputSummaryAsset {
 
 export interface TrainingJobModelOutputSummary {
   selection?: { model_id?: string; artifacts?: Record<string, string> };
+  resolved_assets?: Record<string, TrainingOutputSummaryAsset>;
   available_outputs?: TrainingOutputSummaryAsset[];
   job_id: ResourceId;
   project_id: ResourceId | null;

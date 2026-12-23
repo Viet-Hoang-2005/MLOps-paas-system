@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test/renderWithProviders";
 import { published } from "test/fixtures/selfService";
 import ContinuousTrainingPage from "@/features/ct/pages/ContinuousTrainingPage";
+import CtConfigurePage from "@/features/ct/pages/CtConfigurePage";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { ctWorkspaceApi } from "@/features/ct/api/ctWorkspaceApi";
 import type { DatasetView } from "@/features/ct/workspaceTypes";
@@ -114,9 +115,16 @@ beforeEach(() => {
 function open(tab: string, language: "en" | "vi" = "en") {
   return renderWithProviders(
     <Routes>
-      <Route path="/:modelId/ct" element={<ContinuousTrainingPage />} />
+      <Route
+        path="/dashboard/projects/:modelId/ct"
+        element={<ContinuousTrainingPage />}
+      />
+      <Route
+        path="/dashboard/projects/:modelId/ct/configure"
+        element={<CtConfigurePage />}
+      />
     </Routes>,
-    { initialEntries: ["/test/ct?tab=" + tab], language },
+    { initialEntries: ["/dashboard/projects/test/ct?tab=" + tab], language },
   );
 }
 
@@ -193,7 +201,11 @@ it("reuses the data upload when replacing a separate label file", async () => {
       await screen.findByText(name);
       await pick("Sample ID", "id");
       await pick("Label column", "label");
-      await user.click(screen.getByRole("button", { name: "Preview" }));
+      await user.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: "Preview",
+        }),
+      );
       await user.click(
         screen.getByRole("button", { name: "Upload and validate" }),
       );

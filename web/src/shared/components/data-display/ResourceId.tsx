@@ -17,12 +17,12 @@ export function ResourceId({
 }: ResourceIdProps) {
   const { t } = useTranslation("common");
   const display =
-    value.length > maxLength ? `${value.slice(0, maxLength)}…` : value;
+    value.length > maxLength ? `${value.slice(0, maxLength)}` : value;
 
   return (
     <span className={cn("inline-flex items-center gap-1.5", className)}>
       <span
-        className="font-mono text-style-caption text-color-foreground"
+        className="font-mono text-style-body text-color-foreground"
         title={value}
       >
         {display}

@@ -172,7 +172,7 @@ export function Select({
       )}
       {selectNode}
       {hint && (
-        <span className="text-style-body text-color-muted-foreground">
+        <span className="text-style-caption text-color-muted-foreground">
           {hint}
         </span>
       )}

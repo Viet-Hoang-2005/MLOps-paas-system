@@ -76,8 +76,9 @@ class DatasetEndpoint(APIView):
                              "next_cursor": str(page[99].pk) if len(page) > 100 else None})
         if self.action == "schema":
             version = find(project.versions, public_id=version_id, deletion_requested=False)
+            storage = service.S3Storage()
             try:
-                schema = service.read_version_schema(service.S3Storage(), project, version)
+                schema = service.read_version_schema(storage, project, version)
             except ValueError:
                 raise service.DatasetError(400, "validation_failed", "Register a valid JSON input schema.") from None
             if schema is None:
@@ -97,6 +98,7 @@ class DatasetEndpoint(APIView):
                     "file_name": artifact.uri.rsplit("/", 1)[-1],
                     "size_bytes": artifact.size_bytes,
                     "checksum": artifact.checksum,
+                    "download_url": storage.presigned_get(artifact.uri, 900, public=True),
                 }
                 for artifact in version.artifacts.filter(kind="reference_data").order_by("pk")
             ]
@@ -109,7 +111,13 @@ class DatasetEndpoint(APIView):
             return self.http_method_not_allowed(request)
         dataset = find(project.datasets, public_id=dataset_id)
         if self.action == "detail":
-            return Response(service.view(dataset))
+            payload = service.view(dataset)
+            if dataset.verified and dataset.state == "ready":
+                storage = service.S3Storage()
+                payload["download_url"] = storage.presigned_get(
+                    service.uri(storage, dataset), 900, public=True
+                )
+            return Response(payload)
         cursor = request.query_params.get("cursor", "0")
         if not cursor.isascii() or not cursor.isdecimal() or len(cursor) > 7:
             raise service.DatasetError(400, "validation_failed", "Use the next cursor returned by the server.")

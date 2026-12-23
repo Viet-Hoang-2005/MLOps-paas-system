@@ -11,6 +11,7 @@ import { useBuildRegistration } from "@/features/deployments/hooks/useBuildRegis
 import { useBuild } from "@/features/deployments/hooks/useBuildQueries";
 import { useDeployments } from "@/features/deployments/hooks/useDeploymentQueries";
 import { useBuildTrainingSources } from "@/features/training/hooks/useBuildTrainingSources";
+import { useTrainingOutput } from "@/features/training/hooks/useTrainingOutput";
 import {
   buildDeploymentPath,
   runDeploymentPath,
@@ -156,6 +157,10 @@ function BuildDeploymentContent() {
     );
   }, [source, jobId, activeProjectId, jobs.data?.training_jobs]);
 
+  const trainingOutput = useTrainingOutput(
+    source === "training" && selectedJob ? selectedJob.id : "",
+  );
+
   const previewAssets = preview.data?.assets;
   const existingAssets = useMemo(() => {
     if (build.data) {
@@ -175,30 +180,28 @@ function BuildDeploymentContent() {
     }
     if (source === "training" && selectedJob) {
       const map: Record<string, string> = {};
-      const modelOut = selectedJob.outputs.find((o) => o.kind === "model");
-      if (modelOut) map["source_artifact"] = modelOut.relative_path;
-      else if (selectedJob.model_artifact_uri)
+      const resolved = trainingOutput.data?.resolved_assets;
+      if (resolved) {
+        for (const [role, asset] of Object.entries(resolved)) {
+          map[role] = asset.relative_path || asset.name;
+        }
+        return map;
+      }
+      if (selectedJob.model_artifact_uri) {
         map["source_artifact"] = selectedJob.model_artifact_uri;
-      const sourceCodeOut = selectedJob.outputs.find(
-        (o) => o.kind === "source_code",
-      );
-      if (sourceCodeOut) {
-        map["source_code"] = sourceCodeOut.relative_path;
       }
-      const refDataOut = selectedJob.outputs.find(
-        (o) => o.kind === "reference_data",
-      );
-      if (refDataOut) {
-        map["reference_data"] = refDataOut.relative_path;
+      for (const o of selectedJob.outputs) {
+        if (o.kind === "model") map["source_artifact"] = o.relative_path;
+        else if (o.kind === "source_code") map["source_code"] = o.relative_path;
+        else if (o.kind === "reference_data")
+          map["reference_data"] = o.relative_path;
+        else if (o.kind === "metric") map["metrics"] = o.relative_path;
+        else if (o.kind === "insight") map["model_insights"] = o.relative_path;
       }
-      selectedJob.outputs.forEach((o) => {
-        if (o.kind === "metric") map["metrics"] = o.relative_path;
-        if (o.kind === "insight") map["model_insights"] = o.relative_path;
-      });
       return map;
     }
     return {};
-  }, [build.data, source, previewAssets, selectedJob]);
+  }, [build.data, source, previewAssets, selectedJob, trainingOutput.data]);
 
   const previewFlavor = preview.data?.flavor;
   const previewFormat = preview.data?.artifact_format;
@@ -218,7 +221,11 @@ function BuildDeploymentContent() {
       return {
         flavor: selectedJob.model_flavor || "sklearn",
         artifact_format: "raw",
-        requirements_text: selectedJob.requirements_text || "",
+        requirements_text:
+          selectedJob.requirements_text ||
+          trainingOutput.data?.build_requirements_text ||
+          trainingOutput.data?.requirements_text ||
+          "",
         source_artifact: null,
         source_code_file: null,
         reference_data_file: null,
@@ -239,6 +246,7 @@ function BuildDeploymentContent() {
     previewFlavor,
     previewFormat,
     previewReqs,
+    trainingOutput.data,
   ]);
 
   const codeDataForm = useMemo<CodeDataForm>(

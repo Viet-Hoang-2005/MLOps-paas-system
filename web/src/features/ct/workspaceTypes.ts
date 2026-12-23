@@ -38,6 +38,7 @@ export interface DatasetView {
   expires_at: Timestamp | null;
   referenced_by: number;
   created_at: Timestamp;
+  download_url?: string | null;
 }
 
 export interface DatasetUploadCreateRequest {
@@ -119,6 +120,7 @@ export interface ReferenceArtifact {
   file_name: string;
   size_bytes: number;
   checksum: string;
+  download_url?: string;
 }
 
 export interface SetupCheck {
