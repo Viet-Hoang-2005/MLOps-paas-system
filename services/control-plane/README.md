@@ -124,7 +124,7 @@ Mọi luồng xử lý ghi trạng thái trong Control Plane đều tuân thủ 
 2. **Luồng Đóng gói & Triển khai (Build & Deploy Workflow):**
    - Khi người dùng muốn phục vụ mô hình: Client tạo `Build` từ revision Preview (`POST /api/projects/<project>/builds/`) hoặc output TrainingJob completed (`POST /api/training-jobs/<job>/build/`).
    - Celery giao việc cho `model-packager` để tải model artifact từ S3, tạo Dockerfile tối ưu (hỗ trợ MLflow / Sklearn / PyTorch) và đẩy container image lên Harbor Registry (hoặc Docker daemon nội bộ).
-   - Callback chỉ hoàn tất Build. Người dùng gọi `POST /api/builds/<build>/register/` để tạo snapshot Evolution idempotent; sau đó mới gọi `POST /api/deployments/`.
+   - Callback chỉ hoàn tất Build. Người dùng gọi `POST /api/builds/<build>/register/` để tạo snapshot Version idempotent; sau đó mới gọi `POST /api/deployments/`.
    - Control Plane điều phối:
      - Với Docker: Dựng container phục vụ suy luận (`machine-learning-serving` hoặc `deep-learning-serving`) nối vào mạng nội bộ.
      - Với Argo/K8s: Kích hoạt triển khai Deployment/Pod trên namespace `mlops-model-runtimes` được quản lý bởi K3s Traefik.

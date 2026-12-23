@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
+import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { cn } from "@/shared/lib/cn";
 
@@ -35,11 +36,10 @@ export function AttributeCardShell({
       padding="lg"
       className={cn("flex flex-col justify-between", className)}
     >
-      <div>
+      <Stack gap="group">
         <Title
           icon={icon}
           title={title}
-          className="mb-6"
           action={
             hasActions ? (
               <div className="flex flex-wrap items-center gap-2">
@@ -69,7 +69,7 @@ export function AttributeCardShell({
           }
         />
         {children}
-      </div>
+      </Stack>
     </Card>
   );
 }

@@ -73,6 +73,7 @@ export default function ProjectEditingPage() {
       <PageStack fillHeight>
         <PageHeader
         title={t("workflow.settings.title")}
+        description={t("editingDescription")}
         actions={<ProjectPageSelect />}
       />
         <Placeholder>
@@ -87,6 +88,7 @@ export default function ProjectEditingPage() {
       <PageStack fillHeight>
         <PageHeader
         title={t("workflow.settings.title")}
+        description={t("editingDescription")}
         actions={<ProjectPageSelect />}
       />
         <Placeholder
@@ -118,6 +120,7 @@ export default function ProjectEditingPage() {
     <PageStack fillHeight className="w-full">
       <PageHeader
         title={t("workflow.settings.title")}
+        description={t("editingDescription")}
         actions={<ProjectPageSelect />}
         breadcrumbs={[
           { label: t("workflow.projects"), to: routes.projects },

@@ -3,7 +3,7 @@ import { OverviewArtifactDropzone } from "@/features/overview/components/Overvie
 
 import { type PreviewAsset } from "@/features/projects/previewTypes";
 import { projectPreviewReferenceDownloadPath } from "@/features/projects/api/previewApi";
-import { versionReferenceDownloadPath } from "@/features/evolution/api/evolutionApi";
+import { versionReferenceDownloadPath } from "@/features/versions/api/versionApi";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { CSV_PREVIEW_BYTES } from "@/shared/api/csvPreview";
 import { Badge } from "@/shared/components/ui/Badge";
@@ -197,11 +197,11 @@ export function DataOverview({
               icon={<GitBranch className="h-4 w-4" />}
               onClick={() =>
                 navigate(
-                  `/dashboard/projects/${modelId}/evolution?versionId=${effectiveVersionId}&tab=details`,
+                  `/dashboard/projects/${modelId}/versions?versionId=${effectiveVersionId}&tab=details`,
                 )
               }
             >
-              {t("workflow.openInEvolution")}
+              {t("workflow.openInVersions")}
             </Button>
           ) : undefined
         }

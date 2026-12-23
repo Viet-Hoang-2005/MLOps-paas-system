@@ -2,7 +2,7 @@ import { routes } from "@/app/router/paths";
 import { monitorReferenceDownloadPath } from "@/features/monitoring/api/driftApi";
 import { useDriftMonitorForm } from "@/features/monitoring/hooks/useDriftMonitorForm";
 import { productionPreview } from "@/features/monitoring/productionPreview";
-import { versionReferenceDownloadPath } from "@/features/evolution/api/evolutionApi";
+import { versionReferenceDownloadPath } from "@/features/versions/api/versionApi";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
@@ -17,6 +17,7 @@ import { PageStack } from "@/shared/components/layout/PageStack";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Select } from "@/shared/components/ui/Select";
 import { Slider } from "@/shared/components/ui/Slider";
+import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { useOriginalDownload } from "@/shared/hooks/useOriginalDownload";
 import { formatNumber } from "@/shared/i18n/formatters";
@@ -236,7 +237,7 @@ function CreateDriftMonitorContent({
                 ),
               }))}
           />
-          <section className="flex flex-col gap-section">
+          <Stack as="section" gap="group">
             <Title
               title={t("createPage.referenceTitle")}
               description={t("referenceSnapshotHint")}
@@ -290,8 +291,8 @@ function CreateDriftMonitorContent({
               }
               onRetry={() => void form.referenceQuery.refetch()}
             />
-          </section>
-          <section className="flex flex-col gap-section border-t border-border pt-page">
+          </Stack>
+          <Stack as="section" gap="group" className="border-t border-border pt-page">
             <Title
               title={t("createPage.thresholdTitle")}
               description={t("createPage.thresholdDescription")}
@@ -318,8 +319,8 @@ function CreateDriftMonitorContent({
                 }
               />
             </div>
-          </section>
-          <section className="flex flex-col gap-section border-t border-border pt-page">
+          </Stack>
+          <Stack as="section" gap="group" className="border-t border-border pt-page">
             <Title
               title={t("createPage.previewTitle")}
               description={t("createPage.previewDescription")}
@@ -341,7 +342,7 @@ function CreateDriftMonitorContent({
               }
               onRetry={() => void form.production.refetch()}
             />
-          </section>
+          </Stack>
           {form.versionChanged && (
             <Callout
               variant="warning"

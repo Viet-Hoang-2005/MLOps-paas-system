@@ -55,9 +55,9 @@ Có thể làm Profile, API Keys và khung Admin ngay sau Đợt 1. Phần Notif
 
 ## Đợt 0 — Sửa lỗi trước khi đổi bố cục
 
-**0.1 · Evolution và Monitoring**
+**0.1 · Versions và Monitoring**
 
-- [ ] Tại [MonitoringEvolutionPage](../../web/src/features/evolution/pages/MonitoringEvolutionPage.tsx), bỏ fallback lấy Monitor duy nhất của Project. Lọc toàn bộ Monitor đúng Version, hỗ trợ chọn khi có nhiều kết quả.
+- [ ] Tại [MonitoringVersionPage](../../web/src/features/versions/pages/MonitoringVersionPage.tsx), bỏ fallback lấy Monitor duy nhất của Project. Lọc toàn bộ Monitor đúng Version, hỗ trợ chọn khi có nhiều kết quả.
 - [ ] Thay URL project-scoped kết thúc bằng `monitoring/new` đang bị hiểu thành ID bằng builder cho `/dashboard/monitoring/new?projectId=…`. Đối chiếu [form](../../web/src/features/monitoring/hooks/useDriftMonitorForm.ts) với Version đang chạy. Nếu Version đổi trong lúc mở form, dừng lưu và yêu cầu xem lại.
 - [ ] Loại Run lỗi, đang chạy và thiếu kết luận khỏi mẫu số drift. Nêu rõ phạm vi thời gian hoặc trang dữ liệu.
 
@@ -88,7 +88,7 @@ Có thể làm Profile, API Keys và khung Admin ngay sau Đợt 1. Phần Notif
 | Điểm vào | Hành vi đích |
 | --- | --- |
 | /dashboard/overview hoặc /dashboard/ct | Chọn Project hợp lệ rồi chuyển URL có ID, giữ tab hợp lệ |
-| /dashboard/projects/:modelId/evolution | Giữ đường dẫn, đổi nhãn Model Versions |
+| /dashboard/projects/:modelId/versions | Đổi đường dẫn và nhãn sang Model Versions |
 | /dashboard/projects/:modelId/training | Mở Training có bộ lọc Project nhìn thấy được |
 | /dashboard/projects/:modelId/edit | Giữ link tới form Preview trong Editing |
 | /dashboard/deployment/run/:projectId/:buildId | Giữ deploymentId khi xem attempt, xác thực quan hệ |

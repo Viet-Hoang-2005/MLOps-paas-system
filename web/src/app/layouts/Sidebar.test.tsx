@@ -58,7 +58,7 @@ describe("Sidebar 4-group navigation", () => {
     expect(screen.getByRole("link", { name: "Experiments" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Model Versions" })).toHaveAttribute(
       "href",
-      "/dashboard/projects/p1/evolution",
+      "/dashboard/projects/p1/versions",
     );
     expect(screen.queryByRole("link", { name: "Admin Console" })).toBeNull();
   });

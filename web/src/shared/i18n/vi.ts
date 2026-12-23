@@ -52,7 +52,7 @@ export const commonVi = {
     deployment: "Triển khai",
     driftMonitoring: "Giám sát",
     modelTraining: "Huấn luyện",
-    modelEvolution: "Phiên bản mô hình",
+    modelVersions: "Phiên bản mô hình",
     continuousTraining: "Huấn luyện liên tục",
     projectEditings: "Cài đặt dự án",
     experiments: "Thực nghiệm",

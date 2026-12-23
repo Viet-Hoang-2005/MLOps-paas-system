@@ -1,4 +1,6 @@
 export const projectsVi = {
+  "pageDescription": "Quản lý các dự án mô hình, framework, trạng thái phục vụ và tạo dự án mới.",
+  "editingDescription": "Chỉnh sửa thông tin dự án, chế độ truy cập, bản nháp preview hoặc xóa dự án.",
   "access": {
     "privateDescription": "Yêu cầu JWT hoặc khóa API dự án hợp lệ.",
     "privateTitle": "API riêng tư",
@@ -7,7 +9,7 @@ export const projectsVi = {
   },
   "calibrationContractDescription": "Cần thiết cho Continuous Training, Replay và chuẩn hóa xác suất nhị phân.",
   "calibrationContractSection": "Hiệu chuẩn & Ánh xạ nhãn (không bắt buộc)",
-  "evaluationDescription": "Hiển thị trên trang Tổng quan và Evolution để theo dõi chỉ số, siêu tham số và độ quan trọng đặc trưng.",
+  "evaluationDescription": "Hiển thị trên trang Tổng quan và Phiên bản mô hình để theo dõi chỉ số, siêu tham số và độ quan trọng đặc trưng.",
   "evaluationSection": "Đánh giá & Giải thích mô hình (không bắt buộc)",
   "flavor": "Framework",
   "inputContractDescription": "Dùng cho tiền xử lý đầu vào và kiểm tra schema khi inference và theo dõi drift.",

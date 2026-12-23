@@ -91,7 +91,11 @@ function SelectProject() {
   }
   return (
     <PageStack>
-      <PageHeader title={t("title")} actions={<ProjectPageSelect />} />
+      <PageHeader
+        title={t("title")}
+        description={t("pageDescription")}
+        actions={<ProjectPageSelect />}
+      />
       <Placeholder
         title={t("selectProject.title")}
         description={t("selectProject.description")}
@@ -259,6 +263,7 @@ function CtProject({ projectId }: { projectId: string }) {
     <PageStack className="w-full tabular-nums">
       <PageHeader
         title={t("title")}
+        description={t("pageDescription")}
         actions={<ProjectPageSelect />}
         showBack={Boolean(id)}
         onBack={() =>

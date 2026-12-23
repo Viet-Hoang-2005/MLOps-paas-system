@@ -489,6 +489,7 @@ export default function DeploymentPage() {
     <PageStack>
       <PageHeader
         title={t("workflow.deploymentModel")}
+        description={t("pageDescription")}
         actions={<ProjectPageSelect />}
       />
 

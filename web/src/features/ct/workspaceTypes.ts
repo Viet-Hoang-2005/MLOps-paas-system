@@ -131,7 +131,7 @@ export interface SetupCheck {
     | "reference_data";
   passed: boolean;
   detail: string;
-  action: "deployments" | "evolution" | "datasets" | null;
+  action: "deployments" | "versions" | "datasets" | null;
   optional?: boolean;
 }
 

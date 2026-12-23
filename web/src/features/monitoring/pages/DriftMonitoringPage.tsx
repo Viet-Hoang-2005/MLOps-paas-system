@@ -1,6 +1,6 @@
 import { routes } from "@/app/router/paths";
 import { ProjectPageSelect } from "@/features/projects/components/ProjectPageSelect";
-import { useProjectVersions } from "@/features/evolution/hooks/useProjectVersions";
+import { useProjectVersions } from "@/features/versions/hooks/useProjectVersions";
 import {
   useDeleteDriftMonitoringJob,
   useDriftMonitoringJobs,
@@ -384,7 +384,11 @@ export default function DriftMonitoringPage() {
 
   return (
     <PageStack>
-      <PageHeader title={t("title")} actions={<ProjectPageSelect />} />
+      <PageHeader
+        title={t("title")}
+        description={t("pageDescription")}
+        actions={<ProjectPageSelect />}
+      />
 
       <MetricGrid>
         <CardSummary
@@ -483,7 +487,7 @@ export default function DriftMonitoringPage() {
       )}
 
       {tab === "overview" && (
-        <Stack>
+        <Stack gap="group">
           <Title
             title={t("overviewCardsTitle")}
             description={t("overviewCardsDesc")}

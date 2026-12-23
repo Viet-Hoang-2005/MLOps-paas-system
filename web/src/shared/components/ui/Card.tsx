@@ -1,9 +1,11 @@
 import type { HTMLAttributes, ReactNode } from "react";
+import { GAP_CLASSES, type SpacingScale } from "@/shared/components/layout/spacing";
 import { cn } from "@/shared/lib/cn";
 
 export interface CardProps extends HTMLAttributes<HTMLElement> {
   as?: "div" | "section" | "aside" | "article";
   padding?: "none" | "sm" | "md" | "lg";
+  gap?: SpacingScale;
   elevated?: boolean;
 }
 
@@ -18,6 +20,7 @@ const paddingClasses: Record<NonNullable<CardProps["padding"]>, string> = {
 export function Card({
   as = "div",
   padding = "none",
+  gap,
   elevated = false,
   className,
   ...props
@@ -28,6 +31,7 @@ export function Card({
       className={cn(
         "rounded-surface border border-border bg-surface text-color-foreground",
         paddingClasses[padding],
+        gap !== undefined && ["flex flex-col", GAP_CLASSES[gap]],
         elevated && "shadow-card",
         className,
       )}

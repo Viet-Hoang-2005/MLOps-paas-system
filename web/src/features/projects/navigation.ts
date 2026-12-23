@@ -1,5 +1,5 @@
 const projectSection =
-  /^\/dashboard\/(?:projects\/[^/]+\/)?(overview|deployment|monitoring|training|evolution|ct|settings)(?:\/|$)/;
+  /^\/dashboard\/(?:projects\/[^/]+\/)?(overview|deployment|monitoring|training|versions|ct|settings)(?:\/|$)/;
 
 export function projectSelectionPath(
   pathname: string,

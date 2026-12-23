@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { ModelProject } from "@/features/projects/types";
 import type { ProjectMetadataForm } from "@/features/projects/previewTypes";
 import { Input } from "@/shared/components/ui/Input";
+import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { TextArea } from "@/shared/components/ui/TextArea";
 
@@ -22,7 +23,7 @@ export function ModelMetadataFields({
   const { t } = useTranslation("projects");
   const { t: tCommon } = useTranslation("common");
   return (
-    <section className="flex flex-col gap-page">
+    <Stack as="section" gap="group">
       <Title
         title={t("uploadFlow.metadata.title")}
         description={t("uploadFlow.metadata.description")}
@@ -58,6 +59,6 @@ export function ModelMetadataFields({
           },
         ]}
       />
-    </section>
+    </Stack>
   );
 }

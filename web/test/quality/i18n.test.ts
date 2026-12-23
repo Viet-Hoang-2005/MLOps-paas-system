@@ -19,7 +19,7 @@ describe("Frontend i18n Quality and Completeness", () => {
     ["projects", path.join(root, "features", "projects", "i18n", "en.ts")],
     ["deployments", path.join(root, "features", "deployments", "i18n", "en.ts")],
     ["training", path.join(root, "features", "training", "i18n", "en.ts")],
-    ["evolution", path.join(root, "features", "evolution", "i18n", "en.ts")],
+    ["versions", path.join(root, "features", "versions", "i18n", "en.ts")],
     ["monitoring", path.join(root, "features", "monitoring", "i18n", "en.ts")],
     ["settings", path.join(root, "features", "settings", "i18n", "en.ts")],
     [
@@ -90,7 +90,7 @@ describe("Frontend i18n Quality and Completeness", () => {
 
   it("should contain all required dynamic status keys across locales", () => {
     const dynamicGroups: Record<string, Record<string, string[]>> = {
-      evolution: { workspace: ["details", "insights", "metrics", "history"] },
+      versions: { workspace: ["details", "insights", "metrics", "history"] },
       common: {
         statuses: ["preview", "registered", "running"],
         flavors: ["sklearn", "xgboost", "pytorch", "tensorflow"],
@@ -554,7 +554,7 @@ describe("Frontend i18n Quality and Completeness", () => {
       projects: "projects",
       deployments: "deployments",
       training: "training",
-      evolution: "evolution",
+      versions: "versions",
       monitoring: "monitoring",
       settings: "settings",
       notifications: "notifications",

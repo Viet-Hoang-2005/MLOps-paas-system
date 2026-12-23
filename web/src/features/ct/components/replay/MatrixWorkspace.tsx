@@ -12,6 +12,7 @@ import { Table } from "@/shared/components/data-display/Table";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
@@ -34,6 +35,7 @@ import {
 } from "@/features/ct/api/matrixApi";
 import type { ExecutionMode } from "@/features/ct/api/replayApi";
 import type { ConfigRevision } from "@/features/ct/workspaceTypes";
+import { Plus } from "lucide-react";
 
 interface VariantDraft {
   key: string;
@@ -353,17 +355,18 @@ export function MatrixWorkspace({
   const detail = detailQuery.data;
 
   return (
-    <div
-      className="flex flex-col min-w-0 gap-page tabular-nums"
+    <Stack
+      gap="group"
+      className="min-w-0 tabular-nums"
       data-testid="matrix-workspace"
     >
       <Title
         title={t("r3.title")}
         description={t("r3.description")}
-        className="mb-0"
         action={
           <Button
             variant={creating ? "secondary" : "primary"}
+            icon={<Plus className="h-4 w-4" />}
             onClick={() => {
               setCreating((prev) => !prev);
               setError("");
@@ -667,7 +670,7 @@ export function MatrixWorkspace({
                 title={t("r3.emptyTitle")}
                 description={t("r3.emptyDescription")}
                 action={
-                  <Button onClick={() => setCreating(true)}>
+                  <Button icon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
                     {t("r3.newMatrix")}
                   </Button>
                 }
@@ -999,6 +1002,6 @@ export function MatrixWorkspace({
           onCancel={() => setConfirmStop(null)}
         />
       )}
-    </div>
+    </Stack>
   );
 }

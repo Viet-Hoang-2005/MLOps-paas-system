@@ -7,7 +7,7 @@ import {
 import { registerBuild } from "@/features/deployments/api/buildApi";
 import { isRegisteredBuild } from "@/features/deployments/deploymentEligibility";
 import { deploymentQueryKeys } from "@/features/deployments/queryKeys";
-import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
+import { versionQueryKeys } from "@/features/versions/queryKeys";
 import { invalidateProject } from "@/features/projects/cache";
 import type { Build } from "@/features/deployments/types";
 
@@ -18,7 +18,7 @@ function refreshRegistration(client: QueryClient, build: Build) {
   if (isRegisteredBuild(build)) {
     void invalidateProject(client, build.project_id);
     void client.invalidateQueries({
-      queryKey: evolutionQueryKeys.versions(build.project_id),
+      queryKey: versionQueryKeys.versions(build.project_id),
     });
   }
 }

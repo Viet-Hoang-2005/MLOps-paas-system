@@ -30,7 +30,7 @@ export function Title({
   }
 
   return (
-    <div className={cn("mb-4", className)}>
+    <div className={className}>
       <div
         className={cn(
           "flex flex-wrap justify-between gap-3",

@@ -565,7 +565,7 @@ services:
     networks:
       - mlops_paas_network
 
-  # 9.2 Self-service CT / Replay Evaluator (no static RQ1 catalog or data/rq1-demo mounts)
+  # 9.2 Self-service CT / Replay Evaluator
   rq1-evaluator:
     image: mlops-paas-control-plane
     restart: unless-stopped

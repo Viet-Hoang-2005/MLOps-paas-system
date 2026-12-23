@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import * as api from "@/features/deployments/api/buildApi";
-import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
+import { versionQueryKeys } from "@/features/versions/queryKeys";
 import type { Build } from "@/features/deployments/types";
 import { useBuildRegistration } from "./useBuildRegistration";
 
@@ -13,7 +13,7 @@ it.each(["immediate", "poll", "failed"])(
   "refreshes versions once on confirmed registration (%s)",
   async (mode) => {
     const client = new QueryClient();
-    const versions = evolutionQueryKeys.versions("a");
+    const versions = versionQueryKeys.versions("a");
     client.setQueryData(versions, []);
     const build = {
       id: "build",

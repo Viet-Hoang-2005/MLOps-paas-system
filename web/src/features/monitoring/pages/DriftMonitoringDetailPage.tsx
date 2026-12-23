@@ -21,6 +21,7 @@ import { MetricGrid } from "@/shared/components/layout/MetricGrid";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { PageStack } from "@/shared/components/layout/PageStack";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { Table } from "@/shared/components/data-display/Table";
 import { TerminalViewer } from "@/shared/components/viewers/TerminalViewer";
@@ -353,7 +354,7 @@ export default function DriftMonitoringDetailPage() {
         onBack={handleBack}
       />
       <Card as="section" padding="lg" elevated className="flex flex-1 flex-col gap-page">
-        <div className="flex flex-col gap-section">
+        <Stack gap="group">
           <Title
             title={t("configuration")}
             description={t("configurationDescription")}
@@ -443,9 +444,9 @@ export default function DriftMonitoringDetailPage() {
             }
             placeholder={t("noRuns")}
           />
-        </div>
+        </Stack>
 
-        <div className="flex flex-col gap-section border-t border-border pt-page">
+        <Stack gap="group" className="border-t border-border pt-page">
           <Title title={t("history")} description={t("historyDescription")} />
           <Table
             data={results ?? []}
@@ -454,7 +455,7 @@ export default function DriftMonitoringDetailPage() {
             pageSize={5}
             emptyMessage={t("noRuns")}
           />
-        </div>
+        </Stack>
       </Card>
 
       <ConfirmDialog

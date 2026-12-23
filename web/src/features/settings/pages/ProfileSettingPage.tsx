@@ -18,6 +18,7 @@ import { DangerZone } from "@/shared/components/layout/DangerZone";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { PageStack } from "@/shared/components/layout/PageStack";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
+import { Stack } from "@/shared/components/layout/Stack";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { Select } from "@/shared/components/ui/Select";
 import { TextArea } from "@/shared/components/ui/TextArea";
@@ -199,7 +200,10 @@ export default function ProfileSettingPage() {
 
   return (
     <PageStack fillHeight className="w-full">
-      <PageHeader title={tCommon("navigation.setting")} />
+      <PageHeader
+        title={tCommon("navigation.setting")}
+        description={t("pageDescription")}
+      />
       <PageTabs
         bordered
         tabs={[
@@ -343,7 +347,7 @@ export default function ProfileSettingPage() {
 
         <Card padding="lg" className="flex h-full flex-1 flex-col">
           <div className="flex flex-1 flex-col justify-between gap-page">
-            <div className="flex flex-col gap-section">
+            <Stack gap="group">
               <Title
                 title={t("profileInformation")}
                 description={t("profileInformationDescription")}
@@ -513,7 +517,7 @@ export default function ProfileSettingPage() {
                 className={!editingProfile ? readOnlyFieldClass : undefined}
                 onChange={(val) => updateProfileField("description", val)}
               />
-            </div>
+            </Stack>
 
           </div>
         </Card>
@@ -521,7 +525,7 @@ export default function ProfileSettingPage() {
       )}
 
       {activeTab === "security" && (
-        <Card as="section" padding="lg" className="flex flex-col gap-section">
+        <Card as="section" padding="lg" gap="group">
           <Title
             title={t("profilePage.securityTitle")}
             description={t("profilePage.securityDesc")}
@@ -541,7 +545,7 @@ export default function ProfileSettingPage() {
       )}
 
       {activeTab === "preferences" && (
-        <Card as="section" padding="lg" className="flex flex-col gap-page">
+        <Card as="section" padding="lg" gap="group">
           <Title
             title={t("profilePage.preferencesTitle")}
             description={t("profilePage.preferencesDesc")}
@@ -579,7 +583,7 @@ export default function ProfileSettingPage() {
       )}
 
       {activeTab === "usage" && (
-        <Card as="section" padding="lg" className="flex flex-col gap-page">
+        <Card as="section" padding="lg" gap="group">
           <Title
             title={t("profilePage.usageTitle")}
             description={t("profilePage.usageDesc")}

@@ -1,5 +1,6 @@
 export const notificationsVi = {
   "title": "Thông báo",
+  "pageDescription": "Theo dõi cảnh báo, cập nhật job, phát hiện drift và sự kiện Continuous Training trên các dự án.",
   "searchPlaceholder": "Tìm kiếm thông báo...",
   "actions": {
     "markAllAsRead": "Đánh dấu tất cả đã đọc",

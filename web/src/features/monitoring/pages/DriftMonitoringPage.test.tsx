@@ -23,7 +23,7 @@ vi.mock("@/features/monitoring/hooks/useDriftMonitoring", () => ({
   useRunDriftMonitoringJob,
 }));
 
-vi.mock("@/features/evolution/hooks/useProjectVersions", () => ({
+vi.mock("@/features/versions/hooks/useProjectVersions", () => ({
   useProjectVersions,
 }));
 vi.mock("@/features/projects/components/ProjectPageSelect", () => ({

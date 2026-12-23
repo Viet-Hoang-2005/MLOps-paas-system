@@ -11,6 +11,7 @@ import { getApiErrorMessage } from "@/shared/api/errors";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
@@ -89,11 +90,10 @@ export function Automation({
   const canTrial =
     base?.baseline === "ready" && Boolean(base.document.bindings.recipe_id);
   return (
-    <section className="flex flex-col min-w-0 gap-section">
+    <Stack as="section" gap="group" className="min-w-0">
       <Title
         title={t("p4.automation")}
         description={t("p4.intro")}
-        className="mb-0"
       />
       {base ? (
         <>
@@ -146,7 +146,7 @@ export function Automation({
           }
         />
       )}
-    </section>
+    </Stack>
   );
 }
 

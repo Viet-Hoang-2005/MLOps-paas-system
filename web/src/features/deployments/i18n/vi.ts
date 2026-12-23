@@ -1,4 +1,5 @@
 export const deploymentsVi = {
+  "pageDescription": "Đóng gói container image, đăng ký phiên bản mô hình và quản lý các deployment đang chạy.",
   "workflow": {
     "allBuildStatuses": "Tất cả trạng thái build",
     "back": "Quay lại",

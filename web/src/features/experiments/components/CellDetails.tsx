@@ -6,6 +6,7 @@ import { Chart } from "@/shared/components/data-display/Chart";
 import { InfoItem } from "@/shared/components/data-display/InfoItem";
 import { Table } from "@/shared/components/data-display/Table";
 import { Loading } from "@/shared/components/feedback/Loading";
+import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
@@ -16,8 +17,14 @@ import {
   policyName,
 } from "@/features/experiments/metrics";
 import { useCell } from "@/features/experiments/hooks/useBenchmarks";
-import { CandidateDetail } from "./BenchmarkEvidence";
 import { ReportError } from "./ReportMeta";
+
+function formatRunTimestamp(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(date.getHours())}/${pad(date.getMinutes())}/${pad(date.getSeconds())} : ${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+}
 
 export function CellDetails({ id, cellId }: { id: string; cellId: string }) {
   const { t, i18n } = useTranslation("experiments");
@@ -75,23 +82,33 @@ export function CellDetails({ id, cellId }: { id: string; cellId: string }) {
 
   return (
     <div className="flex flex-col min-w-0 gap-page">
-      <Card padding="md" className="flex flex-col gap-section">
+      <Card padding="md" gap="group">
+        <Title
+          title={`${policyName(cell.policy, cell.ablation)} · ${cell.scenario} / ${cell.variant} · ${t("seed")} ${cell.seed}`}
+          description={
+            candidate?.measured_at
+              ? formatRunTimestamp(candidate.measured_at)
+              : undefined
+          }
+        />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <InfoItem
             label={t("episode")}
-            value={<code className="font-mono text-style-code-sm">{cell.episode}</code>}
+            value={cell.episode}
           />
-          <InfoItem label={t("seed")} value={cell.seed} valueClassName="text-style-body-strong" />
+          <InfoItem
+            label={t("seed")}
+            value={cell.seed}
+          />
           <InfoItem
             label={t("policy")}
             value={policyName(cell.policy, cell.ablation)}
-            valueClassName="text-style-body-strong"
           />
           <InfoItem
             label={t("manifest")}
             value={
-              <span className="inline-flex min-w-0 items-center gap-1">
-                <code className="font-mono break-all text-style-code-sm">
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <code className="font-mono text-style-body-strong break-all">
                   {cell.manifest_sha256}
                 </code>
                 <CopyButton value={cell.manifest_sha256} className="h-6 w-6 shrink-0" />
@@ -101,8 +118,8 @@ export function CellDetails({ id, cellId }: { id: string; cellId: string }) {
           <InfoItem
             label={t("design")}
             value={
-              <span className="inline-flex min-w-0 items-center gap-1">
-                <code className="font-mono break-all text-style-code-sm">
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <code className="font-mono text-style-body-strong break-all">
                   {cell.design_sha256}
                 </code>
                 <CopyButton value={cell.design_sha256} className="h-6 w-6 shrink-0" />
@@ -114,7 +131,7 @@ export function CellDetails({ id, cellId }: { id: string; cellId: string }) {
               label={t("evidence.candidate")}
               value={
                 <span className="inline-flex min-w-0 items-center gap-1">
-                  <code className="font-mono break-all text-style-code-sm">
+                  <code className="font-mono break-all text-style-body-strong">
                     {candidate.version}
                   </code>
                   <CopyButton value={candidate.version} className="h-6 w-6 shrink-0" />
@@ -134,13 +151,7 @@ export function CellDetails({ id, cellId }: { id: string; cellId: string }) {
         )}
       </Card>
 
-      {candidate && (
-        <Card padding="md">
-          <CandidateDetail cell={cell} />
-        </Card>
-      )}
-
-      <Card padding="md" className="flex flex-col gap-section">
+      <Card padding="md" gap="group">
         <Title
           title={t("timeline")}
           description={(["cbpe", "atc"] as const)
@@ -153,58 +164,54 @@ export function CellDetails({ id, cellId }: { id: string; cellId: string }) {
                 })}`,
             )
             .join(" · ")}
-          className="mb-0"
         />
-        {!candidate && (
-          <p className="text-style-caption text-color-muted-foreground">
-            {t("recovery")}
-          </p>
-        )}
-        {timeline.length >= 2 && (
-          <Chart
-            series={chartSeries}
-            showLegend
-            height={180}
-            valueFormatter={(v) => format(v)}
-            timeFormatter={(ts) => `W${Math.round(ts)}`}
+        <Stack gap="page">
+          {timeline.length >= 2 && (
+            <Chart
+              series={chartSeries}
+              showLegend
+              height={180}
+              valueFormatter={(v) => format(v)}
+              timeFormatter={(ts) => `W${Math.round(ts)}`}
+            />
+          )}
+          <Table
+            data={timeline}
+            stickyFirstColumn
+            pageSize={timeline.length > 15 ? 15 : undefined}
+            columns={[
+              { header: t("ordinal"), accessorKey: "ordinal" },
+              ...(candidate?.future.length
+                ? [
+                    {
+                      header: t("evidence.updatedError"),
+                      accessorFn: (row: (typeof timeline)[number]) =>
+                        format(
+                          candidate.future.find((w) => w.ordinal === row.ordinal)
+                            ?.error ?? null,
+                        ),
+                      enableSorting: false,
+                    },
+                  ]
+                : []),
+              { header: t("rows"), accessorKey: "rows" },
+              { header: t("positives"), accessorKey: "positives" },
+              { header: t("stressed_rows"), accessorKey: "stressed_rows" },
+              {
+                header: t("harm"),
+                cell: ({ row }) => t(row.original.harm ? "yes" : "no"),
+              },
+              ...(["error", "cbpe", "atc", "primary", "brier"] as const).map(
+                (key) => ({
+                  header: t(key === "primary" ? "metrics.primary" : key),
+                  accessorFn: (row: (typeof timeline)[number]) =>
+                    format(row[key]),
+                  enableSorting: false,
+                }),
+              ),
+            ]}
           />
-        )}
-        <Table
-          data={timeline}
-          stickyFirstColumn
-          pageSize={timeline.length > 15 ? 15 : undefined}
-          columns={[
-            { header: t("ordinal"), accessorKey: "ordinal" },
-            ...(candidate?.future.length
-              ? [
-                  {
-                    header: t("evidence.updatedError"),
-                    accessorFn: (row: (typeof timeline)[number]) =>
-                      format(
-                        candidate.future.find((w) => w.ordinal === row.ordinal)
-                          ?.error ?? null,
-                      ),
-                    enableSorting: false,
-                  },
-                ]
-              : []),
-            { header: t("rows"), accessorKey: "rows" },
-            { header: t("positives"), accessorKey: "positives" },
-            { header: t("stressed_rows"), accessorKey: "stressed_rows" },
-            {
-              header: t("harm"),
-              cell: ({ row }) => t(row.original.harm ? "yes" : "no"),
-            },
-            ...(["error", "cbpe", "atc", "primary", "brier"] as const).map(
-              (key) => ({
-                header: t(key === "primary" ? "metrics.primary" : key),
-                accessorFn: (row: (typeof timeline)[number]) =>
-                  format(row[key]),
-                enableSorting: false,
-              }),
-            ),
-          ]}
-        />
+        </Stack>
       </Card>
     </div>
   );

@@ -16,7 +16,7 @@ main.tsx -> app -> features -> shared
 
 ## Server state
 
-Declare key arrays in the owning feature's `queryKeys.ts`. Import the canonical factory by its original name for queries, invalidation, and direct cache access. When multiple features need the same Project or Version state, reuse `projectQueryKeys` or `evolutionQueryKeys` and the owner's hooks or query options. See [API and server state](api-and-server-state.md).
+Declare key arrays in the owning feature's `queryKeys.ts`. Import the canonical factory by its original name for queries, invalidation, and direct cache access. When multiple features need the same Project or Version state, reuse `projectQueryKeys` or `versionQueryKeys` and the owner's hooks or query options. See [API and server state](api-and-server-state.md).
 
 ## Enforcement
 

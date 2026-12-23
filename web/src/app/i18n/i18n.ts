@@ -13,14 +13,14 @@ import { experimentsVi } from "@/features/experiments/i18n/vi";
 import { projectsEn } from "@/features/projects/i18n/en";
 import { monitoringEn } from "@/features/monitoring/i18n/en";
 import { notificationsEn } from "@/features/notifications/i18n/en";
-import { evolutionEn } from "@/features/evolution/i18n/en";
+import { versionsEn } from "@/features/versions/i18n/en";
 import { settingsEn } from "@/features/settings/i18n/en";
 import { trainingEn } from "@/features/training/i18n/en";
 import { commonEn } from "@/shared/i18n/en";
 import { commonVi } from "@/shared/i18n/vi";
 import { projectsVi } from "@/features/projects/i18n/vi";
 import { monitoringVi } from "@/features/monitoring/i18n/vi";
-import { evolutionVi } from "@/features/evolution/i18n/vi";
+import { versionsVi } from "@/features/versions/i18n/vi";
 import { overviewEn } from "@/features/overview/i18n/en";
 import { overviewVi } from "@/features/overview/i18n/vi";
 import { authVi } from "@/features/auth/i18n/vi";
@@ -69,7 +69,7 @@ export const resources = {
     common: commonVi,
     projects: projectsVi,
     monitoring: monitoringVi,
-    evolution: evolutionVi,
+    versions: versionsVi,
     overview: overviewVi,
     ct: ctVi,
     experiments: experimentsVi,
@@ -82,7 +82,7 @@ export const resources = {
     projects: projectsEn,
     deployments: deploymentsEn,
     training: trainingEn,
-    evolution: evolutionEn,
+    versions: versionsEn,
     monitoring: monitoringEn,
     settings: settingsEn,
     notifications: notificationsEn,

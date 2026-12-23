@@ -9,6 +9,7 @@ import type { CtStatus } from "@/features/ct/status";
 import { Chart } from "@/shared/components/data-display/Chart";
 import { Table } from "@/shared/components/data-display/Table";
 import { Callout } from "@/shared/components/feedback/Callout";
+import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
 import { Divider } from "@/shared/components/ui/Divider";
@@ -74,14 +75,15 @@ export function ReplayReport({
   }, [report.windows, windowDetails, t]);
 
   return (
-    <section
-      className="flex flex-col min-w-0 gap-page tabular-nums"
+    <Stack
+      as="section"
+      gap="group"
+      className="min-w-0 tabular-nums"
       data-testid="replay-report"
     >
       <Title
         title={t("p4.report.title")}
         description={`${t(`p4.report.origin.${report.origin}`)} · ${date(report.generated_at)}`}
-        className="mb-0"
         action={
           <div className="flex flex-wrap gap-2">
             {(["json", "csv"] as const).map((format) => (
@@ -348,6 +350,6 @@ export function ReplayReport({
           </p>
         </>
       )}
-    </section>
+    </Stack>
   );
 }

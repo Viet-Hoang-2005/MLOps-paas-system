@@ -1,4 +1,6 @@
 export const projectsEn = {
+  "pageDescription": "Manage your model projects, frameworks, serving status, and create new models.",
+  "editingDescription": "Edit project metadata, access mode, draft preview artifacts, or delete the project.",
   "access": {
     "privateDescription": "Requires a valid JWT or project API key.",
     "privateTitle": "Private API",
@@ -7,7 +9,7 @@ export const projectsEn = {
   },
   "calibrationContractDescription": "Required for Continuous Training, Replay, and calibrated binary probabilities.",
   "calibrationContractSection": "Calibration & Label Contract (optional)",
-  "evaluationDescription": "Displayed in Model Overview and Evolution to track metrics, parameters, and feature importance.",
+  "evaluationDescription": "Displayed in Model Overview and Versions to track metrics, parameters, and feature importance.",
   "evaluationSection": "Evaluation & Explainability (optional)",
   "flavor": "Flavor",
   "inputContractDescription": "Used for raw-input preprocessing and schema validation during inference and drift monitoring.",

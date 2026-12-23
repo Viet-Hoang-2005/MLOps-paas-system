@@ -66,11 +66,10 @@ export function CompareRuns({
 
   return (
     <div className="flex flex-col min-w-0 gap-page tabular-nums" data-testid="compare-runs">
-      <Card padding="md" className="flex flex-col gap-section">
+      <Card padding="md" gap="group">
         <Title
           title={t("r3.compare.title")}
           description={t("r3.compare.description")}
-          className="mb-0"
           action={
             <Button
               variant="primary"
@@ -132,7 +131,7 @@ export function CompareRuns({
       </Card>
 
       {result && (
-        <Card padding="md" className="flex flex-col gap-section">
+        <Card padding="md" gap="group">
           {!result.compatibility.compatible && (
             <Callout
               variant="warning"

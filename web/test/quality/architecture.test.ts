@@ -191,7 +191,7 @@ describe("Frontend Architecture Boundaries", () => {
     const migrated = new Set([
       "projects",
       "overview",
-      "evolution",
+      "versions",
       "deployments",
       "training",
     ]);
@@ -410,11 +410,11 @@ describe("Frontend Architecture Boundaries", () => {
     // pair once either direction is gone so it cannot be reintroduced.
     const existingPairs = [
       "ct <-> projects",
-      "deployments <-> evolution",
+      "deployments <-> versions",
       "deployments <-> projects",
       "deployments <-> training",
-      "evolution <-> monitoring",
-      "evolution <-> projects",
+      "monitoring <-> versions",
+      "projects <-> versions",
       "monitoring <-> projects",
       "overview <-> projects",
     ];

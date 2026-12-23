@@ -1,4 +1,5 @@
 export const settingsEn = {
+  "pageDescription": "Manage your account profile, security, interface preferences, usage plan, and danger zone.",
   "editProfile": "Edit Profile",
   "changePassword": "Change Password",
   "deleteAccount": "Delete Account",

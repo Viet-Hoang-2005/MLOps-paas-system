@@ -185,6 +185,7 @@ export default function NotificationsPage() {
     <section className="flex flex-1 flex-col gap-6">
       <PageHeader
         title={t("title")}
+        description={t("pageDescription")}
       />
 
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">

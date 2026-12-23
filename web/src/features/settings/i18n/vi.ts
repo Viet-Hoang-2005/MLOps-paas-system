@@ -1,4 +1,5 @@
 export const settingsVi = {
+  "pageDescription": "Quản lý hồ sơ tài khoản, bảo mật, tùy chọn giao diện, gói sử dụng và thao tác nguy hiểm.",
   "editProfile": "Chỉnh sửa hồ sơ",
   "changePassword": "Đổi mật khẩu",
   "deleteAccount": "Xóa tài khoản",

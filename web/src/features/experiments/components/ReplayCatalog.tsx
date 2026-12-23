@@ -9,12 +9,25 @@ import type {
 } from "@/features/experiments/types";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Table } from "@/shared/components/data-display/Table";
+import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { Select } from "@/shared/components/ui/Select";
-import { ReplayDetails, ReplayError, ReplayStatus } from "./ReplayDetails";
+import { ReplayDetails, ReplayError } from "./ReplayDetails";
+
+const sessionTones = {
+  ready: "neutral",
+  running: "info",
+  paused: "warning",
+  pausing: "warning",
+  stopping: "warning",
+  stopped: "neutral",
+  completed: "success",
+  failed: "danger",
+} as const;
 
 function describe(source: ReplayBundle | ReplaySession) {
   return [
@@ -123,43 +136,92 @@ function CreateReplay({ bundles }: { bundles: ReplayBundle[] }) {
 export function ReplayCatalogSection({ catalog }: { catalog: ReplayCatalog }) {
   const { t } = useTranslation("experiments");
   return (
-    <div className="flex flex-col gap-section">
-      <Title title={t("replay.title")} className="mb-0" />
-      {catalog.bundles.length ? (
-        <CreateReplay bundles={catalog.bundles} />
-      ) : (
-        <Placeholder compact title={t("replay.empty")} />
+    <Stack gap="group">
+      {(catalog.bundles.length > 0 || catalog.sessions.length === 0) && (
+        <>
+          <Title title={t("replay.title")} />
+          {catalog.bundles.length ? (
+            <CreateReplay bundles={catalog.bundles} />
+          ) : (
+            <Placeholder compact title={t("replay.empty")} />
+          )}
+        </>
       )}
-      <Title title={t("replay.sessions")} className="mb-0" />
+      <Title title={t("replay.sessions")} />
       {catalog.sessions.length ? (
-        <Card padding="none">
-          <ul className="divide-y divide-border">
-            {catalog.sessions.map((session) => (
-              <li key={session.id}>
-                <Link
-                  to={routes.replay(session.id)}
-                  className="flex flex-wrap items-center justify-between gap-3 p-4 transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                >
-                  <div className="flex flex-col min-w-0 gap-tight wrap-anywhere">
-                    <p className="text-style-body-strong text-color-primary underline underline-offset-4">
-                      {session.project_name} ·{" "}
-                      {t("models." + session.model, {
-                        defaultValue: session.model,
-                      })}
-                    </p>
-                    <p className="text-style-caption text-color-muted-foreground">
-                      {describe(session)} · {t("replay." + session.mode)}
-                    </p>
-                  </div>
-                  <ReplayStatus session={session} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <Table
+          data={catalog.sessions}
+          getRowId={(row) => row.id}
+          pageSize={10}
+          columns={[
+            {
+              id: "project_model",
+              header: t("replay.projectModel"),
+              accessorFn: (s) =>
+                `${s.project_name} · ${t("models." + s.model, { defaultValue: s.model })}`,
+              cell: ({ row: { original: session } }) => (
+                <Button asChild variant="link" size="inline">
+                  <Link to={routes.replay(session.id)}>
+                    {session.project_name} ·{" "}
+                    {t("models." + session.model, {
+                      defaultValue: session.model,
+                    })}
+                  </Link>
+                </Button>
+              ),
+            },
+            {
+              id: "scenario_variant",
+              header: t("replay.scenarioVariant"),
+              accessorFn: (s) => `${s.scenario} · ${s.variant}`,
+              cell: ({ row: { original: session } }) => (
+                <span className="whitespace-nowrap">
+                  {session.scenario} · {session.variant}
+                </span>
+              ),
+            },
+            {
+              accessorKey: "seed",
+              header: t("seed"),
+              cell: ({ row: { original: session } }) => (
+                <span className="font-mono whitespace-nowrap">
+                  {session.seed}
+                </span>
+              ),
+            },
+            {
+              accessorKey: "mode",
+              header: t("replay.mode"),
+              cell: ({ row: { original: session } }) => (
+                <span className="whitespace-nowrap">
+                  {t("replay." + session.mode)}
+                </span>
+              ),
+            },
+            {
+              accessorKey: "state",
+              header: t("common:fields.status"),
+              cell: ({ row: { original: session } }) => (
+                <Badge variant={sessionTones[session.state]}>
+                  {t(`replay.state.${session.state}`)}
+                </Badge>
+              ),
+            },
+            {
+              id: "progress",
+              header: t("replay.progressLabel"),
+              accessorFn: (s) => s.cursor,
+              cell: ({ row: { original: session } }) => (
+                <span className="font-mono whitespace-nowrap">
+                  {session.cursor} / {session.total_windows}
+                </span>
+              ),
+            },
+          ]}
+        />
       ) : (
         <Placeholder compact title={t("replay.noSessions")} />
       )}
-    </div>
+    </Stack>
   );
 }

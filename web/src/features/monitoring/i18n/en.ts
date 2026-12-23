@@ -1,8 +1,9 @@
 export const monitoringEn = {
+  "pageDescription": "Configure data drift monitors, run scheduled checks, and inspect drift reports for serving versions.",
   "noProjectMonitoring": "No model project available for monitoring. Create a new model project to monitor data drift and model metrics.",
   "leaveHint": "Leave and discard this monitor configuration?",
   "selectProject": "Select a Running model project",
-  "referenceSnapshotHint": "If the Running version has no reference CSV, upload one here. Saving adds it to that version in Evolution and freezes a separate copy for this monitor. Preview is unchanged.",
+  "referenceSnapshotHint": "If the Running version has no reference CSV, upload one here. Saving adds it to that version in Versions and freezes a separate copy for this monitor. Preview is unchanged.",
   "title": "Drift Monitoring",
   "run": "Run now",
   "runAt": "Run at",

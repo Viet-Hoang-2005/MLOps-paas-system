@@ -19,7 +19,7 @@ export const routes = {
     `/dashboard/training/workspaces/${encodeURIComponent(workspaceId)}/job/${encodeURIComponent(jobId)}`,
   trainingJobProject: (workspaceId: string, jobId: string) =>
     `/dashboard/training/workspaces/${encodeURIComponent(workspaceId)}/job/${encodeURIComponent(jobId)}/project`,
-  evolution: "/dashboard/evolution",
+  versions: "/dashboard/versions",
   ct: "/dashboard/ct",
   projectOverview: (id: string) =>
     `/dashboard/projects/${encodeURIComponent(id)}/overview`,
@@ -39,12 +39,11 @@ export const routes = {
     `/dashboard/projects/${encodeURIComponent(projectId)}/monitoring/report/${encodeURIComponent(runId)}`,
   projectTraining: (id: string) =>
     `/dashboard/projects/${encodeURIComponent(id)}/training`,
-  projectEvolution: (id: string) =>
-    `/dashboard/projects/${encodeURIComponent(id)}/evolution`,
+  projectVersions: (id: string) =>
+    `/dashboard/projects/${encodeURIComponent(id)}/versions`,
   projectCt: (id: string) =>
     `/dashboard/projects/${encodeURIComponent(id)}/ct`,
   experiments: "/dashboard/experiments",
-  resilience: "/dashboard/experiments/resilience",
   resilienceRun: (id: string) =>
     `/dashboard/experiments/resilience/${encodeURIComponent(id)}`,
   replay: (id: string) =>

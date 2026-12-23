@@ -336,6 +336,7 @@ export default function TrainingModelPage() {
     <PageStack>
       <PageHeader
         title={t("title")}
+        description={t("pageDescription")}
         actions={
           <div className="flex items-center gap-2">
             {project !== "all" && (

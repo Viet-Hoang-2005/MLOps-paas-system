@@ -171,11 +171,11 @@ export function CodeOverview({
               icon={<GitBranch className="h-4 w-4" />}
               onClick={() =>
                 navigate(
-                  `/dashboard/projects/${modelId}/evolution?versionId=${effectiveVersionId}&tab=details`,
+                  `/dashboard/projects/${modelId}/versions?versionId=${effectiveVersionId}&tab=details`,
                 )
               }
             >
-              {t("workflow.openInEvolution")}
+              {t("workflow.openInVersions")}
             </Button>
           ) : undefined
         }

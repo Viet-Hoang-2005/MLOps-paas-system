@@ -126,9 +126,9 @@ export function Chart({
     const maxTime = Math.max(...allTimestamps);
     const timeRange = maxTime - minTime || 1;
 
-    const vbWidth = 500;
+    const vbWidth = 960;
     const vbHeight = height;
-    const padLeft = 45;
+    const padLeft = 64;
     const padRight = 15;
     const padTop = 15;
     const padBottom = 20;
@@ -290,28 +290,28 @@ export function Chart({
       className={cn("relative flex flex-col gap-inline select-none", className)}
     >
       {showLegend && (computedSeries.some((s) => s.name) || (markerLegendLabel && computedMarkers.length > 0)) && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-style-caption text-color-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-style-body text-color-muted-foreground">
           {computedSeries
             .filter((s) => s.name)
             .map((s, idx) => (
               <span key={idx} className="inline-flex items-center gap-2">
                 <svg
                   aria-hidden="true"
-                  width="20"
-                  height="10"
+                  width="24"
+                  height="12"
                   className={s.color}
                 >
                   <line
                     x1="0"
-                    x2="20"
-                    y1="5"
-                    y2="5"
+                    x2="24"
+                    y1="6"
+                    y2="6"
                     stroke="currentColor"
-                    strokeWidth="2"
+                    strokeWidth="2.5"
                     strokeDasharray={s.strokeDasharray}
                   />
                   {s.showPoints && (
-                    <circle cx="10" cy="5" r="3" fill="currentColor" />
+                    <circle cx="12" cy="6" r="3.5" fill="currentColor" />
                   )}
                 </svg>
                 <span className="text-color-foreground">{s.name}</span>
@@ -530,7 +530,7 @@ export function Chart({
       </div>
 
       {/* X-axis labels */}
-      <div className="flex justify-between px-1 text-style-caption text-color-muted-foreground">
+      <div className="flex justify-between px-1 text-style-body text-color-foreground">
         <span>{timeFormatter(minTime)}</span>
         <span>{timeFormatter(Math.round((minTime + maxTime) / 2))}</span>
         <span>{timeFormatter(maxTime)}</span>

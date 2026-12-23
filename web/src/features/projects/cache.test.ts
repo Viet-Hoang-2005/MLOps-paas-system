@@ -2,8 +2,8 @@ import { QueryClient } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import * as catalog from "@/features/projects/api/projectApi";
 import { deploymentQueryKeys } from "@/features/deployments/queryKeys";
-import { removeVersionCache } from "@/features/evolution/cache";
-import { evolutionQueryKeys } from "@/features/evolution/queryKeys";
+import { removeVersionCache } from "@/features/versions/cache";
+import { versionQueryKeys } from "@/features/versions/queryKeys";
 import { cacheAssignment } from "@/features/training/cache";
 import { trainingQueryKeys } from "@/features/training/queryKeys";
 import type { TrainingJob } from "@/features/training/types";
@@ -60,21 +60,21 @@ it.each(["new", "existing"])(
 it("evicts only the deleted version and project", async () => {
   const client = new QueryClient();
   for (const id of ["a", "b"]) {
-    client.setQueryData(evolutionQueryKeys.versions(id), [{ id }]);
-    client.setQueryData(evolutionQueryKeys.snapshot(id), { id });
-    client.setQueryData(evolutionQueryKeys.referencePreview(id), "csv");
+    client.setQueryData(versionQueryKeys.versions(id), [{ id }]);
+    client.setQueryData(versionQueryKeys.snapshot(id), { id });
+    client.setQueryData(versionQueryKeys.referencePreview(id), "csv");
     client.setQueryData(keys.detail(id), { id });
   }
   await removeVersionCache(client, "a", ["a"]);
   expect(
-    client.getQueryData(evolutionQueryKeys.referencePreview("a")),
+    client.getQueryData(versionQueryKeys.referencePreview("a")),
   ).toBeUndefined();
-  expect(client.getQueryData(evolutionQueryKeys.snapshot("a"))).toBeUndefined();
+  expect(client.getQueryData(versionQueryKeys.snapshot("a"))).toBeUndefined();
   expect(client.getQueryState(keys.detail("a"))?.isInvalidated).toBe(true);
   await removeProjectCache(client, "a");
   expect(client.getQueryData(keys.detail("a"))).toBeUndefined();
   expect(client.getQueryState(keys.detail("b"))?.isInvalidated).toBe(false);
-  expect(client.getQueryData(evolutionQueryKeys.snapshot("b"))).toEqual({
+  expect(client.getQueryData(versionQueryKeys.snapshot("b"))).toEqual({
     id: "b",
   });
 });

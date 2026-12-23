@@ -85,7 +85,11 @@ export default function ProjectOverviewPage() {
   if (project.isError && !model) {
     return (
       <PageStack fillHeight>
-        <PageHeader title={t("pageTitle")} actions={<ProjectPageSelect />} />
+        <PageHeader
+        title={t("pageTitle")}
+        description={t("pageDescription")}
+        actions={<ProjectPageSelect />}
+      />
         <Placeholder
           variant="error"
           description={getApiErrorMessage(project.error, t("workflow.failed"))}
@@ -98,7 +102,11 @@ export default function ProjectOverviewPage() {
   if (!model) {
     return (
       <PageStack fillHeight>
-        <PageHeader title={t("pageTitle")} actions={<ProjectPageSelect />} />
+        <PageHeader
+        title={t("pageTitle")}
+        description={t("pageDescription")}
+        actions={<ProjectPageSelect />}
+      />
         <Placeholder>
           <Loading size="lg" text={tCommon("statuses.loading")} />
         </Placeholder>
@@ -108,7 +116,11 @@ export default function ProjectOverviewPage() {
 
   return (
     <PageStack fillHeight className="w-full">
-      <PageHeader title={t("pageTitle")} actions={<ProjectPageSelect />} />
+      <PageHeader
+        title={t("pageTitle")}
+        description={t("pageDescription")}
+        actions={<ProjectPageSelect />}
+      />
 
       <Card as="section" padding="lg" className="flex flex-col gap-section">
         <div className="flex flex-wrap items-start justify-between gap-section">
