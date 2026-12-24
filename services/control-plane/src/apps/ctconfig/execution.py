@@ -25,8 +25,10 @@ from .revisions import RevisionError
 @transaction.atomic
 def materialize(project, revision_id, session_id, scenario, *, pool_capacity):
     """Call inside session creation's receipt and transaction, using its assigned session UUID."""
+    from .access import capabilities
+
     project = project_lock(project.pk)
-    if not baseline.scoring_allowed(project):
+    if not capabilities(project)["replay"]:
         raise NotFound()
     row = get_object_or_404(project.config_revisions, public_id=revision_id, state__in=("published", "superseded"))
     now = timezone.now()
@@ -151,6 +153,7 @@ def live_status(project):
         stale = bool(not job or baseline.invalid(job, project))
         return {
             "active": True,
+            "public_endpoint": project.access_mode == "public",
             "revision_id": rev_id,
             "episode_key": config.get("episode"),
             "cutover_mode": config.get("cutover_mode", "manual_approval"),
@@ -166,6 +169,7 @@ def live_status(project):
     )
     return {
         "active": False,
+        "public_endpoint": project.access_mode == "public",
         "revision_id": last.config.get("revision_id") if last else None,
         "episode_key": last.config.get("episode") if last else None,
         "cutover_mode": last.config.get("cutover_mode") if last else None,
@@ -181,8 +185,10 @@ def activate_live(project, revision_id, actor):
     from apps.ct.evidence import sync_champion
     from apps.registry.models import RegistryAlias
 
+    from .access import capabilities
+
     project = project_lock(project.pk)
-    if not baseline.scoring_allowed(project):
+    if not capabilities(project)["live_ct"]:
         raise NotFound()
     row = get_object_or_404(project.config_revisions, public_id=revision_id, state="published")
     doc = row.document
@@ -206,6 +212,12 @@ def activate_live(project, revision_id, actor):
         if not {"recipe_published", "compute_budget", "dataset_train", "dataset_gate_holdout"} <= available:
             raise RevisionError("feature_blocked", "Live retraining requires a frozen recipe, dataset splits and compute budget.", 422)
         recipe = recipes.bound(project, doc)
+        from apps.experiments import entitlements
+
+        if not recipe or not entitlements.permits_candidates(
+            entitlements.for_account(project.owner), recipes.required_seconds(recipe.document)
+        ):
+            raise RevisionError("feature_blocked", "Candidate execution exceeds the account plan.", 422)
     now = timezone.now()
     run_limits = doc["run_limits"]
     deadline = now + timedelta(seconds=run_limits["max_wall_seconds"])

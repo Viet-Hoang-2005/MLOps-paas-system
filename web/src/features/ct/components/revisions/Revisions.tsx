@@ -61,12 +61,16 @@ export function Revisions({
   snapshots,
   snapshotsLoading = false,
   canComputeBaseline,
+  canLive,
+  canAutoCutover,
 }: {
   projectId: string;
   revisions: ConfigRevision[];
   snapshots: DatasetView[];
   snapshotsLoading?: boolean;
   canComputeBaseline: boolean;
+  canLive?: boolean;
+  canAutoCutover?: boolean;
 }) {
   const { t, date, number } = useCtFormatters();
   const client = useQueryClient();
@@ -88,7 +92,9 @@ export function Revisions({
   const [error, setError] = useState("");
   const [issues, setIssues] = useState<Issue[]>([]);
   const saveIntent = useRef<{ body: string; key: string }>(null);
-  const liveRevision = useRef<{ projectId: string; revision: string | null }>(null);
+  const liveRevision = useRef<{ projectId: string; revision: string | null }>(
+    null,
+  );
   const liveQuery = useQuery({
     queryKey: ctQueryKeys.liveStatus(projectId),
     queryFn: ({ signal }) => ctWorkspaceApi.liveStatus(projectId, signal),
@@ -108,10 +114,17 @@ export function Revisions({
     if (!live) return;
     const previous = liveRevision.current;
     liveRevision.current = { projectId, revision: live.revision_id };
-    if (previous?.projectId === projectId && previous.revision !== live.revision_id) {
-      void client.invalidateQueries({ queryKey: ctQueryKeys.revisions(projectId) });
+    if (
+      previous?.projectId === projectId &&
+      previous.revision !== live.revision_id
+    ) {
+      void client.invalidateQueries({
+        queryKey: ctQueryKeys.revisions(projectId),
+      });
       void client.invalidateQueries({ queryKey: ctQueryKeys.setup(projectId) });
-      void client.invalidateQueries({ queryKey: projectQueryKeys.detail(projectId) });
+      void client.invalidateQueries({
+        queryKey: projectQueryKeys.detail(projectId),
+      });
     }
   }, [client, live, projectId]);
   const doc = parsePolicy(text);
@@ -284,10 +297,17 @@ export function Revisions({
           ? [{ value: String(value), label: String(value).slice(0, 12) }]
           : [],
       }[path] ??
-      choices[path as keyof typeof choices]?.map((choiceVal) => ({
-        value: choiceVal,
-        label: t("self.options." + choiceVal),
-      }));
+      choices[path as keyof typeof choices]
+        ?.filter(
+          (choice) =>
+            path !== "cutover.mode" ||
+            choice !== "automatic" ||
+            (doc?.mode === "live" && canAutoCutover),
+        )
+        .map((choiceVal) => ({
+          value: choiceVal,
+          label: t("self.options." + choiceVal),
+        }));
     function change(nextVal: unknown) {
       const next = JSON.parse(text);
       set(next, path, nextVal);
@@ -402,20 +422,21 @@ export function Revisions({
         title={t("self.policy")}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            {templatesQuery.data && templatesQuery.data.templates.length > 0 && (
-              <div className="w-full sm:w-56">
-                <Select
-                  size="md"
-                  aria-label={t("r3.templateSelect")}
-                  value={selectedTemplateId}
-                  onChange={setSelectedTemplateId}
-                  options={templatesQuery.data.templates.map((tpl) => ({
-                    value: tpl.id,
-                    label: tpl.name,
-                  }))}
-                />
-              </div>
-            )}
+            {templatesQuery.data &&
+              templatesQuery.data.templates.length > 0 && (
+                <div className="w-full sm:w-56">
+                  <Select
+                    size="md"
+                    aria-label={t("r3.templateSelect")}
+                    value={selectedTemplateId}
+                    onChange={setSelectedTemplateId}
+                    options={templatesQuery.data.templates.map((tpl) => ({
+                      value: tpl.id,
+                      label: tpl.name,
+                    }))}
+                  />
+                </div>
+              )}
             <Button
               size="md"
               variant="secondary"
@@ -467,6 +488,8 @@ export function Revisions({
       {live && (
         <LiveCtBanner
           live={live}
+          canActivateLive={canLive ?? false}
+          canAutoCutover={canAutoCutover ?? false}
           selected={selected}
           busy={busy}
           onActivate={async (revisionId) => {

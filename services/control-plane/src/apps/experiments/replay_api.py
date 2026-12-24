@@ -70,7 +70,7 @@ class ReplayEndpoint(APIView):
             and user.has_perms(SELF_SERVICE_PERMISSIONS) and entitlements.permits_replay(user)
         ):
             self_service = ReplaySession.objects.filter(
-                project__in=owned.filter(access_mode="private"), scenario_input__isnull=False
+                project__in=owned, scenario_input__isnull=False
             )
         if user.has_perm("experiments.control_replay"):
             self_service |= ReplaySession.objects.filter(project__in=owned, scenario_input__isnull=True)
@@ -228,7 +228,7 @@ class ReplayMatrices(ReplayEndpoint):
 
 class ReplayMatrixDetail(ReplayEndpoint):
     def get_matrix(self, request, matrix_id):
-        owned = sessions.projects(request.user).filter(access_mode="private")
+        owned = sessions.projects(request.user)
         if not (
             settings.CT_ENABLED and settings.CT_SELF_SERVICE_ENABLED and settings.SCORING_ENABLED
             and request.user.has_perms(SELF_SERVICE_PERMISSIONS) and entitlements.permits_replay(request.user)

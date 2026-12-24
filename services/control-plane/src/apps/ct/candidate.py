@@ -41,7 +41,7 @@ def admission_reason(project, policy):
     budget = policy.config["compute_budget"]
     recipe = policy.config["automation_recipe"]["document"]
     required_seconds = recipes.required_seconds(recipe)
-    if not entitlements.permits_candidates(entitlements.for_account(project.owner), required_seconds):
+    if not plan_allows(project, policy):
         return "candidate_plan_limit_exceeded"
     # The transaction publishes the reservation as the new MaintenanceRun.
     lock_heavy_admission()
@@ -304,7 +304,10 @@ def rollback_live_run(project, run_id, actor):
 
 def plan_allows(project, policy):
     recipe = policy.config["automation_recipe"]["document"]
-    return entitlements.permits_candidates(entitlements.for_account(project.owner), recipes.required_seconds(recipe))
+    plan = entitlements.for_account(project.owner)
+    if not entitlements.permits_candidates(plan, recipes.required_seconds(recipe)):
+        return False
+    return plan.live_ct_enabled if policy.config.get("mode") == "live" else plan.replay_enabled
 
 
 def cancel(session):

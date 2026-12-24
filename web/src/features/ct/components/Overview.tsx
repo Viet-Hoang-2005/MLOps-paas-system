@@ -6,7 +6,6 @@ import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Card } from "@/shared/components/ui/Card";
 import { Divider } from "@/shared/components/ui/Divider";
-import { Select } from "@/shared/components/ui/Select";
 import { QualityTimeline } from "./Quality";
 import {
   CtContent,
@@ -19,11 +18,9 @@ import {
 export function Overview({
   projectId,
   data,
-  selectEpisode,
 }: {
   projectId: string;
   data: Extract<CtOverview, { configured: true }>;
-  selectEpisode: (episode: string) => void;
 }) {
   const { t, date, number } = useCtFormatters();
   const {
@@ -39,24 +36,11 @@ export function Overview({
   return (
     <>
       <Card as="section" padding="md" className="flex flex-col gap-page">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="min-w-0 wrap-anywhere">
-            <p className="text-style-caption text-color-muted-foreground">
-              {t("overview.project")}
-            </p>
-            <CtHeading title={data.project_name} />
-          </div>
-          <Select
-            label={t("overview.episode")}
-            wrapperClassName="w-full min-w-0 sm:w-72"
-            size="md"
-            value={episode_key}
-            onChange={selectEpisode}
-            options={data.episode_keys.map((value) => ({
-              value,
-              label: value,
-            }))}
-          />
+        <div className="min-w-0 wrap-anywhere">
+          <p className="text-style-caption text-color-muted-foreground">
+            {t("overview.project")}
+          </p>
+          <CtHeading title={data.project_name} />
         </div>
         <CtMetadata
           fields={[

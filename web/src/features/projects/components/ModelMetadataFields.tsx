@@ -1,3 +1,4 @@
+import { Callout } from "@/shared/components/feedback/Callout";
 import { Picker } from "@/shared/components/ui/Picker";
 import { useTranslation } from "react-i18next";
 import type { ModelProject } from "@/features/projects/types";
@@ -59,6 +60,13 @@ export function ModelMetadataFields({
           },
         ]}
       />
+      {form.access_mode === "public" && (
+        <Callout
+          variant="warning"
+          title={t("publicEndpoint.title")}
+          description={t("publicEndpoint.description")}
+        />
+      )}
     </Stack>
   );
 }

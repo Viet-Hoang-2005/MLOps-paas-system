@@ -28,6 +28,12 @@ export interface ConfigurationAccess {
   research: boolean;
   baseline: boolean;
   replay: boolean;
+  live_ct: boolean;
+  candidate: boolean;
+  automatic_cutover: boolean;
+  blocked_reasons?: Partial<
+    Record<"replay" | "live_ct" | "candidate" | "automatic_cutover", string>
+  >;
 }
 
 export interface VersionSchema {
@@ -89,7 +95,11 @@ export const ctWorkspaceApi = {
         { signal },
       )
     ).data,
-  setup: async (id: string, versionId: string | undefined, signal: AbortSignal) =>
+  setup: async (
+    id: string,
+    versionId: string | undefined,
+    signal: AbortSignal,
+  ) =>
     (
       await apiClient.get<SetupReadiness>(`${configs(id)}setup/`, {
         signal,

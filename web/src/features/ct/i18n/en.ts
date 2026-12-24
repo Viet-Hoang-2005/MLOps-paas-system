@@ -1,15 +1,25 @@
 export const ctEn = {
-  pageDescription: "Configure datasets, policies, and automation to monitor quality, retrain candidates, and run Replays.",
+  capability: {
+    plan_disabled: "The service plan does not include this feature.",
+    runtime_unavailable:
+      "The configured execution backend cannot run Candidates.",
+    prerequisite_missing:
+      "This feature requires additional CT or dataset permissions.",
+    permission_denied:
+      "Your account does not have permission to switch the Champion automatically.",
+  },
+  pageDescription:
+    "Configure datasets, policies, and automation to monitor quality, retrain candidates, and run Replays.",
   p4: {
     confirmationChanged:
       "The Champion or Candidate changed. Review the current state before deciding.",
     snapshotTitle: "Bank Marketing HGB",
-    baseRevision: "Published Replay revision",
+    baseRevision: "Published policy revision",
     prepareTrial: "Set up Candidate trial",
     baselineNeeded:
       "Compute the baseline for this revision before creating a Candidate trial.",
     noRevision:
-      "Publish a Replay policy with a ready dataset and a Champion to configure automation.",
+      "Publish a policy with a ready dataset and Champion to configure automation.",
     noSnapshots:
       "No completed sklearn or PyTorch Workspace snapshots are available for this project.",
     deploymentMode: "After the Candidate passes",
@@ -592,6 +602,8 @@ export const ctEn = {
   },
   liveCt: {
     title: "Live Continuous Training",
+    confirmPublicAutomatic:
+      "This project has a public prediction endpoint. Automatic cutover can replace the Champion serving external clients.",
     active: "Active",
     inactive: "Inactive",
     activate: "Activate Live CT",
@@ -619,7 +631,8 @@ export const ctEn = {
     uploadFailed: "Could not process the feedback CSV.",
     uploadHint:
       "Upload a CSV containing prediction_id and label columns (accepts binary keys 0/1 or model class names).",
-    csvColumnsHint: "Required headers: prediction_id, label (UTF-8 CSV up to 10 MiB).",
+    csvColumnsHint:
+      "Required headers: prediction_id, label (UTF-8 CSV up to 10 MiB).",
     empty: "No live predictions match the selected inbox filters.",
     uploadSummary: "Accepted {{accepted}} of {{total}} rows.",
     uploadBreakdown:
@@ -821,14 +834,20 @@ export const ctEn = {
     tau: "Disagreement threshold (τ)",
   },
   reasons: {
-    auto_cutover_permission_revoked: "Automatic cutover permission was revoked.",
-    candidate_execution_disabled: "Candidate execution is unavailable for this project.",
-    candidate_plan_limit_exceeded: "This Candidate exceeds the account plan limit.",
+    auto_cutover_permission_revoked:
+      "Automatic cutover permission was revoked.",
+    candidate_execution_disabled:
+      "Candidate execution is unavailable for this project.",
+    candidate_plan_limit_exceeded:
+      "This Candidate exceeds the account plan limit.",
     compute_quota_exceeded: "The episode has insufficient training budget.",
-    heavy_job_quota_exceeded: "The heavy job slot is busy. CT can reconsider at the next window.",
+    heavy_job_quota_exceeded:
+      "The heavy job slot is busy. CT can reconsider at the next window.",
     cutover_not_allowed: "This mode does not allow a cutover.",
-    candidate_baseline_changed: "The Candidate artifacts changed after its baseline was computed.",
-    gate_passed_candidate_only: "The Candidate passed the Gate. The current Champion stays active.",
+    candidate_baseline_changed:
+      "The Candidate artifacts changed after its baseline was computed.",
+    gate_passed_candidate_only:
+      "The Candidate passed the Gate. The current Champion stays active.",
     revision_changed: "The active policy revision changed.",
     candidate_rejected: "Candidate rejected by the owner.",
     gate_passed: "The Candidate passed the Evaluation Gate.",
@@ -1160,8 +1179,7 @@ export const ctEn = {
       "This label request has expired. Actions are disabled and remaining reserved samples can no longer be labeled.",
     tokenIntro:
       "Issue a one-time evaluator token so an external labeling script or reviewer can submit feedback for this request.",
-    episodePatternHint:
-      "Use letters, numbers, dots, hyphens, or underscores.",
+    episodePatternHint: "Use letters, numbers, dots, hyphens, or underscores.",
     sectionEpisodeSchedule: "Episode & schedule",
     sectionWindowTiming: "Window timing",
     sectionLabelQuotas: "Label quotas",

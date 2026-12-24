@@ -18,7 +18,13 @@ export interface Issue {
 /* ---------------- Datasets ---------------- */
 
 export type DatasetState =
-  "uploading" | "validating" | "ready" | "failed" | "expired" | "deleting" | "imported";
+  | "uploading"
+  | "validating"
+  | "ready"
+  | "failed"
+  | "expired"
+  | "deleting"
+  | "imported";
 
 export interface DatasetView {
   id: string;
@@ -145,6 +151,7 @@ export interface SetupReadiness {
 }
 
 export interface LiveCtStatus {
+  public_endpoint?: boolean;
   active: boolean;
   revision_id: string | null;
   episode_key: string | null;

@@ -69,6 +69,19 @@ def materialize_period(period_id, now):
     period.refresh_from_db()
     if period.next_scan_at is None or period.next_scan_at > now:
         return
+    if period.policy.config.get("origin") == "self_service":
+        from apps.ctconfig.access import capabilities
+
+        live_access = capabilities(project)["live_ct"]
+        if period.policy.config.get("deactivated_reason") == "live_access_revoked" or not live_access:
+            if period.policy.is_active:
+                from apps.ctconfig.execution import deactivate_live
+
+                deactivate_live(project, reason="live_access_revoked")
+            period.next_scan_at = None
+            period.ends_at = period.ends_at or now
+            period.save(update_fields=["next_scan_at", "ends_at"])
+            return
     duration = period.policy.config["window_seconds"]
     cutoff = period.ends_at or period.budget.deadline_at
     start = period.next_start_at

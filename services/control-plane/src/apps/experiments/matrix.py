@@ -438,6 +438,8 @@ def command_matrix(user, matrix_id, action, expected_version, key):
         project__deletion_state="active",
     )
     project = project_lock(matrix.project_id)
+    if not scenarios.allowed(project):
+        raise NotFound()
     matrix = project.replay_matrices.select_for_update().get(pk=matrix.pk)
 
     def apply():

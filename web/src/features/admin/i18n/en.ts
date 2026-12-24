@@ -1,7 +1,7 @@
 export const adminEn = {
   title: "Admin Console",
   subtitle:
-    "Manage Replay plans, quotas, account permissions, data retention policies, and governance audit logs.",
+    "Manage Service plans, quotas, account permissions, data retention policies, and governance audit logs.",
   deniedTitle: "Administrator access required",
   deniedDescription:
     "Your account does not have staff privileges to manage platform governance settings.",
@@ -13,13 +13,17 @@ export const adminEn = {
     audit: "Audit Log",
   },
   plans: {
-    title: "Replay plans & quotas",
+    title: "Service plans & quotas",
     newPlan: "New plan",
     editPlan: "Edit quotas",
     cancel: "Cancel",
     save: "Save plan",
     create: "Create plan",
     name: "Plan slug",
+    liveEnabled: "Live CT enabled",
+    candidateEnabled: "Candidate training enabled",
+    revocationWarning:
+      "Revoking access can stop active runs and trigger cleanup.",
     replayEnabled: "Replay enabled",
     maxWindows: "Max windows / run",
     maxPredictions: "Max predictions / run",
@@ -32,9 +36,10 @@ export const adminEn = {
     yes: "Yes",
     no: "No",
     saved: "Plan quotas saved.",
-    empty: "No Replay plans configured.",
+    empty: "No Service plans configured.",
   },
   accounts: {
+    planCapabilities: "Service plan access",
     title: "Accounts, plans & permissions",
     searchPlaceholder: "Search by email or name...",
     email: "Account",
@@ -109,7 +114,7 @@ export const adminEn = {
       "rq2.execution.confirm_cleanup": "Confirm RQ2 cleanup",
     },
     targets: {
-      ReplayPlan: "Replay plan",
+      ReplayPlan: "Service plan",
       Account: "Account",
       PlatformRetentionPolicy: "Retention policy",
       ResilienceExecution: "Resilience execution",

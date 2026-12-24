@@ -1,15 +1,23 @@
 export const ctVi = {
-  pageDescription: "Cấu hình dữ liệu, chính sách và tự động hóa để giám sát chất lượng, huấn luyện lại và chạy Replay.",
+  capability: {
+    plan_disabled: "Gói dịch vụ chưa cấp tính năng này.",
+    runtime_unavailable: "Backend thực thi hiện tại chưa hỗ trợ chạy ứng viên.",
+    prerequisite_missing:
+      "Tính năng này cần thêm quyền CT hoặc quyền bộ dữ liệu.",
+    permission_denied: "Tài khoản chưa có quyền tự động chuyển mô hình chính.",
+  },
+  pageDescription:
+    "Cấu hình dữ liệu, chính sách và tự động hóa để giám sát chất lượng, huấn luyện lại và chạy Replay.",
   p4: {
     confirmationChanged:
       "Mô hình chính hoặc ứng viên đã thay đổi. Hãy xem lại trạng thái hiện tại trước khi quyết định.",
     snapshotTitle: "Mô hình HGB cho Bank Marketing",
-    baseRevision: "Bản sửa đổi Replay đã xuất bản",
+    baseRevision: "Bản sửa đổi chính sách đã xuất bản",
     prepareTrial: "Chuẩn bị chạy thử ứng viên",
     baselineNeeded:
       "Tính đường cơ sở cho bản sửa đổi này trước khi tạo lượt chạy thử.",
     noRevision:
-      "Xuất bản chính sách Replay có bộ dữ liệu sẵn sàng và mô hình chính để cấu hình tự động hóa.",
+      "Xuất bản chính sách có bộ dữ liệu sẵn sàng và mô hình chính để cấu hình tự động hóa.",
     noSnapshots:
       "Dự án này chưa có bản chụp không gian huấn luyện sklearn hoặc PyTorch đã hoàn tất.",
     deploymentMode: "Sau khi ứng viên vượt qua đánh giá",
@@ -587,6 +595,8 @@ export const ctVi = {
     },
   },
   liveCt: {
+    confirmPublicAutomatic:
+      "Dự án có endpoint dự đoán công khai. Chuyển đổi tự động có thể thay mô hình chính đang phục vụ các ứng dụng bên ngoài.",
     title: "Continuous Training trực tiếp (Live)",
     active: "Đang hoạt động",
     inactive: "Chưa kích hoạt",
@@ -615,7 +625,8 @@ export const ctVi = {
     uploadFailed: "Không thể xử lý tệp CSV phản hồi.",
     uploadHint:
       "Tải lên tệp CSV có cột prediction_id và label (chấp nhận khóa 0/1 hoặc tên lớp của mô hình).",
-    csvColumnsHint: "Cột bắt buộc: prediction_id, label (CSV UTF-8 tối đa 10 MiB).",
+    csvColumnsHint:
+      "Cột bắt buộc: prediction_id, label (CSV UTF-8 tối đa 10 MiB).",
     empty: "Chưa có mẫu dự đoán trực tiếp nào khớp bộ lọc.",
     uploadSummary: "Đã ghi nhận {{accepted}} trên {{total}} dòng.",
     uploadBreakdown:
@@ -817,14 +828,18 @@ export const ctVi = {
     tau: "Ngưỡng bất đồng (τ)",
   },
   reasons: {
-    auto_cutover_permission_revoked: "Quyền tự động chuyển Champion đã bị thu hồi.",
+    auto_cutover_permission_revoked:
+      "Quyền tự động chuyển Champion đã bị thu hồi.",
     candidate_execution_disabled: "Dự án này hiện không thể chạy ứng viên.",
     candidate_plan_limit_exceeded: "Ứng viên vượt hạn mức của gói tài khoản.",
     compute_quota_exceeded: "Kỳ hiện tại không còn đủ ngân sách huấn luyện.",
-    heavy_job_quota_exceeded: "Đang có tác vụ nặng chạy. CT có thể xét lại ở cửa sổ tiếp theo.",
+    heavy_job_quota_exceeded:
+      "Đang có tác vụ nặng chạy. CT có thể xét lại ở cửa sổ tiếp theo.",
     cutover_not_allowed: "Chế độ này không cho phép chuyển Champion.",
-    candidate_baseline_changed: "Artifact của ứng viên đã thay đổi sau khi tính baseline.",
-    gate_passed_candidate_only: "Ứng viên đã qua Gate. Champion hiện tại tiếp tục phục vụ.",
+    candidate_baseline_changed:
+      "Artifact của ứng viên đã thay đổi sau khi tính baseline.",
+    gate_passed_candidate_only:
+      "Ứng viên đã qua Gate. Champion hiện tại tiếp tục phục vụ.",
     revision_changed: "Revision chính sách đang áp dụng đã thay đổi.",
     candidate_rejected: "Chủ dự án đã từ chối ứng viên.",
     gate_passed: "Ứng viên đã vượt qua cổng đánh giá.",
@@ -1026,7 +1041,8 @@ export const ctVi = {
       "Hãy phát hành ít nhất một phiên bản chính sách Replay đã tính xong baseline trước khi tạo ma trận.",
     matrixTitle: "Tên ma trận",
     seeds: "Danh sách seed",
-    seedsHint: "Các số nguyên dương cách nhau bởi dấu phẩy (ví dụ: 1701, 1702, 1703).",
+    seedsHint:
+      "Các số nguyên dương cách nhau bởi dấu phẩy (ví dụ: 1701, 1702, 1703).",
     selectPolicies: "Chọn các phiên bản chính sách tương thích",
     windowRowsBadge: "{{rows}} dòng/cửa sổ",
     baselinePolicy: "Chính sách chuẩn (Baseline)",
@@ -1113,7 +1129,8 @@ export const ctVi = {
     revisionTitle: "Tên chính sách",
     baseline: "Baseline",
     noReplays: "Chưa có phiên Replay nào được ghi nhận cho dự án này.",
-    noRevisions: "Chưa có phiên bản chính sách nào được ghi nhận cho dự án này.",
+    noRevisions:
+      "Chưa có phiên bản chính sách nào được ghi nhận cho dự án này.",
   },
   ui: {
     configureTitle: "Cấu hình Continuous Training",

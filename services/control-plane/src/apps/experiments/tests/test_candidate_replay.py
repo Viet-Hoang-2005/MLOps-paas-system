@@ -224,7 +224,10 @@ def test_project_deletes_generated_training(candidate_world, monkeypatch):
     assert not type(job).objects.filter(pk=job.pk).exists()
     assert not ReplaySession.objects.filter(pk=case.session.pk).exists()
 
-def test_retrain_queues_one_job_and_hides_gate_rows(candidate_world, monkeypatch):
+@pytest.mark.parametrize("access_mode", ["private", "public"])
+def test_retrain_queues_one_job_and_hides_gate_rows(candidate_world, monkeypatch, access_mode):
+    candidate_world.project.access_mode = access_mode
+    candidate_world.project.save(update_fields=["access_mode"])
     from types import SimpleNamespace
     from unittest.mock import Mock
 

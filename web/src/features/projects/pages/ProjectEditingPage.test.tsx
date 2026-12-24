@@ -92,3 +92,29 @@ describe("ProjectEditingPage", () => {
     expect(screen.getByText("Delete this model project")).toBeVisible();
   });
 });
+
+it("asks for confirmation before making an existing prediction endpoint public", async () => {
+  const update = useProjectActions().update.mutate;
+  const { user } = renderWithProviders(
+    <Routes>
+      <Route
+        path="/dashboard/projects/:modelId/settings"
+        element={<ProjectEditingPage />}
+      />
+    </Routes>,
+    { initialEntries: ["/dashboard/projects/p1/settings"] },
+  );
+
+  await user.click(screen.getByRole("radio", { name: /Public API/ }));
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(screen.getByRole("alertdialog")).toHaveTextContent(
+    /automatic cutover/i,
+  );
+  expect(update).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Confirm" }));
+  expect(update).toHaveBeenCalledWith(
+    expect.objectContaining({
+      payload: expect.objectContaining({ access_mode: "public" }),
+    }),
+  );
+});

@@ -1,4 +1,10 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test/renderWithProviders";
@@ -26,6 +32,9 @@ const access = {
   datasets: true,
   revisions: true,
   replay: true,
+  candidate: true,
+  live_ct: true,
+  automatic_cutover: false,
   research: false,
   baseline: true,
 };
@@ -470,7 +479,9 @@ it("hides unauthorized workflow steps for partial CT entitlements and blocks dir
     expect(screen.getByText("Version 1 is serving")).toBeVisible();
   });
   expect(screen.getByRole("button", { name: "Datasets" })).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Policy & baseline" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Policy & baseline" }),
+  ).toBeNull();
   expect(screen.queryByRole("button", { name: "Replay" })).toBeNull();
 });
 
@@ -490,4 +501,30 @@ it("allows navigating to Replay for record_only without configuring a recipe/aut
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Replay" })).toBeEnabled();
   });
+});
+
+it("opens Live automation with Replay disabled by the service plan", async () => {
+  const original = get.getMockImplementation()!;
+  get.mockImplementation((url: string) => {
+    if (url.endsWith("/configuration/access/"))
+      return {
+        data: { ...access, replay: false, live_ct: true, candidate: true },
+      };
+    if (url.endsWith("/recipes/"))
+      return { data: { candidate_enabled: true, recipes: [] } };
+    if (url.endsWith("/configurations/"))
+      return {
+        data: {
+          items: [
+            { ...published, document: { ...published.document, mode: "live" } },
+          ],
+          next_cursor: null,
+        },
+      };
+    return original(url);
+  });
+
+  open("automation");
+  expect(await screen.findByText("Published policy revision")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Replay" })).toBeNull();
 });

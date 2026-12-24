@@ -83,7 +83,7 @@ def _fetch_model_version_from_db(version_id: str, *, champion: bool = False) -> 
         INNER JOIN identity_customuser AS users ON users.id = project.owner_id
         LEFT JOIN LATERAL (
             SELECT d.* FROM deployment_deployment AS d
-            WHERE d.version_id = version.id AND d.id = project.active_deployment_id AND d.status = 'succeeded'
+            WHERE d.version_id = version.id AND d.id = project.active_deployment_id AND d.status = 'succeeded' AND NOT d.is_staging
             ORDER BY d.created_at DESC LIMIT 1
         ) AS deployment ON TRUE
         LEFT JOIN deployment_endpoint AS endpoint ON endpoint.deployment_id = deployment.id

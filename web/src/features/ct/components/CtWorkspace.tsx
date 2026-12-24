@@ -62,10 +62,7 @@ export default function CtWorkspace({
     projectId,
     access.datasets || access.replay,
   );
-  const revisions = useRevisions(
-    projectId,
-    access.revisions || access.replay,
-  );
+  const revisions = useRevisions(projectId, access.revisions || access.replay);
 
   const setupReady = Boolean(setupReadiness.data?.ready);
   const schemaCheck = setupReadiness.data?.checks.find(
@@ -130,7 +127,7 @@ export default function CtWorkspace({
           },
         ]
       : []),
-    ...(candidateEnabled && access.revisions && access.replay
+    ...(candidateEnabled && access.revisions
       ? [
           {
             id: "automation",
@@ -151,7 +148,8 @@ export default function CtWorkspace({
             id: "replay",
             label: t("ui.workflowSteps.replay"),
             icon: Play,
-            state: tab === "replay" ? ("active" as const) : ("pending" as const),
+            state:
+              tab === "replay" ? ("active" as const) : ("pending" as const),
           },
         ]
       : []),
@@ -308,6 +306,9 @@ export default function CtWorkspace({
                     projectId={projectId}
                     snapshots={snapshots}
                     revisions={rows}
+                    canReplay={access.replay}
+                    canLive={access.live_ct}
+                    canAutoCutover={access.automatic_cutover}
                   />
                 ) : (
                   <Replay
@@ -330,6 +331,8 @@ export default function CtWorkspace({
               snapshotsLoading={datasets.isPending}
               revisions={rows}
               canComputeBaseline={access.baseline}
+              canLive={access.live_ct}
+              canAutoCutover={access.automatic_cutover}
             />
           )}
         </CtContent>

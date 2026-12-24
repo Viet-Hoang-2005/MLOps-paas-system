@@ -4,7 +4,12 @@ import {
   useRecipes,
   useCtConfigurationAccess,
 } from "@/features/ct/hooks/useCtWorkspaceQueries";
-import { useNavigate, Navigate, useParams, useSearchParams } from "react-router-dom";
+import {
+  useNavigate,
+  Navigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Settings, RefreshCw } from "lucide-react";
 import { routes } from "@/app/router/paths";
@@ -36,6 +41,7 @@ import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
+import { Select } from "@/shared/components/ui/Select";
 
 const configTabs = [
   "setup",
@@ -61,7 +67,8 @@ const tabs = [
   "history",
 ] as const;
 type CtTab = (typeof tabs)[number];
-type CtPillar = "overview" | "operations" | "configuration" | "replay" | "history";
+type CtPillar =
+  "overview" | "operations" | "configuration" | "replay" | "history";
 const filters: readonly string[] = [...labelRequestStatuses, "all"];
 
 function pillarOf(tab: CtTab): CtPillar {
@@ -131,7 +138,7 @@ function CtProject({ projectId }: { projectId: string }) {
   const navigate = useNavigate();
   const query = useCtConfigurationAccess(projectId);
   const access = query.isError ? undefined : query.data;
-  const canCheckAutomation = !!access?.replay && !!access.revisions;
+  const canCheckAutomation = !!access?.candidate && !!access.revisions;
   const recipes = useRecipes(projectId, canCheckAutomation);
   const candidateEnabled =
     !recipes.isError && recipes.data?.candidate_enabled === true;
@@ -147,7 +154,11 @@ function CtProject({ projectId }: { projectId: string }) {
   const labelView: "requests" | "inbox" =
     params.get("subview") === "inbox" ? "inbox" : "requests";
   const episode = params.get("episode_key") || undefined;
-  const overview = useCtOverview(projectId, episode, tab === "overview");
+  const overview = useCtOverview(
+    projectId,
+    episode,
+    pillar === "overview" || (pillar === "operations" && !id && labelView !== "inbox"),
+  );
   const isSelfService =
     tab === "setup" ||
     tab === "datasets" ||
@@ -158,9 +169,7 @@ function CtProject({ projectId }: { projectId: string }) {
     ...(access?.revisions || access?.datasets ? (["setup"] as const) : []),
     ...(access?.datasets ? (["datasets"] as const) : []),
     ...(access?.revisions ? (["revisions"] as const) : []),
-    ...(candidateEnabled && access?.revisions && access?.replay
-      ? (["automation"] as const)
-      : []),
+    ...(candidateEnabled && access?.revisions ? (["automation"] as const) : []),
     ...(access?.research ? (["configuration"] as const) : []),
   ];
   const configurationTab: CtTab | null = configSubtabs[0] ?? null;
@@ -264,8 +273,26 @@ function CtProject({ projectId }: { projectId: string }) {
     },
   ];
 
-  const opsValue =
-    tab === "labels" && labelView === "inbox" ? "inbox" : tab;
+  const opsValue = tab === "labels" && labelView === "inbox" ? "inbox" : tab;
+  const episodeKeys = overview.data?.configured ? overview.data.episode_keys : [];
+  const showEpisodeSelect =
+    !id &&
+    episodeKeys.length > 0 &&
+    (pillar === "overview" || (pillar === "operations" && opsValue !== "inbox"));
+  const episodeValue =
+    pillar === "overview"
+      ? (selected ?? episodeKeys[0] ?? "")
+      : (episode ?? "");
+
+  function handleSelectEpisode(key: string) {
+    if (pillar === "overview") {
+      setParams(tabParams("overview", key));
+      return;
+    }
+    const next = tabParams(tab, key);
+    if (tab === "labels" && status !== "pending") next.set("status", status);
+    setParams(next);
+  }
 
   return (
     <PageStack fillHeight className="w-full tabular-nums">
@@ -285,25 +312,41 @@ function CtProject({ projectId }: { projectId: string }) {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTabs bordered tabs={pillarTabs} />
-        {hasConfiguration && configurationTab && (
-          <Button
-            variant="secondary"
-            size="md"
-            onClick={() =>
-              navigate(
-                routes.projectCtConfigure(
-                  projectId,
-                  configurationTab as CtConfigTab,
-                ),
-              )
-            }
-          >
-            <Settings className="size-4" />
-            {overview.data?.configured
-              ? t("ui.editConfiguration")
-              : t("ui.configureAction")}
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {showEpisodeSelect && (
+            <Select
+              aria-label={t("overview.episode")}
+              placeholder={t("overview.episode")}
+              wrapperClassName="w-full min-w-0 sm:w-64"
+              size="md"
+              value={episodeValue}
+              onChange={handleSelectEpisode}
+              options={episodeKeys.map((value) => ({
+                value,
+                label: value,
+              }))}
+            />
+          )}
+          {hasConfiguration && configurationTab && (
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() =>
+                navigate(
+                  routes.projectCtConfigure(
+                    projectId,
+                    configurationTab as CtConfigTab,
+                  ),
+                )
+              }
+            >
+              <Settings className="size-4" />
+              {overview.data?.configured
+                ? t("ui.editConfiguration")
+                : t("ui.configureAction")}
+            </Button>
+          )}
+        </div>
       </div>
 
       {pillar === "operations" && !id && (
@@ -326,9 +369,7 @@ function CtProject({ projectId }: { projectId: string }) {
           />
           {episode && opsValue !== "inbox" && (
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="info">
-                {t("ui.episodeFilter", { episode })}
-              </Badge>
+              <Badge variant="info">{t("ui.episodeFilter", { episode })}</Badge>
               <Button size="sm" variant="ghost" onClick={clearEpisode}>
                 {t("ui.clearEpisodeFilter")}
               </Button>
@@ -361,18 +402,21 @@ function CtProject({ projectId }: { projectId: string }) {
             />
           )
         ) : (
-          <Placeholder title={t("self.disabled")} />
+          <Placeholder
+            title={t("self.disabled")}
+            description={
+              access?.blocked_reasons?.replay
+                ? t("capability." + access.blocked_reasons.replay)
+                : undefined
+            }
+          />
         ))}
 
       {tab === "overview" && (
         <CtContent query={overview}>
           {(data) =>
             data.configured ? (
-              <Overview
-                projectId={projectId}
-                data={data}
-                selectEpisode={(key) => setParams(tabParams("overview", key))}
-              />
+              <Overview projectId={projectId} data={data} />
             ) : (
               <Placeholder
                 className="flex-1"

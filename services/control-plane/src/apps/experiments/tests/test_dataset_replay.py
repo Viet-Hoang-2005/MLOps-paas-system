@@ -459,3 +459,46 @@ def test_registration_commit_releases_the_lease_without_task_cleanup(world):
     session.refresh_from_db()
     assert session.current_window_id is not None
     assert session.feedback_until is None
+
+
+@pytest.mark.parametrize("mode", ["public", "private"])
+@pytest.mark.parametrize("live", [False, True])
+@pytest.mark.parametrize("replay", [False, True])
+@pytest.mark.parametrize("candidate", [False, True])
+def test_independent_plan_access(world, settings, mode, live, replay, candidate):
+    from apps.experiments.models import ReplayPlan
+
+    settings.CT_CANDIDATE_ENABLED = True
+    settings.TRAINING_BACKEND = settings.BUILD_BACKEND = settings.DEPLOYMENT_BACKEND = settings.CT_GATE_BACKEND = "docker"
+    world.project.access_mode = mode
+    world.project.save(update_fields=["access_mode"])
+    ReplayPlan.objects.filter(name="self-service").update(
+        live_ct_enabled=live, replay_enabled=replay, candidate_enabled=candidate,
+    )
+    data = world.client.get(f"/api/projects/{world.project.public_id}/ct/configuration/access/").json()
+    assert data["live_ct"] is live
+    assert data["replay"] is replay
+    assert data["candidate"] is (candidate and (live or replay))
+    if replay:
+        created = create(world, scenario_id(world))
+        assert created.status_code == 201
+        world.project.access_mode = "private" if mode == "public" else "public"
+        world.project.save(update_fields=["access_mode"])
+        assert world.client.get(REPLAYS).json()["sessions"][0]["id"] == created.json()["id"]
+    else:
+        assert scenario_post(world).status_code == 404
+
+
+def test_revoking_replay_stops_paused_session(world):
+    from apps.experiments.models import ReplayPlan
+
+    created = create(world, scenario_id(world))
+    assert created.status_code == 201
+    session = ReplaySession.objects.get(public_id=created.json()["id"])
+    session.state = "paused"
+    session.save(update_fields=["state"])
+    ReplayPlan.objects.filter(name="self-service").update(replay_enabled=False)
+    tasks.reconcile_replay(str(session.public_id))
+    session.refresh_from_db()
+    assert session.state in ("stopping", "stopped", "failed")
+    assert session.error == "Replay access revoked."

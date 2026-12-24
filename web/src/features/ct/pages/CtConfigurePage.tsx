@@ -35,7 +35,7 @@ function CtConfigureContent({ projectId }: { projectId: string }) {
   const [params] = useSearchParams();
   const query = useCtConfigurationAccess(projectId);
   const access = query.isError ? undefined : query.data;
-  const canCheckAutomation = Boolean(access?.replay && access?.revisions);
+  const canCheckAutomation = Boolean(access?.candidate && access?.revisions);
   const recipes = useRecipes(projectId, canCheckAutomation);
   const candidateEnabled =
     !recipes.isError && recipes.data?.candidate_enabled === true;
@@ -58,22 +58,18 @@ function CtConfigureContent({ projectId }: { projectId: string }) {
     ...(access?.revisions || access?.datasets ? (["setup"] as const) : []),
     ...(access?.datasets ? (["datasets"] as const) : []),
     ...(access?.revisions ? (["revisions"] as const) : []),
-    ...(candidateEnabled && access?.revisions && access?.replay
-      ? (["automation"] as const)
-      : []),
+    ...(candidateEnabled && access?.revisions ? (["automation"] as const) : []),
     ...(access?.research ? (["configuration"] as const) : []),
   ];
 
   const tab: CtConfigTab =
-    configTabs.find((item) => item === tabValue) ??
-    availableTabs[0] ??
-    "setup";
+    configTabs.find((item) => item === tabValue) ?? availableTabs[0] ?? "setup";
 
   const canViewTab =
     tab === "setup"
       ? Boolean(access?.revisions || access?.datasets)
       : tab === "automation"
-        ? Boolean(candidateEnabled && access?.revisions && access?.replay)
+        ? Boolean(candidateEnabled && access?.revisions)
         : tab === "configuration"
           ? Boolean(access?.research)
           : Boolean(access?.[tab]);
@@ -103,7 +99,14 @@ function CtConfigureContent({ projectId }: { projectId: string }) {
           />
         )
       ) : !access || !canViewTab ? (
-        <Placeholder title={t("self.disabled")} />
+        <Placeholder
+          title={t("self.disabled")}
+          description={
+            tab === "automation" && access?.blocked_reasons?.candidate
+              ? t("capability." + access.blocked_reasons.candidate)
+              : undefined
+          }
+        />
       ) : tab === "configuration" ? (
         <Configuration projectId={projectId} />
       ) : (

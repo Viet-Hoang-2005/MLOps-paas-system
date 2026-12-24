@@ -67,6 +67,7 @@ def test_fetch_model_version_normalizes_values(monkeypatch):
     assert "version.flavor" in query
     assert "d.id = project.active_deployment_id" in query
     assert "d.status = 'succeeded'" in query
+    assert "NOT d.is_staging" in query
     assert "project.deletion_state = 'active'" in query
     assert "project.model_type" not in query
     mappings.first.return_value = None

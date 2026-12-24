@@ -77,7 +77,10 @@ def test_live_baseline_can_advance_through_two_champions(candidate_world):  # no
 
 
 @pytest.mark.django_db
-def test_live_ct_activate_deactivate_permission_and_champion_change(world):  # noqa: F811
+@pytest.mark.parametrize("access_mode", ["public", "private"])
+def test_live_ct_activate_deactivate_permission_and_champion_change(world, access_mode):  # noqa: F811
+    world.project.access_mode = access_mode
+    world.project.save(update_fields=["access_mode"])  # noqa: F811
     rev = _make_live_revision(world, cutover_mode="automatic")
     base = f"/api/projects/{world.project.public_id}/ct/configurations/"
 
@@ -213,7 +216,13 @@ def test_live_labeling_inbox_export_and_bulk_csv_feedback_upload(world):  # noqa
 
 
 @pytest.mark.django_db
-def test_live_maintenance_run_approve_and_rollback(candidate_world, monkeypatch):  # noqa: F811
+@pytest.mark.parametrize("access_mode", ["public", "private"])
+def test_live_maintenance_run_approve_and_rollback(candidate_world, monkeypatch, access_mode):  # noqa: F811
+    from apps.experiments.models import ReplayPlan
+
+    candidate_world.project.access_mode = access_mode
+    candidate_world.project.save(update_fields=["access_mode"])
+    ReplayPlan.objects.filter(name="self-service").update(replay_enabled=False, candidate_enabled=True)
     from apps.ct import policy as ct_policy
     from apps.ct import publication
 
@@ -275,3 +284,21 @@ def test_live_maintenance_run_approve_and_rollback(candidate_world, monkeypatch)
     assert rb_res.status_code == 200, rb_res.json()
     assert rb_res.json()["state"] == "rolled_back"
     assert rb_res.json()["manual_rollback"]["mode"] == "instant"
+
+
+@pytest.mark.django_db
+def test_revoking_live_access_closes_active_policy_and_budget(world):  # noqa: F811
+    from apps.ct.tasks import scan_ct
+    from apps.experiments.models import ReplayPlan
+
+    rev = _make_live_revision(world)
+    url = f"/api/projects/{world.project.public_id}/ct/configurations/{rev.public_id}/activate-live/"
+    assert world.client.post(url, {}, format="json").status_code == 200
+    policy = world.project.maintenance_policies.get(is_active=True)
+    ReplayPlan.objects.filter(name="self-service").update(live_ct_enabled=False)
+    scan_ct()
+    policy.refresh_from_db()
+    assert not policy.is_active
+    assert policy.config["deactivated_reason"] == "live_access_revoked"
+    assert world.project.label_budgets.get(episode_key=policy.config["episode"]).status == "closed"
+    assert world.client.post(url, {}, format="json").status_code == 404

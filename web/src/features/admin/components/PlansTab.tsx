@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { adminApi } from "@/features/admin/api/adminApi";
 import { adminQueryKeys } from "@/features/admin/queryKeys";
 import type { AdminPlan } from "@/features/admin/types";
@@ -33,6 +34,8 @@ export function PlansTab() {
 
   const [editing, setEditing] = useState<AdminPlan | "new" | null>(null);
   const [name, setName] = useState("");
+  const [liveEnabled, setLiveEnabled] = useState(true);
+  const [candidateEnabled, setCandidateEnabled] = useState(false);
   const [replayEnabled, setReplayEnabled] = useState(true);
   const [maxWindows, setMaxWindows] = useState("");
   const [maxPredictions, setMaxPredictions] = useState("");
@@ -46,6 +49,8 @@ export function PlansTab() {
     setEditing("new");
     setName("");
     setReplayEnabled(true);
+    setLiveEnabled(true);
+    setCandidateEnabled(false);
     setMaxWindows("");
     setMaxPredictions("");
     setMaxVcpu("");
@@ -58,6 +63,8 @@ export function PlansTab() {
     setEditing(plan);
     setName(plan.name);
     setReplayEnabled(plan.replay_enabled);
+    setLiveEnabled(plan.live_ct_enabled);
+    setCandidateEnabled(plan.candidate_enabled);
     setMaxWindows(plan.max_windows != null ? String(plan.max_windows) : "");
     setMaxPredictions(
       plan.max_predictions != null ? String(plan.max_predictions) : "",
@@ -81,6 +88,8 @@ export function PlansTab() {
     try {
       const payload = {
         replay_enabled: replayEnabled,
+        live_ct_enabled: liveEnabled,
+        candidate_enabled: candidateEnabled,
         max_windows: nullableInt(maxWindows),
         max_predictions: nullableInt(maxPredictions),
         max_candidate_vcpu_seconds: nullableInt(maxVcpu),
@@ -93,7 +102,10 @@ export function PlansTab() {
       }
       setEditing(null);
       setNotice(t("plans.saved"));
-      await client.invalidateQueries({ queryKey: adminQueryKeys.plans() });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: adminQueryKeys.plans() }),
+        client.invalidateQueries({ queryKey: ctQueryKeys.all }),
+      ]);
     } catch (failure) {
       setError(getApiErrorMessage(failure, t("error")));
     } finally {
@@ -107,7 +119,12 @@ export function PlansTab() {
     <div className="flex flex-col gap-section">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-style-section-title">{t("plans.title")}</h3>
-        <Button variant="primary" size="md" icon={<Plus className="w-4 h-4" />} onClick={openNew}>
+        <Button
+          variant="primary"
+          size="md"
+          icon={<Plus className="w-4 h-4" />}
+          onClick={openNew}
+        >
           {t("plans.newPlan")}
         </Button>
       </div>
@@ -204,6 +221,36 @@ export function PlansTab() {
                 { value: "no", title: t("plans.no") },
               ]}
             />
+            <Picker
+              title={t("plans.liveEnabled")}
+              value={liveEnabled ? "yes" : "no"}
+              disabled={busy}
+              onChange={(val) => setLiveEnabled(val === "yes")}
+              options={[
+                { value: "yes", title: t("plans.yes") },
+                { value: "no", title: t("plans.no") },
+              ]}
+            />
+            <Picker
+              title={t("plans.candidateEnabled")}
+              value={candidateEnabled ? "yes" : "no"}
+              disabled={busy}
+              onChange={(val) => setCandidateEnabled(val === "yes")}
+              options={[
+                { value: "yes", title: t("plans.yes") },
+                { value: "no", title: t("plans.no") },
+              ]}
+            />
+            {editing !== "new" &&
+              editing &&
+              ((editing.replay_enabled && !replayEnabled) ||
+                (editing.live_ct_enabled && !liveEnabled) ||
+                (editing.candidate_enabled && !candidateEnabled)) && (
+                <Callout
+                  variant="warning"
+                  title={t("plans.revocationWarning")}
+                />
+              )}
           </form>
         </BaseDialog>
       )}
@@ -219,6 +266,28 @@ export function PlansTab() {
             cell: ({ row: { original } }) => (
               <Badge variant={original.replay_enabled ? "success" : "neutral"}>
                 {original.replay_enabled
+                  ? t("plans.enabled")
+                  : t("plans.disabled")}
+              </Badge>
+            ),
+          },
+          {
+            header: t("plans.liveEnabled"),
+            cell: ({ row: { original } }) => (
+              <Badge variant={original.live_ct_enabled ? "success" : "neutral"}>
+                {original.live_ct_enabled
+                  ? t("plans.enabled")
+                  : t("plans.disabled")}
+              </Badge>
+            ),
+          },
+          {
+            header: t("plans.candidateEnabled"),
+            cell: ({ row: { original } }) => (
+              <Badge
+                variant={original.candidate_enabled ? "success" : "neutral"}
+              >
+                {original.candidate_enabled
                   ? t("plans.enabled")
                   : t("plans.disabled")}
               </Badge>

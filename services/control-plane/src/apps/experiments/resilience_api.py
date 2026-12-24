@@ -233,7 +233,7 @@ class ResilienceExecutionActionEndpoint(APIView):
     @transaction.atomic
     def post(self, request, execution_id, action):
         execution = get_object_or_404(
-            ResilienceExecution.objects.select_for_update().select_related(
+            ResilienceExecution.objects.select_for_update(of=("self",)).select_related(
                 "project", "operator", "cleanup_confirmed_by", "result_run"
             ),
             public_id=execution_id,

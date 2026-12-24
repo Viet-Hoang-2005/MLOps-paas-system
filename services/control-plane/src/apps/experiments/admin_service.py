@@ -54,6 +54,8 @@ def render_plan(plan):
         "id": plan.pk,
         "name": plan.name,
         "replay_enabled": plan.replay_enabled,
+        "live_ct_enabled": plan.live_ct_enabled,
+        "candidate_enabled": plan.candidate_enabled,
         "max_windows": plan.max_windows,
         "max_predictions": plan.max_predictions,
         "max_candidate_vcpu_seconds": plan.max_candidate_vcpu_seconds,
@@ -74,6 +76,8 @@ def create_plan(actor, data):
     plan = ReplayPlan.objects.create(
         name=data["name"],
         replay_enabled=data.get("replay_enabled", True),
+        live_ct_enabled=data.get("live_ct_enabled", True),
+        candidate_enabled=data.get("candidate_enabled", data.get("replay_enabled", True)),
         max_windows=data.get("max_windows"),
         max_predictions=data.get("max_predictions"),
         max_candidate_vcpu_seconds=data.get("max_candidate_vcpu_seconds"),
@@ -86,9 +90,9 @@ def create_plan(actor, data):
 
 @transaction.atomic
 def update_plan(actor, plan_id, data):
-    plan = get_object_or_404(ReplayPlan, pk=plan_id)
+    plan = get_object_or_404(ReplayPlan.objects.select_for_update(), pk=plan_id)
     before = render_plan(plan)
-    for field in ("replay_enabled", "max_windows", "max_predictions", "max_candidate_vcpu_seconds", "max_matrix_cells"):
+    for field in ("live_ct_enabled", "candidate_enabled", "replay_enabled", "max_windows", "max_predictions", "max_candidate_vcpu_seconds", "max_matrix_cells"):
         if field in data:
             setattr(plan, field, data[field])
     plan.save()
