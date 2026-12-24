@@ -20,7 +20,7 @@ def capabilities(project, plan=None):
         settings.CT_CANDIDATE_ENABLED and len(backends) == 1
         and (backends != {"argo"} or bool(settings.ARGO_CT_GATE_WEBHOOK_URL))
     )
-    candidate = bool((live or replay) and has_data and plan.candidate_enabled and runtime)
+    candidate = bool((live or replay) and has_data and plan and plan.candidate_enabled and runtime)
     automatic = live and candidate and owner.has_perm("ct.auto_cutover")
     reasons = {}
     for name, available in (("live_ct", live), ("replay", replay), ("candidate", candidate)):

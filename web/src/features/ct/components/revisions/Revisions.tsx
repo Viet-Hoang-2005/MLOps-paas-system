@@ -302,6 +302,7 @@ export function Revisions({
           (choice) =>
             path !== "cutover.mode" ||
             choice !== "automatic" ||
+            choice === value ||
             (doc?.mode === "live" && canAutoCutover),
         )
         .map((choiceVal) => ({

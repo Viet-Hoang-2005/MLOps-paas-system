@@ -59,8 +59,6 @@ export const experimentsVi = {
   resilience: {
     title: "Bằng chứng khả năng phục hồi",
     summary: "Thời gian phục hồi theo biến thể",
-    uncertainty:
-      "Phân vị dùng phương pháp nearest-rank trên các mẫu hợp lệ. Với mẫu nhỏ (N dưới 20), median và p95 chỉ là ước lượng thô; hãy đọc N và số mẫu hợp lệ trước.",
     error: "Không tải được bằng chứng phục hồi",
     empty: "Không có lượt chạy phù hợp",
     runs: "Lượt chạy ({{count}})",
