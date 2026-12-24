@@ -6,17 +6,17 @@ import {
 } from "@/features/ct/hooks/useCtQueries";
 import type { EvidenceWindow } from "@/features/ct/types";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
+import { InfoItem } from "@/shared/components/data-display/InfoItem";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Callout } from "@/shared/components/feedback/Callout";
+import { Title } from "@/shared/components/layout/Title";
 import { Card, CardContent, CardHeader } from "@/shared/components/ui/Card";
 import { DecisionEvidence } from "./Quality";
 import {
   CtContent,
   CtDetailLink,
-  CtHeading,
   CtId,
   CtList,
-  CtMetadata,
   CtStatusBadge,
   type CtListRoute,
 } from "./CtContent";
@@ -134,35 +134,62 @@ export function EvidenceWindowDetail({
         <>
           <Card>
             <CardHeader className="border-b border-border pb-4">
-              <CtHeading
-                title={t("windows.withPolicy", {
-                  number: number(window.ordinal),
-                  policy: number(window.policy_version),
-                })}
-                status={window.status}
+              <Title
+                title={
+                  <span className="flex flex-wrap items-center gap-inline">
+                    <span>
+                      {t("windows.withPolicy", {
+                        number: number(window.ordinal),
+                        policy: number(window.policy_version),
+                      })}
+                    </span>
+                    <CtStatusBadge status={window.status} />
+                  </span>
+                }
               />
             </CardHeader>
             <CardContent className="flex flex-col gap-section">
-              <CtMetadata
-                fields={[
-                  [t("windows.starts"), date(window.starts_at)],
-                  [t("windows.ends"), date(window.ends_at)],
-                  [t("windows.sealed"), date(window.sealed_at)],
-                  [t("fields.samples"), number(window.sample_count)],
-                  [t("windows.late"), number(window.late_count)],
-                  [t("windows.estimator"), <Estimator window={window} />],
-                  [t("windows.drift"), <Drift window={window} />],
-                  [t("windows.driftScore"), number(window.drift.drift_score)],
-                  [
-                    t("fields.champion"),
-                    <CtId value={window.champion_id} copyable />,
-                  ],
-                  [
-                    t("fields.checksum"),
-                    <CtId value={window.checksum} copyable />,
-                  ],
-                ]}
-              />
+              <div className="grid grid-cols-1 gap-section sm:grid-cols-2 lg:grid-cols-3">
+                <InfoItem
+                  label={t("windows.starts")}
+                  value={date(window.starts_at)}
+                />
+                <InfoItem
+                  label={t("windows.ends")}
+                  value={date(window.ends_at)}
+                />
+                <InfoItem
+                  label={t("windows.sealed")}
+                  value={date(window.sealed_at)}
+                />
+                <InfoItem
+                  label={t("fields.samples")}
+                  value={number(window.sample_count)}
+                  valueClassName="font-mono tabular-nums"
+                />
+                <InfoItem
+                  label={t("windows.late")}
+                  value={number(window.late_count)}
+                  valueClassName="font-mono tabular-nums"
+                />
+                <InfoItem label={t("windows.estimator")}>
+                  <Estimator window={window} />
+                </InfoItem>
+                <InfoItem label={t("windows.drift")}>
+                  <Drift window={window} />
+                </InfoItem>
+                <InfoItem
+                  label={t("windows.driftScore")}
+                  value={number(window.drift.drift_score)}
+                  valueClassName="font-mono tabular-nums"
+                />
+                <InfoItem label={t("fields.champion")}>
+                  <CtId value={window.champion_id} copyable />
+                </InfoItem>
+                <InfoItem label={t("fields.checksum")}>
+                  <CtId value={window.checksum} copyable />
+                </InfoItem>
+              </div>
               {window.reason && (
                 <Callout
                   variant="warning"

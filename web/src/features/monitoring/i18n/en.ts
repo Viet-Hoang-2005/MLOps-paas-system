@@ -126,7 +126,6 @@ export const monitoringEn = {
   "productionRecordsTotal": "Production Data Records",
   "totalRuns": "Total Runs",
   "driftDetectionRate": "Drift Detection Rate",
-  "driftRateScope": "Based on {{count}} completed runs",
   "insufficientData": "Insufficient data",
   "runId": "Run ID",
   "runProductionRecords": "Production records",

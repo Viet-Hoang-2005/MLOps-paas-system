@@ -30,7 +30,6 @@ export const versionsVi = {
     "driftDetectedCount": "Số lần phát hiện Data Drift",
     "healthyCount": "Không phát hiện drift",
     "driftDetectionRate": "Tỷ lệ xuất hiện Data Drift",
-    "driftRateScope": "Tính trên {{count}} lượt chạy hợp lệ",
     "insufficientData": "Chưa đủ dữ liệu",
     "selectMonitor": "Chọn cấu hình giám sát",
     "runId": "Run ID",

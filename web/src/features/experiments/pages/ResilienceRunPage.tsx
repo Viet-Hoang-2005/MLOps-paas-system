@@ -36,7 +36,12 @@ import { PageStack } from "@/shared/components/layout/PageStack";
 import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
-import { Card, CardSummary } from "@/shared/components/ui/Card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardSummary,
+} from "@/shared/components/ui/Card";
 import { CopyButton } from "@/shared/components/ui/CopyButton";
 
 const grafanaBase =
@@ -168,63 +173,66 @@ function Detail({ run }: { run: ResilienceDetail }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-page tabular-nums">
-      <Card as="section" padding="md" gap="group">
-        <Title
-          title={`${run.scenario} · ${run.variant}`}
-          badge={
-            <>
-              <ReportChecksum checksum={run.id} />
-              {run.warmup && (
-                <Badge variant="neutral">{t("resilience.warmup")}</Badge>
-              )}
-            </>
-          }
-          action={
-            <Button asChild size="md" variant="secondary">
-              <a
-                href={grafana}
-                target="_blank"
-                rel="noreferrer"
-                lang={i18n.language}
-              >
-                <ExternalLink aria-hidden="true" className="size-4" />
-                {t("resilience.grafana")}
-                <span className="sr-only"> {t("ui.opensNewTab")}</span>
-              </a>
-            </Button>
-          }
-        />
-
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <InfoItem label={t("seed")} value={run.seed} valueClassName="font-mono" />
-          <InfoItem
-            label={t("resilience.attempt")}
-            value={run.attempt}
-            valueClassName="font-mono"
-          />
-          <InfoItem
-            label={t("resilience.revision")}
-            value={run.revision}
-            valueClassName="font-mono"
-          />
-          <InfoItem
-            label={t("resilience.logicalJobs")}
-            value={run.logical_jobs}
-            valueClassName="font-mono"
-          />
-        </div>
-
-        {run.reason && (
-          <Callout
-            variant={run.outcome === "passed" ? "info" : outcomeVariant}
-            title={t(`resilience.${run.outcome}`)}
-            description={
-              <code className="font-mono break-words text-style-code-sm">
-                {run.reason}
-              </code>
+      <Card as="section">
+        <CardHeader className="border-b border-border pb-4">
+          <Title
+            title={`${run.scenario} · ${run.variant}`}
+            badge={
+              <>
+                <ReportChecksum checksum={run.id} />
+                {run.warmup && (
+                  <Badge variant="neutral">{t("resilience.warmup")}</Badge>
+                )}
+              </>
+            }
+            action={
+              <Button asChild size="md" variant="secondary">
+                <a
+                  href={grafana}
+                  target="_blank"
+                  rel="noreferrer"
+                  lang={i18n.language}
+                >
+                  <ExternalLink aria-hidden="true" className="size-4" />
+                  {t("resilience.grafana")}
+                  <span className="sr-only"> {t("ui.opensNewTab")}</span>
+                </a>
+              </Button>
             }
           />
-        )}
+        </CardHeader>
+        <CardContent className="flex flex-col gap-page">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <InfoItem label={t("seed")} value={run.seed} valueClassName="font-mono" />
+            <InfoItem
+              label={t("resilience.attempt")}
+              value={run.attempt}
+              valueClassName="font-mono"
+            />
+            <InfoItem
+              label={t("resilience.revision")}
+              value={run.revision}
+              valueClassName="font-mono"
+            />
+            <InfoItem
+              label={t("resilience.logicalJobs")}
+              value={run.logical_jobs}
+              valueClassName="font-mono"
+            />
+          </div>
+
+          {run.reason && (
+            <Callout
+              variant={run.outcome === "passed" ? "info" : outcomeVariant}
+              title={t(`resilience.${run.outcome}`)}
+              description={
+                <code className="font-mono break-words text-style-code-sm">
+                  {run.reason}
+                </code>
+              }
+            />
+          )}
+        </CardContent>
       </Card>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">

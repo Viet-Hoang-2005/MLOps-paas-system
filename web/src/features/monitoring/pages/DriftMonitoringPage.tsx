@@ -530,10 +530,10 @@ export default function DriftMonitoringPage() {
                   >
                     <div className="flex items-start justify-between gap-group">
                       <div className="flex flex-col gap-tight">
-                        <p className="text-style-body-strong text-color-foreground">
+                        <p className="text-style-section-title text-color-foreground">
                           {getMonitorTypeLabel(monitor.name)}
                         </p>
-                        <p className="font-mono text-style-caption text-color-muted-foreground">
+                        <p className="font-mono text-style-body text-color-muted-foreground">
                           {versionMap.get(monitor.version_id) ??
                             `v${monitor.version_id.slice(0, 8)}`}
                         </p>

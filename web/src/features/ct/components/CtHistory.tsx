@@ -10,6 +10,8 @@ import type { ReplaySession } from "@/features/ct/api/replayApi";
 import type { ConfigRevision } from "@/features/ct/workspaceTypes";
 import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Table } from "@/shared/components/data-display/Table";
+import { Title } from "@/shared/components/layout/Title";
+import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
@@ -50,7 +52,13 @@ export function CtHistory({
     {
       accessorKey: "mode",
       header: t("history.mode"),
-      cell: ({ row }) => row.original.mode,
+      cell: ({ row }) => (
+        <Badge variant="neutral">
+          {t(`self.replayConsole.${row.original.mode}`, {
+            defaultValue: row.original.mode,
+          })}
+        </Badge>
+      ),
     },
     {
       accessorKey: "state",
@@ -124,10 +132,15 @@ export function CtHistory({
 
   return (
     <div className="flex flex-col gap-section">
+      <Title
+        title={t("history.title")}
+        description={t("history.description")}
+      />
       <SegmentedControl
         value={section}
         onChange={setSection}
         options={options}
+        className="self-start"
       />
 
       {section === "runs" && (

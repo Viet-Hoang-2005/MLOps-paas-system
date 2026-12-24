@@ -61,7 +61,6 @@ export function MonitoringVersionPage({
 
   const {
     totalRuns,
-    evaluatedRuns,
     driftDetectedRuns,
     healthyRuns,
     driftRate,
@@ -267,11 +266,6 @@ export function MonitoringVersionPage({
               driftRate == null
                 ? t("workspace.insufficientData")
                 : `${formatNumber(driftRate, i18n.language, { maximumFractionDigits: 1 })}%`
-            }
-            helper={
-              evaluatedRuns > 0
-                ? t("workspace.driftRateScope", { count: evaluatedRuns })
-                : undefined
             }
             icon={<TrendingUp className="h-5 w-5" />}
             tone={driftRate != null && driftRate > 0 ? "warning" : "default"}

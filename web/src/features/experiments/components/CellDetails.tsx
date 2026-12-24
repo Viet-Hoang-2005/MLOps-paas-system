@@ -9,7 +9,7 @@ import { Loading } from "@/shared/components/feedback/Loading";
 import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
-import { Card } from "@/shared/components/ui/Card";
+import { Card, CardContent, CardHeader } from "@/shared/components/ui/Card";
 import { CopyButton } from "@/shared/components/ui/CopyButton";
 import {
   measured,
@@ -82,16 +82,19 @@ export function CellDetails({ id, cellId }: { id: string; cellId: string }) {
 
   return (
     <div className="flex flex-col min-w-0 gap-page">
-      <Card padding="md" gap="group">
-        <Title
-          title={`${policyName(cell.policy, cell.ablation)} · ${cell.scenario} / ${cell.variant} · ${t("seed")} ${cell.seed}`}
-          description={
-            candidate?.measured_at
-              ? formatRunTimestamp(candidate.measured_at)
-              : undefined
-          }
-        />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <Card>
+        <CardHeader className="border-b border-border pb-4">
+          <Title
+            title={`${policyName(cell.policy, cell.ablation)} · ${cell.scenario} / ${cell.variant} · ${t("seed")} ${cell.seed}`}
+            description={
+              candidate?.measured_at
+                ? formatRunTimestamp(candidate.measured_at)
+                : undefined
+            }
+          />
+        </CardHeader>
+        <CardContent className="flex flex-col gap-page">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <InfoItem
             label={t("episode")}
             value={cell.episode}
@@ -149,6 +152,7 @@ export function CellDetails({ id, cellId }: { id: string; cellId: string }) {
             </Button>
           </div>
         )}
+        </CardContent>
       </Card>
 
       <Card padding="md" gap="group">

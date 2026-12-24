@@ -190,14 +190,25 @@ export const ctEn = {
     deadline: "Deadline",
     updated: "Last updated",
     window: "Window {{number}}",
+    latestWindow: "Latest evidence window",
+    latestRequest: "Latest label request",
+    latestRun: "Latest maintenance run",
+    invalidWindowTitle: "Evidence window {{number}} is invalid",
+    invalidWindowDescription:
+      "This window could not be validated for quality checks. Open it to inspect the reason.",
+    inspectWindow: "Inspect window",
     notConfigured: "Continuous Training is not configured",
     configure:
       "Configure a policy and label budget to start the first episode for this project.",
   },
   budget: {
     title: "Label budget",
+    description:
+      "Tracks how labeled samples are allocated and consumed across Verification, Training, and Evaluation gate pools for this episode.",
     allocation: "Quota allocation",
     total: "Episode total",
+    pool: "Pool",
+    usage: "Usage",
     quota: "Quota",
     used: "Used",
     held: "Held",
@@ -804,6 +815,8 @@ export const ctEn = {
   },
   quality: {
     title: "Quality timeline",
+    description:
+      "Compares estimated and observed error rates across evidence windows, marking policy changes and drift events.",
     reference_error: "Reference",
     cbpe_error: "CBPE",
     atc_error: "ATC",
@@ -1124,6 +1137,9 @@ export const ctEn = {
     },
   },
   history: {
+    title: "History",
+    description:
+      "Review past maintenance runs, Replay sessions, and policy revisions recorded for this project.",
     replaySessions: "Replay sessions",
     policyRevisions: "Policy revisions",
     sessionId: "Session ID",

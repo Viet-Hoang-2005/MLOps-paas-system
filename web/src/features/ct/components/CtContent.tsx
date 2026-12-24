@@ -201,7 +201,7 @@ export function CtId({
 }) {
   if (!value) return "—";
   const code = (
-    <code className="font-mono wrap-anywhere text-style-code-sm text-color-foreground">
+    <code className="font-mono wrap-anywhere text-style-body text-color-foreground">
       {value}
     </code>
   );

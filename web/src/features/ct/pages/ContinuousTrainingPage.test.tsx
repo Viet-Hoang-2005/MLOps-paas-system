@@ -154,7 +154,13 @@ describe("Continuous Training page", () => {
     expect(screen.getAllByText("50%").length).toBeGreaterThanOrEqual(1);
     expect(
       screen.getByRole("img", { name: /Quota allocation/ }),
-    ).toHaveAccessibleName(/Verification 10.*Training 5.*Evaluation gate 0/);
+    ).toHaveAccessibleName(/Verification\s*53%.*Training\s*26%.*Evaluation gate\s*0%/);
+    expect(
+      screen.getByRole("columnheader", { name: "Pool" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("columnheader", { name: "Usage" }),
+    ).toBeVisible();
     expect(screen.getByText("Pilot project")).toBeVisible();
     expect(
       screen.getByRole("heading", { name: "Quality timeline" }),

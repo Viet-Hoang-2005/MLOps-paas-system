@@ -186,14 +186,25 @@ export const ctVi = {
     deadline: "Hạn cuối",
     updated: "Cập nhật lần cuối",
     window: "Cửa sổ {{number}}",
+    latestWindow: "Cửa sổ bằng chứng mới nhất",
+    latestRequest: "Yêu cầu gán nhãn mới nhất",
+    latestRun: "Lần bảo trì mới nhất",
+    invalidWindowTitle: "Cửa sổ bằng chứng {{number}} không hợp lệ",
+    invalidWindowDescription:
+      "Cửa sổ này không vượt qua bước xác thực để đánh giá chất lượng. Mở chi tiết để xem nguyên nhân.",
+    inspectWindow: "Xem cửa sổ",
     notConfigured: "Chưa cấu hình huấn luyện liên tục",
     configure:
       "Hãy cấu hình chính sách và ngân sách nhãn để bắt đầu kỳ đầu tiên cho dự án này.",
   },
   budget: {
     title: "Ngân sách nhãn",
+    description:
+      "Theo dõi hạn mức và mức sử dụng nhãn được phân bổ cho 3 nhóm Xác minh, Huấn luyện và Kiểm định trong kỳ này.",
     allocation: "Phân bổ hạn mức",
     total: "Toàn kỳ",
+    pool: "Nhóm nhãn",
+    usage: "Mức sử dụng",
     quota: "Hạn mức",
     used: "Đã dùng",
     held: "Giữ chỗ",
@@ -798,6 +809,8 @@ export const ctVi = {
   },
   quality: {
     title: "Diễn biến chất lượng",
+    description:
+      "So sánh tỷ lệ lỗi ước lượng và quan sát thực tế qua từng cửa sổ bằng chứng, đánh dấu các thay đổi chính sách và sự kiện drift.",
     reference_error: "Tham chiếu",
     cbpe_error: "CBPE",
     atc_error: "ATC",
@@ -1119,6 +1132,9 @@ export const ctVi = {
     },
   },
   history: {
+    title: "Lịch sử",
+    description:
+      "Xem lại các lần bảo trì, phiên Replay và phiên bản chính sách đã ghi nhận cho dự án này.",
     replaySessions: "Phiên Replay",
     policyRevisions: "Phiên bản chính sách",
     sessionId: "ID phiên",

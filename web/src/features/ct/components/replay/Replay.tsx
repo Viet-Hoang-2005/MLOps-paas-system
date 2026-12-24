@@ -40,6 +40,7 @@ import { automationApi } from "@/features/ct/api/automationApi";
 import { Candidate } from "./Candidate";
 import { ReplayReport } from "./ReplayReport";
 import { ScenarioFormView } from "./ScenarioFormView";
+import { Plus } from "lucide-react";
 
 export function Replay({
   projectId,
@@ -183,19 +184,19 @@ export function Replay({
     <div className="flex flex-col min-w-0 gap-section">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <Button asChild size="sm" variant="secondary">
+          <Button asChild size="md" variant="secondary">
             <Link to={`${routes.experiments}?section=matrix`}>
               {t("r3.subviews.matrix")}
             </Link>
           </Button>
-          <Button asChild size="sm" variant="secondary">
+          <Button asChild size="md" variant="secondary">
             <Link to={`${routes.experiments}?section=compare`}>
               {t("r3.subviews.compare")}
             </Link>
           </Button>
         </div>
         {!readingReport && !editing && (
-          <Button onClick={() => setEditing(true)}>
+          <Button size="md" icon={<Plus className="h-4 w-4" />} onClick={() => setEditing(true)}>
             {t("self.replayConsole.newScenario")}
           </Button>
         )}

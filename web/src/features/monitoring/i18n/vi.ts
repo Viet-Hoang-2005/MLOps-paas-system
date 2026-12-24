@@ -126,7 +126,6 @@ export const monitoringVi = {
   "productionRecordsTotal": "Bản ghi Production Data",
   "totalRuns": "Tổng số lần kiểm tra",
   "driftDetectionRate": "Tỷ lệ xuất hiện Data Drift",
-  "driftRateScope": "Tính trên {{count}} lượt chạy hợp lệ",
   "insufficientData": "Chưa đủ dữ liệu",
   "runId": "Run ID",
   "runProductionRecords": "Bản ghi Production",
