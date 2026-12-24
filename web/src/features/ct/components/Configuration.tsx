@@ -5,6 +5,7 @@ import { useConfiguration } from "@/features/ct/hooks/useCtQueries";
 import type { ConfigurationInput, CtConfiguration } from "@/features/ct/types";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Callout } from "@/shared/components/feedback/Callout";
+import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
@@ -14,7 +15,6 @@ import { Select } from "@/shared/components/ui/Select";
 import {
   CtContent,
   CtDetailLink,
-  CtHeading,
   CtId,
   CtMetadata,
 } from "./CtContent";
@@ -41,18 +41,20 @@ export function Configuration({ projectId }: { projectId: string }) {
         return (
           <>
             <Card as="section" padding="md" className="flex flex-col gap-section">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <CtHeading title={t("configuration.current")} />
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  loading={query.isFetching}
-                  onClick={reload}
-                  disabled={save.isPending || query.isFetching}
-                >
-                  {t("configuration.reload")}
-                </Button>
-              </div>
+              <Title
+                title={t("configuration.current")}
+                action={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={query.isFetching}
+                    onClick={reload}
+                    disabled={save.isPending || query.isFetching}
+                  >
+                    {t("configuration.reload")}
+                  </Button>
+                }
+              />
               <CtMetadata
                 fields={[
                   [
@@ -342,7 +344,7 @@ function EpisodeForm({
       )}
       <fieldset disabled={locked} className="flex flex-col min-w-0 gap-page">
         <Card as="section" padding="md" className="flex flex-col gap-section">
-          <CtHeading title={t("configuration.resources")} />
+          <Title title={t("configuration.resources")} />
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             <Select
               size="lg"
@@ -406,7 +408,7 @@ function EpisodeForm({
           </CollapsibleSection>
         </Card>
         <Card as="section" padding="md" className="flex flex-col gap-page">
-          <CtHeading title={t("configuration.settings")} />
+          <Title title={t("configuration.settings")} />
           {current && (
             <p className="text-style-body text-color-muted-foreground">
               {t("configuration.history")}

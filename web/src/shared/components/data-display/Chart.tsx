@@ -128,7 +128,7 @@ export function Chart({
 
     const vbWidth = 960;
     const vbHeight = height;
-    const padLeft = 64;
+    const padLeft = 4;
     const padRight = 15;
     const padTop = 15;
     const padBottom = 20;
@@ -340,13 +340,33 @@ export function Chart({
           )}
         </div>
       )}
-      <div className="relative">
-        <svg
-          viewBox={`0 0 ${vbWidth} ${vbHeight}`}
-          className="w-full overflow-visible"
-          onMouseMove={handleMouseMove}
-          onMouseLeave={() => setHoverTime(null)}
+      <div className="flex items-stretch gap-2">
+        <div
+          aria-hidden="true"
+          className="relative shrink-0 text-right font-mono text-style-body text-color-muted-foreground tabular-nums"
         >
+          <div className="invisible flex flex-col whitespace-nowrap leading-none">
+            {ticks.map((tick, i) => (
+              <span key={i}>{valueFormatter(tick.value)}</span>
+            ))}
+          </div>
+          {ticks.map((tick, i) => (
+            <span
+              key={i}
+              className="absolute right-0 -translate-y-1/2 whitespace-nowrap leading-none"
+              style={{ top: `${(tick.y / vbHeight) * 100}%` }}
+            >
+              {valueFormatter(tick.value)}
+            </span>
+          ))}
+        </div>
+        <div className="relative flex-1 min-w-0">
+          <svg
+            viewBox={`0 0 ${vbWidth} ${vbHeight}`}
+            className="w-full overflow-visible"
+            onMouseMove={handleMouseMove}
+            onMouseLeave={() => setHoverTime(null)}
+          >
           <defs>
             {computedSeries.map((s, idx) => (
               <linearGradient
@@ -373,27 +393,18 @@ export function Chart({
             ))}
           </defs>
 
-          {/* Grid lines and Y-axis tick values */}
+          {/* Grid lines */}
           {ticks.map((tick, i) => (
-            <g key={i}>
-              <line
-                x1={padLeft}
-                y1={tick.y}
-                x2={vbWidth - padRight}
-                y2={tick.y}
-                stroke="currentColor"
-                strokeDasharray="3 3"
-                className="text-border"
-              />
-              <text
-                x={padLeft - 6}
-                y={tick.y + 4}
-                textAnchor="end"
-                className="fill-current text-color-muted-foreground text-style-caption"
-              >
-                {valueFormatter(tick.value)}
-              </text>
-            </g>
+            <line
+              key={i}
+              x1={padLeft}
+              y1={tick.y}
+              x2={vbWidth - padRight}
+              y2={tick.y}
+              stroke="currentColor"
+              strokeDasharray="3 3"
+              className="text-border"
+            />
           ))}
 
           {/* Area fills */}
@@ -527,10 +538,11 @@ export function Chart({
             )}
           </div>
         )}
+        </div>
       </div>
 
       {/* X-axis labels */}
-      <div className="flex justify-between px-1 text-style-body text-color-foreground">
+      <div className="flex justify-between px-1 text-style-body text-color-muted-foreground">
         <span>{timeFormatter(minTime)}</span>
         <span>{timeFormatter(Math.round((minTime + maxTime) / 2))}</span>
         <span>{timeFormatter(maxTime)}</span>

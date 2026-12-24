@@ -23,16 +23,16 @@ import { Card, CardContent, CardHeader } from "@/shared/components/ui/Card";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { Select } from "@/shared/components/ui/Select";
+import { InfoItem } from "@/shared/components/data-display/InfoItem";
 import { Table } from "@/shared/components/data-display/Table";
+import { Title } from "@/shared/components/layout/Title";
 import { toast } from "@/shared/lib/toastStore";
 import {
   CtContent,
   CtDetailLink,
-  CtHeading,
   WindowLink,
   CtId,
   CtList,
-  CtMetadata,
   CtStatusBadge,
   type CtListRoute,
 } from "./CtContent";
@@ -271,26 +271,44 @@ function RequestItems({
     <>
       <Card>
         <CardHeader className="border-b border-border pb-4">
-          <CtHeading
-            ref={heading}
-            title={t("labels.request")}
-            status={request.status}
+          <Title
+            title={
+              <span className="flex flex-wrap items-center gap-inline">
+                <span ref={heading} tabIndex={-1} className="outline-none">
+                  {t("labels.request")}
+                </span>
+                <CtStatusBadge status={request.status} />
+              </span>
+            }
           />
         </CardHeader>
         <CardContent className="flex flex-col gap-section">
-          <CtMetadata
-            fields={[
-              [t("labels.purpose"), t(`purpose.${request.purpose}`)],
-              [t("labels.round"), number(request.round)],
-              [t("labels.expires"), date(request.expires_at)],
-              [t("fields.id"), <CtId value={request.id} />],
-              [
-                t("labels.window"),
-                <WindowLink id={request.window_id} />,
-              ],
-              [t("labels.requested"), number(request.items.length)],
-            ]}
-          />
+          <div className="grid grid-cols-1 gap-section sm:grid-cols-2 lg:grid-cols-3">
+            <InfoItem
+              label={t("labels.purpose")}
+              value={t(`purpose.${request.purpose}`)}
+            />
+            <InfoItem
+              label={t("labels.round")}
+              value={number(request.round)}
+              valueClassName="font-mono tabular-nums"
+            />
+            <InfoItem
+              label={t("labels.expires")}
+              value={date(request.expires_at)}
+            />
+            <InfoItem label={t("fields.id")}>
+              <CtId value={request.id} copyable />
+            </InfoItem>
+            <InfoItem label={t("labels.window")}>
+              <WindowLink id={request.window_id} />
+            </InfoItem>
+            <InfoItem
+              label={t("labels.requested")}
+              value={number(request.items.length)}
+              valueClassName="font-mono tabular-nums"
+            />
+          </div>
           {request.status === "pending" && !active && (
             <Callout
               role="status"
@@ -326,7 +344,7 @@ function RequestItems({
       </Card>
       <Card>
         <CardHeader className="border-b border-border pb-4">
-          <CtHeading title={t("labels.items")} />
+          <Title title={t("labels.items")} />
         </CardHeader>
         <CardContent>
           <Table

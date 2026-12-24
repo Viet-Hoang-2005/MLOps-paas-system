@@ -30,7 +30,6 @@ export const versionsEn = {
     "driftDetectedCount": "Drift Detected",
     "healthyCount": "Healthy",
     "driftDetectionRate": "Drift Detection Rate",
-    "driftRateScope": "Based on {{count}} completed runs",
     "insufficientData": "Insufficient data",
     "selectMonitor": "Select drift monitor",
     "runId": "Run ID",

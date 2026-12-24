@@ -185,7 +185,7 @@ export default function DriftMonitoringDetailPage() {
     }
   };
 
-  const { totalRuns, evaluatedRuns, driftRate } = summarizeDriftRuns(results);
+  const { totalRuns, driftRate } = summarizeDriftRuns(results);
 
   const latestRunRecords =
     results?.[0]?.production_records ??
@@ -424,11 +424,6 @@ export default function DriftMonitoringDetailPage() {
                 driftRate == null
                   ? t("insufficientData")
                   : `${formatNumber(driftRate, i18n.language, { maximumFractionDigits: 1 })}%`
-              }
-              helper={
-                evaluatedRuns > 0
-                  ? t("driftRateScope", { count: evaluatedRuns })
-                  : undefined
               }
             />
           </MetricGrid>

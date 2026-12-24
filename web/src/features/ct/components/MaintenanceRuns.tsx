@@ -35,15 +35,15 @@ import {
   ProgressLine,
   type ProgressLineState,
 } from "@/shared/components/feedback/ProgressLine";
+import { InfoItem } from "@/shared/components/data-display/InfoItem";
 import { Table } from "@/shared/components/data-display/Table";
+import { Title } from "@/shared/components/layout/Title";
 import {
   CtContent,
   CtDetailLink,
-  CtHeading,
   WindowLink,
   CtId,
   CtList,
-  CtMetadata,
   CtStatusBadge,
   type CtListRoute,
 } from "./CtContent";
@@ -246,7 +246,14 @@ function RunDetails({
     <>
       <Card>
         <CardHeader className="border-b border-border pb-4">
-          <CtHeading title={t("runs.run")} status={run.state} />
+          <Title
+            title={
+              <span className="flex flex-wrap items-center gap-inline">
+                <span>{t("runs.run")}</span>
+                <CtStatusBadge status={run.state} />
+              </span>
+            }
+          />
         </CardHeader>
         <CardContent className="flex flex-col gap-section">
           {run.reason && (
@@ -270,23 +277,25 @@ function RunDetails({
             steps={progress}
             className="@container min-w-0 flex-wrap gap-y-3"
           />
-          <CtMetadata
-            fields={[
-              [t("runs.created"), date(run.created_at)],
-              [t("runs.cutoverAt"), date(run.cutover_at)],
-              [t("runs.completed"), date(run.completed_at)],
-              ...(run.cutover_mode
-                ? [
-                    [
-                      t("self.params.cutover_mode.name"),
-                      t(`self.options.${run.cutover_mode}`, {
-                        defaultValue: run.cutover_mode,
-                      }),
-                    ] as [string, string],
-                  ]
-                : []),
-            ]}
-          />
+          <div className="grid grid-cols-1 gap-section sm:grid-cols-2 lg:grid-cols-3">
+            <InfoItem label={t("runs.created")} value={date(run.created_at)} />
+            <InfoItem
+              label={t("runs.cutoverAt")}
+              value={date(run.cutover_at)}
+            />
+            <InfoItem
+              label={t("runs.completed")}
+              value={date(run.completed_at)}
+            />
+            {run.cutover_mode && (
+              <InfoItem
+                label={t("self.params.cutover_mode.name")}
+                value={t(`self.options.${run.cutover_mode}`, {
+                  defaultValue: run.cutover_mode,
+                })}
+              />
+            )}
+          </div>
           {liveActions.length > 0 && (
             <>
               <Divider />
@@ -338,7 +347,14 @@ function RunDetails({
       </Card>
       <Card>
         <CardHeader className="border-b border-border pb-4">
-          <CtHeading title={t("runs.gate")} status={gate?.status} />
+          <Title
+            title={
+              <span className="flex flex-wrap items-center gap-inline">
+                <span>{t("runs.gate")}</span>
+                {gate?.status && <CtStatusBadge status={gate.status} />}
+              </span>
+            }
+          />
         </CardHeader>
         <CardContent className="flex flex-col gap-section">
           {gate ? (
@@ -348,29 +364,43 @@ function RunDetails({
                   {reason(gate.reason)}
                 </p>
               )}
-              <CtMetadata
-                fields={[
-                  [
-                    t("runs.metric"),
+              <div className="grid grid-cols-1 gap-section sm:grid-cols-2 lg:grid-cols-3">
+                <InfoItem
+                  label={t("runs.metric")}
+                  value={
                     gate.metric
                       ? t(`self.options.${gate.metric}`, {
                           defaultValue: gate.metric,
                         })
-                      : "—",
-                  ],
-                  [t("fields.candidate"), number(gate.candidate)],
-                  [t("fields.champion"), number(gate.champion)],
-                  [t("runs.margin"), number(gate.margin)],
-                  [
-                    t("runs.historicalCandidate"),
-                    number(gate.historical.candidate?.primary),
-                  ],
-                  [
-                    t("runs.historicalChampion"),
-                    number(gate.historical.champion?.primary),
-                  ],
-                ]}
-              />
+                      : "—"
+                  }
+                />
+                <InfoItem
+                  label={t("fields.candidate")}
+                  value={number(gate.candidate)}
+                  valueClassName="font-mono tabular-nums"
+                />
+                <InfoItem
+                  label={t("fields.champion")}
+                  value={number(gate.champion)}
+                  valueClassName="font-mono tabular-nums"
+                />
+                <InfoItem
+                  label={t("runs.margin")}
+                  value={number(gate.margin)}
+                  valueClassName="font-mono tabular-nums"
+                />
+                <InfoItem
+                  label={t("runs.historicalCandidate")}
+                  value={number(gate.historical.candidate?.primary)}
+                  valueClassName="font-mono tabular-nums"
+                />
+                <InfoItem
+                  label={t("runs.historicalChampion")}
+                  value={number(gate.historical.champion?.primary)}
+                  valueClassName="font-mono tabular-nums"
+                />
+              </div>
             </>
           ) : (
             <p className="text-style-body text-color-muted-foreground">
@@ -381,7 +411,7 @@ function RunDetails({
       </Card>
       <Card>
         <CardHeader className="border-b border-border pb-4">
-          <CtHeading title={t("runs.pipeline")} />
+          <Title title={t("runs.pipeline")} />
         </CardHeader>
         <CardContent>
           <Table
@@ -393,76 +423,75 @@ function RunDetails({
         </CardContent>
       </Card>
       <CollapsibleSection title={t("runs.references")}>
-        <CtMetadata
-          fields={[
-            [t("fields.id"), <CtId value={run.id} copyable />],
-            [t("labels.window"), <WindowLink id={run.window_id} />],
-            [t("fields.candidate"), <CtId value={run.candidate_id} copyable />],
-            [
-              t("runs.job"),
-              <CtId
-                value={run.training_job_id}
-                copyable
-                to={
-                  job.data?.workspace_id
-                    ? routes.trainingJob(job.data.workspace_id, job.data.id)
-                    : undefined
-                }
-              />,
-            ],
-            [
-              t("runs.build"),
-              <CtId
-                value={run.build_id}
-                copyable
-                to={
-                  run.build_id
-                    ? buildDeploymentPath({
-                        projectId,
-                        buildId: run.build_id,
-                      })
-                    : undefined
-                }
-              />,
-            ],
-            [
-              t("runs.deployment"),
-              <CtId
-                value={run.deployment_id}
-                copyable
-                to={
-                  run.deployment_id && run.build_id
-                    ? runDeploymentPath(
-                        projectId,
-                        run.build_id,
-                        run.deployment_id,
-                      )
-                    : undefined
-                }
-              />,
-            ],
-            [
-              t("runs.previous"),
-              <CtId
-                value={run.previous_deployment_id}
-                copyable
-                to={
-                  previous.data?.build_id
-                    ? runDeploymentPath(
-                        projectId,
-                        previous.data.build_id,
-                        previous.data.id,
-                      )
-                    : undefined
-                }
-              />,
-            ],
-            [
-              t("runs.gateChecksum"),
-              <CtId value={gate?.checksum ?? null} copyable />,
-            ],
-          ]}
-        />
+        <div className="grid grid-cols-1 gap-section sm:grid-cols-2 lg:grid-cols-3">
+          <InfoItem label={t("fields.id")}>
+            <CtId value={run.id} copyable />
+          </InfoItem>
+          <InfoItem label={t("labels.window")}>
+            <WindowLink id={run.window_id} />
+          </InfoItem>
+          <InfoItem label={t("fields.candidate")}>
+            <CtId value={run.candidate_id} copyable />
+          </InfoItem>
+          <InfoItem label={t("runs.job")}>
+            <CtId
+              value={run.training_job_id}
+              copyable
+              to={
+                job.data?.workspace_id
+                  ? routes.trainingJob(job.data.workspace_id, job.data.id)
+                  : undefined
+              }
+            />
+          </InfoItem>
+          <InfoItem label={t("runs.build")}>
+            <CtId
+              value={run.build_id}
+              copyable
+              to={
+                run.build_id
+                  ? buildDeploymentPath({
+                      projectId,
+                      buildId: run.build_id,
+                    })
+                  : undefined
+              }
+            />
+          </InfoItem>
+          <InfoItem label={t("runs.deployment")}>
+            <CtId
+              value={run.deployment_id}
+              copyable
+              to={
+                run.deployment_id && run.build_id
+                  ? runDeploymentPath(
+                      projectId,
+                      run.build_id,
+                      run.deployment_id,
+                    )
+                  : undefined
+              }
+            />
+          </InfoItem>
+          <InfoItem label={t("runs.previous")}>
+            <CtId
+              value={run.previous_deployment_id}
+              copyable
+              to={
+                previous.data?.build_id
+                  ? runDeploymentPath(
+                      projectId,
+                      previous.data.build_id,
+                      previous.data.id,
+                    )
+                  : undefined
+              }
+            />
+          </InfoItem>
+          <InfoItem label={t("runs.gateChecksum")}>
+            <CtId value={gate?.checksum ?? null} copyable />
+          </InfoItem>
+        </div>
       </CollapsibleSection>
     </>
   );

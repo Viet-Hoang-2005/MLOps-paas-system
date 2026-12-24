@@ -207,15 +207,15 @@ export default function DriftReportPage() {
               <div className="flex flex-wrap items-center gap-2">
                 {data.dataset_drift && (
                   <Button
-                    size="sm"
-                    variant="secondary"
+                    size="md"
+                    variant="primary"
                     onClick={() => setStatusFilter("drifted")}
                   >
                     {t("reportPage.viewAffectedFeatures")}
                   </Button>
                 )}
                 {modelId && (
-                  <Button asChild size="sm" variant="secondary">
+                  <Button asChild size="md" variant="primary">
                     <Link to={routes.projectCt(modelId)}>
                       {t("reportPage.viewCtEvidence")}
                     </Link>
@@ -322,6 +322,7 @@ export default function DriftReportPage() {
                 {data?.artifacts?.html_url && (
                   <Button
                     size="md"
+                    variant="secondary"
                     icon={<Download className="h-4 w-4" />}
                     onClick={() =>
                       handleDownloadFile(

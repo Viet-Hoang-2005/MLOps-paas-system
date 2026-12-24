@@ -2,21 +2,22 @@ import { useRef, useState } from "react";
 import { BrainCircuit, Box, GitBranch, ShieldCheck } from "lucide-react";
 import {
   CtId,
-  CtMetadata,
   CtStatusBadge,
 } from "@/features/ct/components/CtContent";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import type { CtStatus } from "@/features/ct/status";
 import type { StepName } from "@/features/ct/types";
+import { InfoItem } from "@/shared/components/data-display/InfoItem";
 import { Table } from "@/shared/components/data-display/Table";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import {
   ProgressLine,
   type ProgressLineState,
 } from "@/shared/components/feedback/ProgressLine";
+import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
-import { Divider } from "@/shared/components/ui/Divider";
+import { Card, CardContent, CardHeader } from "@/shared/components/ui/Card";
 import type { CandidateAction, CandidateView } from "@/features/ct/workspaceTypes";
 
 const pipelineStages: {
@@ -126,71 +127,68 @@ export function Candidate({
   });
 
   return (
-    <section className="flex flex-col min-w-0 gap-section">
-      <Divider />
-      <div className="flex flex-wrap items-center gap-2" aria-live="polite">
-        <h3
-          tabIndex={-1}
-          ref={heading}
-          className="text-style-heading text-color-foreground"
-        >
-          {t("p4.candidate")}
-        </h3>
-        <CtStatusBadge status={run.state} />
-      </div>
-      <ProgressLine
-        steps={progressSteps}
-        className="@container min-w-0 flex-wrap gap-y-3"
-      />
-      <CtMetadata
-        fields={[
-          [
-            t("fields.candidate"),
-            <CtId value={run.candidate_version_id} copyable />,
-          ],
-          ...(champion
-            ? [[t("fields.champion"), champion.name] as [string, string]]
-            : []),
-        ]}
-      />
-      {run.reason && (
-        <p className="wrap-anywhere text-style-body text-color-foreground">
-          {t(`reasons.${run.reason}`, { defaultValue: run.reason })}
-        </p>
-      )}
-      <GateResults gate={run.gate} />
-      {(run.deployment_id || run.cutover_at || run.steps.update) && (
-        <CtMetadata
-          fields={[
-            [
-              t("p4.stages.deployment"),
+    <Card as="section" className="min-w-0">
+      <CardHeader className="border-b border-border pb-4">
+        <Title
+          title={
+            <span
+              className="flex flex-wrap items-center gap-inline"
+              aria-live="polite"
+            >
+              <span ref={heading} tabIndex={-1} className="outline-none">
+                {t("p4.candidate")}
+              </span>
+              <CtStatusBadge status={run.state} />
+            </span>
+          }
+        />
+      </CardHeader>
+      <CardContent className="flex flex-col min-w-0 gap-section">
+        <ProgressLine
+          steps={progressSteps}
+          className="@container min-w-0 flex-wrap gap-y-3"
+        />
+        <div className="grid grid-cols-1 gap-section sm:grid-cols-2 lg:grid-cols-3">
+          <InfoItem label={t("fields.candidate")}>
+            <CtId value={run.candidate_version_id} copyable />
+          </InfoItem>
+          {champion && (
+            <InfoItem label={t("fields.champion")} value={champion.name} />
+          )}
+        </div>
+        {run.reason && (
+          <p className="wrap-anywhere text-style-body text-color-foreground">
+            {t(`reasons.${run.reason}`, { defaultValue: run.reason })}
+          </p>
+        )}
+        <GateResults gate={run.gate} />
+        {(run.deployment_id || run.cutover_at || run.steps.update) && (
+          <div className="grid grid-cols-1 gap-section sm:grid-cols-2 lg:grid-cols-4">
+            <InfoItem label={t("p4.stages.deployment")}>
               <span className="flex min-w-0 flex-wrap items-center gap-2">
                 <CtId value={run.deployment_id} copyable />
                 {run.steps.update && (
                   <CtStatusBadge status={run.steps.update} />
                 )}
-              </span>,
-            ],
-            [
-              t("p4.readiness"),
-              run.steps.verify_runtime ? (
+              </span>
+            </InfoItem>
+            <InfoItem label={t("p4.readiness")}>
+              {run.steps.verify_runtime ? (
                 <CtStatusBadge status={run.steps.verify_runtime} />
               ) : (
                 t("p4.report.unmeasured")
-              ),
-            ],
-            [
-              t("p4.rollback"),
-              run.state === "rolled_back" ? (
+              )}
+            </InfoItem>
+            <InfoItem label={t("p4.rollback")}>
+              {run.state === "rolled_back" ? (
                 <CtStatusBadge status="rolled_back" />
               ) : (
                 t("p4.noRollback")
-              ),
-            ],
-            [t("runs.cutoverAt"), date(run.cutover_at)],
-          ]}
-        />
-      )}
+              )}
+            </InfoItem>
+            <InfoItem label={t("runs.cutoverAt")} value={date(run.cutover_at)} />
+          </div>
+        )}
       {champion && submit && actions.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {actions.map((action) => (
@@ -261,7 +259,8 @@ export function Candidate({
           }}
         />
       )}
-    </section>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -315,16 +314,22 @@ function GateResults({ gate }: { gate: CandidateView["gate"] }) {
           {t(`reasons.${gate.reason}`, { defaultValue: gate.reason })}
         </p>
       )}
-      <CtMetadata
-        fields={[
-          [
-            t("runs.metric"),
-            t(`self.options.${gate.metric}`, { defaultValue: gate.metric }),
-          ],
-          [t("fields.candidate"), number(gate.candidate)],
-          [t("fields.champion"), number(gate.champion)],
-        ]}
-      />
+      <div className="grid grid-cols-1 gap-section sm:grid-cols-3">
+        <InfoItem
+          label={t("runs.metric")}
+          value={t(`self.options.${gate.metric}`, { defaultValue: gate.metric })}
+        />
+        <InfoItem
+          label={t("fields.candidate")}
+          value={number(gate.candidate)}
+          valueClassName="font-mono tabular-nums"
+        />
+        <InfoItem
+          label={t("fields.champion")}
+          value={number(gate.champion)}
+          valueClassName="font-mono tabular-nums"
+        />
+      </div>
       <Table
         data={comparisons}
         getRowId={(row) => row.metric}

@@ -11,7 +11,7 @@ import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
-import { Card } from "@/shared/components/ui/Card";
+import { Card, CardContent, CardHeader } from "@/shared/components/ui/Card";
 import { Divider } from "@/shared/components/ui/Divider";
 import { Select } from "@/shared/components/ui/Select";
 import {
@@ -159,16 +159,20 @@ export default function BenchmarkPage() {
           label: t("title"),
         }}
       />
-      <Card as="section" padding="lg" gap="section">
-        <Title
-          title={benchmark.name}
-          badge={<ReportChecksum checksum={benchmark.checksum} />}
-        />
-        <ReportMeta report={benchmark} />
-        <Callout
-          variant="info"
-          description={`${t("oracle")}${!cells.some(measured) ? ` ${t("recovery")}` : ""}`}
-        />
+      <Card as="section">
+        <CardHeader className="border-b border-border pb-4">
+          <Title
+            title={benchmark.name}
+            badge={<ReportChecksum checksum={benchmark.checksum} />}
+          />
+        </CardHeader>
+        <CardContent className="flex flex-col gap-page">
+          <ReportMeta report={benchmark} />
+          <Callout
+            variant="info"
+            description={`${t("oracle")}${!cells.some(measured) ? ` ${t("recovery")}` : ""}`}
+          />
+        </CardContent>
       </Card>
       <PageTabs
         bordered

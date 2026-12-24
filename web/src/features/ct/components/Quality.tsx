@@ -4,17 +4,17 @@ import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { useQualityHistory } from "@/features/ct/hooks/useCtQueries";
 import type { QualityPoint, WindowDecision } from "@/features/ct/types";
 import { Chart } from "@/shared/components/data-display/Chart";
+import { InfoItem } from "@/shared/components/data-display/InfoItem";
 import { Pagination } from "@/shared/components/data-display/Pagination";
 import { Table } from "@/shared/components/data-display/Table";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { Title } from "@/shared/components/layout/Title";
 import { Card, CardContent, CardHeader } from "@/shared/components/ui/Card";
 import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import {
   CtContent,
   CtDetailLink,
-  CtHeading,
-  CtMetadata,
   CtStatusBadge,
 } from "./CtContent";
 
@@ -176,7 +176,11 @@ function QualityPage({
 }: QualityTimelineProps & { view: "chart" | "table" }) {
   const { t, number, percent } = useCtFormatters();
   const [page, setPage] = useState(1);
-  const query = useQualityHistory(projectId, page, episodeKey);
+  const query = useQualityHistory(
+    projectId,
+    view === "table" ? page : 1,
+    episodeKey,
+  );
   const columns: ColumnDef<QualityPoint>[] = [
     {
       id: "window",
@@ -239,7 +243,7 @@ function QualityPage({
                 stickyFirstColumn
               />
             )}
-            {(page > 1 || data.next) && (
+            {view === "table" && (page > 1 || data.next) && (
               <Pagination
                 page={page}
                 canNext={!!data.next}
@@ -264,17 +268,20 @@ export function QualityTimeline(props: QualityTimelineProps) {
   return (
     <Card>
       <CardHeader className="border-b border-border pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <CtHeading title={t("quality.title")} />
-          <SegmentedControl
-            value={view}
-            onChange={setView}
-            options={[
-              { value: "chart", label: t("ui.chartView") },
-              { value: "table", label: t("ui.tableView") },
-            ]}
-          />
-        </div>
+        <Title
+          title={t("quality.title")}
+          description={t("quality.description")}
+          action={
+            <SegmentedControl
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "chart", label: t("ui.chartView") },
+                { value: "table", label: t("ui.tableView") },
+              ]}
+            />
+          }
+        />
       </CardHeader>
       <CardContent className="flex flex-col min-w-0 gap-section">
         <QualityPage
@@ -305,7 +312,7 @@ export function DecisionEvidence({ decisions }: DecisionEvidenceProps) {
   return (
     <Card>
       <CardHeader className="border-b border-border pb-4">
-        <CtHeading title={t("windows.decisions")} />
+        <Title title={t("windows.decisions")} />
       </CardHeader>
       <CardContent className="flex flex-col gap-group">
         {!decisions.length && (
@@ -347,39 +354,58 @@ export function DecisionEvidence({ decisions }: DecisionEvidenceProps) {
                     }
                     contentClassName="bg-muted"
                   >
-                    <CtMetadata
-                      fields={[
-                        [
-                          t("evidence.triggers"),
+                    <div className="grid grid-cols-1 gap-section sm:grid-cols-2 lg:grid-cols-3">
+                      <InfoItem
+                        label={t("evidence.triggers")}
+                        value={
                           evidence.triggers
                             .map((trigger) => t(`evidence.${trigger}`))
-                            .join(" · ") || "—",
-                        ],
-                        [t("evidence.sample"), number(evidence.sample_count)],
-                        [
-                          t("evidence.positive"),
-                          number(evidence.positive_labels),
-                        ],
-                        [
-                          t("quality.observed_error"),
-                          percent(evidence.observed_error),
-                        ],
-                        [
-                          t("evidence.interval"),
-                          evidence.interval?.map(percent).join(" … ") ?? "—",
-                        ],
-                        [t("evidence.delta"), percent(evidence.delta_harm)],
-                        [
-                          t("evidence.minimum"),
-                          number(evidence.min_positive_labels),
-                        ],
-                        [
-                          t("evidence.disagreement"),
-                          percent(evidence.disagreement),
-                        ],
-                        [t("evidence.tau"), percent(evidence.tau_disagree)],
-                      ]}
-                    />
+                            .join(" · ") || "—"
+                        }
+                      />
+                      <InfoItem
+                        label={t("evidence.sample")}
+                        value={number(evidence.sample_count)}
+                        valueClassName="font-mono tabular-nums"
+                      />
+                      <InfoItem
+                        label={t("evidence.positive")}
+                        value={number(evidence.positive_labels)}
+                        valueClassName="font-mono tabular-nums"
+                      />
+                      <InfoItem
+                        label={t("quality.observed_error")}
+                        value={percent(evidence.observed_error)}
+                        valueClassName="font-mono tabular-nums"
+                      />
+                      <InfoItem
+                        label={t("evidence.interval")}
+                        value={
+                          evidence.interval?.map(percent).join(" … ") ?? "—"
+                        }
+                        valueClassName="font-mono tabular-nums"
+                      />
+                      <InfoItem
+                        label={t("evidence.delta")}
+                        value={percent(evidence.delta_harm)}
+                        valueClassName="font-mono tabular-nums"
+                      />
+                      <InfoItem
+                        label={t("evidence.minimum")}
+                        value={number(evidence.min_positive_labels)}
+                        valueClassName="font-mono tabular-nums"
+                      />
+                      <InfoItem
+                        label={t("evidence.disagreement")}
+                        value={percent(evidence.disagreement)}
+                        valueClassName="font-mono tabular-nums"
+                      />
+                      <InfoItem
+                        label={t("evidence.tau")}
+                        value={percent(evidence.tau_disagree)}
+                        valueClassName="font-mono tabular-nums"
+                      />
+                    </div>
                   </CollapsibleSection>
                 ) : (
                   <p className="text-style-caption text-color-muted-foreground">

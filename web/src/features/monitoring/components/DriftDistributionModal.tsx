@@ -85,7 +85,7 @@ export function DriftDistributionModal({
     <BaseDialog
       title={column.column_name}
       onClose={onClose}
-      className="w-[min(94vw,48rem)]"
+      className="w-4xl max-w-full"
     >
       <div className="flex flex-col gap-section">
         <Card className="flex items-center gap-6 p-3 text-style-body">

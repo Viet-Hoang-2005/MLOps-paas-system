@@ -38,7 +38,6 @@ import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { PageStack } from "@/shared/components/layout/PageStack";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
-import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { Select } from "@/shared/components/ui/Select";
@@ -213,13 +212,6 @@ function CtProject({ projectId }: { projectId: string }) {
     return next;
   }
 
-  function clearEpisode() {
-    const next = new URLSearchParams(params);
-    next.delete("episode_key");
-    next.delete("page");
-    setParams(next);
-  }
-
   const listRoute = {
     episode,
     page,
@@ -294,11 +286,36 @@ function CtProject({ projectId }: { projectId: string }) {
     setParams(next);
   }
 
+  const detailBreadcrumbs =
+    tab === "windows" && id
+      ? [
+          {
+            label: t("title"),
+            to: `${routes.projectCt(projectId)}?${tabParams("overview")}`,
+          },
+          ...(params.get("from") === "overview"
+            ? [
+                {
+                  label: t("ui.pillars.overview"),
+                  to: `${routes.projectCt(projectId)}?${tabParams("overview")}`,
+                },
+              ]
+            : [
+                {
+                  label: t(`tabs.${tab}`),
+                  to: `${routes.projectCt(projectId)}?${listParams()}`,
+                },
+              ]),
+          { label: id.slice(0, 8) },
+        ]
+      : undefined;
+
   return (
     <PageStack fillHeight className="w-full tabular-nums">
       <PageHeader
         title={t("title")}
         description={t("pageDescription")}
+        breadcrumbs={detailBreadcrumbs}
         actions={<ProjectPageSelect />}
         showBack={Boolean(id)}
         onBack={() =>
@@ -317,7 +334,7 @@ function CtProject({ projectId }: { projectId: string }) {
             <Select
               aria-label={t("overview.episode")}
               placeholder={t("overview.episode")}
-              wrapperClassName="w-full min-w-0 sm:w-64"
+              className="w-48 sm:w-56"
               size="md"
               value={episodeValue}
               onChange={handleSelectEpisode}
@@ -331,6 +348,7 @@ function CtProject({ projectId }: { projectId: string }) {
             <Button
               variant="secondary"
               size="md"
+              className="shrink-0"
               onClick={() =>
                 navigate(
                   routes.projectCtConfigure(
@@ -367,14 +385,6 @@ function CtProject({ projectId }: { projectId: string }) {
               { value: "runs", label: t("tabs.runs") },
             ]}
           />
-          {episode && opsValue !== "inbox" && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="info">{t("ui.episodeFilter", { episode })}</Badge>
-              <Button size="sm" variant="ghost" onClick={clearEpisode}>
-                {t("ui.clearEpisodeFilter")}
-              </Button>
-            </div>
-          )}
         </div>
       )}
 
