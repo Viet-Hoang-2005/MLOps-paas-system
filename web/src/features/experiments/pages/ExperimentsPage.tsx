@@ -316,7 +316,7 @@ export default function ExperimentsPage() {
         <div className="flex items-center gap-1.5">
           <code
             title={original.checksum}
-            className="font-mono text-style-code-md text-color-muted-foreground"
+            className="font-mono text-style-code-sm text-color-muted-foreground"
           >
             {original.checksum.slice(0, 7)}
           </code>
