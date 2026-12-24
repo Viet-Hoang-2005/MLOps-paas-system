@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { routes } from "@/app/router/paths";
 import { useBuildTrainingSources } from "@/features/training/hooks/useBuildTrainingSources";
-import { CtContent } from "@/features/ct/components/CtContent";
+import { CtContent, CtId } from "@/features/ct/components/CtContent";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { useRecipes } from "@/features/ct/hooks/useCtWorkspaceQueries";
@@ -85,15 +85,13 @@ export function Automation({
 }) {
   const { t, number } = useCtFormatters();
   const [baseId, setBase] = useState("");
+  const readySnapshots = snapshots.filter((item) => item.state === "ready");
   const options = revisions.filter(
     ({ state, document }) =>
       state === "published" &&
       (document.mode === "replay" ? canReplay : canLive) &&
       document.bindings.champion_version_id &&
-      snapshots.some(
-        ({ id, state }) =>
-          id === document.bindings.dataset_id && state === "ready",
-      ),
+      readySnapshots.some(({ id }) => id === document.bindings.dataset_id),
   );
   const base = options.find(({ id }) => id === baseId) ?? options[0];
   const canTrial =
@@ -102,14 +100,16 @@ export function Automation({
     Boolean(base.document.bindings.recipe_id);
   return (
     <Stack as="section" gap="group" className="min-w-0">
-      <Title title={t("p4.automation")} description={t("p4.intro")} />
-      {base ? (
-        <>
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="w-full max-w-lg">
+      <Title
+        title={t("p4.automation")}
+        description={t("p4.intro")}
+        action={
+          base ? (
+            <div className="flex flex-wrap items-center gap-2">
               <Select
-                size="lg"
-                label={t("p4.baseRevision")}
+                size="md"
+                aria-label={t("p4.baseRevision")}
+                className="w-64 sm:w-72"
                 value={base.id}
                 onChange={setBase}
                 options={options.map(({ id, revision, document }) => ({
@@ -117,18 +117,22 @@ export function Automation({
                   label: `#${number(revision)} · ${document.title}`,
                 }))}
               />
+              {canTrial && (
+                <Button asChild size="md" className="shrink-0">
+                  <Link
+                    to={`${routes.projectCt(projectId)}?tab=replay&trial_revision=${encodeURIComponent(base.id)}`}
+                  >
+                    {t("p4.prepareTrial")}
+                  </Link>
+                </Button>
+              )}
             </div>
-            {canTrial && (
-              <Button asChild>
-                <Link
-                  to={`${routes.projectCt(projectId)}?tab=replay&trial_revision=${encodeURIComponent(base.id)}`}
-                >
-                  {t("p4.prepareTrial")}
-                </Link>
-              </Button>
-            )}
-          </div>
-          {base.document.mode === "replay" &&
+          ) : undefined
+        }
+      />
+      {readySnapshots.length > 0 ? (
+        <>
+          {base?.document.mode === "replay" &&
             base.document.bindings.recipe_id &&
             !canTrial && (
               <Callout
@@ -145,18 +149,19 @@ export function Automation({
               />
             )}
           <AutomationDraft
-            key={base.id}
+            key={base?.id ?? "standalone"}
             projectId={projectId}
             base={base}
+            readySnapshots={readySnapshots}
             canAutoCutover={canAutoCutover}
           />
         </>
       ) : (
         <Placeholder
-          title={t("p4.noRevision")}
+          title={t("p4.noDataset")}
           action={
             <Button asChild variant="secondary">
-              <Link to="?tab=revisions">{t("tabs.revisions")}</Link>
+              <Link to="?tab=datasets">{t("tabs.datasets")}</Link>
             </Button>
           }
         />
@@ -168,26 +173,34 @@ export function Automation({
 function AutomationDraft({
   projectId,
   base,
+  readySnapshots,
   canAutoCutover,
 }: {
   projectId: string;
-  base: ConfigRevision;
+  base?: ConfigRevision;
+  readySnapshots: DatasetView[];
   canAutoCutover: boolean;
 }) {
   const { t } = useCtFormatters();
   const client = useQueryClient();
   const [, navigate] = useSearchParams();
-  const [source, setSource] = useState("builtin");
+  const [source, setSource] = useState("snapshot");
+  const [selectedDatasetId, setSelectedDatasetId] = useState(
+    base?.document.bindings.dataset_id ?? readySnapshots[0]?.id ?? "",
+  );
   const [recipe, setRecipe] = useState(() => ({
     ...snapshotRecipe,
     title: t("p4.snapshotTitle"),
   }));
-  const [gate, setGate] = useState(base.document.gate);
+  const [gate, setGate] = useState<ConfigRevision["document"]["gate"] | null>(
+    base ? base.document.gate : null,
+  );
   const [cutover, setCutover] = useState<
     ConfigRevision["document"]["cutover"]["mode"]
   >(
-    (base.document.mode === "live" && canAutoCutover) ||
-      base.document.cutover.mode !== "automatic"
+    base &&
+      ((base.document.mode === "live" && canAutoCutover) ||
+        base.document.cutover.mode !== "automatic")
       ? base.document.cutover.mode
       : "stop_at_candidate",
   );
@@ -205,7 +218,8 @@ function AutomationDraft({
   const intent = useRef<{ body: string; key: string }>(null);
   const recipesQuery = useRecipes(projectId, true);
   const capabilities = recipesQuery.data?.capabilities ?? null;
-  const datasetId = base.document.bindings.dataset_id;
+  const datasetId =
+    base?.document.bindings.dataset_id ?? selectedDatasetId ?? "";
 
   async function validateCurrent() {
     if (validating || (source === "snapshot" && !recipe.workspace.snapshot_id))
@@ -275,6 +289,13 @@ function AutomationDraft({
         projectId,
         source === "snapshot" ? recipe : undefined,
       );
+      await client.invalidateQueries({
+        queryKey: ctQueryKeys.recipes(projectId),
+      });
+      if (!base || !gate) {
+        navigate({ tab: "revisions", recipe: frozen.id });
+        return;
+      }
       const document = {
         ...base.document,
         gate,
@@ -321,24 +342,38 @@ function AutomationDraft({
                 setError("");
               }}
               options={[
-                { value: "builtin", label: t("p4.hgb") },
                 { value: "snapshot", label: t("p4.snapshot") },
+                { value: "builtin", label: t("p4.hgb") },
               ]}
             />
-            <Select
-              size="lg"
-              label={t("p4.deploymentMode")}
-              value={cutover}
-              disabled={busy}
-              onChange={(value) => setCutover(value as typeof cutover)}
-              options={(base.document.mode === "live" && canAutoCutover
-                ? ["stop_at_candidate", "manual_approval", "automatic"]
-                : ["stop_at_candidate", "manual_approval"]
-              ).map((value) => ({
-                value,
-                label: t(`self.options.${value}`),
-              }))}
-            />
+            {base ? (
+              <Select
+                size="lg"
+                label={t("p4.deploymentMode")}
+                value={cutover}
+                disabled={busy}
+                onChange={(value) => setCutover(value as typeof cutover)}
+                options={(base.document.mode === "live" && canAutoCutover
+                  ? ["stop_at_candidate", "manual_approval", "automatic"]
+                  : ["stop_at_candidate", "manual_approval"]
+                ).map((value) => ({
+                  value,
+                  label: t(`self.options.${value}`),
+                }))}
+              />
+            ) : (
+              <Select
+                size="lg"
+                label={t("self.params.bindings_dataset_id.name")}
+                value={selectedDatasetId}
+                disabled={busy}
+                onChange={setSelectedDatasetId}
+                options={readySnapshots.map((item) => ({
+                  value: item.id,
+                  label: `${item.title} · ${item.id.slice(0, 8)}`,
+                }))}
+              />
+            )}
           </div>
           {source === "snapshot" ? (
             <>
@@ -390,11 +425,11 @@ function AutomationDraft({
               )}
             </>
           ) : (
-            <p className="text-style-body text-color-muted-foreground">
-              {t("p4.builtInHint")}
-            </p>
+            <Callout variant="info" description={t("p4.builtInHint")} />
           )}
-          <GateFields gate={gate} changeGate={setGate} disabled={busy} />
+          {base && gate && (
+            <GateFields gate={gate} changeGate={setGate} disabled={busy} />
+          )}
         </fieldset>
         {error && (
           <Callout
@@ -414,11 +449,20 @@ function AutomationDraft({
         {dryRunJob && (
           <Callout
             variant="info"
-            title={t("p4.dryRunStarted")}
+            title={
+              <span className="flex flex-wrap items-center gap-2">
+                <span>{t("p4.dryRunStarted")}</span>
+                <CtId value={dryRunJob.job_id} copyable />
+              </span>
+            }
+            description={t("p4.dryRunStartedDescription")}
             action={
-              <Button asChild size="sm" variant="secondary">
+              <Button asChild size="md" variant="primary">
                 <Link
-                  to={`${routes.training}/workspaces/${encodeURIComponent(dryRunJob.workspace_id)}?job=${encodeURIComponent(dryRunJob.job_id)}`}
+                  to={routes.trainingJob(
+                    dryRunJob.workspace_id,
+                    dryRunJob.job_id,
+                  )}
                 >
                   {t("p4.openDryRun")}
                 </Link>
@@ -426,7 +470,7 @@ function AutomationDraft({
             }
           />
         )}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button
             type="button"
             variant="secondary"
@@ -456,7 +500,7 @@ function AutomationDraft({
             loading={busy}
             disabled={source === "snapshot" && !recipe.workspace.snapshot_id}
           >
-            {t("p4.saveDraft")}
+            {base ? t("p4.saveDraft") : t("p4.freezeRecipe")}
           </Button>
         </div>
       </form>
@@ -518,7 +562,7 @@ function Snapshots({
             disabled={disabled}
             options={options.map((job) => ({
               value: job.id,
-              label: `${job.model_version} (${job.model_flavor}) · ${date(job.completed_at)}`,
+              label: `${job.project_name ? `${job.project_name} · ` : ""}${job.id.slice(0, 8)} (${job.model_flavor}) · ${date(job.completed_at)}`,
             }))}
             onChange={(id) => {
               const job = options.find((row) => row.id === id);

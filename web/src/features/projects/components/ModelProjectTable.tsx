@@ -156,7 +156,9 @@ export function ModelProjectTable({
               variant="ghost"
               icon={<Settings2 className="h-4 w-4" />}
               onClick={() =>
-                navigate(`/dashboard/projects/${row.original.id}/edit`)
+                navigate(`/dashboard/projects/${row.original.id}/edit`, {
+                  state: { from: "projects" },
+                })
               }
               aria-label={t("workflow.editProjectPreview")}
               title={t("workflow.editProjectPreview")}

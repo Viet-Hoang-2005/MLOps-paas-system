@@ -14,7 +14,6 @@ export const ctEn = {
     confirmationChanged:
       "The Champion or Candidate changed. Review the current state before deciding.",
     snapshotTitle: "Bank Marketing HGB",
-    baseRevision: "Published policy revision",
     prepareTrial: "Set up Candidate trial",
     baselineNeeded:
       "Compute the baseline for this revision before creating a Candidate trial.",
@@ -26,21 +25,31 @@ export const ctEn = {
     builtInHint:
       "The built-in recipe supplies the training files, role mappings, and CPU profile. Gate settings are saved on a new policy draft.",
     saveDraft: "Freeze recipe and save policy draft",
+    freezeRecipe: "Freeze recipe",
+    noDataset:
+      "Upload and validate a dataset snapshot before configuring a Training Recipe.",
     trialName: "{{title}} · Candidate trial",
     championVersion: "{{project}} · Version {{version}}",
     championUnavailable:
       "The current Champion could not be loaded. Refresh before deciding on this Candidate.",
     noRollback: "No rollback recorded",
     automation: "Automation",
+    baseRevision: "Published policy revision",
     intro:
       "Choose a recipe, map its files, and configure the Evaluation Gate before starting a Candidate trial.",
     source: "Recipe source",
     hgb: "Built-in Bank Marketing (HGB)",
     snapshot: "Training Workspace snapshot",
     setup: "Recipe files",
+    setupDescription:
+      "Name this recipe, specify its algorithm and framework flavor, and choose how scores are calibrated.",
     inputs: "Training input roles",
     outputs: "Required outputs",
     resources: "Training resources",
+    resourcesDescription:
+      "Select the CPU profile and maximum runtime allowed for each automated candidate training job.",
+    gateDescription:
+      "Set minimum improvement and historical safety thresholds a Candidate must pass before replacing the Champion.",
     profile: "CPU profile",
     runtime: "Maximum runtime (seconds)",
     file: "{{role}} CSV file",
@@ -78,6 +87,8 @@ export const ctEn = {
     recipeValid: "Recipe matches the Workspace snapshot and dataset schema.",
     dryRun: "Dry-run recipe",
     dryRunStarted: "Dry-run Training Job started.",
+    dryRunStartedDescription:
+      "Open the job snapshot to inspect the packaged Input files, Training logs, and Output artifacts.",
     openDryRun: "Open Training Job",
     transformerPlaceholder: "preprocessor.skops",
     observed: "Observed",
@@ -261,6 +272,10 @@ export const ctEn = {
     },
     replayConsole: {
       newScenario: "New scenario",
+      newScenarioDescription:
+        "Pair a dataset snapshot with a published Replay policy revision to preview windows and label quotas before running.",
+      discardChanges: "Leave and discard this replay scenario draft?",
+      leave: "Leave",
       scenario: "Scenario",
       history: "Run history",
       runLabel: "{{title}} · Run {{run}}",
@@ -271,6 +286,8 @@ export const ctEn = {
       active: "Finish the active run before creating another.",
       empty: "No Replay runs yet",
       progress: "Replay progress",
+      progressDescription:
+        "Control and track the current Replay run window by window.",
       windowsDone: "{{current}} of {{total}} windows processed",
       runAgain: "Run again",
       needsInputs:
@@ -296,12 +313,16 @@ export const ctEn = {
       blocked: "Replay prerequisites",
       saveScenario: "Save scenario",
       noWindows: "No evidence windows recorded",
+      windowsDescription:
+        "Per-window monitoring states and any drift or validation issues recorded during this Replay.",
       unknownWindowStatus: "Unknown status ({{status}})",
       missingWindowStatus: "no value returned",
       windowNumber: "Window",
       state: "Status",
       issue: "Issue",
       childTasks: "Active child tasks",
+      childTasksDescription:
+        "Background maintenance, training, or evaluation runs currently executing for this Replay.",
       noChildTasks: "No active child tasks",
       states: {
         ready: "Ready",
@@ -320,7 +341,7 @@ export const ctEn = {
         resume: "Resume",
         stop: "Stop",
       },
-      inspectEpisode: "Inspect live CT state:",
+      inspectEpisode: "Episode details",
     },
     disabled: "Self-service is not enabled for this account.",
     denied: "You don’t have permission to manage this project.",
@@ -410,6 +431,8 @@ export const ctEn = {
       classes: "Include both yes and no labels.",
     },
     policy: "B4 configuration",
+    policyDescription:
+      "Draft, validate, and publish the B4 monitoring policy, then compute its baseline before running Replay or Live CT.",
     import: "Import JSON",
     new: "New B4 draft",
     noRevisions: "No configuration revisions yet",
@@ -1168,7 +1191,7 @@ export const ctEn = {
       overview: "Overview",
       operations: "Operations",
       configuration: "Configuration",
-      replay: "Replay Lab",
+      replay: "Replay",
       history: "History",
     },
     goalModes: {

@@ -21,7 +21,12 @@ import { toast } from "@/shared/lib/toastStore";
 import { AlertTriangle, Package, Settings2, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 
 const settingsTabs = ["general", "preview", "danger"] as const;
 type SettingsTab = (typeof settingsTabs)[number];
@@ -29,7 +34,11 @@ type SettingsTab = (typeof settingsTabs)[number];
 export default function ProjectEditingPage() {
   const { modelId = "" } = useParams();
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
+  const openedFromAnotherPage = Boolean(
+    (location.state as { from?: string } | null)?.from,
+  );
   const { t } = useTranslation("projects");
   const { t: tCommon } = useTranslation("common");
 
@@ -125,11 +134,15 @@ export default function ProjectEditingPage() {
         title={t("workflow.settings.title")}
         description={t("editingDescription")}
         actions={<ProjectPageSelect />}
-        breadcrumbs={[
-          { label: t("workflow.projects"), to: routes.projects },
-          { label: model.name, to: routes.projectOverview(modelId) },
-          { label: t("workflow.settings.title") },
-        ]}
+        breadcrumbs={
+          openedFromAnotherPage
+            ? [
+                { label: t("workflow.projects"), to: routes.projects },
+                { label: model.name, to: routes.projectOverview(modelId) },
+                { label: t("workflow.settings.title") },
+              ]
+            : undefined
+        }
       />
 
       <PageTabs

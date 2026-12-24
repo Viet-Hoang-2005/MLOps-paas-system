@@ -132,10 +132,6 @@ export function CtHistory({
 
   return (
     <div className="flex flex-col gap-section">
-      <Title
-        title={t("history.title")}
-        description={t("history.description")}
-      />
       <SegmentedControl
         value={section}
         onChange={setSection}

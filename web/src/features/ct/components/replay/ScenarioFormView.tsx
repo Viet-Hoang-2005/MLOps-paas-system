@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useBlocker } from "react-router-dom";
 import { CtMetadata } from "@/features/ct/components/CtContent";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Title } from "@/shared/components/layout/Title";
@@ -16,6 +18,7 @@ import {
   type ScenarioDocument,
 } from "@/features/ct/api/replayApi";
 import type { ConfigRevision, DatasetView } from "@/features/ct/workspaceTypes";
+import { ArrowLeft } from "lucide-react";
 
 export function ScenarioFormView({
   projectId,
@@ -35,28 +38,74 @@ export function ScenarioFormView({
   onCancel: () => void;
 }) {
   const { t, number, date } = useCtFormatters();
-  const [snapshot, setSnapshot] = useState(
-    trial?.document.bindings.dataset_id ?? "",
-  );
-  const [revisionId, setRevision] = useState(trial?.id ?? "");
-  const [title, setTitle] = useState(() => {
-    if (!trial) return "";
-    const name = t("p4.trialName", { title: trial.document.title });
-    return Array.from(name).length <= 80 ? name : trial.document.title;
-  });
+  const [initial] = useState<{
+    snapshot: string;
+    revisionId: string;
+    title: string;
+    executionMode: ExecutionMode;
+    labelClock: ScenarioDocument["label_clock"]["mode"];
+    limit: number;
+    delay: number;
+  }>(() => ({
+    snapshot: trial?.document.bindings.dataset_id ?? "",
+    revisionId: trial?.id ?? "",
+    title: (() => {
+      if (!trial) return "";
+      const name = t("p4.trialName", { title: trial.document.title });
+      return Array.from(name).length <= 80 ? name : trial.document.title;
+    })(),
+    executionMode: trial ? "candidate_only" : "record_only",
+    labelClock: "fixed_delay",
+    limit: 128,
+    delay: 0.25,
+  }));
+  const [snapshot, setSnapshot] = useState(initial.snapshot);
+  const [revisionId, setRevision] = useState(initial.revisionId);
+  const [title, setTitle] = useState(initial.title);
   const [executionMode, setExecutionMode] = useState<ExecutionMode>(
-    trial ? "candidate_only" : "record_only",
+    initial.executionMode,
   );
-  const [labelClock, setLabelClock] =
-    useState<ScenarioDocument["label_clock"]["mode"]>("fixed_delay");
-  const [limit, setLimit] = useState(128);
-  const [delay, setDelay] = useState(0.25);
+  const [labelClock, setLabelClock] = useState<
+    ScenarioDocument["label_clock"]["mode"]
+  >(initial.labelClock);
+  const [limit, setLimit] = useState(initial.limit);
+  const [delay, setDelay] = useState(initial.delay);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const savedRef = useRef(false);
   const [result, setResult] = useState<{
     document: ScenarioDocument;
     preview: ReplayPreview;
   }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  const dirty =
+    snapshot !== initial.snapshot ||
+    revisionId !== initial.revisionId ||
+    title !== initial.title ||
+    executionMode !== initial.executionMode ||
+    labelClock !== initial.labelClock ||
+    limit !== initial.limit ||
+    delay !== initial.delay;
+
+  const blocker = useBlocker(() => dirty && !savedRef.current);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  function requestCancel() {
+    if (dirty && !savedRef.current) {
+      setConfirmLeave(true);
+      return;
+    }
+    onCancel();
+  }
 
   const eligible = revisions.filter(
     (row) =>
@@ -84,7 +133,13 @@ export function ScenarioFormView({
     try {
       if (save && result) {
         const row = await replayApi.save(projectId, result.document);
-        await onSave(row.id);
+        savedRef.current = true;
+        try {
+          await onSave(row.id);
+        } catch (failure) {
+          savedRef.current = false;
+          throw failure;
+        }
         return;
       }
       const { document } = revision;
@@ -151,8 +206,9 @@ export function ScenarioFormView({
       <Card as="section" padding="md" gap="group" className="min-w-0">
         <Title
           title={t("self.replayConsole.newScenario")}
+          description={t("self.replayConsole.newScenarioDescription")}
           action={
-            <Button variant="secondary" onClick={onCancel}>
+            <Button size="md" variant="secondary" icon={<ArrowLeft className="w-4 h-4" />} onClick={requestCancel}>
               {t("ui.backToReplay")}
             </Button>
           }
@@ -166,8 +222,9 @@ export function ScenarioFormView({
     <Card as="section" padding="md" gap="group" className="min-w-0">
       <Title
         title={t("self.replayConsole.newScenario")}
+        description={t("self.replayConsole.newScenarioDescription")}
         action={
-          <Button variant="secondary" disabled={busy} onClick={onCancel}>
+          <Button size="md" variant="secondary" icon={<ArrowLeft className="w-4 h-4" />} disabled={busy} onClick={requestCancel}>
             {t("ui.backToReplay")}
           </Button>
         }
@@ -191,7 +248,10 @@ export function ScenarioFormView({
           label={t("self.snapshots")}
           value={snapshot}
           disabled={busy}
-          options={ready.map((row) => ({ value: row.id, label: row.title }))}
+          options={ready.map((row) => ({
+            value: row.id,
+            label: `${row.title} · ${row.id.slice(0, 8)}`,
+          }))}
           onChange={(id) => {
             setSnapshot(id);
             setRevision("");
@@ -347,7 +407,7 @@ export function ScenarioFormView({
           )}
         </>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button
           variant="secondary"
           loading={busy}
@@ -375,6 +435,27 @@ export function ScenarioFormView({
           {t("self.replayConsole.saveScenario")}
         </Button>
       </div>
+      <ConfirmDialog
+        open={confirmLeave || blocker.state === "blocked"}
+        tone="danger"
+        title={t("fields.unsavedChanges", { ns: "common" })}
+        description={t("self.replayConsole.discardChanges")}
+        confirmText={t("self.replayConsole.leave")}
+        onConfirm={() => {
+          savedRef.current = true;
+          if (blocker.state === "blocked") {
+            setConfirmLeave(false);
+            blocker.proceed();
+            return;
+          }
+          setConfirmLeave(false);
+          onCancel();
+        }}
+        onCancel={() => {
+          setConfirmLeave(false);
+          if (blocker.state === "blocked") blocker.reset();
+        }}
+      />
     </Card>
   );
 }

@@ -40,7 +40,15 @@ import { automationApi } from "@/features/ct/api/automationApi";
 import { Candidate } from "./Candidate";
 import { ReplayReport } from "./ReplayReport";
 import { ScenarioFormView } from "./ScenarioFormView";
-import { Plus } from "lucide-react";
+import {
+  ArrowUpRight,
+  Loader2,
+  Pause,
+  Play,
+  Plus,
+  Square,
+  StepForward,
+} from "lucide-react";
 
 export function Replay({
   projectId,
@@ -248,7 +256,7 @@ export function Replay({
                   )}
                   {executionMode === "candidate_only" && (
                     <Callout
-                      variant="warning"
+                      variant="info"
                       title={t("ui.candidateComputeTitle")}
                       description={t("ui.candidateComputeDesc")}
                     />
@@ -293,6 +301,7 @@ export function Replay({
                     <Card as="section" padding="md" gap="group" className="min-w-0">
                       <Title
                         title={t("self.replayConsole.progress")}
+                        description={t("self.replayConsole.progressDescription")}
                         badge={
                           <Badge
                             variant={
@@ -306,117 +315,164 @@ export function Replay({
                             {t("self.replayConsole.states." + session.state)}
                           </Badge>
                         }
+                        action={
+                          <div className="flex flex-wrap items-center gap-2">
+                            {session.allowed_actions.map((action) => (
+                              <Button
+                                key={action}
+                                size="md"
+                                loading={busy}
+                                disabled={busy}
+                                icon={
+                                  action === "advance" ? (
+                                    <StepForward className="h-4 w-4" />
+                                  ) : action === "stop" ? (
+                                    <Square className="h-3.5 w-3.5" />
+                                  ) : action === "pause" ? (
+                                    <Pause className="h-4 w-4" />
+                                  ) : action === "resume" ? (
+                                    <Play className="h-4 w-4" />
+                                  ) : undefined
+                                }
+                                variant={
+                                  action === "stop"
+                                    ? "danger-outline"
+                                    : "info-outline"
+                                }
+                                onClick={() => {
+                                  if (action === "stop") {
+                                    setConfirmStopSession(session);
+                                    return;
+                                  }
+                                  void execute(async () => {
+                                    await remember(
+                                      await replayApi.command(session, action),
+                                    );
+                                  });
+                                }}
+                              >
+                                {t("self.replayConsole.actions." + action)}
+                              </Button>
+                            ))}
+                            {replayFinished(session) && (
+                              <>
+                                <Button
+                                  size="sm"
+                                  loading={busy}
+                                  disabled={
+                                    busy ||
+                                    !!active ||
+                                    (executionMode === "candidate_only" &&
+                                      !candidateEnabled)
+                                  }
+                                  onClick={() =>
+                                    void start(
+                                      session.scenario_id,
+                                      session.id,
+                                      session.mode,
+                                    )
+                                  }
+                                >
+                                  {t("self.replayConsole.runAgain")}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => showReport(session.id, true)}
+                                >
+                                  {t("p4.report.show")}
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        }
                       />
-                      <Loading
-                        variant="progress"
-                        showPercent={false}
-                        indicatorClassName="motion-reduce:transition-none"
-                        aria-label={t("self.replayConsole.progress")}
-                        value={session.cursor}
-                        max={session.total_windows || 1}
-                      />
-                      <p
-                        className="text-style-body text-color-foreground"
-                        aria-live="polite"
-                      >
-                        {t("self.replayConsole.windowsDone", {
-                          current: number(session.cursor),
-                          total: number(session.total_windows),
-                        })}
-                      </p>
+                      <div className="flex flex-col gap-tight">
+                        <div className="flex items-center justify-between gap-2 text-style-body">
+                          <span
+                            className="text-color-foreground tabular-nums"
+                            aria-live="polite"
+                          >
+                            {t("self.replayConsole.windowsDone", {
+                              current: number(session.cursor),
+                              total: number(session.total_windows),
+                            })}
+                          </span>
+                          <span className="font-mono text-style-caption text-color-muted-foreground tabular-nums">
+                            {Math.round(
+                              (session.cursor / (session.total_windows || 1)) *
+                                100,
+                            )}
+                            %
+                          </span>
+                        </div>
+                        <Loading
+                          variant="progress"
+                          showPercent={false}
+                          indicatorClassName="motion-reduce:transition-none"
+                          aria-label={t("self.replayConsole.progress")}
+                          value={session.cursor}
+                          max={session.total_windows || 1}
+                        />
+                      </div>
                       {session.wait_reason && (
-                        <p className="text-style-body text-color-muted-foreground">
-                          {session.wait_reason}
-                        </p>
+                        <Callout
+                          variant="info"
+                          title={
+                            <span className="inline-flex items-center gap-2">
+                              <span>{session.wait_reason}</span>
+                              {session.state === "running" && (
+                                <Loader2
+                                  className="h-5 w-5 shrink-0 animate-spin motion-reduce:animate-none text-color-primary"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </span>
+                          }
+                        />
                       )}
                       {session.error && (
                         <Callout variant="danger" title={session.error} />
                       )}
-                      <div className="flex flex-wrap gap-2">
-                        {session.allowed_actions.map((action) => (
-                          <Button
-                            key={action}
-                            loading={busy}
-                            disabled={busy}
-                            variant={
-                              action === "stop" ? "danger-outline" : "secondary"
-                            }
-                            onClick={() => {
-                              if (action === "stop") {
-                                setConfirmStopSession(session);
-                                return;
-                              }
-                              void execute(async () => {
-                                await remember(
-                                  await replayApi.command(session, action),
-                                );
-                              });
-                            }}
-                          >
-                            {t("self.replayConsole.actions." + action)}
-                          </Button>
-                        ))}
-                        {replayFinished(session) && (
-                          <>
-                            <Button
-                              loading={busy}
-                              disabled={
-                                busy ||
-                                !!active ||
-                                (executionMode === "candidate_only" &&
-                                  !candidateEnabled)
-                              }
-                              onClick={() =>
-                                void start(
-                                  session.scenario_id,
-                                  session.id,
-                                  session.mode,
-                                )
-                              }
-                            >
-                              {t("self.replayConsole.runAgain")}
-                            </Button>
-                            <Button
-                              variant="secondary"
-                              onClick={() => showReport(session.id, true)}
-                            >
-                              {t("p4.report.show")}
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                      {candidateEnabled &&
-                        executionMode === "candidate_only" && (
-                          <SessionCandidate
-                            key={`candidate-${session.id}`}
-                            session={session}
-                          />
-                        )}
-                      {session.execution.episode_key && (
-                        <>
-                          <Divider />
-                          <div className="flex flex-wrap items-center gap-3 text-style-caption">
-                            <span className="text-color-muted-foreground">
-                              {t("self.replayConsole.inspectEpisode")}
-                            </span>
-                            {(["overview", "windows", "runs"] as const).map(
-                              (targetTab) => (
-                                <Button
-                                  key={targetTab}
-                                  asChild
-                                  size="inline"
-                                  variant="link"
-                                >
-                                  <Link
-                                    to={`?tab=${targetTab}&episode_key=${encodeURIComponent(session.execution.episode_key)}`}
-                                  >
-                                    {t(`tabs.${targetTab}`)}
-                                  </Link>
-                                </Button>
-                              ),
+                      {((candidateEnabled &&
+                        executionMode === "candidate_only") ||
+                        session.execution.episode_key) && (
+                        <div className="flex flex-col gap-group">
+                          {candidateEnabled &&
+                            executionMode === "candidate_only" && (
+                              <SessionCandidate
+                                key={`candidate-${session.id}`}
+                                session={session}
+                              />
                             )}
-                          </div>
-                        </>
+                          {session.execution.episode_key && (
+                            <div className="flex flex-wrap items-center gap-2 text-style-body">
+                              <span className="mr-1 text-style-heading text-color-foreground">
+                                {t("self.replayConsole.inspectEpisode")}
+                              </span>
+                              {(["overview", "windows", "runs"] as const).map(
+                                (targetTab) => (
+                                  <Button
+                                    key={targetTab}
+                                    asChild
+                                    size="sm"
+                                    variant="secondary"
+                                  >
+                                    <Link
+                                      to={`?tab=${targetTab}&episode_key=${encodeURIComponent(session.execution.episode_key)}`}
+                                    >
+                                      {t(`tabs.${targetTab}`)}
+                                      <ArrowUpRight
+                                        className="h-3.5 w-3.5 text-color-muted-foreground"
+                                        aria-hidden="true"
+                                      />
+                                    </Link>
+                                  </Button>
+                                ),
+                              )}
+                            </div>
+                          )}
+                        </div>
                       )}
                       <ReplayActivity
                         key={session.id}
@@ -543,12 +599,9 @@ function SessionCandidate({ session }: { session: ReplaySession }) {
             {error && <Callout role="alert" variant="danger" title={error} />}
           </>
         ) : (
-          <>
-            <Divider />
-            <p className="text-style-body text-color-muted-foreground">
-              {t("p4.noCandidate")}
-            </p>
-          </>
+          <p className="text-style-body text-color-muted-foreground">
+            {t("p4.noCandidate")}
+          </p>
         )
       }
     </CtContent>
@@ -688,9 +741,11 @@ function ReplayActivity({
   }, [running, refreshWindows, refreshRuns]);
   return (
     <div className="flex flex-col min-w-0 gap-group">
-      <h4 className="text-style-heading text-color-foreground">
-        {t("tabs.windows")}
-      </h4>
+      <Divider />
+      <Title
+        title={t("tabs.windows")}
+        description={t("self.replayConsole.windowsDescription")}
+      />
       <CtContent query={windows}>
         {(data) => (
           <Table
@@ -733,9 +788,11 @@ function ReplayActivity({
           />
         )}
       </CtContent>
-      <h4 className="text-style-heading text-color-foreground">
-        {t("self.replayConsole.childTasks")}
-      </h4>
+      <Divider />
+      <Title
+        title={t("self.replayConsole.childTasks")}
+        description={t("self.replayConsole.childTasksDescription")}
+      />
       <CtContent query={runs}>
         {(data) => {
           const active = data.results.filter(

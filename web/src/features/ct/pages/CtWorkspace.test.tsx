@@ -21,6 +21,10 @@ const { get, put, post, remove } = vi.hoisted(() => ({
   post: vi.fn(),
   remove: vi.fn(),
 }));
+vi.mock("react-router-dom", async (original) => ({
+  ...(await original<typeof import("react-router-dom")>()),
+  useBlocker: () => ({ state: "unblocked" }),
+}));
 vi.mock("@/shared/api/client", () => ({
   apiClient: { get, put, post, delete: remove },
 }));
@@ -396,7 +400,7 @@ it("keeps an incomplete Replay preview blocked and uses the project scenario end
   );
   await user.type(screen.getByLabelText("Scenario name"), "January");
   await user.click(screen.getByRole("combobox", { name: "Dataset snapshots" }));
-  await user.click(screen.getByRole("option", { name: "January data" }));
+  await user.click(screen.getByRole("option", { name: /January data/ }));
   await user.click(screen.getByRole("combobox", { name: "Revision history" }));
   await user.click(screen.getByRole("option", { name: /Bank Marketing/ }));
   await user.click(screen.getByRole("button", { name: "Preview" }));
@@ -485,7 +489,7 @@ it("hides unauthorized workflow steps for partial CT entitlements and blocks dir
   expect(screen.queryByRole("button", { name: "Replay" })).toBeNull();
 });
 
-it("allows navigating to Replay for record_only without configuring a recipe/automation step", async () => {
+it("enables Finish on Policy & baseline without configuring a recipe/automation step", async () => {
   const original = get.getMockImplementation()!;
   get.mockImplementation((url: string) => {
     if (url.endsWith("/recipes/")) {
@@ -499,8 +503,9 @@ it("allows navigating to Replay for record_only without configuring a recipe/aut
 
   open("revisions");
   await waitFor(() => {
-    expect(screen.getByRole("button", { name: "Replay" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Finish" })).toBeEnabled();
   });
+  expect(screen.queryByRole("button", { name: "Replay" })).toBeNull();
 });
 
 it("opens Live automation with Replay disabled by the service plan", async () => {
@@ -525,6 +530,38 @@ it("opens Live automation with Replay disabled by the service plan", async () =>
   });
 
   open("automation");
-  expect(await screen.findByText("Published policy revision")).toBeVisible();
+  expect(
+    await screen.findByRole("combobox", { name: "Published policy revision" }),
+  ).toBeVisible();
   expect(screen.queryByRole("button", { name: "Replay" })).toBeNull();
+});
+
+it("confirms before leaving New scenario with unsaved changes", async () => {
+  const original = get.getMockImplementation()!;
+  get.mockImplementation((url: string) =>
+    url.endsWith("/configurations/")
+      ? { data: { items: [published], next_cursor: null } }
+      : original(url),
+  );
+  const { user } = open("replay");
+  await user.click(
+    await screen.findByRole(
+      "button",
+      { name: "New scenario" },
+      { timeout: 5000 },
+    ),
+  );
+  const nameInput = screen.getByLabelText("Scenario name");
+  await user.type(nameInput, "Unsaved draft");
+  await user.click(screen.getByRole("button", { name: "Back to Replay" }));
+  const dialog = await screen.findByRole("alertdialog");
+  expect(dialog).toHaveTextContent(/Unsaved changes/);
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(nameInput).toHaveValue("Unsaved draft");
+  await user.click(screen.getByRole("button", { name: "Back to Replay" }));
+  const confirmDialog = await screen.findByRole("alertdialog");
+  await user.click(
+    within(confirmDialog).getByRole("button", { name: "Leave" }),
+  );
+  expect(screen.queryByLabelText("Scenario name")).toBeNull();
 });
