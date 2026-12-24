@@ -149,7 +149,7 @@ class ResilienceOperatorEndpoint(APIView):
             "project", "operator", "cleanup_confirmed_by", "result_run"
         ).order_by("-created_at")[:30]
         return Response({
-            "enabled": bool(getattr(settings, "RQ2_OPERATOR_WEB_ENABLED", False)),
+            "enabled": bool(getattr(settings, "RESILIENCE_OPERATOR_WEB_ENABLED", False)),
             "target_projects": [{"id": str(p.public_id), "name": p.name} for p in targets],
             "approved_variants": approved_variants(),
             "executions": [render_execution(row) for row in executions],
@@ -170,9 +170,9 @@ class ResilienceExecutionCreateEndpoint(APIView):
     def post(self, request):
         from .tasks import run_operator_resilience
 
-        if not getattr(settings, "RQ2_OPERATOR_WEB_ENABLED", False):
+        if not getattr(settings, "RESILIENCE_OPERATOR_WEB_ENABLED", False):
             return Response(
-                {"code": "feature_disabled", "message": "Operator RQ2 Web execution is disabled on this environment."},
+                {"code": "feature_disabled", "message": "Operator resilience Web execution is disabled on this environment."},
                 status=403,
             )
         body = self.Body(data=request.data)
@@ -188,13 +188,13 @@ class ResilienceExecutionCreateEndpoint(APIView):
         )
         if project.name.lower() != "rq2-resilience":
             return Response(
-                {"code": "invalid_target", "message": "RQ2 fault injection is restricted to the isolated 'rq2-resilience' target project."},
+                {"code": "invalid_target", "message": "Resilience fault injection is restricted to the isolated 'rq2-resilience' target project."},
                 status=400,
             )
         variant = data["variant"]
         if variant not in resilience_lab.SCENARIOS:
             return Response(
-                {"code": "invalid_variant", "message": f"Variant '{variant}' is not an approved driven RQ2 scenario."},
+                {"code": "invalid_variant", "message": f"Variant '{variant}' is not an approved driven resilience scenario."},
                 status=400,
             )
         if variant in resilience_lab.CLUSTER_VARIANTS and not os.environ.get("KUBERNETES_SERVICE_HOST"):
@@ -203,7 +203,7 @@ class ResilienceExecutionCreateEndpoint(APIView):
                 status=400,
             )
         if ResilienceExecution.objects.exclude(state__in=RESILIENCE_EXEC_TERMINAL).exists():
-            raise Conflict("Another RQ2 resilience execution is currently active.")
+            raise Conflict("Another resilience execution is currently active.")
 
         execution = ResilienceExecution.objects.create(
             operator=request.user,
@@ -219,7 +219,7 @@ class ResilienceExecutionCreateEndpoint(APIView):
             "rq2.execution.start",
             "ResilienceExecution",
             execution.public_id,
-            f"Started RQ2 variant '{variant}' (seed={data['seed']}) on {project.name}",
+            f"Started resilience variant '{variant}' (seed={data['seed']}) on {project.name}",
             {"project_id": str(project.public_id), "variant": variant, "seed": data["seed"], "revision": data["revision"]},
         )
         exec_id = str(execution.public_id)
@@ -241,7 +241,7 @@ class ResilienceExecutionActionEndpoint(APIView):
         now = timezone.now()
         if action == "stop":
             if execution.state in RESILIENCE_EXEC_TERMINAL:
-                raise Conflict("This RQ2 execution has already finished.")
+                raise Conflict("This resilience execution has already finished.")
             execution.stop_requested = True
             execution.stop_requested_at = execution.stop_requested_at or now
             if execution.state == "queued":
@@ -257,14 +257,14 @@ class ResilienceExecutionActionEndpoint(APIView):
                 "rq2.execution.stop",
                 "ResilienceExecution",
                 execution.public_id,
-                f"Requested stop for RQ2 execution '{execution.variant}'",
+                f"Requested stop for resilience execution '{execution.variant}'",
                 {"state": execution.state},
             )
             return Response(render_execution(execution))
 
         if action == "confirm-cleanup":
             if execution.state not in RESILIENCE_EXEC_TERMINAL:
-                raise Conflict("Wait for the RQ2 execution to finish or stop before confirming cleanup.")
+                raise Conflict("Wait for the resilience execution to finish or stop before confirming cleanup.")
             residual = ModelProject.objects.filter(
                 owner=execution.operator, name__startswith="rq2-lab-"
             ).count()
@@ -289,7 +289,7 @@ class ResilienceExecutionActionEndpoint(APIView):
                 "rq2.execution.confirm_cleanup",
                 "ResilienceExecution",
                 execution.public_id,
-                f"Confirmed cleanup for RQ2 execution '{execution.variant}'",
+                f"Confirmed cleanup for resilience execution '{execution.variant}'",
                 {"note": execution.cleanup_note},
             )
             return Response(render_execution(execution))

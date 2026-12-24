@@ -28,13 +28,13 @@ containers are published separately, so an interrupted run may be partially appl
 Avoid concurrent publishers to the same AWS JSON container.
 
 Generate the optional Replay HMAC key locally, or publish it to the
-`RQ1_REPLAY_EVALUATOR_KEY` property of `mlops/production-secrets`.
+`REPLAY_EVALUATOR_KEY` property of `mlops/production-secrets`.
 AWS mode uses the value from the selected dotenv file. Use `--env-file`
 with a separate dotenv file if local and Production use different keys.
 
 ```powershell
-python scripts/create_and_push_secrets_to_aws.py --mode local --keys RQ1_REPLAY_EVALUATOR_KEY --auto --yes --non-interactive
-python scripts/create_and_push_secrets_to_aws.py --mode aws --keys RQ1_REPLAY_EVALUATOR_KEY --auto --yes --non-interactive
+python scripts/create_and_push_secrets_to_aws.py --mode local --keys REPLAY_EVALUATOR_KEY --auto --yes --non-interactive
+python scripts/create_and_push_secrets_to_aws.py --mode aws --keys REPLAY_EVALUATOR_KEY --auto --yes --non-interactive
 ```
 
 Other examples:

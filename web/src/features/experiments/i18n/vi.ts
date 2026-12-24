@@ -1,5 +1,5 @@
 export const experimentsVi = {
-  pageDescription: "Theo dõi các phiên Replay, so sánh lượt chạy, chạy ma trận thực nghiệm và xem báo cáo RQ1/RQ2.",
+  pageDescription: "Theo dõi các phiên Replay, so sánh lượt chạy, chạy ma trận thực nghiệm và xem báo cáo Benchmark và Resilience.",
   replay: {
     title: "Điều khiển Replay",
     sessions: "Các phiên Replay",
@@ -147,12 +147,12 @@ export const experimentsVi = {
       seed: "Seed",
       revision: "Nhãn phiên bản",
       warmup: "Chạy khởi động (không tính vào thống kê)",
-      runAction: "Chạy kịch bản RQ2",
-      started: "Đã đưa lượt chạy RQ2 vào hàng đợi.",
+      runAction: "Chạy kịch bản Resilience",
+      started: "Đã đưa lượt chạy Resilience vào hàng đợi.",
       stopRequested: "Đã ghi nhận yêu cầu dừng lượt chạy.",
       cleanupConfirmed: "Đã xác nhận cleanup và lưu vào nhật ký quản trị.",
       cleanupConfirmedNote: "Operator đã xác nhận không còn tài nguyên lab tồn đọng.",
-      executionsTitle: "Lịch sử chạy RQ2 của Operator",
+      executionsTitle: "Lịch sử chạy Resilience của Operator",
       cleanup: "Dọn dẹp",
       cleanupVerified: "Đã xác nhận",
       cleanupPending: "Chờ xác nhận",
@@ -160,11 +160,11 @@ export const experimentsVi = {
       stop: "Dừng",
       confirmCleanup: "Xác nhận cleanup",
       viewEvidence: "Bằng chứng",
-      confirmRunTitle: "Bắt đầu kịch bản gây lỗi RQ2",
+      confirmRunTitle: "Bắt đầu kịch bản gây lỗi Resilience",
       confirmRunDescription:
         "Chạy kịch bản đã duyệt '{{variant}}' trên mục tiêu cô lập rq2-resilience?",
       confirmStopDescription:
-        "Gửi yêu cầu dừng cho kịch bản RQ2 '{{variant}}'?",
+        "Gửi yêu cầu dừng cho kịch bản Resilience '{{variant}}'?",
       states: {
         queued: "Đang chờ",
         running: "Đang chạy",

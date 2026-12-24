@@ -74,7 +74,7 @@ kind: Pod
 metadata:
   name: evaluator-core
   namespace: mlops-paas-core
-  labels: {app.kubernetes.io/name: mlops-paas-rq1-evaluator}
+  labels: {app.kubernetes.io/name: mlops-paas-replay-evaluator}
 spec:
   containers:
     - name: evaluator

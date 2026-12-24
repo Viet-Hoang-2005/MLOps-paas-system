@@ -45,16 +45,16 @@ def read(path):
 
 
 def catalog(project):
-    if not settings.RQ1_REPLAY_CATALOG:
+    if not settings.REPLAY_CATALOG:
         return {}
-    path = Path(settings.RQ1_REPLAY_CATALOG)
+    path = Path(settings.REPLAY_CATALOG)
     entries = json.loads(read(path)).get(str(project.public_id), {})
     require(isinstance(entries, dict) and len(entries) <= 32)
     return entries
 
 
 def approved(entry):
-    root = Path(settings.RQ1_REPLAY_CATALOG).parent
+    root = Path(settings.REPLAY_CATALOG).parent
     design = json.loads(read(root / "rq1-design-v1.json"))
     lock = json.loads(read(root / "pilot-config.lock.json"))
     require(digest(design) == DESIGN and lock.pop("lock_sha256") == digest(lock) == design["pilot_lock_sha256"])

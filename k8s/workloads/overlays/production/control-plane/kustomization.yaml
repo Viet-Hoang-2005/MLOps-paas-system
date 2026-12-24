@@ -2,27 +2,21 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: mlops-paas-core
 
-components:
-- replay
-
 resources:
 - ../../../base/control-plane
 - external-secrets.yaml
 - training-secret-key.yaml
 - scoring-service-token.yaml
+- replay-hmac.yaml
 
 images:
 - name: mlops-paas-control-plane
   newName: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-control-plane
   newTag: c47843ad9742d25a7cca919f7dad75f3acdddbfb
+- name: mlops-paas-rq1-replay
+  newName: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-rq1-replay
+  digest: sha256:bc427c5623301ba08fb071f464f010dcf3bde7084699701318796fef56880960
 
-      # Self-service stays off in Production until the rollout runbook enables the cohort.
-      # Self-service stays off in Production until the rollout runbook enables the cohort.
-      # Multi-tenant self-service CT, Replay, Matrix, and GPU Candidate training enabled in Production.
-      # Multi-tenant self-service CT, Replay, Matrix, and GPU Candidate training enabled in Production.
-      # Multi-tenant self-service CT, Replay, Matrix, and GPU Candidate training enabled in Production.
-      # Multi-tenant self-service CT, Replay, Matrix, and GPU Candidate training enabled in Production.
-      # Multi-tenant self-service CT, Replay, Matrix, and GPU Candidate training enabled in Production.
 patches:
 - patch: |-
     apiVersion: v1
@@ -39,8 +33,8 @@ patches:
       SELF_SERVICE_AUTO_ENROLL: "true"
       SELF_SERVICE_AUTO_ENROLL_EMAIL_PATTERN: ".*"
       TRAINING_GPU_ENABLED: "true"
-      RQ2_OPERATOR_WEB_ENABLED: "false"
-      RQ1_REPLAY_EVALUATOR_URL: http://mlops-paas-rq1-evaluator.mlops-paas-core.svc.cluster.local:8090/deliver
+      RESILIENCE_OPERATOR_WEB_ENABLED: "false"
+      REPLAY_EVALUATOR_URL: http://mlops-paas-replay-evaluator.mlops-paas-core.svc.cluster.local:8090/deliver
   target:
     kind: ConfigMap
     name: mlops-paas-control-plane-config
@@ -66,6 +60,13 @@ patches:
         metadata:
           annotations:
             mlops-paas.io/s3-endpoint: "s3.ap-southeast-1.amazonaws.com"
+        spec:
+          containers:
+          - name: control-plane
+            env:
+            - name: REPLAY_EVALUATOR_KEY
+              valueFrom:
+                secretKeyRef: {name: replay-hmac, key: REPLAY_EVALUATOR_KEY}
   target:
     kind: Deployment
     name: mlops-paas-control-plane
@@ -81,6 +82,13 @@ patches:
         metadata:
           annotations:
             mlops-paas.io/s3-endpoint: "s3.ap-southeast-1.amazonaws.com"
+        spec:
+          containers:
+          - name: worker
+            env:
+            - name: REPLAY_EVALUATOR_KEY
+              valueFrom:
+                secretKeyRef: {name: replay-hmac, key: REPLAY_EVALUATOR_KEY}
   target:
     kind: Deployment
     name: mlops-paas-celery-worker

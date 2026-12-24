@@ -37,8 +37,8 @@ def demo(settings, tmp_path, monkeypatch, django_user_model):
     from replay.rq1.prepare import seal_episode
 
     settings.CT_ENABLED = True
-    settings.RQ1_REPLAY_EVALUATOR_KEY = uuid4().hex
-    settings.RQ1_REPLAY_EVALUATOR_URL = "http://127.0.0.1:1/deliver"
+    settings.REPLAY_EVALUATOR_KEY = uuid4().hex
+    settings.REPLAY_EVALUATOR_URL = "http://127.0.0.1:1/deliver"
     public, private = tmp_path / "public", tmp_path / "restricted"
     public.mkdir()
     design, lock = design_and_lock()
@@ -115,7 +115,7 @@ def demo(settings, tmp_path, monkeypatch, django_user_model):
     catalog = public / "catalog.json"
     entry = {"episode": sealed["episode"], "checksum": sealed["manifest_sha256"]}
     catalog.write_bytes(canonical_json({str(project.public_id): {"demo": entry}}))
-    settings.RQ1_REPLAY_CATALOG = str(catalog)
+    settings.REPLAY_CATALOG = str(catalog)
     result, = list_bundles(project)
     assert not result["issues"] and result["source_kind"] == "pilot"
     assert str(tmp_path) not in json.dumps(result)
@@ -144,7 +144,7 @@ def test_pinned_inputs_and_project_isolation(demo, settings):
     assert list_bundles(session.project)[0]["issues"]
     with pytest.raises(ValueError):
         register_next(session)
-    settings.RQ1_REPLAY_CATALOG = ""
+    settings.REPLAY_CATALOG = ""
     assert list_bundles(session.project) == []
     assert not PredictionRecord.objects.exists()
 
@@ -238,7 +238,7 @@ def test_request_scoped_http_feedback_from_earlier_window(demo, live_server, mon
 
     def callback(client, url, **kwargs):
         nonlocal lose_response
-        if url == settings.RQ1_REPLAY_EVALUATOR_URL:
+        if url == settings.REPLAY_EVALUATOR_URL:
             return original(client, url, **kwargs)
         assert url == f"http://control-plane:8000/internal/ct/label-requests/{request.public_id}/feedback/"
         result = original(client, url.replace("http://control-plane:8000", live_server.url.replace("localhost", "127.0.0.1")), **kwargs)
@@ -249,10 +249,10 @@ def test_request_scoped_http_feedback_from_earlier_window(demo, live_server, mon
 
     monkeypatch.setattr(requests.Session, "post", callback)
     with Server(("127.0.0.1", 0), Handler) as server:
-        server.key = settings.RQ1_REPLAY_EVALUATOR_KEY.encode()
+        server.key = settings.REPLAY_EVALUATOR_KEY.encode()
         server.bundles = {session.checksum: delivery}
         server.session_delivery = SessionDelivery("http://control-plane:8000")
-        settings.RQ1_REPLAY_EVALUATOR_URL = f"http://127.0.0.1:{server.server_port}/deliver"
+        settings.REPLAY_EVALUATOR_URL = f"http://127.0.0.1:{server.server_port}/deliver"
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:

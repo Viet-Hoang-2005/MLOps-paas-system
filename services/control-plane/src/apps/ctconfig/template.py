@@ -2,7 +2,7 @@ from copy import deepcopy
 
 from common.contracts.validator import SCHEMA_VERSION, checksum
 
-TEMPLATE_VERSION = "rq1-v1"
+TEMPLATE_VERSION = "v1"
 
 B4 = {
     "document": {
@@ -93,15 +93,15 @@ def _preset(template_id, name, description, **overrides):
     }
 
 
-RQ1_TEMPLATES = (
+POLICY_TEMPLATES = (
     _preset(
         "b4-default",
-        "B4 Default (RQ1 v1)",
+        "B4 Default (v1)",
         "Balanced B4 policy with standard audit cadence (every 3 windows) and 60/20/20 label pool split.",
     ),
     _preset(
         "b4-conservative",
-        "B4 Conservative (RQ1 v1)",
+        "B4 Conservative (v1)",
         "Higher harm threshold and stricter Gate gain to reduce unnecessary retraining.",
         audit={"every_n_windows": 4, "first_round_rows": 96, "second_round_rows": 128},
         thresholds={"delta_keep": 0.03, "delta_harm": 0.09, "tau_disagree": 0.06, "min_positive_labels": 2},
@@ -109,7 +109,7 @@ RQ1_TEMPLATES = (
     ),
     _preset(
         "b4-high-audit",
-        "B4 High Audit (RQ1 v1)",
+        "B4 High Audit (v1)",
         "Audits every window with larger verify pool for rapid drift detection.",
         audit={"every_n_windows": 1, "first_round_rows": 128, "second_round_rows": 128},
         thresholds={"delta_keep": 0.015, "delta_harm": 0.05, "tau_disagree": 0.04, "min_positive_labels": 1},
@@ -117,7 +117,7 @@ RQ1_TEMPLATES = (
     ),
     _preset(
         "b4-low-budget",
-        "B4 Low Budget (RQ1 v1)",
+        "B4 Low Budget (v1)",
         "Reduces verification frequency and round sizes to minimize label cost.",
         audit={"every_n_windows": 5, "first_round_rows": 64, "second_round_rows": 64},
         label_budget={"collection_percent": 100},
@@ -126,11 +126,11 @@ RQ1_TEMPLATES = (
 
 
 def list_templates():
-    return [deepcopy(item) for item in RQ1_TEMPLATES]
+    return [deepcopy(item) for item in POLICY_TEMPLATES]
 
 
 def get_template(template_id):
-    for item in RQ1_TEMPLATES:
+    for item in POLICY_TEMPLATES:
         if item["id"] == template_id:
             return deepcopy(item)
     return None

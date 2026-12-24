@@ -1065,7 +1065,7 @@ export const ctVi = {
       matrix: "Ma trận thực nghiệm",
       compare: "So sánh phiên chạy",
     },
-    templateSelect: "Mẫu chính sách RQ1",
+    templateSelect: "Mẫu chính sách",
     title: "Ma trận thực nghiệm (Policy × Scenario × Seed)",
     description:
       "So sánh nhiều phiên bản chính sách qua các biến thể kịch bản và seed trên cùng tập mẫu và Champion.",

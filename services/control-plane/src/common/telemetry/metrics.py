@@ -90,7 +90,7 @@ MTTR_BUCKETS = (1, 2, 5, 10, 30, 60, 120, 300, 600, 1800, 3600)
 
 
 class DurableCTCollector:
-    """CT and RQ2 series derived from durable rows at scrape time.
+    """CT and resilience series derived from durable rows at scrape time.
 
     Every replica reads the same rows, so Prometheus can combine replicas with max().
     Labels are bounded enums; run, project and sample ids are never labels.
@@ -142,12 +142,12 @@ class DurableCTCollector:
             value = recovery(run)
             if value is not None:
                 samples.setdefault((str(run.scenario), run.variant), []).append(value)
-        histogram = HistogramMetricFamily("ct_recovery_mttr_seconds", "RQ2 recovery time.", labels=["scenario", "variant"])
+        histogram = HistogramMetricFamily("ct_recovery_mttr_seconds", "Resilience recovery time.", labels=["scenario", "variant"])
         for labels, values in sorted(samples.items()):
             buckets = [(str(b), sum(v <= b for v in values)) for b in MTTR_BUCKETS]
             histogram.add_metric(list(labels), buckets + [("+Inf", len(values))], sum(values))
         yield histogram
-        probes = CounterMetricFamily("ct_predict_probes", "Predict probes in sealed RQ2 runs.", labels=["result"])
+        probes = CounterMetricFamily("ct_predict_probes", "Predict probes in sealed resilience runs.", labels=["result"])
         total, errors = sum(r.probe_count for r in runs), sum(r.probe_errors for r in runs)
         probes.add_metric(["success"], total - errors)
         probes.add_metric(["error"], errors)

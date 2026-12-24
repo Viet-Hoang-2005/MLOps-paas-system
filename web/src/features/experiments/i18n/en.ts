@@ -1,5 +1,5 @@
 export const experimentsEn = {
-  pageDescription: "Inspect Replay sessions, compare runs, execute experiment matrices, and review RQ1/RQ2 reports.",
+  pageDescription: "Inspect Replay sessions, compare runs, execute experiment matrices, and review benchmark and resilience reports.",
   replay: {
     title: "Replay Console",
     sessions: "Replay sessions",
@@ -145,8 +145,8 @@ export const experimentsEn = {
       seed: "Seed",
       revision: "Revision tag",
       warmup: "Warmup run (excluded from aggregates)",
-      runAction: "Run RQ2 case",
-      started: "RQ2 execution queued.",
+      runAction: "Run resilience case",
+      started: "Resilience execution queued.",
       stopRequested: "Stop signal recorded for this execution.",
       cleanupConfirmed: "Cleanup verified and recorded in audit log.",
       cleanupConfirmedNote: "Operator verified no residual lab resources remain.",
@@ -158,11 +158,11 @@ export const experimentsEn = {
       stop: "Stop",
       confirmCleanup: "Confirm cleanup",
       viewEvidence: "Evidence",
-      confirmRunTitle: "Start RQ2 fault-injection case",
+      confirmRunTitle: "Start resilience fault-injection case",
       confirmRunDescription:
         "Run approved scenario '{{variant}}' against the isolated rq2-resilience target?",
       confirmStopDescription:
-        "Request cooperative stop for RQ2 scenario '{{variant}}'?",
+        "Request cooperative stop for resilience scenario '{{variant}}'?",
       states: {
         queued: "Queued",
         running: "Running",

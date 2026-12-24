@@ -1071,7 +1071,7 @@ export const ctEn = {
       matrix: "Experiment Matrix",
       compare: "Compare Runs",
     },
-    templateSelect: "RQ1 policy template",
+    templateSelect: "Policy template",
     title: "Experiment Matrix (Policy × Scenario × Seed)",
     description:
       "Compare multiple policy revisions across scenario variants and seeds on the exact same dataset slice and Champion.",

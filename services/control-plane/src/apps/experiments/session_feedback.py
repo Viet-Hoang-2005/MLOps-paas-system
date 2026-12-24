@@ -41,8 +41,8 @@ def build_request(session, pin, request_id, *, label_cutoff=None, eligible_sampl
     prefix = dataset_prefix(owner.tenant_id, project.public_id, pin.snapshot_id)
     key = f"{prefix}private/labels-{pin.labels_sha256}.csv"
     if (
-        not (settings.CT_ENABLED and settings.SCORING_ENABLED and settings.RQ1_REPLAY_EVALUATOR_URL
-             and settings.RQ1_REPLAY_EVALUATOR_KEY and owner.is_active
+        not (settings.CT_ENABLED and settings.SCORING_ENABLED and settings.REPLAY_EVALUATOR_URL
+             and settings.REPLAY_EVALUATOR_KEY and owner.is_active
              and owner.has_perms(("catalog.add_dataset", "scoring.run_scoring")))
         or not project.is_active or project.deletion_state != "active"
         or session.state not in {"running", "ready", "paused", "pausing"}
