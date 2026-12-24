@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Title } from "@/shared/components/layout/Title";
 import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
 import { Divider } from "@/shared/components/ui/Divider";
 import { Input } from "@/shared/components/ui/Input";
@@ -73,9 +74,11 @@ export function RecipeFields({
     <div className="flex flex-col gap-page">
       <Divider />
       <div className={group}>
-        <h3 className="col-span-full text-style-heading text-color-foreground">
-          {t("p4.setup")}
-        </h3>
+        <Title
+          className="col-span-full"
+          title={t("p4.setup")}
+          description={t("p4.setupDescription")}
+        />
         <Input
           required
           controlSize="lg"
@@ -155,9 +158,11 @@ export function RecipeFields({
 
       <Divider />
       <div className={group}>
-        <h3 className="col-span-full text-style-heading text-color-foreground">
-          {t("p4.resources")}
-        </h3>
+        <Title
+          className="col-span-full"
+          title={t("p4.resources")}
+          description={t("p4.resourcesDescription")}
+        />
         <Select
           size="lg"
           label={t("p4.profile")}
@@ -274,7 +279,7 @@ export function RecipeFields({
         </div>
         <Divider />
         <div className={group}>
-          <h4 className="col-span-full text-style-body-strong text-color-foreground">
+          <h4 className="col-span-full text-style-heading text-color-foreground">
             {t("p4.inputs")}
           </h4>
           {recipe.inputs.map((input, index) => (
@@ -312,7 +317,7 @@ export function RecipeFields({
         </div>
         <Divider />
         <div className={group}>
-          <h4 className="col-span-full text-style-body-strong text-color-foreground">
+          <h4 className="col-span-full text-style-heading text-color-foreground">
             {t("p4.outputs")}
           </h4>
           {requiredOutputRoles.map((role) => (
@@ -372,9 +377,11 @@ export function GateFields({
     <div className="flex flex-col gap-section">
       <Divider />
       <div className={group}>
-        <h3 className="col-span-full text-style-heading text-color-foreground">
-          {t("runs.gate")}
-        </h3>
+        <Title
+          className="col-span-full"
+          title={t("runs.gate")}
+          description={t("p4.gateDescription")}
+        />
         <Select
           size="lg"
           label={t("self.params.gate_metric.name")}

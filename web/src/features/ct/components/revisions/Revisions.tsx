@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { useProjectVersions } from "@/features/versions/hooks/useProjectVersions";
 import { projectQueryKeys } from "@/features/projects/queryKeys";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
+import { useRecipes } from "@/features/ct/hooks/useCtWorkspaceQueries";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { CtContent } from "@/features/ct/components/CtContent";
 import { getApiErrorMessage } from "@/shared/api/errors";
@@ -108,6 +109,7 @@ export function Revisions({
     enabled: !!projectId,
     retry: false,
   });
+  const recipesQuery = useRecipes(projectId, true);
   const [selectedTemplateId, setSelectedTemplateId] = useState("b4-default");
   const live = liveQuery.data;
   useEffect(() => {
@@ -293,9 +295,20 @@ export function Revisions({
             value: row.id,
             label: row.title + " · " + row.id.slice(0, 8),
           })),
-        "bindings.recipe_id": value
-          ? [{ value: String(value), label: String(value).slice(0, 12) }]
-          : [],
+        "bindings.recipe_id": (() => {
+          const list = recipesQuery.data?.recipes ?? [];
+          const mapped = list.map((item) => ({
+            value: item.id,
+            label: `${item.document.title} · ${item.id.slice(0, 8)}`,
+          }));
+          if (value && !list.some((item) => item.id === String(value))) {
+            mapped.unshift({
+              value: String(value),
+              label: String(value).slice(0, 12),
+            });
+          }
+          return [{ value: "", label: t("self.unbound") }, ...mapped];
+        })(),
       }[path] ??
       choices[path as keyof typeof choices]
         ?.filter(
@@ -421,6 +434,7 @@ export function Revisions({
     <fieldset disabled={busy} className="flex flex-col min-w-0 gap-section">
       <Title
         title={t("self.policy")}
+        description={t("self.policyDescription")}
         action={
           <div className="flex flex-wrap items-center gap-2">
             {templatesQuery.data &&
@@ -555,7 +569,6 @@ export function Revisions({
               )}
               {!!prior.length && selected.version > 0 && !dirty && (
                 <Button
-                  size="md"
                   variant="secondary"
                   aria-expanded={!!from}
                   onClick={() => setCompare(from ? "" : prior[0].id)}

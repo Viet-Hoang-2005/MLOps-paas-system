@@ -193,21 +193,6 @@ export function AccountsTab() {
                     className="flex flex-wrap items-center gap-2"
                     aria-label={t("accounts.planCapabilities")}
                   >
-                    {(
-                      [
-                        ["liveEnabled", plan.live_ct_enabled],
-                        ["replayEnabled", plan.replay_enabled],
-                        ["candidateEnabled", plan.candidate_enabled],
-                      ] as const
-                    ).map(([label, enabled]) => (
-                      <Badge
-                        key={label}
-                        variant={enabled ? "success" : "neutral"}
-                      >
-                        {t(`plans.${label}`)} ·{" "}
-                        {t(enabled ? "plans.enabled" : "plans.disabled")}
-                      </Badge>
-                    ))}
                   </div>
                 )}
                 <div className="grid gap-2 border-t border-border pt-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -226,7 +211,7 @@ export function AccountsTab() {
                 {dirty && (
                   <div className="flex justify-end">
                     <Button
-                      size="sm"
+                      size="md"
                       variant="primary"
                       disabled={busy}
                       onClick={() => setPendingConfirm(account)}

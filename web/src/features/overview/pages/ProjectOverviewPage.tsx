@@ -154,7 +154,10 @@ export default function ProjectOverviewPage() {
               asChild
               icon={<Settings2 className="h-4 w-4" />}
             >
-              <Link to={routes.projectEditings(modelId)} />
+              <Link
+                to={routes.projectEditings(modelId)}
+                state={{ from: "overview" }}
+              />
             </Button>
           </div>
         </div>

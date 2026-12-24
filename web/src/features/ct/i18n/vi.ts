@@ -12,7 +12,6 @@ export const ctVi = {
     confirmationChanged:
       "Mô hình chính hoặc ứng viên đã thay đổi. Hãy xem lại trạng thái hiện tại trước khi quyết định.",
     snapshotTitle: "Mô hình HGB cho Bank Marketing",
-    baseRevision: "Bản sửa đổi chính sách đã xuất bản",
     prepareTrial: "Chuẩn bị chạy thử ứng viên",
     baselineNeeded:
       "Tính đường cơ sở cho bản sửa đổi này trước khi tạo lượt chạy thử.",
@@ -24,21 +23,31 @@ export const ctVi = {
     builtInHint:
       "Công thức tích hợp sẵn cung cấp tệp huấn luyện, ánh xạ vai trò và cấu hình CPU. Tiêu chí đánh giá được lưu trong bản nháp chính sách mới.",
     saveDraft: "Đóng băng công thức và lưu bản nháp",
+    freezeRecipe: "Đóng băng công thức",
+    noDataset:
+      "Hãy tải lên và xác thực một bản chụp dữ liệu trước khi cấu hình công thức huấn luyện.",
     trialName: "{{title}} · Chạy thử ứng viên",
     championVersion: "{{project}} · Phiên bản {{version}}",
     championUnavailable:
       "Không tải được mô hình chính hiện tại. Hãy làm mới trước khi quyết định về ứng viên này.",
     noRollback: "Chưa ghi nhận hoàn tác",
     automation: "Tự động hóa",
+    baseRevision: "Phiên bản chính sách đã phát hành",
     intro:
       "Chọn công thức, ánh xạ tệp và cấu hình cổng đánh giá trước khi chạy thử mô hình ứng viên.",
     source: "Nguồn công thức",
     hgb: "Bank Marketing (HGB) tích hợp sẵn",
     snapshot: "Bản chụp không gian huấn luyện",
     setup: "Tệp công thức",
+    setupDescription:
+      "Đặt tên công thức, khai báo thuật toán, framework và cách hiệu chuẩn xác suất đầu ra.",
     inputs: "Vai trò dữ liệu đầu vào",
     outputs: "Tệp đầu ra bắt buộc",
     resources: "Tài nguyên huấn luyện",
+    resourcesDescription:
+      "Chọn cấu hình CPU và thời gian chạy tối đa cho mỗi tác vụ huấn luyện Candidate tự động.",
+    gateDescription:
+      "Thiết lập mức cải thiện tối thiểu và giới hạn an toàn trên dữ liệu lịch sử trước khi Candidate thay thế Champion.",
     profile: "Cấu hình CPU",
     runtime: "Thời gian chạy tối đa (giây)",
     file: "Tệp CSV cho {{role}}",
@@ -76,6 +85,8 @@ export const ctVi = {
     recipeValid: "Công thức khớp với bản chụp Workspace và lược đồ dữ liệu.",
     dryRun: "Chạy thử công thức",
     dryRunStarted: "Đã khởi chạy Training Job kiểm thử công thức.",
+    dryRunStartedDescription:
+      "Mở snapshot của Training Job để xem đầy đủ các file Input đã đóng gói, Training logs và Output artifacts.",
     openDryRun: "Mở Training Job",
     transformerPlaceholder: "preprocessor.skops",
     observed: "Giá trị quan sát",
@@ -257,6 +268,10 @@ export const ctVi = {
     },
     replayConsole: {
       newScenario: "Tạo kịch bản",
+      newScenarioDescription:
+        "Chọn bản chụp dữ liệu và phiên bản chính sách Replay đã phát hành để xem trước số cửa sổ và hạn mức nhãn trước khi chạy.",
+      discardChanges: "Rời trang và bỏ kịch bản Replay chưa lưu này?",
+      leave: "Rời trang",
       scenario: "Kịch bản",
       history: "Lịch sử lượt chạy",
       runLabel: "{{title}} · Lượt {{run}}",
@@ -267,6 +282,8 @@ export const ctVi = {
       active: "Kết thúc lượt đang chạy trước khi tạo lượt khác.",
       empty: "Chưa có lượt phát lại",
       progress: "Tiến độ phát lại",
+      progressDescription:
+        "Điều khiển và theo dõi tiến độ phiên chạy Replay theo từng cửa sổ.",
       windowsDone: "Đã xử lý {{current}} trên {{total}} cửa sổ",
       runAgain: "Chạy lại",
       needsInputs:
@@ -292,12 +309,16 @@ export const ctVi = {
       blocked: "Điều kiện phát lại",
       saveScenario: "Lưu kịch bản",
       noWindows: "Chưa ghi nhận cửa sổ bằng chứng",
+      windowsDescription:
+        "Trạng thái giám sát theo từng cửa sổ và các cảnh báo drift hoặc kiểm định phát sinh trong phiên Replay này.",
       unknownWindowStatus: "Trạng thái chưa xác định ({{status}})",
       missingWindowStatus: "không có giá trị trả về",
       windowNumber: "Cửa sổ",
       state: "Trạng thái",
       issue: "Vấn đề",
       childTasks: "Tác vụ con đang chạy",
+      childTasksDescription:
+        "Các tác vụ bảo trì, huấn luyện hoặc đánh giá nền đang thực thi cho phiên Replay này.",
       noChildTasks: "Không có tác vụ con đang chạy",
       states: {
         ready: "Sẵn sàng",
@@ -316,7 +337,7 @@ export const ctVi = {
         resume: "Tiếp tục",
         stop: "Dừng",
       },
-      inspectEpisode: "Xem chi tiết kỳ CT:",
+      inspectEpisode: "Chi tiết phiên",
     },
     disabled: "Tài khoản này chưa được bật tính năng tự phục vụ.",
     denied: "Bạn không có quyền quản lý dự án này.",
@@ -407,6 +428,8 @@ export const ctVi = {
       classes: "Cần có cả hai nhãn yes và no.",
     },
     policy: "Cấu hình B4",
+    policyDescription:
+      "Soạn thảo, kiểm tra và phát hành chính sách giám sát B4, sau đó tính baseline trước khi chạy Replay hoặc Live CT.",
     import: "Nhập JSON",
     new: "Tạo bản nháp B4",
     noRevisions: "Chưa có phiên bản cấu hình",

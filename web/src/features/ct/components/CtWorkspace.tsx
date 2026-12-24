@@ -5,9 +5,8 @@ import { routes } from "@/app/router/paths";
 import {
   CheckCircle2,
   Database,
-  Play,
   SlidersHorizontal,
-  Sparkles,
+  Cpu,
 } from "lucide-react";
 import { CtContent } from "@/features/ct/components/CtContent";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
@@ -112,6 +111,21 @@ export default function CtWorkspace({
           },
         ]
       : []),
+    ...(candidateEnabled && access.revisions
+      ? [
+          {
+            id: "automation",
+            label: t("ui.workflowSteps.automation"),
+            icon: Cpu,
+            state:
+              tab === "automation"
+                ? ("active" as const)
+                : hasAutomation
+                  ? ("completed" as const)
+                  : ("pending" as const),
+          },
+        ]
+      : []),
     ...(access.revisions
       ? [
           {
@@ -124,32 +138,6 @@ export default function CtWorkspace({
                 : hasPublishedPolicy
                   ? ("completed" as const)
                   : ("pending" as const),
-          },
-        ]
-      : []),
-    ...(candidateEnabled && access.revisions
-      ? [
-          {
-            id: "automation",
-            label: t("ui.workflowSteps.automation"),
-            icon: Sparkles,
-            state:
-              tab === "automation"
-                ? ("active" as const)
-                : hasAutomation
-                  ? ("completed" as const)
-                  : ("pending" as const),
-          },
-        ]
-      : []),
-    ...(access.replay
-      ? [
-          {
-            id: "replay",
-            label: t("ui.workflowSteps.replay"),
-            icon: Play,
-            state:
-              tab === "replay" ? ("active" as const) : ("pending" as const),
           },
         ]
       : []),
@@ -167,7 +155,6 @@ export default function CtWorkspace({
         hasInputSchema &&
         (hasReadyDataset || hasPublishedPolicy || hasAutomation)
       );
-    if (step.id === "replay") return hasPublishedPolicy;
     return false;
   }
 
@@ -183,10 +170,6 @@ export default function CtWorkspace({
   );
 
   function goToStep(stepId: string) {
-    if (stepId === "replay") {
-      navigate(`${routes.projectCt(projectId)}?tab=replay`);
-      return;
-    }
     setParams({ tab: stepId });
   }
 
