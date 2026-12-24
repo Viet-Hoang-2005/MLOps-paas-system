@@ -136,3 +136,17 @@ Evaluator (`replay/ct_evaluator.py`) chạy bằng lệnh `python -m replay.ct_e
 - **Siết hạ tầng AWS (Terraform):**
   - Bắt buộc **IMDSv2** (`http_tokens = "required"`) trên cả `master_node` (`hop_limit = 1`), static `worker_nodes` (`worker_imds_hop_limit = 2`, sẵn sàng hạ xuống 1 khi chuyển Pod-level credentials) và Karpenter nodes (`hop_limit = 1`).
   - Siết `worker_secrets_policy` xuống đúng ARN prefix `mlops-paas*`; tạo IAM policy phạm vi hẹp cho Evaluator (`mlops-evaluator-labels-policy`, chỉ `s3:GetObject` trên prefix dữ liệu nhãn).
+
+## Quyền inference và quyền CT
+
+Access Mode quy định xác thực cho endpoint dự đoán. Chủ sở hữu Project Public hoặc Private sử dụng CT theo Django permissions, quyền trong Service Plan và cấu hình runtime.
+
+| Quyền trong Plan | Phạm vi |
+| --- | --- |
+| `live_ct_enabled` | Kích hoạt Live CT và xử lý bằng chứng từ serving |
+| `replay_enabled` | Tạo và điều khiển Replay, bao gồm Experiment Matrix |
+| `candidate_enabled` | Dùng recipe và chạy Candidate trong một chế độ được cấp quyền |
+
+Automatic cutover của Live vẫn yêu cầu `ct.auto_cutover`, Gate PASS, baseline và xác minh sau chuyển đổi. Khi đổi Access Mode, các phiên và run tiếp tục theo quyền hiện tại. Khi thu hồi quyền, worker dừng cấp công việc mới và dọn phần thực thi liên quan. Run đang xác minh cutover tiếp tục xác minh hoặc rollback.
+
+Admin có thể tắt Replay mà vẫn cho phép Live CT và Candidate. Migration giữ Live CT bật cho Plan cũ và lấy quyền Candidate ban đầu từ giá trị Replay cũ. Nhãn riêng, scoring nội bộ và Candidate staging duy trì kiểm soát quyền riêng.

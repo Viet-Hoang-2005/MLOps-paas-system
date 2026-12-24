@@ -14,7 +14,7 @@ from apps.ct.labeling import release
 from apps.ct.models import MaintenanceRun
 from apps.scoring.tasks import score_session
 
-from . import dataset_replay, matrix as matrix_service
+from . import dataset_replay, matrix as matrix_service, scenarios
 from .models import MATRIX_TERMINAL, REPLAY_TERMINAL, ReplayMatrix, ReplayMatrixCell, ReplaySession
 from .replay_sessions import cancel_requests, check_selection, command as session_command, pending_requests, snapshot
 
@@ -45,6 +45,12 @@ def scan_replays():
         )
         .order_by("updated_at", "pk")
     )
+    from .entitlements import disabled_projects
+
+    revoked = ReplayMatrix.objects.filter(
+        state__in=("ready", "paused"), project__in=disabled_projects("replay_enabled"),
+    )
+    due_matrices = (due_matrices | revoked).order_by("updated_at", "pk")
     for matrix_id in list(due_matrices.values_list("public_id", flat=True)[:25]):
         reconcile_matrix.delay(str(matrix_id))
 
@@ -158,6 +164,8 @@ def progress(session):
     session.wait_reason = ""
     session.deadline_at = session.budget.deadline_at
     pending = None
+    if session.scenario_input_id and session.state != "stopping" and not scenarios.allowed(session.project):
+        session.state, session.error = "stopping", "Replay access revoked."
     if session.state != "stopping":
         requests = pending_requests(session)
         for request in requests.filter(expires_at__lte=now):
@@ -365,6 +373,10 @@ def reconcile_matrix(matrix_id):
             return
 
         now = timezone.now()
+        if matrix.state != "stopping" and not scenarios.allowed(project):
+            matrix.state = "stopping"
+            matrix.version += 1
+            matrix.save(update_fields=["state", "version", "updated_at"])
         running_cells = list(matrix.cells.select_related("session", "scenario_input").filter(state="running"))
         for cell in running_cells:
             if not cell.session_id:
@@ -388,7 +400,9 @@ def reconcile_matrix(matrix_id):
         still_running = matrix.cells.select_related("session").filter(state="running").first()
         if matrix.state == "stopping":
             if still_running and still_running.session_id and still_running.session.state not in REPLAY_TERMINAL:
-                if still_running.session.state != "stopping":
+                if not scenarios.allowed(project):
+                    transaction.on_commit(lambda: reconcile_replay.delay(str(still_running.session.public_id)))
+                elif still_running.session.state != "stopping":
                     stop_session_payload = (
                         project.owner,
                         still_running.session.public_id,

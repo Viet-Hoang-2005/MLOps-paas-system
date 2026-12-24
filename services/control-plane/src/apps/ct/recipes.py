@@ -56,15 +56,9 @@ def profile_vcpu(profile):
 
 
 def enabled(project):
-    from apps.ctconfig.baseline import scoring_allowed
+    from apps.ctconfig.access import capabilities as project_capabilities
 
-    backends = {settings.TRAINING_BACKEND, settings.BUILD_BACKEND, settings.DEPLOYMENT_BACKEND, settings.CT_GATE_BACKEND}
-    return (
-        settings.CT_CANDIDATE_ENABLED and len(backends) == 1
-        and (backends != {"argo"} or bool(settings.ARGO_CT_GATE_WEBHOOK_URL))
-        and project.access_mode == "private"
-        and scoring_allowed(project) and project.owner.has_perm("catalog.add_dataset")
-    )
+    return project_capabilities(project)["candidate"]
 
 
 def bound(project, document):

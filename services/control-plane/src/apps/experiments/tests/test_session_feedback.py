@@ -28,13 +28,20 @@ LABELS = b"sample_id,label,label_time\nfirst,1,10\nsecond,0,20\nextra,1,10\n"
 case = test_core.case
 
 
-@pytest.fixture
-def delivery_case(case, settings, monkeypatch):
+@pytest.fixture(params=["private", "public"])
+def delivery_case(case, settings, monkeypatch, request):
+    case.project.access_mode = request.param
+    case.project.save(update_fields=["access_mode"])
+    from apps.experiments.models import ReplayPlan
+
+    ReplayPlan.objects.get_or_create(name="self-service")
     settings.SCORING_ENABLED = True
+    settings.CT_SELF_SERVICE_ENABLED = True
     settings.RQ1_REPLAY_EVALUATOR_URL = "http://evaluator.invalid/deliver"
     settings.RQ1_REPLAY_EVALUATOR_KEY = uuid4().hex
     owner = case.project.owner
     owner.user_permissions.add(
+        Permission.objects.get(content_type__app_label="ctconfig", codename="use_self_service"),
         Permission.objects.get(content_type__app_label="scoring", codename="run_scoring"),
         Permission.objects.get(content_type__app_label="catalog", codename="add_dataset"),
     )

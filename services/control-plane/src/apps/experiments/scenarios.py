@@ -25,13 +25,10 @@ from .models import ReplayScenario
 
 
 def replay_plan(project):
-    if (
-        project.access_mode == "private" and baseline.scoring_allowed(project)
-        and project.owner.has_perm("catalog.add_dataset")
-    ):
-        plan = entitlements.for_account(project.owner)
-        if plan and plan.replay_enabled:
-            return plan
+    from apps.ctconfig.access import capabilities
+
+    plan = entitlements.for_account(project.owner)
+    return plan if plan and capabilities(project, plan)["replay"] else None
 
 
 def allowed(project):
@@ -216,7 +213,7 @@ def checked_inputs(project, manifest):
     document, pins = manifest["document"], manifest["pins"]
     revision = revision_for(project, document["bindings"])
     candidate_seconds = None
-    if document["execution_mode"] == "candidate_only" and plan.max_candidate_vcpu_seconds is not None:
+    if document["execution_mode"] == "candidate_only":
         recipe = recipes.bound(project, revision.document)
         if recipe is None:
             raise RevisionError("feature_blocked", "The pinned Candidate recipe is unavailable.")

@@ -1,4 +1,9 @@
 export const projectsVi = {
+  publicEndpoint: {
+    title: "Endpoint dự đoán công khai",
+    description:
+      "Ứng dụng bên ngoài có thể gọi predict mà không cần xác thực. Nếu đang bật chuyển đổi tự động, mô hình chính phục vụ các ứng dụng đó có thể thay đổi.",
+  },
   "pageDescription": "Quản lý các dự án mô hình, framework, trạng thái phục vụ và tạo dự án mới.",
   "editingDescription": "Chỉnh sửa thông tin dự án, chế độ truy cập, bản nháp preview hoặc xóa dự án.",
   "access": {

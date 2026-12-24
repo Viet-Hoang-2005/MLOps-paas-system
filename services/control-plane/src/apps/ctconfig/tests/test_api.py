@@ -130,13 +130,23 @@ def publish(world, row, key="publish"):
 @pytest.mark.django_db
 def test_configuration_access_uses_the_project_owners_permissions(world, settings):
     url = f"/api/projects/{world.project.public_id}/ct/configuration/access/"
-    assert world.client.get(url).json() == {
+    access = world.client.get(url).json()
+    assert access.pop("live_ct") == access["baseline"]
+    assert access.pop("candidate") is False
+    assert access.pop("automatic_cutover") is False
+    assert "candidate" in access.pop("blocked_reasons")
+    assert access == {
         "datasets": True, "revisions": True, "baseline": True, "replay": True, "research": False,
     }
     other = world.create("other-self-service-ct@example.com")
     assert other.client.get(url).status_code == 404
     settings.CT_SELF_SERVICE_ENABLED = False
-    assert world.client.get(url).json() == {
+    access = world.client.get(url).json()
+    assert access.pop("live_ct") == access["baseline"]
+    assert access.pop("candidate") is False
+    assert access.pop("automatic_cutover") is False
+    assert "candidate" in access.pop("blocked_reasons")
+    assert access == {
         "datasets": True, "revisions": False, "baseline": False, "replay": False, "research": False,
     }
 

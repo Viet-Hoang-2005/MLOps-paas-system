@@ -5,17 +5,24 @@ import { Callout } from "@/shared/components/feedback/Callout";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
-import type { ConfigRevision, LiveCtStatus } from "@/features/ct/workspaceTypes";
+import type {
+  ConfigRevision,
+  LiveCtStatus,
+} from "@/features/ct/workspaceTypes";
 
 export function LiveCtBanner({
   live,
   selected,
+  canActivateLive,
+  canAutoCutover,
   busy,
   onActivate,
   onDeactivate,
 }: {
   live: LiveCtStatus;
   selected?: ConfigRevision;
+  canActivateLive: boolean;
+  canAutoCutover: boolean;
   busy: boolean;
   onActivate: (revisionId: string) => Promise<void>;
   onDeactivate: () => Promise<void>;
@@ -26,6 +33,8 @@ export function LiveCtBanner({
   >(null);
 
   const canActivate =
+    canActivateLive &&
+    (selected?.document.cutover.mode !== "automatic" || canAutoCutover) &&
     selected?.state === "published" &&
     selected.document.mode === "live" &&
     selected.baseline === "ready" &&
@@ -98,7 +107,10 @@ export function LiveCtBanner({
           )}
           description={t(
             confirmAction === "activate"
-              ? "liveCt.confirmActivate"
+              ? live.public_endpoint &&
+                selected.document.cutover.mode === "automatic"
+                ? "liveCt.confirmPublicAutomatic"
+                : "liveCt.confirmActivate"
               : "liveCt.confirmDeactivate",
             { revision: number(selected.revision) },
           )}

@@ -146,6 +146,7 @@ SEQUENTIAL = ["duplicate-reserve", "duplicate-feedback", "payload-conflict", "du
 def test_lab_cases_hold_every_invariant(demo, variant):
     setup, scenario, _ = resilience_lab.drive(variant)
     document = attempt(demo, variant=variant).run(scenario, setup)
+    assert document["invariants"]["cleanup"], document["invariant_reasons"]["cleanup"]
     assert document["outcome"] == "passed", document["reason"]
     assert all(document["invariants"].values()) and document["logical_jobs"] <= 1
     assert not ModelProject.objects.filter(name__startswith="rq2-lab").exists()

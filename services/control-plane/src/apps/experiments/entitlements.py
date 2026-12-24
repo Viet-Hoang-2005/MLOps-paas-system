@@ -1,6 +1,6 @@
 """Resolve current Replay plan limits for a Project owner."""
 
-from .models import ReplayPlan
+from .models import ReplayPlan, ReplayPlanAssignment
 
 DEFAULT_PLAN = "self-service"
 DEFAULT_MAX_MATRIX_CELLS = 18
@@ -18,6 +18,19 @@ def for_account(account):
     return assigned or ReplayPlan.objects.filter(name=DEFAULT_PLAN).first()
 
 
+def disabled_projects(field):
+    """Find revoked entitlements even for dormant work, including default-plan users."""
+    from apps.catalog.models import ModelProject
+
+    projects = ModelProject.objects.filter(is_active=True, deletion_state="active")
+    assignments = ReplayPlanAssignment.objects.filter(plan__in=ReplayPlan.objects.filter(**{field: True}))
+    if ReplayPlan.objects.filter(name=DEFAULT_PLAN, **{field: True}).exists():
+        return projects.filter(owner_id__in=ReplayPlanAssignment.objects.exclude(
+            pk__in=assignments.values("pk")
+        ).values("account_id"))
+    return projects.exclude(owner_id__in=assignments.values("account_id"))
+
+
 def permits_replay(account):
     plan = for_account(account)
     return bool(plan and plan.replay_enabled)
@@ -25,7 +38,7 @@ def permits_replay(account):
 
 def permits_candidates(plan, vcpu_seconds):
     return (
-        plan is not None and plan.replay_enabled
+        plan is not None and plan.candidate_enabled
         and (plan.max_candidate_vcpu_seconds is None or vcpu_seconds <= plan.max_candidate_vcpu_seconds)
     )
 

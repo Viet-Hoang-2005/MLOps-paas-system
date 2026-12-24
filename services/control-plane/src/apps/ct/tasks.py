@@ -146,6 +146,18 @@ def scan_ct():
     if not settings.CT_ENABLED:
         return
     now = timezone.now()
+    from apps.ctconfig.execution import deactivate_live
+    from apps.experiments.entitlements import disabled_projects
+
+    revoked = disabled_projects("live_ct_enabled").filter(
+        maintenance_policies__is_active=True, maintenance_policies__config__origin="self_service",
+        maintenance_policies__config__mode="live",
+    )
+    for project in revoked.order_by("pk")[:50]:
+        with transaction.atomic():
+            locked = project_lock(project.pk)
+            if revoked.filter(pk=locked.pk).exists():
+                deactivate_live(locked, reason="live_access_revoked")
     periods = CTServingPeriod.objects.filter(
         next_scan_at__lte=now, policy__project__deletion_state="active",
     ).order_by("next_scan_at", "pk").values_list("pk", flat=True)[:20]

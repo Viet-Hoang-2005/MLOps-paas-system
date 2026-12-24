@@ -13,7 +13,7 @@ import uuid
 from datetime import timedelta
 from unittest.mock import patch
 
-from django.db import close_old_connections, transaction
+from django.db import close_old_connections, connections, transaction
 from django.test import Client
 from django.utils import timezone
 
@@ -138,7 +138,10 @@ class Env:
     def remove(self):
         from apps.catalog.projects.deletion import finalize_project_deletion
 
-        close_old_connections()
+        # Cleanup may run inside a caller's transaction. Django would close
+        # that connection because its autocommit state differs from the default.
+        if not connections[self.project._state.db].in_atomic_block:
+            close_old_connections()
         project = ModelProject.objects.filter(pk=self.project.pk).first()
         if project:
             project.deletion_state = "deleting"

@@ -2,6 +2,8 @@ export interface AdminPlan {
   id: number;
   name: string;
   replay_enabled: boolean;
+  live_ct_enabled: boolean;
+  candidate_enabled: boolean;
   max_windows: number | null;
   max_predictions: number | null;
   max_candidate_vcpu_seconds: number | null;
@@ -12,6 +14,8 @@ export interface AdminPlan {
 export interface AdminPlanCreatePayload {
   name: string;
   replay_enabled: boolean;
+  live_ct_enabled: boolean;
+  candidate_enabled: boolean;
   max_windows: number | null;
   max_predictions: number | null;
   max_candidate_vcpu_seconds: number | null;

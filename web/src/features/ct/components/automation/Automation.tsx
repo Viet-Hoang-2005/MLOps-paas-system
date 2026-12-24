@@ -16,7 +16,10 @@ import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { Select } from "@/shared/components/ui/Select";
-import { requestIssues, ctWorkspaceApi } from "@/features/ct/api/ctWorkspaceApi";
+import {
+  requestIssues,
+  ctWorkspaceApi,
+} from "@/features/ct/api/ctWorkspaceApi";
 import { automationApi } from "@/features/ct/api/automationApi";
 import { GateFields, RecipeFields } from "./RecipeFields";
 import type {
@@ -69,17 +72,23 @@ export function Automation({
   projectId,
   revisions,
   snapshots,
+  canReplay,
+  canLive,
+  canAutoCutover,
 }: {
   projectId: string;
   revisions: ConfigRevision[];
   snapshots: DatasetView[];
+  canReplay: boolean;
+  canLive: boolean;
+  canAutoCutover: boolean;
 }) {
   const { t, number } = useCtFormatters();
   const [baseId, setBase] = useState("");
   const options = revisions.filter(
     ({ state, document }) =>
       state === "published" &&
-      document.mode === "replay" &&
+      (document.mode === "replay" ? canReplay : canLive) &&
       document.bindings.champion_version_id &&
       snapshots.some(
         ({ id, state }) =>
@@ -88,13 +97,12 @@ export function Automation({
   );
   const base = options.find(({ id }) => id === baseId) ?? options[0];
   const canTrial =
-    base?.baseline === "ready" && Boolean(base.document.bindings.recipe_id);
+    base?.document.mode === "replay" &&
+    base.baseline === "ready" &&
+    Boolean(base.document.bindings.recipe_id);
   return (
     <Stack as="section" gap="group" className="min-w-0">
-      <Title
-        title={t("p4.automation")}
-        description={t("p4.intro")}
-      />
+      <Title title={t("p4.automation")} description={t("p4.intro")} />
       {base ? (
         <>
           <div className="flex flex-wrap items-end gap-3">
@@ -120,21 +128,28 @@ export function Automation({
               </Button>
             )}
           </div>
-          {base.document.bindings.recipe_id && !canTrial && (
-            <Callout
-              title={t("p4.baselineNeeded")}
-              action={
-                <Button asChild variant="secondary">
-                  <Link
-                    to={`?tab=revisions&revision=${encodeURIComponent(base.id)}`}
-                  >
-                    {t("tabs.revisions")}
-                  </Link>
-                </Button>
-              }
-            />
-          )}
-          <AutomationDraft key={base.id} projectId={projectId} base={base} />
+          {base.document.mode === "replay" &&
+            base.document.bindings.recipe_id &&
+            !canTrial && (
+              <Callout
+                title={t("p4.baselineNeeded")}
+                action={
+                  <Button asChild variant="secondary">
+                    <Link
+                      to={`?tab=revisions&revision=${encodeURIComponent(base.id)}`}
+                    >
+                      {t("tabs.revisions")}
+                    </Link>
+                  </Button>
+                }
+              />
+            )}
+          <AutomationDraft
+            key={base.id}
+            projectId={projectId}
+            base={base}
+            canAutoCutover={canAutoCutover}
+          />
         </>
       ) : (
         <Placeholder
@@ -153,9 +168,11 @@ export function Automation({
 function AutomationDraft({
   projectId,
   base,
+  canAutoCutover,
 }: {
   projectId: string;
   base: ConfigRevision;
+  canAutoCutover: boolean;
 }) {
   const { t } = useCtFormatters();
   const client = useQueryClient();
@@ -169,7 +186,8 @@ function AutomationDraft({
   const [cutover, setCutover] = useState<
     ConfigRevision["document"]["cutover"]["mode"]
   >(
-    base.document.mode === "live" || base.document.cutover.mode !== "automatic"
+    (base.document.mode === "live" && canAutoCutover) ||
+      base.document.cutover.mode !== "automatic"
       ? base.document.cutover.mode
       : "stop_at_candidate",
   );
@@ -233,7 +251,10 @@ function AutomationDraft({
         datasetId,
         source === "snapshot" ? recipe : undefined,
       );
-      setDryRunJob({ job_id: result.job_id, workspace_id: result.workspace_id });
+      setDryRunJob({
+        job_id: result.job_id,
+        workspace_id: result.workspace_id,
+      });
     } catch (failure) {
       setErrors(requestIssues(failure));
       setError(getApiErrorMessage(failure, t("self.error")));
@@ -283,7 +304,10 @@ function AutomationDraft({
 
   return (
     <Card padding="md">
-      <form className="flex flex-col gap-page" onSubmit={(event) => void save(event)}>
+      <form
+        className="flex flex-col gap-page"
+        onSubmit={(event) => void save(event)}
+      >
         <fieldset className="flex flex-col min-w-0 gap-page" disabled={busy}>
           <div className="grid items-end gap-4 sm:grid-cols-2">
             <Select
@@ -307,15 +331,13 @@ function AutomationDraft({
               value={cutover}
               disabled={busy}
               onChange={(value) => setCutover(value as typeof cutover)}
-              options={(base.document.mode === "live"
+              options={(base.document.mode === "live" && canAutoCutover
                 ? ["stop_at_candidate", "manual_approval", "automatic"]
                 : ["stop_at_candidate", "manual_approval"]
-              ).map(
-                (value) => ({
-                  value,
-                  label: t(`self.options.${value}`),
-                }),
-              )}
+              ).map((value) => ({
+                value,
+                label: t(`self.options.${value}`),
+              }))}
             />
           </div>
           {source === "snapshot" ? (
@@ -409,7 +431,9 @@ function AutomationDraft({
             type="button"
             variant="secondary"
             loading={validating}
-            disabled={busy || (source === "snapshot" && !recipe.workspace.snapshot_id)}
+            disabled={
+              busy || (source === "snapshot" && !recipe.workspace.snapshot_id)
+            }
             onClick={() => void validateCurrent()}
           >
             {t("p4.validateRecipe")}
@@ -419,7 +443,9 @@ function AutomationDraft({
               type="button"
               variant="secondary"
               loading={dryRunning}
-              disabled={busy || (source === "snapshot" && !recipe.workspace.snapshot_id)}
+              disabled={
+                busy || (source === "snapshot" && !recipe.workspace.snapshot_id)
+              }
               onClick={() => setConfirmDryRun(true)}
             >
               {t("p4.dryRun")}
@@ -439,7 +465,8 @@ function AutomationDraft({
         title={t("ui.confirmDryRunTitle")}
         description={t("ui.confirmDryRunDescription", {
           flavor: source === "snapshot" ? recipe.flavor : "sklearn",
-          profile: source === "snapshot" ? recipe.resources.cpu_profile : "small",
+          profile:
+            source === "snapshot" ? recipe.resources.cpu_profile : "small",
         })}
         confirmText={t("p4.dryRun")}
         loading={dryRunning}

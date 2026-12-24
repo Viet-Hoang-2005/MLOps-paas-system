@@ -1,4 +1,9 @@
 export const projectsEn = {
+  publicEndpoint: {
+    title: "Public prediction endpoint",
+    description:
+      "External clients can call predict without credentials. If automatic cutover is active, it can replace the Champion serving those clients.",
+  },
   "pageDescription": "Manage your model projects, frameworks, serving status, and create new models.",
   "editingDescription": "Edit project metadata, access mode, draft preview artifacts, or delete the project.",
   "access": {

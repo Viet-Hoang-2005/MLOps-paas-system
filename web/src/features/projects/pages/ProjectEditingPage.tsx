@@ -18,12 +18,7 @@ import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { toast } from "@/shared/lib/toastStore";
-import {
-  AlertTriangle,
-  Package,
-  Settings2,
-  Trash2,
-} from "lucide-react";
+import { AlertTriangle, Package, Settings2, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -49,6 +44,7 @@ export default function ProjectEditingPage() {
   const [draftDescription, setDraftDescription] = useState<string | null>(null);
   const [draftAccessMode, setDraftAccessMode] =
     useState<ModelAccessMode | null>(null);
+  const [confirmPublic, setConfirmPublic] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   const name = draftName ?? model?.name ?? "";
@@ -72,10 +68,10 @@ export default function ProjectEditingPage() {
     return (
       <PageStack fillHeight>
         <PageHeader
-        title={t("workflow.settings.title")}
-        description={t("editingDescription")}
-        actions={<ProjectPageSelect />}
-      />
+          title={t("workflow.settings.title")}
+          description={t("editingDescription")}
+          actions={<ProjectPageSelect />}
+        />
         <Placeholder>
           <Loading size="lg" text={tCommon("statuses.loading")} />
         </Placeholder>
@@ -87,10 +83,10 @@ export default function ProjectEditingPage() {
     return (
       <PageStack fillHeight>
         <PageHeader
-        title={t("workflow.settings.title")}
-        description={t("editingDescription")}
-        actions={<ProjectPageSelect />}
-      />
+          title={t("workflow.settings.title")}
+          description={t("editingDescription")}
+          actions={<ProjectPageSelect />}
+        />
         <Placeholder
           variant="error"
           description={getApiErrorMessage(
@@ -109,6 +105,13 @@ export default function ProjectEditingPage() {
     name.trim() !== model.name ||
     description !== (model.description ?? "") ||
     accessMode !== model.access_mode;
+
+  const saveInfo = () => {
+    update.mutate({
+      id: modelId,
+      payload: { name: name.trim(), description, access_mode: accessMode },
+    });
+  };
 
   const handleCancelInfo = () => {
     setDraftName(null);
@@ -159,14 +162,11 @@ export default function ProjectEditingPage() {
           onSubmit={(event) => {
             event.preventDefault();
             if (!name.trim()) return;
-            update.mutate({
-              id: modelId,
-              payload: {
-                name: name.trim(),
-                description,
-                access_mode: accessMode,
-              },
-            });
+            if (model.access_mode === "private" && accessMode === "public") {
+              setConfirmPublic(true);
+              return;
+            }
+            saveInfo();
           }}
         >
           <Card as="section" padding="lg" className="flex flex-col gap-section">
@@ -220,6 +220,19 @@ export default function ProjectEditingPage() {
             </Button>
           </div>
         </form>
+      )}
+
+      {confirmPublic && (
+        <ConfirmDialog
+          open
+          title={t("publicEndpoint.title")}
+          description={t("publicEndpoint.description")}
+          onCancel={() => setConfirmPublic(false)}
+          onConfirm={() => {
+            setConfirmPublic(false);
+            saveInfo();
+          }}
+        />
       )}
 
       {tab === "preview" && <ModelPreviewEditor modelId={modelId} />}

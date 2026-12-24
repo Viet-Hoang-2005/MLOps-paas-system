@@ -7,6 +7,8 @@ from django.db import models
 class ReplayPlan(models.Model):
     name = models.SlugField(max_length=64, unique=True)
     replay_enabled = models.BooleanField(default=True)
+    live_ct_enabled = models.BooleanField(default=True)
+    candidate_enabled = models.BooleanField(default=False)
     max_windows = models.PositiveIntegerField(null=True, blank=True)
     max_predictions = models.PositiveIntegerField(null=True, blank=True)
     max_candidate_vcpu_seconds = models.PositiveBigIntegerField(null=True, blank=True)

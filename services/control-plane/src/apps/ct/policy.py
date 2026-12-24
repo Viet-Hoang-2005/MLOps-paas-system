@@ -182,6 +182,13 @@ def evaluate(event, window):
     config = window.policy.config
     if not decision_enabled(config) or window.verification.get("terminal"):
         return True
+    if config.get("origin") == "self_service":
+        from apps.ctconfig.access import capabilities
+
+        capability = "replay" if config["mode"] == "replay" else "live_ct"
+        if not capabilities(project)[capability]:
+            record(window, "hold", "feature_access_revoked")
+            return terminal(window)
     if config.get("origin") == "self_service" and config["mode"] == "replay":
         active = window.replay_sessions.filter(state__in=("running", "pausing", "paused")).exists()
     else:

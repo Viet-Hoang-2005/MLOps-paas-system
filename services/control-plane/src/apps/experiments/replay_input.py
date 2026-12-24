@@ -29,7 +29,7 @@ def _identity(project, episode, checksum):
 def _ready(project, episode, policy, m, quotas):
     require(
         settings.CT_ENABLED and settings.RQ1_REPLAY_EVALUATOR_URL and settings.RQ1_REPLAY_EVALUATOR_KEY
-        and project.is_active and project.deletion_state == "active" and project.access_mode == "private"
+        and project.is_active and project.deletion_state == "active"
         and policy and policy.policy_kind == "b4" and policy.is_active and policy.project_id == project.pk
     )
     config = policy.config

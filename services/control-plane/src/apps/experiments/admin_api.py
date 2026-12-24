@@ -21,6 +21,8 @@ class AdminEndpoint(APIView):
 
 class PlanCreateSerializer(serializers.Serializer):
     name = serializers.SlugField(max_length=64)
+    live_ct_enabled = serializers.BooleanField(required=False)
+    candidate_enabled = serializers.BooleanField(required=False)
     replay_enabled = serializers.BooleanField(default=True)
     max_windows = serializers.IntegerField(min_value=1, max_value=10000, required=False, allow_null=True)
     max_predictions = serializers.IntegerField(min_value=1, max_value=100000000, required=False, allow_null=True)
@@ -31,6 +33,8 @@ class PlanCreateSerializer(serializers.Serializer):
 
 
 class PlanUpdateSerializer(serializers.Serializer):
+    live_ct_enabled = serializers.BooleanField(required=False)
+    candidate_enabled = serializers.BooleanField(required=False)
     replay_enabled = serializers.BooleanField(required=False)
     max_windows = serializers.IntegerField(min_value=1, max_value=10000, required=False, allow_null=True)
     max_predictions = serializers.IntegerField(min_value=1, max_value=100000000, required=False, allow_null=True)

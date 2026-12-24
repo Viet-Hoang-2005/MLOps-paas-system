@@ -1,7 +1,7 @@
 export const adminVi = {
   title: "Quản trị nền tảng",
   subtitle:
-    "Quản lý gói Replay, hạn mức tài nguyên, quyền tài khoản, chính sách lưu trữ dữ liệu và lịch sử thao tác quản trị.",
+    "Quản lý gói dịch vụ, hạn mức tài nguyên, quyền tài khoản, chính sách lưu trữ dữ liệu và lịch sử thao tác quản trị.",
   deniedTitle: "Yêu cầu quyền quản trị viên",
   deniedDescription:
     "Tài khoản của bạn không có quyền quản trị (staff) để truy cập trang quản trị nền tảng.",
@@ -13,13 +13,17 @@ export const adminVi = {
     audit: "Lịch sử thao tác",
   },
   plans: {
-    title: "Danh sách gói Replay & hạn mức",
+    title: "Danh sách gói dịch vụ & hạn mức",
     newPlan: "Tạo gói mới",
     editPlan: "Sửa hạn mức",
     cancel: "Hủy",
     save: "Lưu gói",
     create: "Tạo gói",
     name: "Mã gói (slug)",
+    liveEnabled: "Cho phép Live CT",
+    candidateEnabled: "Cho phép huấn luyện ứng viên",
+    revocationWarning:
+      "Thu hồi quyền có thể dừng phiên đang hoạt động và kích hoạt dọn tài nguyên.",
     replayEnabled: "Cho phép Replay",
     maxWindows: "Số cửa sổ tối đa / lượt",
     maxPredictions: "Số dự đoán tối đa / lượt",
@@ -32,9 +36,10 @@ export const adminVi = {
     yes: "Có",
     no: "Không",
     saved: "Đã lưu hạn mức gói.",
-    empty: "Chưa có gói Replay nào.",
+    empty: "Chưa có gói dịch vụ nào.",
   },
   accounts: {
+    planCapabilities: "Quyền theo gói dịch vụ",
     title: "Tài khoản, gói cước & phân quyền",
     searchPlaceholder: "Tìm theo email hoặc họ tên...",
     email: "Tài khoản",
@@ -108,7 +113,7 @@ export const adminVi = {
       "rq2.execution.confirm_cleanup": "Xác nhận dọn dẹp RQ2",
     },
     targets: {
-      ReplayPlan: "Gói Replay",
+      ReplayPlan: "Gói dịch vụ",
       Account: "Tài khoản",
       PlatformRetentionPolicy: "Chính sách lưu trữ",
       ResilienceExecution: "Phiên kiểm thử RQ2",

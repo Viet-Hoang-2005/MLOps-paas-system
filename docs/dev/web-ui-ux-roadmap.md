@@ -155,7 +155,7 @@ Có thể làm Profile, API Keys và khung Admin ngay sau Đợt 1. Phần Notif
 - [ ] **6.1** API Keys thêm prefix, review phạm vi, copy một lần, xác nhận Regenerate và Delete. Xử lý Project không còn tồn tại. Để Last used, Expiration và Rotation thành phần mở rộng khi API hỗ trợ.
 - [ ] **6.2** Notifications dùng chung bộ định tuyến giữa dropdown và trang đầy đủ. Tra cứu ID theo type, giữ filter, trạng thái đọc và đường về khi tài nguyên đã xóa.
 - [ ] **6.3** Settings chia Profile, Security, Preferences, Usage & Plan và Danger Zone. Đồng bộ theme/locale với Header. Giữ luồng OTP, cập nhật phiên và xác nhận xóa.
-- [ ] **6.4** Admin giữ Accounts, Plans, Retention, Audit. Hiện diff phạm vi trước khi thay quyền. Bổ sung thống kê toàn hệ thống khi có endpoint tổng hợp được phân quyền.
+- [ ] **6.4** Admin giữ Accounts, Plans, Retention, Audit. Service Plan hiển thị riêng quyền Live CT, Replay và Candidate. Access Mode điều khiển quyền predict. Hiện diff phạm vi trước khi thay quyền. Bổ sung thống kê toàn hệ thống khi có endpoint tổng hợp được phân quyền.
 - [ ] **6.5** Kiểm tra thu hồi quyền giữa phiên, thay tài khoản, tải lại trang và truy cập URL trực tiếp. Dọn cache có dữ liệu bị thu hồi.
 
 **Nghiệm thu 6.** Tài khoản A không xem được tài nguyên B bằng link trực tiếp. Key giới hạn Project không tự mở rộng sau khi Project mất. Không tìm thấy secret trong URL, log hay cache lưu bền. Sau sửa quyền có thể tra dấu vết Audit nếu backend đã ghi. Thử Retention bằng fixture, không purge tài khoản thật để thử UI.
