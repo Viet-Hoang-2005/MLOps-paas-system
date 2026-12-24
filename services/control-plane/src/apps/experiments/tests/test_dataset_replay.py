@@ -372,8 +372,8 @@ def test_auto_paces_after_pause_and_resume(world):
 
 
 def test_feedback_uses_signed_pins_and_a_resend_charges_once(world, settings, monkeypatch):
-    settings.RQ1_REPLAY_EVALUATOR_URL = "http://evaluator.invalid/deliver"
-    settings.RQ1_REPLAY_EVALUATOR_KEY = "synthetic-test-key"
+    settings.REPLAY_EVALUATOR_URL = "http://evaluator.invalid/deliver"
+    settings.REPLAY_EVALUATOR_KEY = "synthetic-test-key"
     world.scenario["label_clock"] = {"mode": "dataset_column"}
     session = ReplaySession.objects.get(public_id=create(world, scenario_id(world)).json()["id"])
     step(world, session)

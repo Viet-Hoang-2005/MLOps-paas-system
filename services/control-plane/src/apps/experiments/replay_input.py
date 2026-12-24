@@ -28,7 +28,7 @@ def _identity(project, episode, checksum):
 
 def _ready(project, episode, policy, m, quotas):
     require(
-        settings.CT_ENABLED and settings.RQ1_REPLAY_EVALUATOR_URL and settings.RQ1_REPLAY_EVALUATOR_KEY
+        settings.CT_ENABLED and settings.REPLAY_EVALUATOR_URL and settings.REPLAY_EVALUATOR_KEY
         and project.is_active and project.deletion_state == "active"
         and policy and policy.policy_kind == "b4" and policy.is_active and policy.project_id == project.pk
     )
@@ -196,14 +196,14 @@ def register_next(session):
 
 def _send(payload, token=None):
     data = canonical_json(payload)
-    headers = {"X-Replay-Signature": hmac.digest(settings.RQ1_REPLAY_EVALUATOR_KEY.encode(), data, "sha256").hex()}
+    headers = {"X-Replay-Signature": hmac.digest(settings.REPLAY_EVALUATOR_KEY.encode(), data, "sha256").hex()}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     try:
         with requests.Session() as client:
             client.trust_env = False
             response = client.post(
-                settings.RQ1_REPLAY_EVALUATOR_URL, headers=headers, data=data,
+                settings.REPLAY_EVALUATOR_URL, headers=headers, data=data,
                 timeout=(2, 22 if payload.get("mode") == "session-v1" else 15), allow_redirects=False,
                 stream=True,
             )

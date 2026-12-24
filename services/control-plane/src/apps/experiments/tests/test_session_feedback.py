@@ -37,8 +37,8 @@ def delivery_case(case, settings, monkeypatch, request):
     ReplayPlan.objects.get_or_create(name="self-service")
     settings.SCORING_ENABLED = True
     settings.CT_SELF_SERVICE_ENABLED = True
-    settings.RQ1_REPLAY_EVALUATOR_URL = "http://evaluator.invalid/deliver"
-    settings.RQ1_REPLAY_EVALUATOR_KEY = uuid4().hex
+    settings.REPLAY_EVALUATOR_URL = "http://evaluator.invalid/deliver"
+    settings.REPLAY_EVALUATOR_KEY = uuid4().hex
     owner = case.project.owner
     owner.user_permissions.add(
         Permission.objects.get(content_type__app_label="ctconfig", codename="use_self_service"),
@@ -169,7 +169,7 @@ def evaluator(monkeypatch, settings):
     @contextmanager
     def start(control_plane_url="http://control-plane.invalid"):
         with Server(("127.0.0.1", 0), Handler) as server:
-            server.key = settings.RQ1_REPLAY_EVALUATOR_KEY.encode()
+            server.key = settings.REPLAY_EVALUATOR_KEY.encode()
             server.bundles = {}
             server.session_delivery = SessionDelivery(control_plane_url)
             thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -261,7 +261,7 @@ def test_restart_across_two_replicas_reissues_and_commits_each_item_once(
     routes = []
 
     def post(client, address, **kwargs):
-        if address == settings.RQ1_REPLAY_EVALUATOR_URL:
+        if address == settings.REPLAY_EVALUATOR_URL:
             target = routes.pop(0)
             response = original(client, url(target), **kwargs)
             transport.append(response.status_code)

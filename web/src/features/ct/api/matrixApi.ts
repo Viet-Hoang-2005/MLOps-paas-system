@@ -49,7 +49,7 @@ export const comparisonMetrics: readonly ComparisonMetric[] = [
   "vcpu_seconds",
 ];
 
-export interface Rq1Template {
+export interface PolicyTemplate {
   id: string;
   version: string;
   name: string;
@@ -60,9 +60,9 @@ export interface Rq1Template {
   provenance: string;
 }
 
-export interface Rq1TemplateList {
+export interface PolicyTemplateList {
   version: string;
-  templates: Rq1Template[];
+  templates: PolicyTemplate[];
 }
 
 export interface MatrixScenarioVariant {
@@ -290,7 +290,7 @@ const experimentsBase = controlPlaneURL("/experiments/");
 export const matrixApi = {
   templates: async (projectId: string, signal?: AbortSignal) =>
     (
-      await apiClient.get<Rq1TemplateList>(
+      await apiClient.get<PolicyTemplateList>(
         controlPlaneURL(`/projects/${projectId}/ct/configurations/templates/`),
         { signal },
       )

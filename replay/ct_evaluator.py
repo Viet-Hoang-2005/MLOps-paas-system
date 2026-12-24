@@ -207,7 +207,7 @@ def main():
             raise ValueError
         bundles = [Delivery(*pair, control_plane_url=url) for pair in args.bundle]
         by_checksum = {bundle.source.manifest["sha256"]: bundle for bundle in bundles}
-        key = os.environ["RQ1_REPLAY_EVALUATOR_KEY"].encode()
+        key = (os.environ.get("REPLAY_EVALUATOR_KEY") or os.environ["RQ1_REPLAY_EVALUATOR_KEY"]).encode()
         if not key or len(by_checksum) != len(bundles):
             raise ValueError
     except (OSError, KeyError, TypeError, ValueError, AttributeError, IndexError, ArithmeticError, RecursionError):

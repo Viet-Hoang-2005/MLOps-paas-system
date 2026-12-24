@@ -150,8 +150,8 @@ def test_operator_rq2_guards_stop_and_cleanup_confirmation(monkeypatch):
     prod_project = ModelProject.objects.create(owner=operator, name="prod-model")
     lab_project = ModelProject.objects.create(owner=operator, name="rq2-resilience")
 
-    # Disabled by default when RQ2_OPERATOR_WEB_ENABLED=False
-    with override_settings(RQ2_OPERATOR_WEB_ENABLED=False):
+    # Disabled by default when RESILIENCE_OPERATOR_WEB_ENABLED=False
+    with override_settings(RESILIENCE_OPERATOR_WEB_ENABLED=False):
         meta = op_client.get("/api/experiments/resilience/operator/").json()
         assert meta["enabled"] is False
         res = op_client.post(
@@ -161,7 +161,7 @@ def test_operator_rq2_guards_stop_and_cleanup_confirmation(monkeypatch):
         )
         assert res.status_code == 403
 
-    with override_settings(RQ2_OPERATOR_WEB_ENABLED=True):
+    with override_settings(RESILIENCE_OPERATOR_WEB_ENABLED=True):
         # Rejects non-isolated project
         bad_target = op_client.post(
             "/api/experiments/resilience/operator/executions/",

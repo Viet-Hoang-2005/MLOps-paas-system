@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - deployment.yaml
   - celery.yaml
+  - replay-evaluator.yaml
   - scaledobject.yaml
   - service.yaml
   - hpa.yaml
