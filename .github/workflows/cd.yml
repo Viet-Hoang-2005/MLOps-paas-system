@@ -287,11 +287,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           pattern: build-result-*
-          path: build-results
+          path: ${{ runner.temp }}/build-results
           merge-multiple: true
 
       - name: Parse build results
         id: results
+        env:
+          BUILD_RESULTS_DIR: ${{ runner.temp }}/build-results
         run: |
           python3 - <<'PY'
           import glob, json, os
@@ -301,7 +303,8 @@ jobs:
           }
           statuses = {}
           replay_digest = ""
-          for path in sorted(glob.glob("build-results/build-result-*.json")):
+          pattern = os.path.join(os.environ["BUILD_RESULTS_DIR"], "build-result-*.json")
+          for path in sorted(glob.glob(pattern)):
               with open(path, encoding="utf-8") as f:
                   data = json.load(f)
               cid = data["id"]
@@ -442,8 +445,6 @@ jobs:
               lines.append(f"**Failed components:** {', '.join(failed_names)}")
 
           summary = "\n".join(lines) + "\n"
-          with open("delivery_summary.md", "w", encoding="utf-8") as f:
-              f.write(summary)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
               f.write(summary)
           delim = secrets.token_hex(8)
