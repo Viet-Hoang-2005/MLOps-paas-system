@@ -25,7 +25,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: evaluator
-          image: mlops-paas-rq1-replay
+          image: mlops-paas-replay
           command: [python, -m, replay.ct_evaluator]
           args:
             - --self-service
