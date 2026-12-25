@@ -22,7 +22,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from dotenv import dotenv_values
 from dotenv.parser import parse_stream
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 JWT_KEYS = ("JWT_PRIVATE_KEY", "JWT_PUBLIC_KEY")
 GENERATED_KEYS = (
     "DJANGO_SECRET_KEY",
@@ -155,7 +155,7 @@ SECRET_GROUPS: dict[int, dict[str, Any]] = {
         "keys": ["TRAINING_SECRET_ENCRYPTION_KEY"],
     },
     12: {
-        "name": "RQ1 Replay Evaluator",
+        "name": "Replay Evaluator",
         "target": "mlops/production-secrets",
         "keys": ["REPLAY_EVALUATOR_KEY"],
     },
@@ -178,7 +178,7 @@ def parse_groups(raw: str) -> list[int]:
         return list(SECRET_GROUPS)
     if any(not part.isdigit() or int(part) not in SECRET_GROUPS for part in parts):
         raise SecretPreparationError(
-            "Invalid group selection; choose 0 or group numbers 1-11."
+            f"Invalid group selection; choose 0 or group numbers 1-{len(SECRET_GROUPS)}."
         )
     return sorted({int(part) for part in parts})
 
