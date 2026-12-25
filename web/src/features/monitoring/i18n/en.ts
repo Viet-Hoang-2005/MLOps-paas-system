@@ -35,6 +35,7 @@ export const monitoringEn = {
     "previewLoadFailed": "Unable to load the CSV preview.",
     "editTitle": "Edit drift monitor",
     "createTitle": "Create drift monitor",
+    "description": "Select reference data, target columns, and alert thresholds to monitor production data drift.",
     "referenceTitle": "Select reference data",
     "referenceData": "Reference data",
     "thresholdTitle": "Set the trigger threshold (Records)",
@@ -57,6 +58,7 @@ export const monitoringEn = {
     "create": "Create monitor"
   },
   "reportPage": {
+    "description": "Review feature-level distribution shifts and statistical test results for this drift run.",
     "title": "Drift Report",
     "downloadHtml": "Download",
     "loading": "Loading report…",
@@ -103,6 +105,7 @@ export const monitoringEn = {
     "viewCtEvidence": "View CT evidence"
   },
   "detailTitle": "Drift Monitor Details",
+  "detailDescription": "Track drift scores over time, inspect run history, and manage this monitor's configuration.",
   "driftJobId": "Drift ID",
   "modelVersion": "Model version",
   "monitorType": "Monitor type",

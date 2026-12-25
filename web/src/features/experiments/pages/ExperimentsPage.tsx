@@ -35,7 +35,6 @@ import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
-import { CopyButton } from "@/shared/components/ui/CopyButton";
 import { Divider } from "@/shared/components/ui/Divider";
 import { Select } from "@/shared/components/ui/Select";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
@@ -313,15 +312,7 @@ export default function ExperimentsPage() {
       header: t("ui.benchmarkColumns.checksum"),
       enableSorting: false,
       cell: ({ row: { original } }) => (
-        <div className="flex items-center gap-1.5">
-          <code
-            title={original.checksum}
-            className="font-mono text-style-code-sm text-color-muted-foreground"
-          >
-            {original.checksum.slice(0, 7)}
-          </code>
-          <CopyButton value={original.checksum} className="h-6 w-6 shrink-0" />
-        </div>
+        <ResourceId value={original.checksum} maxLength={7} />
       ),
     },
     {

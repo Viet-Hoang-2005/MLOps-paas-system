@@ -28,6 +28,7 @@ export default function ReplayPage() {
     <PageStack className="min-w-0">
       <PageHeader
         title={t("replay.title")}
+        description={t("replay.description")}
         breadcrumbs={[
           {
             label: t("common:navigation.experiments"),

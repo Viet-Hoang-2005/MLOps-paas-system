@@ -12,10 +12,10 @@ import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
 import { Divider } from "@/shared/components/ui/Divider";
 import { Input } from "@/shared/components/ui/Input";
 import { Select } from "@/shared/components/ui/Select";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import {
   CtContent,
   CtDetailLink,
-  CtId,
   CtMetadata,
 } from "./CtContent";
 
@@ -61,7 +61,7 @@ export function Configuration({ projectId }: { projectId: string }) {
                     t("fields.champion"),
                     <span>
                       {data.champion_version && `${data.champion_version} · `}
-                      <CtId value={champion_id} copyable />
+                      <ResourceId value={champion_id} />
                     </span>,
                   ],
                   [t("overview.policy"), current ? number(data.version) : "—"],
@@ -98,7 +98,7 @@ export function Configuration({ projectId }: { projectId: string }) {
                       fields={[
                         [
                           t("fields.champion"),
-                          <CtId value={current.champion_id} copyable />,
+                          <ResourceId value={current.champion_id} />,
                         ],
                         [t("configuration.seed"), number(current.seed)],
                         [
@@ -196,15 +196,24 @@ function ResourceFields({
       fields={[
         [
           t("configuration.calibration"),
-          <CtId value={choice.calibration_version} />,
+          <ResourceId value={choice.calibration_version} copyable={false} />,
         ],
-        [t("configuration.bundle"), <CtId value={choice.bundle_id} />],
-        [t("configuration.lock"), <CtId value={choice.lock_id} />],
+        [
+          t("configuration.bundle"),
+          <ResourceId value={choice.bundle_id} copyable={false} />,
+        ],
+        [
+          t("configuration.lock"),
+          <ResourceId value={choice.lock_id} copyable={false} />,
+        ],
         [
           t("configuration.snapshot"),
-          <CtId value={pair?.snapshot_id ?? null} />,
+          <ResourceId value={pair?.snapshot_id ?? null} copyable={false} />,
         ],
-        [t("configuration.recipe"), <CtId value={pair?.recipe_id ?? null} />],
+        [
+          t("configuration.recipe"),
+          <ResourceId value={pair?.recipe_id ?? null} copyable={false} />,
+        ],
         [t("configuration.cpu"), cpu ?? "—"],
       ]}
     />

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import {
-  CtId,
   CtStatusBadge,
 } from "@/features/ct/components/CtContent";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
@@ -213,16 +213,16 @@ export function ReplayReport({
         <CardContent>
           <div className="grid grid-cols-1 gap-section sm:grid-cols-2 lg:grid-cols-3">
             <InfoItem label={t("p4.report.pinPolicy")}>
-              <CtId value={report.pins.policy_checksum} copyable />
+              <ResourceId value={report.pins.policy_checksum} />
             </InfoItem>
             <InfoItem label={t("p4.report.pinScenario")}>
-              <CtId value={report.pins.scenario_checksum} copyable />
+              <ResourceId value={report.pins.scenario_checksum} />
             </InfoItem>
             <InfoItem label={t("p4.report.pinDataset")}>
-              <CtId value={report.pins.dataset_digest} copyable />
+              <ResourceId value={report.pins.dataset_digest} />
             </InfoItem>
             <InfoItem label={t("p4.report.pinVersion")}>
-              <CtId value={report.pins.version_id} copyable />
+              <ResourceId value={report.pins.version_id} />
             </InfoItem>
             <InfoItem
               label={t("p4.report.pinSeed")}

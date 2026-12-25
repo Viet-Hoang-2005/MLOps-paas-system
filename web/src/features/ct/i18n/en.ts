@@ -131,6 +131,8 @@ export const ctEn = {
       labelsUsed_other: "{{count}} labels used",
       meanDelay: "Mean label delay (seconds)",
       title: "Replay report",
+      description:
+        "Inspect quality estimates, label coverage, drift, recovery metrics, and reproducibility pins for this Replay run.",
       show: "View report",
       scoreSource: "Score source",
       labelSource: "Label source",
@@ -820,6 +822,8 @@ export const ctEn = {
     estimator: "Estimated error",
     drift: "Data drift",
     driftScore: "Drift score",
+    driftRunId: "Drift run ID",
+    viewDriftReport: "View drift report",
     driftDetected: "Drift detected",
     noDrift: "No drift detected",
     cbpe: "CBPE {{value}}",
@@ -832,6 +836,16 @@ export const ctEn = {
     decided: "Decided at",
     decisions: "Decision history",
     noDecisions: "No decisions recorded.",
+    eventsDescription:
+      "Label requests, maintenance triggers, evaluation gates, and cutovers linked to this window.",
+    eventColumn: "Event",
+    eventType: "Type",
+    eventReference: "Reference ID",
+    eventTime: "Time",
+    noEvents: "No events recorded for this window.",
+    detailTitle: "Window detail",
+    detailDescription:
+      "Inspect monitoring metrics, drift checks, decision history, and linked events for this evidence window.",
     emptyTitle: "No evidence windows",
     emptyDescription:
       "Evidence windows appear when the project starts collecting predictions.",
@@ -918,6 +932,9 @@ export const ctEn = {
     invalid_evidence: "The evidence could not be used",
   },
   labels: {
+    detailTitle: "Label request detail",
+    detailDescription:
+      "Inspect requested samples, revealed labels, quota usage, and status for this label request.",
     request: "Label request",
     purpose: "Labeling purpose",
     requested: "Requested samples",
@@ -964,6 +981,9 @@ export const ctEn = {
       "Could not copy the token. You can select and copy it manually.",
   },
   runs: {
+    detailTitle: "Maintenance run detail",
+    detailDescription:
+      "Track training, build, evaluation gate, and cutover steps recorded for this maintenance run.",
     run: "Maintenance run",
     created: "Created at",
     started: "Started at",
@@ -1177,6 +1197,8 @@ export const ctEn = {
   },
   ui: {
     configureTitle: "Configure Continuous Training",
+    configureDescription:
+      "Verify model readiness, upload datasets, freeze a training recipe, and publish the B4 monitoring policy.",
     configureAction: "Configure CT",
     editConfiguration: "Edit configuration",
     showAllFeatures: "Show all ({{count}})",

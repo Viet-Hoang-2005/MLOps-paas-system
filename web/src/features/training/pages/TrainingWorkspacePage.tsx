@@ -654,6 +654,7 @@ function TrainingTrainingWorkspace() {
       <PageStack fillHeight>
         <PageHeader
           title={t("studio.title")}
+          description={t("studio.description")}
           breadcrumbs={breadcrumbs}
           back
           onBack={handleBack}
@@ -683,6 +684,7 @@ function TrainingTrainingWorkspace() {
       <PageStack>
         <PageHeader
           title={t("studio.title")}
+          description={t("studio.description")}
           breadcrumbs={breadcrumbs}
           back
           onBack={handleBack}
@@ -695,6 +697,7 @@ function TrainingTrainingWorkspace() {
     <PageStack>
       <PageHeader
         title={t("studio.title")}
+        description={t("studio.description")}
         breadcrumbs={breadcrumbs}
         back
         onBack={handleBack}

@@ -11,7 +11,6 @@ import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Title } from "@/shared/components/layout/Title";
 import { Card, CardContent, CardHeader } from "@/shared/components/ui/Card";
 import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
-import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import {
   CtContent,
   CtDetailLink,
@@ -36,52 +35,6 @@ function detail(point: QualityPoint, tab = "windows", id = point.id) {
   params.set("id", id);
   params.set("from", "overview");
   return `?${params}`;
-}
-
-function Events({
-  point,
-  compact = false,
-}: {
-  point: QualityPoint;
-  compact?: boolean;
-}) {
-  const { t, date } = useCtFormatters();
-  return (
-    <div className="flex flex-col gap-tight">
-      {point.has_drift && (
-        <div>
-          <CtDetailLink to={detail(point)}>{t("evidence.drift")}</CtDetailLink>
-        </div>
-      )}
-      {point.events.map((event) => {
-        const label = event.kind === "label_request";
-        const name = label
-          ? t(`purpose.${event.purpose}`)
-          : t(`quality.${event.kind}`);
-        const to = label
-          ? detail(point, "labels", event.request_id)
-          : detail(point, "runs", event.run_id);
-        return (
-          <div key={event.kind + to}>
-            <CtDetailLink to={to}>
-              <span title={date(event.at)}>
-                {label ? `${t("labels.request")} · ${name}` : name}
-              </span>
-              {!label && event.status && ` · ${t(`status.${event.status}`)}`}
-              {!compact && (
-                <time
-                  dateTime={event.at}
-                  className="block whitespace-nowrap text-style-caption text-color-muted-foreground"
-                >
-                  {date(event.at)}
-                </time>
-              )}
-            </CtDetailLink>
-          </div>
-        );
-      })}
-    </div>
-  );
 }
 
 function sameSegment(a: QualityPoint | undefined, b: QualityPoint) {
@@ -127,81 +80,45 @@ function QualityChart({ points }: { points: QualityPoint[] }) {
   );
 
   return (
-    <div className="flex flex-col gap-group">
-      <Chart
-        series={chartSeries}
-        markers={markers}
-        markerLegendLabel={t("ui.policyChangeMarker")}
-        showLegend
-        height={200}
-        valueFormatter={(v) => percent(v)}
-        timeFormatter={(ts) => {
-          const point = points[Math.round(ts) - 1];
-          if (!point) return `#${number(Math.round(ts))}`;
-          return t("windows.withPolicy", {
-            number: number(point.ordinal),
-            policy: number(point.policy_version),
-          });
-        }}
-        emptyText={t("windows.emptyTitle")}
-      />
-      <div className="flex flex-wrap gap-2">
-        {points
-          .filter((p) => p.has_drift || p.events.length > 0)
-          .map((point) => (
-            <div
-              key={point.id}
-              className="rounded-surface border border-border bg-muted px-3 py-2 text-style-caption"
-            >
-              <CtDetailLink to={detail(point)}>
-                {t("windows.withPolicy", {
-                  number: number(point.ordinal),
-                  policy: number(point.policy_version),
-                })}
-              </CtDetailLink>
-              <div className="mt-1">
-                <Events point={point} compact />
-              </div>
-            </div>
-          ))}
-      </div>
-    </div>
+    <Chart
+      series={chartSeries}
+      markers={markers}
+      markerLegendLabel={t("ui.policyChangeMarker")}
+      showLegend
+      height={200}
+      valueFormatter={(v) => percent(v)}
+      timeFormatter={(ts) => {
+        const point = points[Math.round(ts) - 1];
+        if (!point) return `#${number(Math.round(ts))}`;
+        return t("windows.withPolicy", {
+          number: number(point.ordinal),
+          policy: number(point.policy_version),
+        });
+      }}
+      emptyText={t("windows.emptyTitle")}
+    />
   );
 }
 
-function QualityPage({
-  projectId,
-  episodeKey,
-  view,
-}: QualityTimelineProps & { view: "chart" | "table" }) {
+function QualityPage({ projectId, episodeKey }: QualityTimelineProps) {
   const { t, number, percent } = useCtFormatters();
   const [page, setPage] = useState(1);
-  const query = useQualityHistory(
-    projectId,
-    view === "table" ? page : 1,
-    episodeKey,
-  );
+  const query = useQualityHistory(projectId, page, episodeKey);
   const columns: ColumnDef<QualityPoint>[] = [
     {
       id: "window",
       header: t("windows.ordinal"),
       cell: ({ row: { original: p } }) => (
         <div className="whitespace-nowrap">
-          <CtDetailLink to={detail(p)}>
+          <CtDetailLink
+            to={detail(p)}
+            id={`${t("fields.champion")} ${p.champion_id.slice(0, 8)}`}
+          >
             {t("windows.withPolicy", {
               number: number(p.ordinal),
               policy: number(p.policy_version),
             })}
           </CtDetailLink>
-          <div className="text-style-caption text-color-muted-foreground">
-            {t("fields.champion")}{" "}
-            <code
-              className="font-mono text-style-code-sm"
-              title={p.champion_id}
-            >
-              {p.champion_id.slice(0, 8)}
-            </code>
-          </div>
         </div>
       ),
     },
@@ -222,28 +139,20 @@ function QualityPage({
       header: t("windows.driftScore"),
       cell: ({ row }) => number(row.original.drift_score),
     },
-    {
-      id: "events",
-      header: t("quality.events"),
-      cell: ({ row }) => <Events point={row.original} />,
-    },
   ];
   return (
     <CtContent query={query} onMissingPage={() => setPage(1)}>
       {(data) =>
         data.results.length ? (
           <>
-            {view === "chart" ? (
-              <QualityChart points={data.results} />
-            ) : (
-              <Table
-                columns={columns}
-                data={data.results}
-                getRowId={(p) => p.id}
-                stickyFirstColumn
-              />
-            )}
-            {view === "table" && (page > 1 || data.next) && (
+            <QualityChart points={data.results} />
+            <Table
+              columns={columns}
+              data={data.results}
+              getRowId={(p) => p.id}
+              stickyFirstColumn
+            />
+            {(page > 1 || data.next) && (
               <Pagination
                 page={page}
                 canNext={!!data.next}
@@ -264,29 +173,17 @@ function QualityPage({
 
 export function QualityTimeline(props: QualityTimelineProps) {
   const { t } = useCtFormatters();
-  const [view, setView] = useState<"chart" | "table">("chart");
   return (
     <Card>
       <CardHeader className="border-b border-border pb-4">
         <Title
           title={t("quality.title")}
           description={t("quality.description")}
-          action={
-            <SegmentedControl
-              value={view}
-              onChange={setView}
-              options={[
-                { value: "chart", label: t("ui.chartView") },
-                { value: "table", label: t("ui.tableView") },
-              ]}
-            />
-          }
         />
       </CardHeader>
       <CardContent className="flex flex-col min-w-0 gap-section">
         <QualityPage
           key={JSON.stringify([props.projectId, props.episodeKey])}
-          view={view}
           {...props}
         />
       </CardContent>
@@ -321,15 +218,15 @@ export function DecisionEvidence({ decisions }: DecisionEvidenceProps) {
         <ol className="divide-y divide-border">
           {decisions.map(
             ({ id, action, reason, labels, decided_at, evidence }) => (
-              <li key={id} className="flex flex-col gap-inline py-4 first:pt-0 last:pb-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <CtStatusBadge status={action} />
-                  <span className="text-style-body-strong text-color-foreground">
+              <li key={id} className="flex flex-col gap-y-group py-4 first:pt-0 last:pb-0">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-style-heading text-color-foreground">
                     {explanation(reason)}
                   </span>
+                  <CtStatusBadge status={action} />
                   <time
                     dateTime={decided_at}
-                    className="text-style-caption text-color-muted-foreground sm:ml-auto"
+                    className="text-style-body text-color-muted-foreground sm:ml-auto"
                   >
                     {date(decided_at)}
                   </time>

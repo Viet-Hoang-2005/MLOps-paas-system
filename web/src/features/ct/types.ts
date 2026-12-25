@@ -133,6 +133,7 @@ export interface EvidenceWindow {
   estimator: { cbpe_error?: number; atc_error?: number };
   drift: {
     status?: DriftStatus;
+    run_id?: string | null;
     has_drift?: boolean | null;
     drift_score?: number | null;
     reason?: string | null;
@@ -163,8 +164,10 @@ export interface WindowDecision {
 }
 
 export interface EvidenceDetail extends EvidenceWindow {
+  episode_key?: string;
   late_count: number;
   decisions: WindowDecision[];
+  events?: QualityEvent[];
 }
 
 export type QualityEvent =
@@ -173,6 +176,8 @@ export type QualityEvent =
       at: string;
       request_id: string;
       purpose: LabelPurpose;
+      status?: LabelRequestStatus;
+      requested_count?: number;
     }
   | {
       kind: "trigger" | "gate" | "cutover" | "rollback";

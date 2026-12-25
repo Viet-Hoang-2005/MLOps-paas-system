@@ -2,7 +2,6 @@ import { useTranslation } from "react-i18next";
 import { TriangleAlert } from "lucide-react";
 import { InfoItem } from "@/shared/components/data-display/InfoItem";
 import { Badge } from "@/shared/components/ui/Badge";
-import { CopyButton } from "@/shared/components/ui/CopyButton";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { accessDenied } from "@/features/experiments/api/experimentsApi";
@@ -27,20 +26,6 @@ export function ReportError({
       description={getApiErrorMessage(error, "")}
       onRetry={retry}
     />
-  );
-}
-
-export function ReportChecksum({ checksum }: { checksum: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-surface border border-border bg-muted px-2.5 py-0.5 text-style-caption font-normal text-color-muted-foreground">
-      <code
-        title={checksum}
-        className="font-mono text-style-code-sm text-color-foreground"
-      >
-        {checksum.slice(0, 7)}
-      </code>
-      <CopyButton value={checksum} className="h-5 w-5 shrink-0" />
-    </span>
   );
 }
 

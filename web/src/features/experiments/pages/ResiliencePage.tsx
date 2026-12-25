@@ -8,7 +8,7 @@ import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
-import { CopyButton } from "@/shared/components/ui/CopyButton";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Divider } from "@/shared/components/ui/Divider";
 import { Input } from "@/shared/components/ui/Input";
 import { Select } from "@/shared/components/ui/Select";
@@ -233,15 +233,7 @@ export function ResilienceSection({ models = [] }: ResilienceSectionProps = {}) 
                   header: t("checksum"),
                   enableSorting: false,
                   cell: ({ row: { original: r } }) => (
-                    <div className="flex items-center gap-1.5">
-                      <code
-                        title={r.id}
-                        className="font-mono text-style-code-sm text-color-muted-foreground"
-                      >
-                        {r.id.slice(0, 7)}
-                      </code>
-                      <CopyButton value={r.id} className="h-6 w-6 shrink-0" />
-                    </div>
+                    <ResourceId value={r.id} maxLength={7} />
                   ),
                 },
                 {

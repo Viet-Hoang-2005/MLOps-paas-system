@@ -7,9 +7,9 @@ import { ctStatusTone, type CtStatus } from "@/features/ct/status";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
-import { CopyButton } from "@/shared/components/ui/CopyButton";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { InfoItem } from "@/shared/components/data-display/InfoItem";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Table } from "@/shared/components/data-display/Table";
@@ -87,8 +87,8 @@ export function CtContent<T>({
           description={getApiErrorMessage(error, t("error.description"))}
           action={
             <Button
-              size="sm"
-              variant="secondary"
+              size="md"
+              variant="primary"
               loading={query.isFetching}
               onClick={retry}
             >
@@ -187,32 +187,7 @@ export function WindowLink({ id }: { id: string }) {
   const episode = params.get("episode_key");
   const next = new URLSearchParams({ id });
   if (episode) next.set("episode_key", episode);
-  return <CtId value={id} to={`?${next}`} />;
-}
-
-export function CtId({
-  value,
-  to,
-  copyable = false,
-}: {
-  value: string | null;
-  to?: string;
-  copyable?: boolean;
-}) {
-  if (!value) return "—";
-  const code = (
-    <code className="font-mono wrap-anywhere text-style-body text-color-foreground">
-      {value}
-    </code>
-  );
-  const content = to ? <CtDetailLink to={to}>{code}</CtDetailLink> : code;
-  if (!copyable) return content;
-  return (
-    <span className="inline-flex min-w-0 items-center gap-1">
-      {content}
-      <CopyButton value={value} className="h-6 w-6 shrink-0" />
-    </span>
-  );
+  return <ResourceId value={id} to={`?${next}`} copyable={false} />;
 }
 
 export function CtDetailLink({
@@ -226,12 +201,12 @@ export function CtDetailLink({
 }) {
   return (
     <Link
-      className="inline-block rounded-compact text-color-primary underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/detail-link inline-block rounded-compact text-color-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       to={to}
     >
-      {children}
+      <span className="group-hover/detail-link:underline">{children}</span>
       {id && (
-        <code className="block min-w-36 font-mono wrap-anywhere text-style-code-sm text-color-muted-foreground">
+        <code className="block min-w-36 font-mono wrap-anywhere text-style-code-sm text-color-muted-foreground no-underline">
           {id}
         </code>
       )}

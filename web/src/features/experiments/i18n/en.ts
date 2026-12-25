@@ -1,6 +1,8 @@
 export const experimentsEn = {
   pageDescription: "Inspect Replay sessions, compare runs, execute experiment matrices, and review benchmark and resilience reports.",
   replay: {
+    description:
+      "Run and inspect historical dataset replays against Champion models in an isolated episode.",
     title: "Replay Console",
     sessions: "Replay sessions",
     selfServiceSessions: "Self-Service Replay sessions",
@@ -117,6 +119,8 @@ export const experimentsEn = {
     revision: "Revision",
     logicalJobs: "Logical jobs",
     runDetail: "Run detail",
+    runDetailDescription:
+      "Review recovery milestones, probe health, and fault-injection evidence for this run.",
     idLabels: {
       policy_id: "Policy",
       window_id: "Window",
@@ -312,6 +316,10 @@ export const experimentsEn = {
   design: "Design SHA-256",
   episode: "Episode",
   episodeDetail: "Episode detail",
+  episodeDetailDescription:
+    "Inspect detailed quality metrics, decisions, and evidence recorded for this benchmark episode.",
+  benchmarkDescription:
+    "Compare policy performance, label cost, and quality metrics across benchmark episodes.",
   run: "Open maintenance run",
   timeline: "Scored windows",
   ordinal: "Window",

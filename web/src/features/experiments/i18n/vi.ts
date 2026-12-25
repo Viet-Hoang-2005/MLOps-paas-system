@@ -1,6 +1,8 @@
 export const experimentsVi = {
   pageDescription: "Theo dõi các phiên Replay, so sánh lượt chạy, chạy ma trận thực nghiệm và xem báo cáo Benchmark và Resilience.",
   replay: {
+    description:
+      "Chạy và kiểm tra lại dữ liệu lịch sử trên mô hình Champion trong kỳ chạy cô lập.",
     title: "Điều khiển Replay",
     sessions: "Các phiên Replay",
     selfServiceSessions: "Các phiên Replay Self-Service",
@@ -119,6 +121,8 @@ export const experimentsVi = {
     revision: "Revision",
     logicalJobs: "Job logic",
     runDetail: "Chi tiết lượt chạy",
+    runDetailDescription:
+      "Xem các mốc phục hồi, tình trạng probe và bằng chứng thử nghiệm chịu lỗi của lượt chạy.",
     idLabels: {
       policy_id: "Chính sách",
       window_id: "Cửa sổ",
@@ -314,6 +318,10 @@ export const experimentsVi = {
   design: "SHA-256 của thiết kế",
   episode: "Episode",
   episodeDetail: "Chi tiết Episode",
+  episodeDetailDescription:
+    "Xem chi tiết chỉ số chất lượng, quyết định và bằng chứng được ghi nhận cho kỳ benchmark này.",
+  benchmarkDescription:
+    "So sánh hiệu năng chính sách, chi phí nhãn và chỉ số chất lượng giữa các kỳ benchmark.",
   run: "Mở lần bảo trì",
   timeline: "Cửa sổ đã chấm",
   ordinal: "Cửa sổ",

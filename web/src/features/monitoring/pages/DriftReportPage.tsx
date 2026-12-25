@@ -168,6 +168,7 @@ export default function DriftReportPage() {
     <PageStack>
       <PageHeader
         title={t("reportPage.title")}
+        description={t("reportPage.description")}
         breadcrumbs={[
           {
             label: t("navigation.driftMonitoring", { ns: "common" }),

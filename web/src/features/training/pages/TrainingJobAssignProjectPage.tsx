@@ -26,6 +26,7 @@ export default function TrainingJobAssignProjectPage() {
     <PageStack fillHeight>
       <PageHeader
         title={t("studio.assignProject")}
+        description={t("studio.assignProjectDescription")}
         breadcrumbs={[
           {
             label: t("navigation.modelTraining", { ns: "common" }),

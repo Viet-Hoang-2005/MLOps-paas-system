@@ -128,6 +128,8 @@ export const ctVi = {
       labelsUsed_other: "Đã dùng {{count}} nhãn",
       meanDelay: "Độ trễ nhãn trung bình (giây)",
       title: "Báo cáo Replay",
+      description:
+        "Xem ước lượng chất lượng, độ phủ nhãn, trôi dạt, chỉ số phục hồi và thông tin tái lập của phiên Replay này.",
       show: "Xem báo cáo",
       scoreSource: "Nguồn điểm dự đoán",
       labelSource: "Nguồn nhãn",
@@ -814,6 +816,8 @@ export const ctVi = {
     estimator: "Sai số ước tính",
     drift: "Trôi dạt dữ liệu",
     driftScore: "Điểm trôi dạt",
+    driftRunId: "ID lần chạy drift",
+    viewDriftReport: "Xem báo cáo drift",
     driftDetected: "Đã phát hiện trôi dạt",
     noDrift: "Không phát hiện trôi dạt",
     cbpe: "CBPE {{value}}",
@@ -826,6 +830,16 @@ export const ctVi = {
     decided: "Thời điểm quyết định",
     decisions: "Lịch sử quyết định",
     noDecisions: "Chưa ghi nhận quyết định nào.",
+    eventsDescription:
+      "Các yêu cầu nhãn, lượt bảo trì, cổng đánh giá và chuyển lưu lượng gắn với cửa sổ này.",
+    eventColumn: "Sự kiện",
+    eventType: "Loại",
+    eventReference: "Mã tham chiếu",
+    eventTime: "Thời gian",
+    noEvents: "Chưa ghi nhận sự kiện nào cho cửa sổ này.",
+    detailTitle: "Chi tiết cửa sổ",
+    detailDescription:
+      "Xem chỉ số giám sát, kiểm tra drift, lịch sử quyết định và các sự kiện gắn với cửa sổ bằng chứng này.",
     emptyTitle: "Chưa có cửa sổ bằng chứng",
     emptyDescription:
       "Cửa sổ bằng chứng xuất hiện khi dự án bắt đầu thu thập dự đoán.",
@@ -910,6 +924,9 @@ export const ctVi = {
     invalid_evidence: "Không thể sử dụng bằng chứng này",
   },
   labels: {
+    detailTitle: "Chi tiết yêu cầu gán nhãn",
+    detailDescription:
+      "Xem mẫu cần gán nhãn, nhãn đã nhận, hạn mức sử dụng và trạng thái của yêu cầu này.",
     request: "Yêu cầu gán nhãn",
     purpose: "Mục đích gán nhãn",
     requested: "Số mẫu cần gán nhãn",
@@ -958,6 +975,9 @@ export const ctVi = {
       "Không thể sao chép token tự động. Bạn có thể chọn và sao chép thủ công.",
   },
   runs: {
+    detailTitle: "Chi tiết lượt bảo trì",
+    detailDescription:
+      "Theo dõi các bước huấn luyện, đóng gói, cổng đánh giá và chuyển lưu lượng của lượt bảo trì này.",
     run: "Lượt bảo trì",
     created: "Thời điểm tạo",
     started: "Thời điểm bắt đầu",
@@ -1173,6 +1193,8 @@ export const ctVi = {
   },
   ui: {
     configureTitle: "Cấu hình Continuous Training",
+    configureDescription:
+      "Kiểm tra điều kiện mô hình, tải bộ dữ liệu, đóng băng công thức huấn luyện và phát hành chính sách B4.",
     configureAction: "Cấu hình CT",
     editConfiguration: "Chỉnh sửa cấu hình",
     showAllFeatures: "Xem tất cả ({{count}})",

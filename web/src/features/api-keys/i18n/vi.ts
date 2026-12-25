@@ -12,6 +12,7 @@ export const apiKeysVi = {
   "noDescription": "Chưa có mô tả",
   "editTitle": "Chỉnh sửa khóa API",
   "createTitle": "Tạo khóa API",
+  "formDescription": "Cấu hình tên khóa, phạm vi quyền và thời hạn cho truy cập API.",
   "metadataTitle": "Thông tin khóa API",
   "metadataDescription": "Thiết lập tên và mô tả để định danh mục đích sử dụng của khóa API này.",
   "keyName": "Tên khóa API",

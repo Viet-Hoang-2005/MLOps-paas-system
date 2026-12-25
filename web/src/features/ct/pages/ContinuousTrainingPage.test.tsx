@@ -462,7 +462,7 @@ describe("Continuous Training page", () => {
     );
     expect(
       await screen.findByRole("link", { name: /Verification.*request-id/ }),
-    ).toHaveAttribute("href", root + "?tab=labels&status=all&id=request-id");
+    ).toHaveAttribute("href", root + "?tab=labels&id=request-id");
     expect(ctApi.requests).toHaveBeenLastCalledWith(
       "project",
       1,

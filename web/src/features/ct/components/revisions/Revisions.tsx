@@ -18,7 +18,7 @@ import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
-import { CopyButton } from "@/shared/components/ui/CopyButton";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Input } from "@/shared/components/ui/Input";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { Select } from "@/shared/components/ui/Select";
@@ -886,23 +886,7 @@ function Baseline({
               />
               <InfoItem
                 label={t("ui.baselineSha256")}
-                value={
-                  baseline.result.sha256 ? (
-                    <span className="inline-flex items-center gap-1.5 font-mono">
-                      <span title={baseline.result.sha256}>
-                        {baseline.result.sha256.slice(0, 7)}
-                      </span>
-                      <CopyButton
-                        value={baseline.result.sha256}
-                        size="icon"
-                        variant="ghost"
-                        aria-label={t("actions.copy", { ns: "common" })}
-                      />
-                    </span>
-                  ) : (
-                    "—"
-                  )
-                }
+                value={<ResourceId value={baseline.result.sha256} />}
               />
             </div>
           )}

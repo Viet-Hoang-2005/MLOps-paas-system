@@ -98,15 +98,30 @@ class EvidenceListEndpoint(OwnerEndpoint):
 
 class EvidenceDetailEndpoint(OwnerEndpoint):
     def get(self, request, project_id, window_id):
+        from .quality import window_events
+
         project = self.project(request, project_id)
-        window = get_object_or_404(EvidenceWindow.objects.select_related("policy", "champion"), project=project, public_id=window_id)
-        decisions = window.decisions.select_related("policy").order_by("evaluation_attempt")
+        window = get_object_or_404(
+            EvidenceWindow.objects.select_related("policy", "champion", "budget").prefetch_related(
+                "label_requests",
+            ),
+            project=project,
+            public_id=window_id,
+        )
+        decisions = list(
+            window.decisions.select_related("policy", "maintenance_run", "maintenance_run__evaluation_gate").order_by(
+                "evaluation_attempt"
+            )
+        )
         return Response({
-            **evidence_result(window), "late_count": late_predictions(window).count(),
+            **evidence_result(window),
+            "episode_key": window.budget.episode_key,
+            "late_count": late_predictions(window).count(),
             "decisions": [{
                 "id": row.public_id, "action": row.action, "reason": row.reason_code, "evidence": decision_evidence(row),
                 "labels": {pool: getattr(row, f"{pool}_label_count") for pool in POOLS}, "decided_at": row.decided_at,
             } for row in decisions],
+            "events": window_events(window, decisions),
         })
 
 

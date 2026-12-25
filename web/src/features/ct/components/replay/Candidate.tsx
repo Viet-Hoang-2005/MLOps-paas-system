@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { BrainCircuit, Box, GitBranch, ShieldCheck } from "lucide-react";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import {
-  CtId,
   CtStatusBadge,
 } from "@/features/ct/components/CtContent";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
@@ -150,7 +150,7 @@ export function Candidate({
         />
         <div className="grid grid-cols-1 gap-section sm:grid-cols-2 lg:grid-cols-3">
           <InfoItem label={t("fields.candidate")}>
-            <CtId value={run.candidate_version_id} copyable />
+            <ResourceId value={run.candidate_version_id} />
           </InfoItem>
           {champion && (
             <InfoItem label={t("fields.champion")} value={champion.name} />
@@ -166,7 +166,7 @@ export function Candidate({
           <div className="grid grid-cols-1 gap-section sm:grid-cols-2 lg:grid-cols-4">
             <InfoItem label={t("p4.stages.deployment")}>
               <span className="flex min-w-0 flex-wrap items-center gap-2">
-                <CtId value={run.deployment_id} copyable />
+                <ResourceId value={run.deployment_id} />
                 {run.steps.update && (
                   <CtStatusBadge status={run.steps.update} />
                 )}

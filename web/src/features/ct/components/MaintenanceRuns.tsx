@@ -36,13 +36,13 @@ import {
   type ProgressLineState,
 } from "@/shared/components/feedback/ProgressLine";
 import { InfoItem } from "@/shared/components/data-display/InfoItem";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Table } from "@/shared/components/data-display/Table";
 import { Title } from "@/shared/components/layout/Title";
 import {
   CtContent,
   CtDetailLink,
   WindowLink,
-  CtId,
   CtList,
   CtStatusBadge,
   type CtListRoute,
@@ -425,16 +425,16 @@ function RunDetails({
       <CollapsibleSection title={t("runs.references")}>
         <div className="grid grid-cols-1 gap-section sm:grid-cols-2 lg:grid-cols-3">
           <InfoItem label={t("fields.id")}>
-            <CtId value={run.id} copyable />
+            <ResourceId value={run.id} copyable />
           </InfoItem>
           <InfoItem label={t("labels.window")}>
             <WindowLink id={run.window_id} />
           </InfoItem>
           <InfoItem label={t("fields.candidate")}>
-            <CtId value={run.candidate_id} copyable />
+            <ResourceId value={run.candidate_id} copyable />
           </InfoItem>
           <InfoItem label={t("runs.job")}>
-            <CtId
+            <ResourceId
               value={run.training_job_id}
               copyable
               to={
@@ -445,7 +445,7 @@ function RunDetails({
             />
           </InfoItem>
           <InfoItem label={t("runs.build")}>
-            <CtId
+            <ResourceId
               value={run.build_id}
               copyable
               to={
@@ -459,7 +459,7 @@ function RunDetails({
             />
           </InfoItem>
           <InfoItem label={t("runs.deployment")}>
-            <CtId
+            <ResourceId
               value={run.deployment_id}
               copyable
               to={
@@ -474,7 +474,7 @@ function RunDetails({
             />
           </InfoItem>
           <InfoItem label={t("runs.previous")}>
-            <CtId
+            <ResourceId
               value={run.previous_deployment_id}
               copyable
               to={
@@ -489,7 +489,7 @@ function RunDetails({
             />
           </InfoItem>
           <InfoItem label={t("runs.gateChecksum")}>
-            <CtId value={gate?.checksum ?? null} copyable />
+            <ResourceId value={gate?.checksum ?? null} copyable />
           </InfoItem>
         </div>
       </CollapsibleSection>
