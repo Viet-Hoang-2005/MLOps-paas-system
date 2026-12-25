@@ -10,7 +10,6 @@ import type { ReplaySession } from "@/features/ct/api/replayApi";
 import type { ConfigRevision } from "@/features/ct/workspaceTypes";
 import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Table } from "@/shared/components/data-display/Table";
-import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
