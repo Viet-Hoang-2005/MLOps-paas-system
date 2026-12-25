@@ -56,7 +56,7 @@ spec:
                         sizeLimit: 4Gi
                   initContainers:
                     - name: prepare-input
-                      image: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-training-runner:cc38b404f7e36925f7e8e4be201bf07b9e9c3d1c
+                      image: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-training-runner:d8c760758f00ceaae16745d284f3e4a70f0a98b2
                       command:
                         - python
                         - -m
@@ -93,7 +93,7 @@ spec:
                           mountPath: /workspace/model
                         - name: training-output
                           mountPath: /workspace/output
-                      image: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-training-runner:cc38b404f7e36925f7e8e4be201bf07b9e9c3d1c
+                      image: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-training-runner:d8c760758f00ceaae16745d284f3e4a70f0a98b2
                       env:
                         - name: PREPARED_INPUT_DIR
                           value: /prepared/input

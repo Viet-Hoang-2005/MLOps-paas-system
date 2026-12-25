@@ -50,7 +50,7 @@ spec:
           - name: control_plane_internal_url
             value: "http://mlops-paas-control-plane.mlops-paas-core.svc.cluster.local:8000"
       container:
-        image: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-evidently:fae49940ebc52af9cac28b2ec97f4a05f96d95c9
+        image: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-evidently:d8c760758f00ceaae16745d284f3e4a70f0a98b2
         imagePullPolicy: Always
         envFrom:
           - secretRef:
