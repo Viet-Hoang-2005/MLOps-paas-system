@@ -122,11 +122,12 @@ jobs:
 
   build-and-push:
     outputs:
-      rq1_replay_digest: ${{ steps.replay-image.outputs.digest }}
+      replay_digest: ${{ steps.replay-image.outputs.digest }}
     name: "Build & Push (${{ matrix.target.name }})"
     needs: detect-changes
     if: needs.detect-changes.outputs.matrix_targets != '[]'
     runs-on: ubuntu-latest
+    continue-on-error: true
     permissions:
       contents: read
       id-token: write
@@ -185,7 +186,7 @@ jobs:
         with:
           cosign-release: 'v2.2.4'
 
-      - name: Build and push RQ1 runtime
+      - name: Build and push replay runtime
         if: matrix.target.id == 'control_plane'
         id: replay-image
         uses: docker/build-push-action@v5
@@ -194,11 +195,11 @@ jobs:
           file: replay/Dockerfile
           push: true
           provenance: false
-          tags: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-rq1-replay:${{ github.sha }}
+          tags: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-replay:${{ github.sha }}
           build-args: |
             CONTROL_PLANE_IMAGE=registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-control-plane@${{ steps.build-and-push.outputs.digest }}
-          cache-from: type=gha,scope=rq1-replay
-          cache-to: type=gha,mode=max,scope=rq1-replay
+          cache-from: type=gha,scope=replay
+          cache-to: type=gha,mode=max,scope=replay
 
       - name: Keylessly sign and verify the published Docker image
         env:
@@ -221,27 +222,112 @@ jobs:
           done
           exit 1
 
-      - name: Sign and verify RQ1 runtime
+      - name: Sign and verify replay runtime
+        id: sign-replay
         if: matrix.target.id == 'control_plane'
         env:
           DIGEST: ${{ steps.replay-image.outputs.digest }}
         run: |
-          IMAGE="registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-rq1-replay@$DIGEST"
+          IMAGE="registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-replay@$DIGEST"
           cosign sign --yes "$IMAGE"
           cosign verify "$IMAGE" \
             --certificate-identity="https://github.com/Viet-Hoang-2005/MLOps-paas-system/.github/workflows/cd.yml@refs/heads/main" \
             --certificate-oidc-issuer="https://token.actions.githubusercontent.com"
 
+      - name: Record build result
+        if: always()
+        env:
+          TARGET_ID: ${{ matrix.target.id }}
+          TARGET_NAME: ${{ matrix.target.name }}
+          TARGET_IMAGE: ${{ matrix.target.image }}
+          JOB_STATUS: ${{ job.status }}
+          IMAGE_DIGEST: ${{ steps.build-and-push.outputs.digest }}
+          REPLAY_DIGEST: ${{ steps.replay-image.outputs.digest }}
+          REPLAY_SIGN_OUTCOME: ${{ steps.sign-replay.outcome }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          target_id = os.environ["TARGET_ID"]
+          status = os.environ["JOB_STATUS"]
+          if target_id == "control_plane" and os.environ.get("REPLAY_SIGN_OUTCOME") != "success":
+              status = "failure"
+          result = {
+              "id": target_id,
+              "name": os.environ["TARGET_NAME"],
+              "image": os.environ["TARGET_IMAGE"],
+              "status": "success" if status == "success" else "failure",
+              "digest": os.environ.get("IMAGE_DIGEST", ""),
+              "replay_digest": os.environ.get("REPLAY_DIGEST", ""),
+          }
+          with open(f"build-result-{target_id}.json", "w", encoding="utf-8") as f:
+              json.dump(result, f)
+          PY
+
+      - name: Upload build result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-result-${{ matrix.target.id }}
+          path: build-result-${{ matrix.target.id }}.json
+          if-no-files-found: error
+          retention-days: 7
+
   gitops-promotion:
     name: "GitOps: Update Kustomize & Create PR"
     needs: [detect-changes, build-and-push]
-    if: needs.detect-changes.outputs.gitops_promotion == 'true'
+    if: always() && needs.detect-changes.result == 'success' && needs.detect-changes.outputs.gitops_promotion == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
     steps:
       - uses: actions/checkout@v4
+
+      - name: Download build results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: build-result-*
+          path: build-results
+          merge-multiple: true
+
+      - name: Parse build results
+        id: results
+        run: |
+          python3 - <<'PY'
+          import glob, json, os
+          gitops_ids = {
+              "frontend", "control_plane", "consumer", "packager",
+              "evidently", "evaluation_gate", "model_server", "training_runner",
+          }
+          statuses = {}
+          replay_digest = ""
+          for path in sorted(glob.glob("build-results/build-result-*.json")):
+              with open(path, encoding="utf-8") as f:
+                  data = json.load(f)
+              cid = data["id"]
+              statuses[cid] = data["status"]
+              if cid == "control_plane" and data["status"] == "success":
+                  replay_digest = data.get("replay_digest", "")
+          promoted_count = sum(1 for cid, st in statuses.items() if cid in gitops_ids and st == "success")
+          failed_count = sum(1 for st in statuses.values() if st == "failure")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              for cid in (
+                  "frontend", "control_plane", "consumer", "packager",
+                  "evidently", "evaluation_gate", "model_server",
+                  "machine_learning_serving", "deep_learning_serving", "training_runner",
+              ):
+                  f.write(f"{cid}={statuses.get(cid, 'unchanged')}\n")
+              f.write(f"replay_digest={replay_digest}\n")
+              f.write(f"promoted_count={promoted_count}\n")
+              f.write(f"failed_count={failed_count}\n")
+          print("Build statuses:", json.dumps(statuses))
+          PY
+
+      - name: Fail if no GitOps service succeeded
+        if: steps.results.outputs.promoted_count == '0'
+        run: |
+          echo "::error::No GitOps service image built and verified successfully; skipping promotion PR."
+          exit 1
 
       - name: Install yq
         run: |
@@ -253,41 +339,41 @@ jobs:
           REG="registry.mlops-nids-nt114.id.vn/mlops-paas"
           SHA="${{ github.sha }}"
           
-          # 1. Promote each independently reconciled workload.
-          if [ "${{ needs.detect-changes.outputs.frontend }}" == "true" ]; then
+          # 1. Promote each independently reconciled workload that succeeded.
+          if [ "${{ steps.results.outputs.frontend }}" == "success" ]; then
             (cd k8s/workloads/overlays/production/web && kustomize edit set image mlops-paas-web=$REG/mlops-paas-web:$SHA)
           fi
           
-          if [ "${{ needs.detect-changes.outputs.control_plane }}" == "true" ]; then
+          if [ "${{ steps.results.outputs.control_plane }}" == "success" ]; then
             (cd k8s/workloads/overlays/production/control-plane && kustomize edit set image mlops-paas-control-plane=$REG/mlops-paas-control-plane:$SHA)
-            RQ1_REPLAY_DIGEST='${{ needs.build-and-push.outputs.rq1_replay_digest }}'
-            [[ "$RQ1_REPLAY_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
-            export RQ1_REPLAY_DIGEST
-            yq e -i '(.images[] | select(.name == "mlops-paas-rq1-replay")).digest = strenv(RQ1_REPLAY_DIGEST)' k8s/workloads/overlays/production/control-plane/replay/kustomization.yaml
+            REPLAY_DIGEST='${{ steps.results.outputs.replay_digest }}'
+            [[ "$REPLAY_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+            export REPLAY_DIGEST
+            yq e -i '(.images[] | select(.name == "mlops-paas-replay")).digest = strenv(REPLAY_DIGEST)' k8s/workloads/overlays/production/control-plane/kustomization.yaml
           fi
           
-          if [ "${{ needs.detect-changes.outputs.consumer }}" == "true" ]; then
+          if [ "${{ steps.results.outputs.consumer }}" == "success" ]; then
             (cd k8s/workloads/overlays/production/consumer && kustomize edit set image mlops-paas-consumer=$REG/mlops-paas-consumer:$SHA)
           fi
 
-          if [ "${{ needs.detect-changes.outputs.model_server }}" == "true" ]; then
+          if [ "${{ steps.results.outputs.model_server }}" == "success" ]; then
             (cd k8s/workloads/overlays/production/model-server && kustomize edit set image mlops-paas-model-server=$REG/mlops-paas-model-server:$SHA)
           fi
           
-          # 2. Update Argo Workflow Templates (packager and evidently)
-          if [ "${{ needs.detect-changes.outputs.packager }}" == "true" ]; then
+          # 2. Update Argo Workflow Templates (packager, evaluation-gate, and evidently)
+          if [ "${{ steps.results.outputs.packager }}" == "success" ]; then
             yq e -i '(.spec.templates[] | select(.name == "prepare-package" or .name == "notify-success") | .container.image) = "'$REG'/mlops-paas-model-packager:'$SHA'"' k8s/argo/workflows/build/workflow.yaml
           fi
 
-          if [ "${{ needs.detect-changes.outputs.evaluation_gate }}" == "true" ]; then
+          if [ "${{ steps.results.outputs.evaluation_gate }}" == "success" ]; then
             yq e -i '(.spec.templates[] | select(.name == "evaluate") | .container.image) = "'$REG'/mlops-paas-evaluation-gate:'$SHA'"' k8s/argo/workflows/evaluation-gate/workflow.yaml
           fi
 
-          if [ "${{ needs.detect-changes.outputs.evidently }}" == "true" ]; then
+          if [ "${{ steps.results.outputs.evidently }}" == "success" ]; then
             yq e -i '(.spec.templates[] | select(.name == "run-evidently") | .container.image) = "'$REG'/mlops-paas-evidently:'$SHA'"' k8s/argo/workflows/evidently/workflow.yaml
           fi
 
-          if [ "${{ needs.detect-changes.outputs.training_runner }}" == "true" ]; then
+          if [ "${{ steps.results.outputs.training_runner }}" == "success" ]; then
             export TRAINING_RUNNER_IMAGE="$REG/mlops-paas-training-runner:$SHA"
             yq e -i '(.spec.template.spec.replicatedJobs[] | select(.name == "node") | .template.spec.template.spec.initContainers[] | select(.name == "prepare-input") | .image) = strenv(TRAINING_RUNNER_IMAGE)' k8s/argo/runtimes/training/single-node.yaml
             yq e -i '(.spec.template.spec.replicatedJobs[] | select(.name == "node") | .template.spec.template.spec.containers[] | select(.name == "node") | .image) = strenv(TRAINING_RUNNER_IMAGE)' k8s/argo/runtimes/training/single-node.yaml
@@ -295,87 +381,83 @@ jobs:
 
       - name: Generate Summary Table
         id: summary
+        env:
+          SHA: ${{ github.sha }}
+          REG: registry.mlops-nids-nt114.id.vn/mlops-paas
+          ST_FRONTEND: ${{ steps.results.outputs.frontend }}
+          ST_CONTROL_PLANE: ${{ steps.results.outputs.control_plane }}
+          ST_CONSUMER: ${{ steps.results.outputs.consumer }}
+          ST_PACKAGER: ${{ steps.results.outputs.packager }}
+          ST_EVIDENTLY: ${{ steps.results.outputs.evidently }}
+          ST_EVALUATION_GATE: ${{ steps.results.outputs.evaluation_gate }}
+          ST_MODEL_SERVER: ${{ steps.results.outputs.model_server }}
+          ST_MACHINE_LEARNING_SERVING: ${{ steps.results.outputs.machine_learning_serving }}
+          ST_DEEP_LEARNING_SERVING: ${{ steps.results.outputs.deep_learning_serving }}
+          ST_TRAINING_RUNNER: ${{ steps.results.outputs.training_runner }}
+          FAILED_COUNT: ${{ steps.results.outputs.failed_count }}
         run: |
-          SHA="${{ github.sha }}"
-          REG="registry.mlops-nids-nt114.id.vn/mlops-paas"
-          
-          WEB_TAG="no change"
-          DJANGO_TAG="no change"
-          CONSUMER_TAG="no change"
-          PACKAGER_TAG="no change"
-          EVIDENTLY_TAG="no change"
-          MODEL_SERVER_TAG="no change"
-          MACHINE_LEARNING_SERVING_TAG="no change"
-          DEEP_LEARNING_SERVING_TAG="no change"
-          TRAINING_RUNNER_TAG="no change"
-          
-          if [ "${{ needs.detect-changes.outputs.frontend }}" == "true" ]; then
-            WEB_TAG="$REG/mlops-paas-web:$SHA"
-          fi
-          
-          if [ "${{ needs.detect-changes.outputs.control_plane }}" == "true" ]; then
-            DJANGO_TAG="$REG/mlops-paas-control-plane:$SHA"
-          fi
-          
-          if [ "${{ needs.detect-changes.outputs.consumer }}" == "true" ]; then
-            CONSUMER_TAG="$REG/mlops-paas-consumer:$SHA"
-          fi
-          
-          if [ "${{ needs.detect-changes.outputs.packager }}" == "true" ]; then
-            PACKAGER_TAG="$REG/mlops-paas-model-packager:$SHA"
-          fi
+          python3 - <<'PY'
+          import os, secrets
 
-          if [ "${{ needs.detect-changes.outputs.evidently }}" == "true" ]; then
-            EVIDENTLY_TAG="$REG/mlops-paas-evidently:$SHA"
-          fi
+          reg = os.environ["REG"]
+          sha = os.environ["SHA"]
+          failed_count = int(os.environ.get("FAILED_COUNT", "0"))
+          rows = [
+              ("Frontend Web", "mlops-paas-web", "ST_FRONTEND", "GitOps promotion"),
+              ("Control Plane", "mlops-paas-control-plane", "ST_CONTROL_PLANE", "GitOps promotion"),
+              ("Redpanda Consumer", "mlops-paas-consumer", "ST_CONSUMER", "GitOps promotion"),
+              ("Model Packager", "mlops-paas-model-packager", "ST_PACKAGER", "GitOps promotion"),
+              ("Evidently Drift", "mlops-paas-evidently", "ST_EVIDENTLY", "GitOps promotion"),
+              ("Evaluation Gate", "mlops-paas-evaluation-gate", "ST_EVALUATION_GATE", "GitOps promotion"),
+              ("Model Server", "mlops-paas-model-server", "ST_MODEL_SERVER", "GitOps promotion"),
+              ("Machine Learning Serving Base", "machine-learning-serving", "ST_MACHINE_LEARNING_SERVING", "Registry base image"),
+              ("Deep Learning Serving Base", "deep-learning-serving", "ST_DEEP_LEARNING_SERVING", "Registry base image"),
+              ("Training Runner", "mlops-paas-training-runner", "ST_TRAINING_RUNNER", "GitOps promotion"),
+          ]
 
-          if [ "${{ needs.detect-changes.outputs.model_server }}" == "true" ]; then
-            MODEL_SERVER_TAG="$REG/mlops-paas-model-server:$SHA"
-          fi
+          lines = ["### Delivery Summary"]
+          failed_names = []
+          if failed_count > 0:
+              lines.append("")
+              lines.append("> **Partial promotion:** Some component builds failed and kept their previous image tags. Fix and push only those components to promote them without rebuilding the others.")
+              lines.append("")
+          lines.append("| Component | Image Tag | Status | Delivery |")
+          lines.append("| :--- | :--- | :--- | :--- |")
+          for label, image, env_key, delivery in rows:
+              st = os.environ.get(env_key, "unchanged")
+              if st == "success":
+                  tag = f"`{reg}/{image}:{sha}`"
+                  status_text = "✅ Promoted" if delivery == "GitOps promotion" else "✅ Pushed"
+              elif st == "failure":
+                  tag = "`kept previous tag`"
+                  status_text = "❌ Failed"
+                  failed_names.append(label)
+              else:
+                  tag = "`no change`"
+                  status_text = "— Unchanged"
+              lines.append(f"| **{label}** (`{image}`) | {tag} | {status_text} | {delivery} |")
 
-          if [ "${{ needs.detect-changes.outputs.machine_learning_serving }}" == "true" ]; then
-            MACHINE_LEARNING_SERVING_TAG="$REG/machine-learning-serving:$SHA"
-          fi
+          if failed_names:
+              lines.append("")
+              lines.append(f"**Failed components:** {', '.join(failed_names)}")
 
-          if [ "${{ needs.detect-changes.outputs.deep_learning_serving }}" == "true" ]; then
-            DEEP_LEARNING_SERVING_TAG="$REG/deep-learning-serving:$SHA"
-          fi
-
-          if [ "${{ needs.detect-changes.outputs.training_runner }}" == "true" ]; then
-            TRAINING_RUNNER_TAG="$REG/mlops-paas-training-runner:$SHA"
-          fi
-          
-          EOF_DELIM=$(openssl rand -hex 8)
-          
-          {
-            echo "### Delivery Summary"
-            echo "| Component | Image Tag | Delivery |"
-            echo "| :--- | :--- | :--- |"
-            echo "| **Frontend Web** (\`mlops-paas-web\`) | \`$WEB_TAG\` | GitOps promotion |"
-            echo "| **Control Plane** (\`mlops-paas-control-plane\`) | \`$DJANGO_TAG\` | GitOps promotion |"
-            echo "| **Redpanda Consumer** (\`mlops-paas-consumer\`) | \`$CONSUMER_TAG\` | GitOps promotion |"
-            echo "| **Model Packager** (\`mlops-paas-model-packager\`) | \`$PACKAGER_TAG\` | GitOps promotion |"
-            echo "| **Evidently Drift** (\`mlops-paas-evidently\`) | \`$EVIDENTLY_TAG\` | GitOps promotion |"
-            echo "| **Model Server** (\`mlops-paas-model-server\`) | \`$MODEL_SERVER_TAG\` | GitOps promotion |"
-            echo "| **Machine Learning Serving Base** (\`machine-learning-serving\`) | \`$MACHINE_LEARNING_SERVING_TAG\` | Registry base image |"
-            echo "| **Deep Learning Serving Base** (\`deep-learning-serving\`) | \`$DEEP_LEARNING_SERVING_TAG\` | Registry base image |"
-            echo "| **Training Runner** (\`mlops-paas-training-runner\`) | \`$TRAINING_RUNNER_TAG\` | GitOps promotion |"
-          } > delivery_summary.md
-
-          cat delivery_summary.md >> "$GITHUB_STEP_SUMMARY"
-          
-          {
-            echo "pr_body<<$EOF_DELIM"
-            cat delivery_summary.md
-            echo "$EOF_DELIM"
-          } >> "$GITHUB_OUTPUT"
+          summary = "\n".join(lines) + "\n"
+          with open("delivery_summary.md", "w", encoding="utf-8") as f:
+              f.write(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write(summary)
+          delim = secrets.token_hex(8)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write(f"pr_body<<{delim}\n{summary}{delim}\n")
+              f.write(f"pr_title_suffix={' (partial)' if failed_names else ''}\n")
+          PY
 
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v6
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           commit-message: "chore(gitops): update image tags to ${{ github.sha }} [skip ci]"
-          title: "GitOps: Promote images to Production (${{ github.sha }}) [skip ci]"
+          title: "GitOps: Promote images to Production (${{ github.sha }})${{ steps.summary.outputs.pr_title_suffix }} [skip ci]"
           body: |
             This PR is automatically generated by CD pipeline.
             It promotes newly built Docker images to Kubernetes Production manifests.
