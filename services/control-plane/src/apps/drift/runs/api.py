@@ -7,7 +7,7 @@ from apps.drift.runs.lifecycle import request_run
 from apps.drift.runs.logs import drift_run_logs
 from apps.drift.runs.reports import get_drift_report_data, report_uri_for_run
 from apps.drift.runs.serializers import DriftRunSerializer
-from apps.drift.selectors import monitor_for_user, run_for_user
+from apps.drift.selectors import monitor_for_user, run_for_user, run_for_user_readonly
 from common.api.exceptions import Conflict
 from infrastructure.storage import S3Storage
 from infrastructure.telemetry.runtime_logs import runtime_log_page
@@ -36,7 +36,7 @@ class DriftRunLogsEndpoint(APIView):
 
 class DriftRunReportURLEndpoint(APIView):
     def get(self, request, run_id):
-        run = run_for_user(request.user, run_id)
+        run = run_for_user_readonly(request.user, run_id)
         if run.status != "completed":
             raise Conflict("The drift report is not available until the run has completed.")
         report_uri = report_uri_for_run(run, "report_html_uri")
@@ -47,7 +47,7 @@ class DriftRunReportURLEndpoint(APIView):
 
 class DriftRunReportDataEndpoint(APIView):
     def get(self, request, run_id):
-        run = run_for_user(request.user, run_id)
+        run = run_for_user_readonly(request.user, run_id)
         if run.status != "completed":
             raise Conflict("The drift report is not available until the run has completed.")
         return Response(get_drift_report_data(run))

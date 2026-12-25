@@ -4,9 +4,10 @@ import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { routes } from "@/app/router/paths";
 import {
   CtContent,
-  CtId,
+  CtDetailLink,
   CtStatusBadge,
 } from "@/features/ct/components/CtContent";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import {
   useEvidenceWindows,
@@ -38,7 +39,6 @@ import {
 import type { ConfigRevision, DatasetView } from "@/features/ct/workspaceTypes";
 import { automationApi } from "@/features/ct/api/automationApi";
 import { Candidate } from "./Candidate";
-import { ReplayReport } from "./ReplayReport";
 import { ScenarioFormView } from "./ScenarioFormView";
 import {
   ArrowUpRight,
@@ -124,14 +124,6 @@ export function Replay({
     setEditing(false);
   }
 
-  function showReport(id: string, open: boolean) {
-    const next = new URLSearchParams(params);
-    next.set("session", id);
-    if (open) next.set("view", "report");
-    else next.delete("view");
-    setParams(next);
-  }
-
   async function execute(action: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -188,6 +180,15 @@ export function Replay({
     );
   }
 
+  if (readingReport && session) {
+    return (
+      <Navigate
+        to={routes.projectCtReplayReport(projectId, session.id)}
+        replace
+      />
+    );
+  }
+
   return (
     <div className="flex flex-col min-w-0 gap-section">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -203,14 +204,14 @@ export function Replay({
             </Link>
           </Button>
         </div>
-        {!readingReport && !editing && (
+        {!editing && (
           <Button size="md" icon={<Plus className="h-4 w-4" />} onClick={() => setEditing(true)}>
             {t("self.replayConsole.newScenario")}
           </Button>
         )}
       </div>
 
-      {editing && !readingReport ? (
+      {editing ? (
         <ScenarioFormView
           projectId={projectId}
           snapshots={snapshots}
@@ -242,7 +243,7 @@ export function Replay({
             <CtContent query={sessions}>
               {(rows) => (
                 <>
-                  {!readingReport && launchable.length > 0 && (
+                  {launchable.length > 0 && (
                     <LaunchReplay
                       scenarios={launchable}
                       scenario={scenarioId}
@@ -285,19 +286,7 @@ export function Replay({
                       />
                     </div>
                   )}
-                  {session && readingReport ? (
-                    <Card as="section" padding="md" className="flex flex-col min-w-0 gap-page">
-                      <div>
-                        <Button
-                          variant="secondary"
-                          onClick={() => showReport(session.id, false)}
-                        >
-                          {t("p4.report.back")}
-                        </Button>
-                      </div>
-                      <SessionReport key={session.id} session={session} />
-                    </Card>
-                  ) : session ? (
+                  {session ? (
                     <Card as="section" padding="md" gap="group" className="min-w-0">
                       <Title
                         title={t("self.replayConsole.progress")}
@@ -357,7 +346,7 @@ export function Replay({
                             {replayFinished(session) && (
                               <>
                                 <Button
-                                  size="sm"
+                                  size="md"
                                   loading={busy}
                                   disabled={
                                     busy ||
@@ -376,11 +365,18 @@ export function Replay({
                                   {t("self.replayConsole.runAgain")}
                                 </Button>
                                 <Button
-                                  size="sm"
+                                  asChild
+                                  size="md"
                                   variant="secondary"
-                                  onClick={() => showReport(session.id, true)}
                                 >
-                                  {t("p4.report.show")}
+                                  <Link
+                                    to={routes.projectCtReplayReport(
+                                      projectId,
+                                      session.id,
+                                    )}
+                                  >
+                                    {t("p4.report.show")}
+                                  </Link>
                                 </Button>
                               </>
                             )}
@@ -608,48 +604,6 @@ function SessionCandidate({ session }: { session: ReplaySession }) {
   );
 }
 
-function SessionReport({ session }: { session: ReplaySession }) {
-  const { t } = useCtFormatters();
-  const [exporting, setExporting] = useState(false);
-  const [error, setError] = useState("");
-  const query = useQuery({
-    queryKey: ctQueryKeys.replayReport(session.project_id, session.id),
-    queryFn: ({ signal }) => automationApi.report(session.id, signal),
-    retry: false,
-  });
-  async function download(format: "json" | "csv") {
-    setExporting(true);
-    setError("");
-    try {
-      const blob = await automationApi.download(session.id, format);
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = `replay-${session.id}.${format}`;
-      anchor.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (failure) {
-      setError(getApiErrorMessage(failure, t("p4.report.exportFailed")));
-    } finally {
-      setExporting(false);
-    }
-  }
-  return (
-    <>
-      {error && <Callout role="alert" variant="danger" title={error} />}
-      <CtContent query={query}>
-        {(payload) => (
-          <ReplayReport
-            payload={payload}
-            exporting={exporting}
-            exportReport={(format) => void download(format)}
-          />
-        )}
-      </CtContent>
-    </>
-  );
-}
-
 function LaunchReplay({
   scenarios,
   scenario,
@@ -723,7 +677,7 @@ function ReplayActivity({
   projectId: string;
   session: ReplaySession;
 }) {
-  const { t, number } = useCtFormatters();
+  const { t, number, percent } = useCtFormatters();
   const [page, setPage] = useState(1);
   const episode = session.execution.episode_key;
   const running = !replayFinished(session);
@@ -757,8 +711,33 @@ function ReplayActivity({
             emptyMessage={t("self.replayConsole.noWindows")}
             columns={[
               {
+                id: "window",
                 header: t("self.replayConsole.windowNumber"),
-                accessorFn: (row) => number(row.ordinal),
+                accessorFn: (row) => row.ordinal,
+                cell: ({ row: { original: row } }) => {
+                  const params = new URLSearchParams({
+                    tab: "windows",
+                    id: row.id,
+                  });
+                  if (episode) params.set("episode_key", episode);
+                  return (
+                    <div className="whitespace-nowrap">
+                      <CtDetailLink
+                        to={`?${params}`}
+                        id={
+                          row.champion_id
+                            ? `${t("fields.champion")} ${row.champion_id.slice(0, 8)}`
+                            : row.id.slice(0, 8)
+                        }
+                      >
+                        {t("windows.withPolicy", {
+                          number: number(row.ordinal),
+                          policy: number(row.policy_version),
+                        })}
+                      </CtDetailLink>
+                    </div>
+                  );
+                },
               },
               {
                 header: t("self.replayConsole.state"),
@@ -777,10 +756,55 @@ function ReplayActivity({
                 },
               },
               {
+                id: "samples",
+                header: t("fields.samples"),
+                cell: ({ row }) => (
+                  <span className="font-mono tabular-nums">
+                    {number(row.original.sample_count)}
+                  </span>
+                ),
+              },
+              {
+                id: "cbpe",
+                header: t("quality.cbpe_error"),
+                cell: ({ row }) => (
+                  <span className="font-mono tabular-nums">
+                    {percent(row.original.estimator?.cbpe_error)}
+                  </span>
+                ),
+              },
+              {
+                id: "atc",
+                header: t("quality.atc_error"),
+                cell: ({ row }) => (
+                  <span className="font-mono tabular-nums">
+                    {percent(row.original.estimator?.atc_error)}
+                  </span>
+                ),
+              },
+              {
+                id: "drift",
+                header: t("windows.driftScore"),
+                cell: ({ row: { original: row } }) => {
+                  const score = row.drift?.drift_score;
+                  const formatted =
+                    score !== null && score !== undefined ? number(score) : "—";
+                  return row.drift?.has_drift ? (
+                    <Badge variant="warning" className="font-mono tabular-nums">
+                      {score !== null && score !== undefined
+                        ? `${t("evidence.drift")} · ${formatted}`
+                        : t("evidence.drift")}
+                    </Badge>
+                  ) : (
+                    <span className="font-mono tabular-nums">{formatted}</span>
+                  );
+                },
+              },
+              {
                 header: t("self.replayConsole.issue"),
                 cell: ({ row }) => (
                   <span className="wrap-anywhere">
-                    {row.original.reason ?? row.original.drift.reason}
+                    {row.original.reason ?? row.original.drift?.reason ?? "—"}
                   </span>
                 ),
               },
@@ -805,7 +829,7 @@ function ReplayActivity({
               {active.map((row) => (
                 <li key={row.id} className="flex flex-wrap items-center gap-2">
                   <CtStatusBadge status={row.state} />
-                  <CtId value={row.id} copyable />
+                  <ResourceId value={row.id} />
                 </li>
               ))}
             </ul>

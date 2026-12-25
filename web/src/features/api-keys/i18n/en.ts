@@ -12,6 +12,7 @@ export const apiKeysEn = {
   "noDescription": "No description",
   "editTitle": "Edit API Key",
   "createTitle": "Create API Key",
+  "formDescription": "Configure key name, scopes, and expiration for programmatic API access.",
   "metadataTitle": "API Key metadata",
   "metadataDescription": "Set the name and description to identify the purpose of this API key.",
   "keyName": "API Key Name",

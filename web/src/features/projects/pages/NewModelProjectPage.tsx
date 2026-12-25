@@ -192,7 +192,11 @@ export default function NewModelProjectPage() {
   if (createdProjectId) {
     return (
       <PageStack>
-        <PageHeader title={t("workflow.newProject")} breadcrumbs={breadcrumbs} />
+        <PageHeader
+          title={t("workflow.newProject")}
+          description={t("workflow.newProjectDescription")}
+          breadcrumbs={breadcrumbs}
+        />
         <Placeholder
           icon={<CheckCircle2 className="h-8 w-8 text-color-success" />}
           title={t("workflow.wizard.createdTitle")}
@@ -351,6 +355,7 @@ export default function NewModelProjectPage() {
     <PageStack>
       <PageHeader
         title={t("workflow.newProject")}
+        description={t("workflow.newProjectDescription")}
         breadcrumbs={breadcrumbs}
         showBack
         onBack={() => {

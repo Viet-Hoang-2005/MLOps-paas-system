@@ -20,13 +20,14 @@ import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { Select } from "@/shared/components/ui/Select";
 import { toast } from "@/shared/lib/toastStore";
-import { CtContent, CtId, CtMetadata, CtStatusBadge } from "./CtContent";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
+import { CtContent, CtMetadata, CtStatusBadge } from "./CtContent";
 
 export function LabelingInbox({ projectId }: { projectId: string }) {
   const { t, date, number } = useCtFormatters();
   const { t: common } = useTranslation("common");
   const client = useQueryClient();
-  const [status, setStatus] = useState("reserved");
+  const [status, setStatus] = useState("all");
   const [purpose, setPurpose] = useState("all");
   const [page, setPage] = useState(1);
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -122,7 +123,7 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
       id: "prediction_id",
       header: t("inbox.columns.predictionId"),
       cell: ({ row: { original } }) => (
-        <CtId value={original.prediction_id} copyable />
+        <ResourceId value={original.prediction_id} />
       ),
     },
     {
@@ -208,10 +209,10 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
                 setPage(1);
               }}
               options={[
+                { value: "all", label: t("labels.all") },
                 { value: "reserved", label: t("inbox.statuses.reserved") },
                 { value: "revealed", label: t("inbox.statuses.revealed") },
                 { value: "expired", label: t("inbox.statuses.expired") },
-                { value: "all", label: t("labels.all") },
               ]}
             />
             <Select

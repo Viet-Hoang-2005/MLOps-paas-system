@@ -78,6 +78,7 @@ function CtConfigureContent({ projectId }: { projectId: string }) {
     <PageStack fillHeight className="w-full tabular-nums">
       <PageHeader
         title={t("ui.configureTitle")}
+        description={t("ui.configureDescription")}
         breadcrumbs={[
           { label: t("title"), to: routes.projectCt(projectId) },
           { label: t("ui.pillars.configuration") },

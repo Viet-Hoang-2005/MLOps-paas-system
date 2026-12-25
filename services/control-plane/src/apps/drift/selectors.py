@@ -19,3 +19,9 @@ def run_for_user(user, public_id):
     return get_object_or_404(
         DriftRun.objects.filter(monitor__version__project__owner=user, monitor__ct_managed=False), public_id=public_id
     )
+
+
+def run_for_user_readonly(user, public_id):
+    return get_object_or_404(
+        DriftRun.objects.filter(monitor__version__project__owner=user), public_id=public_id
+    )

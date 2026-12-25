@@ -217,6 +217,7 @@ export default function DriftMonitoringDetailPage() {
       <PageStack fillHeight className="w-full">
         <PageHeader
           title={t("detailTitle")}
+          description={t("detailDescription")}
           breadcrumbs={breadcrumbs}
           back
           onBack={handleBack}
@@ -240,6 +241,7 @@ export default function DriftMonitoringDetailPage() {
       <PageStack fillHeight className="w-full">
         <PageHeader
           title={t("detailTitle")}
+          description={t("detailDescription")}
           breadcrumbs={breadcrumbs}
           back
           onBack={handleBack}
@@ -349,6 +351,7 @@ export default function DriftMonitoringDetailPage() {
     <PageStack fillHeight className="w-full">
       <PageHeader
         title={t("detailTitle")}
+        description={t("detailDescription")}
         breadcrumbs={breadcrumbs}
         back
         onBack={handleBack}

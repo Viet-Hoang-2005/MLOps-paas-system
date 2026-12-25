@@ -3,7 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { routes } from "@/app/router/paths";
 import { useBuildTrainingSources } from "@/features/training/hooks/useBuildTrainingSources";
-import { CtContent, CtId } from "@/features/ct/components/CtContent";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
+import { CtContent } from "@/features/ct/components/CtContent";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { useRecipes } from "@/features/ct/hooks/useCtWorkspaceQueries";
@@ -452,7 +453,7 @@ function AutomationDraft({
             title={
               <span className="flex flex-wrap items-center gap-2">
                 <span>{t("p4.dryRunStarted")}</span>
-                <CtId value={dryRunJob.job_id} copyable />
+                <ResourceId value={dryRunJob.job_id} />
               </span>
             }
             description={t("p4.dryRunStartedDescription")}

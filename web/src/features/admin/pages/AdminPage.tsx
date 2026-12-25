@@ -39,7 +39,7 @@ export default function AdminPage() {
   if (denied || accessCheck.isError) {
     return (
       <PageStack>
-        <PageHeader title={t("title")} />
+        <PageHeader title={t("title")} description={t("subtitle")} />
         <Placeholder
           variant="error"
           title={denied ? t("deniedTitle") : t("error")}

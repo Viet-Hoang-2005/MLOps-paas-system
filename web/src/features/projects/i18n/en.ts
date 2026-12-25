@@ -115,6 +115,7 @@ export const projectsEn = {
     "modelStatus": "Model status",
     "name": "Model name",
     "newProject": "New model project",
+    "newProjectDescription": "Register a new model project, upload or attach model artifacts, and configure its serving metadata.",
     "noMatches": "No matching model projects found.",
     "preview": "Preview",
     "projects": "Model Projects",

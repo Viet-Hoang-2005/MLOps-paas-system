@@ -409,6 +409,7 @@ function BuildDeploymentContent() {
     <PageStack fillHeight className="min-h-full w-full">
       <PageHeader
         title={t("workflow.buildDeployment")}
+        description={t("workflow.buildDeploymentDescription")}
         breadcrumbs={[
           {
             label: t("navigation.deployment", { ns: "common" }),

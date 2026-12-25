@@ -1,13 +1,19 @@
 import type { ColumnDef } from "@tanstack/react-table";
+import { Eye } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
+import { routes } from "@/app/router/paths";
 import {
   useEvidenceWindow,
   useEvidenceWindows,
 } from "@/features/ct/hooks/useCtQueries";
-import type { EvidenceWindow } from "@/features/ct/types";
+import type { EvidenceWindow, QualityEvent } from "@/features/ct/types";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { InfoItem } from "@/shared/components/data-display/InfoItem";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
+import { Table } from "@/shared/components/data-display/Table";
 import { Badge } from "@/shared/components/ui/Badge";
+import { Button } from "@/shared/components/ui/Button";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Title } from "@/shared/components/layout/Title";
 import { Card, CardContent, CardHeader } from "@/shared/components/ui/Card";
@@ -15,19 +21,24 @@ import { DecisionEvidence } from "./Quality";
 import {
   CtContent,
   CtDetailLink,
-  CtId,
   CtList,
   CtStatusBadge,
   type CtListRoute,
 } from "./CtContent";
 
-function Estimator({ window }: { window: EvidenceWindow }) {
+function Estimator({
+  window,
+  className = "text-style-body",
+}: {
+  window: EvidenceWindow;
+  className?: string;
+}) {
   const { t, percent } = useCtFormatters();
   const { cbpe_error, atc_error } = window.estimator;
   if (cbpe_error == null && atc_error == null) return "—";
 
   return (
-    <div className="whitespace-nowrap">
+    <div className={`${className} whitespace-nowrap`}>
       <div>{t("windows.cbpe", { value: percent(cbpe_error) })}</div>
       <div>{t("windows.atc", { value: percent(atc_error) })}</div>
     </div>
@@ -119,6 +130,117 @@ export function EvidenceWindows({
   );
 }
 
+function WindowEvents({
+  events,
+  episodeKey,
+}: {
+  events: QualityEvent[];
+  episodeKey?: string;
+}) {
+  const { t, date, number } = useCtFormatters();
+  function link(event: QualityEvent) {
+    const params = new URLSearchParams();
+    if (episodeKey) params.set("episode_key", episodeKey);
+    if (event.kind === "label_request") {
+      params.set("tab", "labels");
+      params.set("id", event.request_id);
+    } else {
+      params.set("tab", "runs");
+      params.set("id", event.run_id);
+    }
+    return `?${params}`;
+  }
+  const columns: ColumnDef<QualityEvent>[] = [
+    {
+      id: "event",
+      header: t("windows.eventColumn"),
+      cell: ({ row: { original: event } }) => {
+        const isLabel = event.kind === "label_request";
+        const name = isLabel
+          ? `${t("labels.request")} · ${t(`purpose.${event.purpose}`)}`
+          : t(`quality.${event.kind}`);
+        return (
+          <CtDetailLink to={link(event)}>
+            <span className="text-style-body-strong whitespace-nowrap">
+              {name}
+            </span>
+          </CtDetailLink>
+        );
+      },
+    },
+    {
+      id: "type",
+      header: t("windows.eventType"),
+      cell: ({ row: { original: event } }) => {
+        const isLabel = event.kind === "label_request";
+        return (
+          <Badge variant="neutral" className="whitespace-nowrap">
+            {isLabel ? t("labels.request") : t(`quality.${event.kind}`)}
+          </Badge>
+        );
+      },
+    },
+    {
+      id: "status",
+      header: t("fields.status"),
+      cell: ({ row: { original: event } }) =>
+        event.status ? <CtStatusBadge status={event.status} /> : "—",
+    },
+    {
+      id: "samples",
+      header: t("fields.samples"),
+      cell: ({ row: { original: event } }) =>
+        event.kind === "label_request" && event.requested_count != null ? (
+          <span className="font-mono tabular-nums">
+            {number(event.requested_count)}
+          </span>
+        ) : (
+          "—"
+        ),
+    },
+    {
+      id: "reference",
+      header: t("windows.eventReference"),
+      cell: ({ row: { original: event } }) => (
+        <ResourceId
+          value={event.kind === "label_request" ? event.request_id : event.run_id}
+        />
+      ),
+    },
+    {
+      id: "time",
+      header: t("windows.eventTime"),
+      cell: ({ row: { original: event } }) => (
+        <span className="whitespace-nowrap font-mono tabular-nums">
+          {date(event.at)}
+        </span>
+      ),
+    },
+  ];
+  return (
+    <Card>
+      <CardHeader className="border-b border-border pb-4">
+        <Title
+          title={t("quality.events")}
+          description={t("windows.eventsDescription")}
+        />
+      </CardHeader>
+      <CardContent>
+        <Table
+          columns={columns}
+          data={events}
+          getRowId={(event) =>
+            event.kind === "label_request"
+              ? `label-${event.request_id}`
+              : `${event.kind}-${event.run_id}-${event.at}`
+          }
+          emptyMessage={t("windows.noEvents")}
+        />
+      </CardContent>
+    </Card>
+  );
+}
+
 export function EvidenceWindowDetail({
   projectId,
   id,
@@ -130,24 +252,43 @@ export function EvidenceWindowDetail({
   const query = useEvidenceWindow(projectId, id);
   return (
     <CtContent query={query}>
-      {(window) => (
-        <>
-          <Card>
-            <CardHeader className="border-b border-border pb-4">
-              <Title
-                title={
-                  <span className="flex flex-wrap items-center gap-inline">
-                    <span>
-                      {t("windows.withPolicy", {
-                        number: number(window.ordinal),
-                        policy: number(window.policy_version),
-                      })}
+      {(window) => {
+        const reportUrl =
+          window.drift.status === "completed" && window.drift.run_id
+            ? routes.projectMonitoringReport(projectId, window.drift.run_id)
+            : undefined;
+        return (
+          <>
+            <Card>
+              <CardHeader className="border-b border-border pb-4">
+                <Title
+                  title={
+                    <span className="flex flex-wrap items-center gap-inline">
+                      <span>
+                        {t("windows.withPolicy", {
+                          number: number(window.ordinal),
+                          policy: number(window.policy_version),
+                        })}
+                      </span>
+                      <CtStatusBadge status={window.status} />
                     </span>
-                    <CtStatusBadge status={window.status} />
-                  </span>
-                }
-              />
-            </CardHeader>
+                  }
+                  action={
+                    reportUrl ? (
+                      <Button
+                        asChild
+                        variant="secondary"
+                        size="md"
+                        icon={<Eye className="h-4 w-4" />}
+                      >
+                        <Link to={reportUrl}>
+                          {t("windows.viewDriftReport")}
+                        </Link>
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              </CardHeader>
             <CardContent className="flex flex-col gap-section">
               <div className="grid grid-cols-1 gap-section sm:grid-cols-2 lg:grid-cols-3">
                 <InfoItem
@@ -173,7 +314,7 @@ export function EvidenceWindowDetail({
                   valueClassName="font-mono tabular-nums"
                 />
                 <InfoItem label={t("windows.estimator")}>
-                  <Estimator window={window} />
+                  <Estimator window={window} className="text-style-heading" />
                 </InfoItem>
                 <InfoItem label={t("windows.drift")}>
                   <Drift window={window} />
@@ -183,11 +324,14 @@ export function EvidenceWindowDetail({
                   value={number(window.drift.drift_score)}
                   valueClassName="font-mono tabular-nums"
                 />
+                <InfoItem label={t("windows.driftRunId")}>
+                  <ResourceId value={window.drift.run_id} to={reportUrl} />
+                </InfoItem>
                 <InfoItem label={t("fields.champion")}>
-                  <CtId value={window.champion_id} copyable />
+                  <ResourceId value={window.champion_id} />
                 </InfoItem>
                 <InfoItem label={t("fields.checksum")}>
-                  <CtId value={window.checksum} copyable />
+                  <ResourceId value={window.checksum} />
                 </InfoItem>
               </div>
               {window.reason && (
@@ -202,8 +346,13 @@ export function EvidenceWindowDetail({
             </CardContent>
           </Card>
           <DecisionEvidence decisions={window.decisions} />
-        </>
-      )}
+          <WindowEvents
+            events={window.events ?? []}
+            episodeKey={window.episode_key}
+          />
+          </>
+        );
+      }}
     </CtContent>
   );
 }

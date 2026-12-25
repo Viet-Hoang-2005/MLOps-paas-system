@@ -115,6 +115,7 @@ export const projectsVi = {
     "modelStatus": "Trạng thái mô hình",
     "name": "Tên mô hình",
     "newProject": "Tạo dự án mô hình",
+    "newProjectDescription": "Tạo dự án mô hình mới, tải lên hoặc gắn artifact mô hình và cấu hình thông tin phục vụ.",
     "noMatches": "Không tìm thấy dự án mô hình phù hợp.",
     "preview": "Bản xem trước",
     "projects": "Dự án mô hình",

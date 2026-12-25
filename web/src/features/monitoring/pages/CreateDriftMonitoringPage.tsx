@@ -166,6 +166,7 @@ function CreateDriftMonitorContent({
   const pageHeader = (
     <PageHeader
       title={t(monitorId ? "createPage.editTitle" : "createPage.createTitle")}
+      description={t("createPage.description")}
       breadcrumbs={[
         {
           label: tCommon("navigation.driftMonitoring"),

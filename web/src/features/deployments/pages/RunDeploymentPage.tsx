@@ -102,10 +102,11 @@ function RunDeploymentContent({
     return (
       <PageStack>
         <PageHeader
-        title={t("workflow.runDeployment")}
-        breadcrumbs={breadcrumbs}
-        back
-      />
+          title={t("workflow.runDeployment")}
+          description={t("workflow.runDeploymentDescription")}
+          breadcrumbs={breadcrumbs}
+          back
+        />
         <Callout
           variant="info"
           title={t("workflow.registering")}
@@ -129,10 +130,11 @@ function RunDeploymentContent({
     return (
       <PageStack>
         <PageHeader
-        title={t("workflow.runDeployment")}
-        breadcrumbs={breadcrumbs}
-        back
-      />
+          title={t("workflow.runDeployment")}
+          description={t("workflow.runDeploymentDescription")}
+          breadcrumbs={breadcrumbs}
+          back
+        />
         <Callout
           variant="danger"
           title={
@@ -168,6 +170,7 @@ function RunDeploymentContent({
     <PageStack fillHeight className="min-h-full w-full">
       <PageHeader
         title={t("workflow.runDeployment")}
+        description={t("workflow.runDeploymentDescription")}
         breadcrumbs={breadcrumbs}
         actions={buildId ? <ResourceId value={buildId} /> : undefined}
         back

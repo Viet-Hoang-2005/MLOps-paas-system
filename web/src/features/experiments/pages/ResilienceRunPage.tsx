@@ -12,10 +12,8 @@ import { useQuery } from "@tanstack/react-query";
 import { routes } from "@/app/router/paths";
 import { deploymentDetailOptions } from "@/features/deployments/queryOptions";
 import { runDeploymentPath } from "@/features/deployments/navigation";
-import {
-  ReportChecksum,
-  ReportError,
-} from "@/features/experiments/components/ReportMeta";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
+import { ReportError } from "@/features/experiments/components/ReportMeta";
 import {
   useEvidenceFormat,
   useResilienceRun,
@@ -179,7 +177,7 @@ function Detail({ run }: { run: ResilienceDetail }) {
             title={`${run.scenario} · ${run.variant}`}
             badge={
               <>
-                <ReportChecksum checksum={run.id} />
+                <ResourceId value={run.id} maxLength={7} variant="badge" />
                 {run.warmup && (
                   <Badge variant="neutral">{t("resilience.warmup")}</Badge>
                 )}
@@ -399,6 +397,7 @@ export default function ResilienceRunPage() {
     <PageStack className="min-w-0">
       <PageHeader
         title={t("resilience.runDetail")}
+        description={t("resilience.runDetailDescription")}
         breadcrumbs={[
           {
             label: t("common:navigation.experiments"),

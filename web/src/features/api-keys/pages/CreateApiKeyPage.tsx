@@ -146,6 +146,7 @@ export default function ApiKeyPage() {
     <PageStack className="w-full">
       <PageHeader
         title={keyId ? t("editTitle") : t("createTitle")}
+        description={t("formDescription")}
         back
       />
 

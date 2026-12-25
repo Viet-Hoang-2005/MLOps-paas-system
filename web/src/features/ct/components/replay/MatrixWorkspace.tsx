@@ -2,9 +2,9 @@ import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CtContent,
-  CtId,
   CtMetadata,
 } from "@/features/ct/components/CtContent";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { getApiErrorMessage } from "@/shared/api/errors";
@@ -735,7 +735,7 @@ export function MatrixWorkspace({
                             {t(`r3.states.${detail.state}`)}
                           </Badge>
                         </div>
-                        <CtId value={detail.checksum} copyable />
+                        <ResourceId value={detail.checksum} />
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {detail.allowed_actions.map((action) => (

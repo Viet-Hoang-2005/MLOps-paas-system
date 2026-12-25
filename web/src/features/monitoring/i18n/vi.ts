@@ -35,6 +35,7 @@ export const monitoringVi = {
     "previewLoadFailed": "Không thể tải bản xem trước CSV.",
     "editTitle": "Chỉnh sửa giám sát",
     "createTitle": "Tạo cấu hình giám sát",
+    "description": "Chọn dữ liệu tham chiếu, cột theo dõi và ngưỡng cảnh báo để giám sát trôi dữ liệu.",
     "referenceTitle": "Chọn dữ liệu tham chiếu",
     "referenceData": "Dữ liệu tham chiếu",
     "thresholdTitle": "Đặt ngưỡng kích hoạt",
@@ -57,6 +58,7 @@ export const monitoringVi = {
     "create": "Tạo giám sát"
   },
   "reportPage": {
+    "description": "Xem chi tiết độ lệch phân phối từng đặc trưng và kết quả kiểm định của lượt chạy drift.",
     "title": "Báo cáo Lệch dữ liệu",
     "downloadHtml": "Tải xuống",
     "loading": "Đang tải báo cáo…",
@@ -103,6 +105,7 @@ export const monitoringVi = {
     "viewCtEvidence": "Xem bằng chứng CT"
   },
   "detailTitle": "Chi tiết giám sát lệch dữ liệu",
+  "detailDescription": "Theo dõi điểm drift theo thời gian, xem lịch sử chạy và quản lý cấu hình giám sát.",
   "driftJobId": "ID Drift job",
   "modelVersion": "Phiên bản mô hình",
   "monitorType": "Loại giám sát",

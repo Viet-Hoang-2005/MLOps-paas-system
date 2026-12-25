@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { accessStatus } from "@/features/ct/api/ctWorkspaceApi";
 import {
   useRecipes,
@@ -172,10 +172,17 @@ function CtProject({ projectId }: { projectId: string }) {
     ...(access?.research ? (["configuration"] as const) : []),
   ];
   const configurationTab: CtTab | null = configSubtabs[0] ?? null;
+  const episodeKeys = overview.data?.configured ? overview.data.episode_keys : [];
+  const opsValue = tab === "labels" && labelView === "inbox" ? "inbox" : tab;
+  const resolvedEpisode =
+    episode ??
+    (overview.data?.configured
+      ? (overview.data.episode_key ?? episodeKeys[0])
+      : undefined);
   const selected =
     episode ??
-    (tab === "overview" && overview.data?.configured
-      ? overview.data.episode_key
+    (pillar === "overview" || (pillar === "operations" && opsValue !== "inbox")
+      ? resolvedEpisode
       : undefined);
   const pageValue = Number(params.get("page"));
   const page = Number.isSafeInteger(pageValue) && pageValue > 0 ? pageValue : 1;
@@ -183,7 +190,7 @@ function CtProject({ projectId }: { projectId: string }) {
   const status =
     filterValue && filters.includes(filterValue)
       ? (filterValue as LabelRequestStatus | "all")
-      : "pending";
+      : "all";
 
   const hasConfiguration = configSubtabs.length > 0;
   const hasReplay = Boolean(access?.replay);
@@ -207,13 +214,14 @@ function CtProject({ projectId }: { projectId: string }) {
 
   function listParams() {
     const next = tabParams(tab);
-    if (tab === "labels" && status !== "pending") next.set("status", status);
+    if (tab === "labels" && status !== "all") next.set("status", status);
     if (page > 1) next.set("page", String(page));
     return next;
   }
 
   const listRoute = {
-    episode,
+    episode:
+      pillar === "operations" && opsValue !== "inbox" ? selected : episode,
     page,
     setPage: (number: number) => {
       const next = listParams();
@@ -265,16 +273,15 @@ function CtProject({ projectId }: { projectId: string }) {
     },
   ];
 
-  const opsValue = tab === "labels" && labelView === "inbox" ? "inbox" : tab;
-  const episodeKeys = overview.data?.configured ? overview.data.episode_keys : [];
+  const lastEpisodeRef = useRef<string | undefined>(episode);
+  useEffect(() => {
+    if (episode) lastEpisodeRef.current = episode;
+  }, [episode]);
   const showEpisodeSelect =
     !id &&
     episodeKeys.length > 0 &&
     (pillar === "overview" || (pillar === "operations" && opsValue !== "inbox"));
-  const episodeValue =
-    pillar === "overview"
-      ? (selected ?? episodeKeys[0] ?? "")
-      : (episode ?? "");
+  const episodeValue = selected ?? episodeKeys[0] ?? "";
 
   function handleSelectEpisode(key: string) {
     if (pillar === "overview") {
@@ -282,12 +289,29 @@ function CtProject({ projectId }: { projectId: string }) {
       return;
     }
     const next = tabParams(tab, key);
-    if (tab === "labels" && status !== "pending") next.set("status", status);
+    if (tab === "labels" && status !== "all") next.set("status", status);
     setParams(next);
   }
 
+  const isWindowDetail = tab === "windows" && Boolean(id);
+  const isLabelDetail = tab === "labels" && Boolean(id);
+  const isRunDetail = tab === "runs" && Boolean(id);
+  const headerTitle = isWindowDetail
+    ? t("windows.detailTitle")
+    : isLabelDetail
+      ? t("labels.detailTitle")
+      : isRunDetail
+        ? t("runs.detailTitle")
+        : t("title");
+  const headerDescription = isWindowDetail
+    ? t("windows.detailDescription")
+    : isLabelDetail
+      ? t("labels.detailDescription")
+      : isRunDetail
+        ? t("runs.detailDescription")
+        : t("pageDescription");
   const detailBreadcrumbs =
-    tab === "windows" && id
+    isWindowDetail && id
       ? [
           {
             label: t("title"),
@@ -313,8 +337,8 @@ function CtProject({ projectId }: { projectId: string }) {
   return (
     <PageStack fillHeight className="w-full tabular-nums">
       <PageHeader
-        title={t("title")}
-        description={t("pageDescription")}
+        title={headerTitle}
+        description={headerDescription}
         breadcrumbs={detailBreadcrumbs}
         actions={<ProjectPageSelect />}
         showBack={Boolean(id)}
@@ -340,7 +364,10 @@ function CtProject({ projectId }: { projectId: string }) {
               onChange={handleSelectEpisode}
               options={episodeKeys.map((value) => ({
                 value,
-                label: value,
+                label: value.replace(
+                  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
+                  (uuid) => uuid.slice(0, 8),
+                ),
               }))}
             />
           )}
@@ -373,9 +400,15 @@ function CtProject({ projectId }: { projectId: string }) {
             value={opsValue}
             onChange={(next) => {
               if (next === "inbox") {
+                if (episode) lastEpisodeRef.current = episode;
                 setParams(tabParams("labels", undefined, "inbox"));
               } else {
-                setParams(tabParams(next));
+                setParams(
+                  tabParams(
+                    next,
+                    episode ?? lastEpisodeRef.current ?? episodeKeys[0],
+                  ),
+                );
               }
             }}
             options={[
@@ -482,7 +515,7 @@ function CtProject({ projectId }: { projectId: string }) {
             status={status}
             setStatus={(nextStatus) => {
               const next = tabParams(tab);
-              if (nextStatus !== "pending") next.set("status", nextStatus);
+              if (nextStatus !== "all") next.set("status", nextStatus);
               setParams(next);
             }}
           />

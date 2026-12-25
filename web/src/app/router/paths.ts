@@ -50,6 +50,8 @@ export const routes = {
     tab
       ? `/dashboard/projects/${encodeURIComponent(id)}/ct/configure?${new URLSearchParams({ tab })}`
       : `/dashboard/projects/${encodeURIComponent(id)}/ct/configure`,
+  projectCtReplayReport: (projectId: string, sessionId: string) =>
+    `/dashboard/projects/${encodeURIComponent(projectId)}/ct/replay/${encodeURIComponent(sessionId)}/report`,
   experiments: "/dashboard/experiments",
   resilienceRun: (id: string) =>
     `/dashboard/experiments/resilience/${encodeURIComponent(id)}`,

@@ -14,8 +14,8 @@ import { Button } from "@/shared/components/ui/Button";
 import { Card, CardContent, CardHeader } from "@/shared/components/ui/Card";
 import { Divider } from "@/shared/components/ui/Divider";
 import { Select } from "@/shared/components/ui/Select";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import {
-  ReportChecksum,
   ReportError,
   ReportMeta,
 } from "@/features/experiments/components/ReportMeta";
@@ -60,6 +60,7 @@ export default function BenchmarkPage() {
       <PageStack className="min-w-0">
         <PageHeader
           title={t("title")}
+          description={t("benchmarkDescription")}
           backLink={{ to: routes.experiments, label: t("title") }}
         />
         <Loading className="min-h-64" />
@@ -71,6 +72,7 @@ export default function BenchmarkPage() {
       <PageStack className="min-w-0">
         <PageHeader
           title={t("title")}
+          description={t("benchmarkDescription")}
           backLink={{ to: routes.experiments, label: t("title") }}
         />
         <ReportError error={query.error} retry={query.refetch} />
@@ -87,6 +89,7 @@ export default function BenchmarkPage() {
       <PageStack className="min-w-0 tabular-nums">
         <PageHeader
           title={t("episodeDetail")}
+          description={t("episodeDetailDescription")}
           breadcrumbs={[
             {
               label: t("common:navigation.experiments"),
@@ -147,6 +150,7 @@ export default function BenchmarkPage() {
     <PageStack className="min-w-0 tabular-nums">
       <PageHeader
         title={t("title")}
+        description={t("benchmarkDescription")}
         breadcrumbs={[
           {
             label: t("common:navigation.experiments"),
@@ -163,7 +167,7 @@ export default function BenchmarkPage() {
         <CardHeader className="border-b border-border pb-4">
           <Title
             title={benchmark.name}
-            badge={<ReportChecksum checksum={benchmark.checksum} />}
+            badge={<ResourceId value={benchmark.checksum} variant="badge" />}
           />
         </CardHeader>
         <CardContent className="flex flex-col gap-page">

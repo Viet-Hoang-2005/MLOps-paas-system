@@ -52,7 +52,9 @@ def quality_windows(project, episode_key):
     ).select_related("feedback__prediction").only(
         "request_id", "feedback__true_label", "feedback__prediction__class_mapping", "feedback__prediction__prediction",
     )
-    requests = LabelRequest.objects.only("window_id", "public_id", "purpose", "requested_at").prefetch_related(
+    requests = LabelRequest.objects.only(
+        "window_id", "public_id", "purpose", "requested_at", "status", "requested_count",
+    ).prefetch_related(
         Prefetch("items", queryset=verified, to_attr="verified"),
     ).order_by("pk")
     return project.evidence_windows.filter(budget__project=project, budget__episode_key=episode_key).select_related(
@@ -62,21 +64,15 @@ def quality_windows(project, episode_key):
     ).order_by("policy__version", "ordinal")
 
 
-def quality_point(window):
-    reference = window.policy.config.get("reference_errors", {})
+def window_events(window, decisions=None):
     events = [
-        {"kind": "label_request", "at": row.requested_at, "request_id": row.public_id, "purpose": row.purpose}
+        {
+            "kind": "label_request", "at": row.requested_at, "request_id": row.public_id,
+            "purpose": row.purpose, "status": row.status, "requested_count": row.requested_count,
+        }
         for row in window.label_requests.all()
     ]
-    feedback = [item.feedback for row in window.label_requests.all() for item in row.verified]
-    labels = len(feedback)
-    observed = verification_errors(feedback) / labels if labels else None
-    for decision in window.decisions.all():
-        if not feedback and decision.evidence.get("observed_error") is not None:
-            observed = decision.evidence["observed_error"]
-            labels = decision.verify_label_count
-        elif observed is None:
-            labels = max(labels, decision.verify_label_count)
+    for decision in (window.decisions.all() if decisions is None else decisions):
         run = getattr(decision, "maintenance_run", None)
         if not run:
             continue
@@ -88,6 +84,20 @@ def quality_point(window):
             events.append({"kind": "cutover", "at": run.cutover_at, "run_id": run.public_id})
         if run.state == "rolled_back" and run.completed_at:
             events.append({"kind": "rollback", "at": run.completed_at, "run_id": run.public_id})
+    return sorted(events, key=lambda event: event["at"])
+
+
+def quality_point(window):
+    reference = window.policy.config.get("reference_errors", {})
+    feedback = [item.feedback for row in window.label_requests.all() for item in row.verified]
+    labels = len(feedback)
+    observed = verification_errors(feedback) / labels if labels else None
+    for decision in window.decisions.all():
+        if not feedback and decision.evidence.get("observed_error") is not None:
+            observed = decision.evidence["observed_error"]
+            labels = decision.verify_label_count
+        elif observed is None:
+            labels = max(labels, decision.verify_label_count)
     return {
         "id": window.public_id, "episode_key": window.budget.episode_key, "ordinal": window.ordinal,
         "champion_id": window.champion.public_id, "policy_version": window.policy.version,
@@ -95,5 +105,5 @@ def quality_point(window):
         "reference_error": reference["errors"] / reference["rows"] if reference.get("rows") else None,
         "cbpe_error": window.estimator.get("cbpe_error"), "atc_error": window.estimator.get("atc_error"),
         "observed_error": observed, "labels_observed": labels, "has_drift": window.drift.get("has_drift"),
-        "drift_score": window.drift.get("drift_score"), "events": sorted(events, key=lambda event: event["at"]),
+        "drift_score": window.drift.get("drift_score"), "events": window_events(window),
     }

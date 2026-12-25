@@ -24,6 +24,7 @@ import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { Select } from "@/shared/components/ui/Select";
 import { InfoItem } from "@/shared/components/data-display/InfoItem";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Table } from "@/shared/components/data-display/Table";
 import { Title } from "@/shared/components/layout/Title";
 import { toast } from "@/shared/lib/toastStore";
@@ -31,7 +32,6 @@ import {
   CtContent,
   CtDetailLink,
   WindowLink,
-  CtId,
   CtList,
   CtStatusBadge,
   type CtListRoute,
@@ -121,11 +121,11 @@ export function LabelRequests({
             value={status}
             onChange={(value) => setStatus(value as Filter)}
             options={[
+              { value: "all", label: t("labels.all") },
               ...labelRequestStatuses.map((value) => ({
                 value,
                 label: t(`status.${value}`),
               })),
-              { value: "all", label: t("labels.all") },
             ]}
           />
           <CtList
@@ -226,14 +226,18 @@ function RequestItems({
     {
       id: "sample",
       header: t(sameKey ? "labels.samplePrediction" : "labels.sample"),
-      cell: ({ row }) => <CtId value={row.original.sample_key} />,
+      cell: ({ row }) => (
+        <ResourceId value={row.original.sample_key} copyable={false} />
+      ),
     },
   ];
   if (!sameKey)
     columns.push({
       id: "prediction",
       header: t("labels.prediction"),
-      cell: ({ row }) => <CtId value={row.original.prediction_id} />,
+      cell: ({ row }) => (
+        <ResourceId value={row.original.prediction_id} copyable={false} />
+      ),
     });
   columns.push({
     id: "status",
@@ -298,7 +302,7 @@ function RequestItems({
               value={date(request.expires_at)}
             />
             <InfoItem label={t("fields.id")}>
-              <CtId value={request.id} copyable />
+              <ResourceId value={request.id} />
             </InfoItem>
             <InfoItem label={t("labels.window")}>
               <WindowLink id={request.window_id} />

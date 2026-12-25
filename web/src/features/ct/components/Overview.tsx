@@ -16,7 +16,7 @@ import {
   CardHeader,
   CardSummary,
 } from "@/shared/components/ui/Card";
-import { CopyButton } from "@/shared/components/ui/CopyButton";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Divider } from "@/shared/components/ui/Divider";
 import { QualityTimeline } from "./Quality";
 import {
@@ -54,15 +54,7 @@ export function Overview({
                 <span className="min-w-0 wrap-anywhere">
                   {data.project_name}
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-surface border border-border bg-muted px-2.5 py-0.5 text-style-caption font-normal text-color-muted-foreground">
-                  <code
-                    title={projectId}
-                    className="font-mono text-style-code-sm text-color-foreground"
-                  >
-                    {projectId.slice(0, 8)}
-                  </code>
-                  <CopyButton value={projectId} className="h-5 w-5 shrink-0" />
-                </span>
+                <ResourceId value={projectId} variant="badge" />
               </span>
             }
           />

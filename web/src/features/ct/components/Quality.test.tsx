@@ -118,26 +118,18 @@ it("breaks lines across gaps and policy changes and links the same records from 
       },
     ],
   });
-  const { user, container } = renderWithProviders(
+  const { container } = renderWithProviders(
     <QualityTimeline projectId="project" episodeKey="demo" />,
   );
-  // Default view is Chart with legend and policy-change marker
+  // Both Chart and Table are rendered together
   expect(await screen.findByText("Policy or champion change")).toBeVisible();
   expect(container.querySelector("svg")).toBeInTheDocument();
-  // Switch to Table view to inspect rows and links
-  await user.click(screen.getByRole("tab", { name: "Table" }));
+  expect(screen.queryByRole("tab", { name: "Table" })).toBeNull();
   const table = within(await screen.findByRole("table"));
   expect(
     table.getByRole("link", { name: /Window 1 .* Policy 1/ }),
   ).toHaveAttribute("href", "/?episode_key=demo&id=first&from=overview");
-  expect(table.getByRole("link", { name: /Gate/ })).toHaveAttribute(
-    "href",
-    "/?episode_key=demo&tab=runs&id=run&from=overview",
-  );
-  expect(table.getByRole("link", { name: /Verification/ })).toHaveAttribute(
-    "href",
-    "/?episode_key=demo&tab=labels&id=request&from=overview",
-  );
+  expect(table.queryByRole("columnheader", { name: "Events" })).toBeNull();
   expect(table.getByRole("row", { name: /Window 2/ })).toHaveTextContent("—");
 });
 
@@ -146,10 +138,9 @@ it("clears the previous series on project and episode changes", async () => {
     .spyOn(ctApi, "qualityHistory")
     .mockResolvedValueOnce({ episode_active: false, results: [point] })
     .mockResolvedValue({ episode_active: false, results: [] });
-  const { user, rerender } = renderWithProviders(
+  const { rerender } = renderWithProviders(
     <QualityTimeline projectId="a" episodeKey="one" />,
   );
-  await user.click(screen.getByRole("tab", { name: "Table" }));
   expect(await screen.findByRole("table")).toBeVisible();
   rerender(<QualityTimeline projectId="b" episodeKey="one" />);
   expect(screen.queryByRole("table")).toBeNull();
