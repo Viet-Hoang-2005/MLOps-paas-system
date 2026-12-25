@@ -12,4 +12,4 @@ components:
 images:
 - name: mlops-paas-consumer
   newName: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-consumer
-  newTag: cc38b404f7e36925f7e8e4be201bf07b9e9c3d1c
+  newTag: d8c760758f00ceaae16745d284f3e4a70f0a98b2
