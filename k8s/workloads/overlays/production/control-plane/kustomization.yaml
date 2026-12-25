@@ -1,166 +1,164 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: mlops-paas-core
-
 resources:
-- ../../../base/control-plane
-- external-secrets.yaml
-- training-secret-key.yaml
-- scoring-service-token.yaml
-- replay-hmac.yaml
-
+  - ../../../base/control-plane
+  - external-secrets.yaml
+  - training-secret-key.yaml
+  - scoring-service-token.yaml
+  - replay-hmac.yaml
 images:
-- name: mlops-paas-control-plane
-  newName: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-control-plane
-  newTag: c47843ad9742d25a7cca919f7dad75f3acdddbfb
-- name: mlops-paas-replay
-  newName: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-replay
-  digest: sha256:bc427c5623301ba08fb071f464f010dcf3bde7084699701318796fef56880960
-
+  - name: mlops-paas-control-plane
+    newName: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-control-plane
+    newTag: d8c760758f00ceaae16745d284f3e4a70f0a98b2
+  - digest: sha256:310b350f9feab6b2985816c03cbccb8b3228fd8836cd7882d8c37c1be1ed8e5d
+    name: mlops-paas-replay
+    newName: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-replay
+    # Multi-tenant self-service CT, Replay, Matrix, and GPU Candidate training enabled in Production.
 patches:
-- patch: |-
-    apiVersion: v1
-    kind: ConfigMap
-    metadata:
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: mlops-paas-control-plane-config
+        annotations:
+          argocd.argoproj.io/sync-wave: "-1"
+      data:
+        # Multi-tenant self-service CT, Replay, Matrix, and GPU Candidate training enabled in Production.
+        CT_SELF_SERVICE_ENABLED: "true"
+        CT_CANDIDATE_ENABLED: "true"
+        SCORING_ENABLED: "true"
+        SELF_SERVICE_AUTO_ENROLL: "true"
+        SELF_SERVICE_AUTO_ENROLL_EMAIL_PATTERN: ".*"
+        TRAINING_GPU_ENABLED: "true"
+        RESILIENCE_OPERATOR_WEB_ENABLED: "false"
+        REPLAY_EVALUATOR_URL: http://mlops-paas-replay-evaluator.mlops-paas-core.svc.cluster.local:8090/deliver
+    target:
+      kind: ConfigMap
       name: mlops-paas-control-plane-config
-      annotations:
-        argocd.argoproj.io/sync-wave: "-1"
-    data:
-      # Multi-tenant self-service CT, Replay, Matrix, and GPU Candidate training enabled in Production.
-      CT_SELF_SERVICE_ENABLED: "true"
-      CT_CANDIDATE_ENABLED: "true"
-      SCORING_ENABLED: "true"
-      SELF_SERVICE_AUTO_ENROLL: "true"
-      SELF_SERVICE_AUTO_ENROLL_EMAIL_PATTERN: ".*"
-      TRAINING_GPU_ENABLED: "true"
-      RESILIENCE_OPERATOR_WEB_ENABLED: "false"
-      REPLAY_EVALUATOR_URL: http://mlops-paas-replay-evaluator.mlops-paas-core.svc.cluster.local:8090/deliver
-  target:
-    kind: ConfigMap
-    name: mlops-paas-control-plane-config
-- patch: |-
-    apiVersion: batch/v1
-    kind: Job
-    metadata:
+  - patch: |-
+      apiVersion: batch/v1
+      kind: Job
+      metadata:
+        name: mlops-paas-control-plane-migration
+        annotations:
+          argocd.argoproj.io/sync-wave: "0"
+    target:
+      kind: Job
       name: mlops-paas-control-plane-migration
-      annotations:
-        argocd.argoproj.io/sync-wave: "0"
-  target:
-    kind: Job
-    name: mlops-paas-control-plane-migration
-- patch: |-
-    apiVersion: apps/v1
-    kind: Deployment
-    metadata:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: mlops-paas-control-plane
+        annotations:
+          argocd.argoproj.io/sync-wave: "1"
+      spec:
+        template:
+          metadata:
+            annotations:
+              mlops-paas.io/s3-endpoint: "s3.ap-southeast-1.amazonaws.com"
+          spec:
+            containers:
+            - name: control-plane
+              env:
+              - name: REPLAY_EVALUATOR_KEY
+                valueFrom:
+                  secretKeyRef: {name: replay-hmac, key: REPLAY_EVALUATOR_KEY}
+    target:
+      kind: Deployment
       name: mlops-paas-control-plane
-      annotations:
-        argocd.argoproj.io/sync-wave: "1"
-    spec:
-      template:
-        metadata:
-          annotations:
-            mlops-paas.io/s3-endpoint: "s3.ap-southeast-1.amazonaws.com"
-        spec:
-          containers:
-          - name: control-plane
-            env:
-            - name: REPLAY_EVALUATOR_KEY
-              valueFrom:
-                secretKeyRef: {name: replay-hmac, key: REPLAY_EVALUATOR_KEY}
-  target:
-    kind: Deployment
-    name: mlops-paas-control-plane
-- patch: |-
-    apiVersion: apps/v1
-    kind: Deployment
-    metadata:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: mlops-paas-celery-worker
+        annotations:
+          argocd.argoproj.io/sync-wave: "1"
+      spec:
+        template:
+          metadata:
+            annotations:
+              mlops-paas.io/s3-endpoint: "s3.ap-southeast-1.amazonaws.com"
+          spec:
+            containers:
+            - name: worker
+              env:
+              - name: REPLAY_EVALUATOR_KEY
+                valueFrom:
+                  secretKeyRef: {name: replay-hmac, key: REPLAY_EVALUATOR_KEY}
+    target:
+      kind: Deployment
       name: mlops-paas-celery-worker
-      annotations:
-        argocd.argoproj.io/sync-wave: "1"
-    spec:
-      template:
-        metadata:
-          annotations:
-            mlops-paas.io/s3-endpoint: "s3.ap-southeast-1.amazonaws.com"
-        spec:
-          containers:
-          - name: worker
-            env:
-            - name: REPLAY_EVALUATOR_KEY
-              valueFrom:
-                secretKeyRef: {name: replay-hmac, key: REPLAY_EVALUATOR_KEY}
-  target:
-    kind: Deployment
-    name: mlops-paas-celery-worker
-- patch: |-
-    apiVersion: apps/v1
-    kind: Deployment
-    metadata:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: mlops-paas-celery-beat
+        annotations:
+          argocd.argoproj.io/sync-wave: "1"
+    target:
+      kind: Deployment
       name: mlops-paas-celery-beat
-      annotations:
-        argocd.argoproj.io/sync-wave: "1"
-  target:
-    kind: Deployment
-    name: mlops-paas-celery-beat
-- patch: |-
-    apiVersion: apps/v1
-    kind: Deployment
-    metadata:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: mlops-paas-celery-health-worker
+        annotations:
+          argocd.argoproj.io/sync-wave: "1"
+    target:
+      kind: Deployment
       name: mlops-paas-celery-health-worker
-      annotations:
-        argocd.argoproj.io/sync-wave: "1"
-  target:
-    kind: Deployment
-    name: mlops-paas-celery-health-worker
-- patch: |-
-    apiVersion: autoscaling/v2
-    kind: HorizontalPodAutoscaler
-    metadata:
+  - patch: |-
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: mlops-paas-control-plane-hpa
+        annotations:
+          argocd.argoproj.io/sync-wave: "1"
+    target:
+      kind: HorizontalPodAutoscaler
       name: mlops-paas-control-plane-hpa
-      annotations:
-        argocd.argoproj.io/sync-wave: "1"
-  target:
-    kind: HorizontalPodAutoscaler
-    name: mlops-paas-control-plane-hpa
-- patch: |-
-    apiVersion: policy/v1
-    kind: PodDisruptionBudget
-    metadata:
+  - patch: |-
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: mlops-paas-control-plane-pdb
+        annotations:
+          argocd.argoproj.io/sync-wave: "1"
+    target:
+      kind: PodDisruptionBudget
       name: mlops-paas-control-plane-pdb
-      annotations:
-        argocd.argoproj.io/sync-wave: "1"
-  target:
-    kind: PodDisruptionBudget
-    name: mlops-paas-control-plane-pdb
-- patch: |-
-    apiVersion: policy/v1
-    kind: PodDisruptionBudget
-    metadata:
+  - patch: |-
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: mlops-paas-celery-worker-pdb
+        annotations:
+          argocd.argoproj.io/sync-wave: "1"
+    target:
+      kind: PodDisruptionBudget
       name: mlops-paas-celery-worker-pdb
-      annotations:
-        argocd.argoproj.io/sync-wave: "1"
-  target:
-    kind: PodDisruptionBudget
-    name: mlops-paas-celery-worker-pdb
-- patch: |-
-    apiVersion: keda.sh/v1alpha1
-    kind: ScaledObject
-    metadata:
+  - patch: |-
+      apiVersion: keda.sh/v1alpha1
+      kind: ScaledObject
+      metadata:
+        name: mlops-paas-celery-worker-scaler
+        annotations:
+          argocd.argoproj.io/sync-wave: "1"
+    target:
+      group: keda.sh
+      kind: ScaledObject
       name: mlops-paas-celery-worker-scaler
-      annotations:
-        argocd.argoproj.io/sync-wave: "1"
-  target:
-    group: keda.sh
-    kind: ScaledObject
-    name: mlops-paas-celery-worker-scaler
-- patch: |-
-    apiVersion: keda.sh/v1alpha1
-    kind: TriggerAuthentication
-    metadata:
+  - patch: |-
+      apiVersion: keda.sh/v1alpha1
+      kind: TriggerAuthentication
+      metadata:
+        name: mlops-paas-celery-redis-auth
+        annotations:
+          argocd.argoproj.io/sync-wave: "1"
+    target:
+      group: keda.sh
+      kind: TriggerAuthentication
       name: mlops-paas-celery-redis-auth
-      annotations:
-        argocd.argoproj.io/sync-wave: "1"
-  target:
-    group: keda.sh
-    kind: TriggerAuthentication
-    name: mlops-paas-celery-redis-auth

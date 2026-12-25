@@ -177,7 +177,7 @@ spec:
           - {name: calibration_download_url, default: ""}
           - {name: calibration_checksum, default: ""}
       container:
-        image: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-model-packager:70984e209d1b92da5016e499d2b7bd941ff87ce6
+        image: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-model-packager:d8c760758f00ceaae16745d284f3e4a70f0a98b2
         resources:
           requests:
             cpu: 100m
@@ -323,7 +323,7 @@ spec:
           - {name: image_tag}
           - {name: control_plane_webhook_url}
       container:
-        image: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-model-packager:70984e209d1b92da5016e499d2b7bd941ff87ce6
+        image: registry.mlops-nids-nt114.id.vn/mlops-paas/mlops-paas-model-packager:d8c760758f00ceaae16745d284f3e4a70f0a98b2
         resources:
           requests:
             cpu: 20m
