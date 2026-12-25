@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { cn } from "@/shared/lib/cn";
 
 export interface ChartDataPoint {
@@ -57,6 +57,8 @@ export function Chart({
   allowNegative = false,
 }: ChartProps) {
   const gradientId = useId();
+  const plotRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState(960);
   const [hoverTime, setHoverTime] = useState<number | null>(null);
 
   const normalizedSeries = useMemo(() => {
@@ -126,8 +128,8 @@ export function Chart({
     const maxTime = Math.max(...allTimestamps);
     const timeRange = maxTime - minTime || 1;
 
-    const vbWidth = 960;
-    const vbHeight = height;
+    const vbWidth = containerWidth;
+    const vbHeight = Math.max(80, height - 28);
     const padLeft = 4;
     const padRight = 15;
     const padTop = 15;
@@ -193,7 +195,22 @@ export function Chart({
       minTime,
       maxTime,
     };
-  }, [allValidPoints, seriesWithValidPoints, markers, height, allowNegative]);
+  }, [allValidPoints, seriesWithValidPoints, markers, height, allowNegative, containerWidth]);
+
+  const hasPlot = Boolean(chartGeometry && allValidPoints.length >= 2);
+
+  useEffect(() => {
+    const el = plotRef.current;
+    if (!hasPlot || !el || typeof ResizeObserver === "undefined") return;
+    const update = () => {
+      const w = Math.round(el.getBoundingClientRect().width);
+      if (w > 0) setContainerWidth(w);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasPlot]);
 
   if (!chartGeometry || allValidPoints.length < 2) {
     return (
@@ -202,7 +219,7 @@ export function Chart({
           "flex items-center justify-center rounded-surface border border-border bg-surface p-4 text-style-caption text-color-muted-foreground",
           className,
         )}
-        style={{ minHeight: height }}
+        style={{ height }}
       >
         <span>{emptyText}</span>
       </div>
@@ -360,10 +377,11 @@ export function Chart({
             </span>
           ))}
         </div>
-        <div className="relative flex-1 min-w-0">
+        <div ref={plotRef} className="relative flex-1 min-w-0">
           <svg
             viewBox={`0 0 ${vbWidth} ${vbHeight}`}
-            className="w-full overflow-visible"
+            className="block w-full overflow-visible"
+            style={{ height: vbHeight }}
             onMouseMove={handleMouseMove}
             onMouseLeave={() => setHoverTime(null)}
           >

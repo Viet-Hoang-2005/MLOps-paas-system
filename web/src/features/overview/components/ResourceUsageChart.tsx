@@ -78,7 +78,7 @@ export function ResourceUsageChart({
           return (
             <div
               key={key}
-              className="flex flex-col justify-between rounded-surface border border-border bg-muted/20 p-4"
+              className="flex flex-col gap-4 rounded-surface border border-border bg-muted/20 p-4"
             >
               <div>
                 <h4 className="text-style-heading text-color-foreground">
@@ -94,7 +94,7 @@ export function ResourceUsageChart({
                 </p>
               </div>
 
-              <div className="mt-4">
+              <div>
                 <Chart
                   data={data}
                   valueFormatter={(val: number) =>
