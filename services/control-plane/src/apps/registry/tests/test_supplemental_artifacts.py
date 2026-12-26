@@ -279,3 +279,12 @@ def test_invalid_upload_never_reaches_storage(version_with_model_source):
         )
 
     assert storage.objects == {}
+
+
+def test_rules_cannot_be_attached_after_build(version_with_model_source):
+    _, version, _ = version_with_model_source
+    with pytest.raises(ValidationError, match="Build"):
+        add_supplemental_artifacts(
+            version=version, actor=version.project.owner, storage=MemoryStorage(),
+            input_schema_file=SimpleUploadedFile("input_schema.json", b'{"x-mlops-rules": {}}'),
+        )

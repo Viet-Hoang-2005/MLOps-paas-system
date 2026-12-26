@@ -187,8 +187,9 @@ def test_registry_outage_is_503(live, monkeypatch):
     assert post().status_code == 503
 
 
-def test_rejected_sample_does_not_fail_the_batch(live):
-    live.worker.answer = lambda b: Reply(400, {"detail": "Missing features"}) if b["features"]["x"] == 1 else Reply(
+@pytest.mark.parametrize("status", [400, 422])
+def test_rejected_sample_does_not_fail_the_batch(live, status):
+    live.worker.answer = lambda b: Reply(status, {"detail": "Missing features"}) if b["features"]["x"] == 1 else Reply(
         200, {"prediction": "pos", "model_version_id": VERSION}
     )
     results = post().json()["results"]

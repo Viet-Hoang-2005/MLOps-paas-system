@@ -70,3 +70,29 @@ def test_argo_runner_loads_scoped_spec_and_writes_uploaded_result_checksum(monke
     runner.main()
     assert json.loads(uploaded[0]) == {"status": "scored", "attempt": "attempt", "candidate": "candidate"}
     assert target.read_text() == hashlib.sha256(uploaded[0]).hexdigest()
+
+
+@pytest.mark.parametrize("operation", ["gate", "baseline"])
+def test_rejected_row_fails_scoring(monkeypatch, operation):
+    from urllib.error import HTTPError
+
+    model = {"url": "http://worker", "version": "v", "dl": False}
+    spec = {
+        "operation": operation, "attempt": "a", "project_id": "p", "candidate": model, "champion": model,
+        "gate": {}, "reference": {}, "result_url": "http://storage/result",
+    }
+    uploaded = []
+
+    def exchange(url, *, body, method=None, **kwargs):
+        if method == "PUT":
+            uploaded.append(json.loads(body))
+            return
+        raise HTTPError(url, 422, "private", {}, None)
+
+    monkeypatch.delenv("CT_GATE_SPEC_URL", raising=False)
+    monkeypatch.setenv("CT_GATE_SPEC", json.dumps(spec))
+    monkeypatch.setattr(runner, "health", lambda *_: None)
+    monkeypatch.setattr(runner, "rows", lambda *_: iter([({"days": 15}, 1)]))
+    monkeypatch.setattr(runner, "exchange", exchange)
+    runner.main()
+    assert uploaded == [{"status": "error", "reason": "InputRejected", "attempt": "a", "candidate": "v"}]

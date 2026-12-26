@@ -9,6 +9,7 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from itertools import groupby, islice
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 DATA_LIMIT = 128 * 1024**2
@@ -68,10 +69,19 @@ def health(target, project_id):
         raise ValueError("Runtime readiness or identity check failed.")
 
 
+class InputRejected(ValueError):
+    pass
+
+
 def score(target, spec, features):
     body = {"features": features, "model_version_id": target["version"]}
     payload = canonical({"payload": body} if target["dl"] else body)
-    result = json.loads(exchange(target["url"] + "/predict", body=payload))
+    try:
+        result = json.loads(exchange(target["url"] + "/predict", body=payload))
+    except HTTPError as exc:
+        if exc.code == 422:
+            raise InputRejected from None
+        raise
     p, threshold, mapping = result.get("positive_class_probability"), target["threshold"], spec["class_mapping"]
     predicted = int(type(p) in (int, float) and p >= threshold)
     if (

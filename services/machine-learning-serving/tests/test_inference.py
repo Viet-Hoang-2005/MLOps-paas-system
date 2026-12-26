@@ -14,6 +14,13 @@ class StrictDoubleModel:
         return np.array([0])
 
 
+def test_nullable_double_reaches_imputer_as_missing():
+    from src.inference import _feature_frame
+
+    loaded = {"float64_features": ["x"], "input_rules": {"x": {"nullable": True}}}
+    assert np.isnan(_feature_frame(loaded, {"x": None}).iloc[0, 0])
+
+
 def test_integer_json_number_matches_double_signature():
     loaded = {
         "model": StrictDoubleModel(),

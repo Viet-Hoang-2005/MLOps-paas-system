@@ -156,3 +156,26 @@ async def test_predict_generic_error_is_500(monkeypatch):
     with pytest.raises(HTTPException) as exc:
         await index.predict(index.InferenceRequest(features={"a": 1}))
     assert exc.value.status_code == 500
+
+
+@pytest.mark.asyncio
+async def test_reject_before_inference(monkeypatch, tmp_path):
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "model-packager/src"))
+    monkeypatch.setenv("MLOPS_HAS_INPUT_RULES", "1")
+    (tmp_path / "MLmodel").touch()
+    (tmp_path / "input_schema.json").write_text(
+        '{"properties":{"days":{}},"x-mlops-rules":{"days":{"type":"integer","min":1}}}'
+    )
+    monkeypatch.setattr("src.loading.MODEL_ARTIFACT_DIR", tmp_path)
+    model = Mock()
+    model.metadata.signature = None
+    monkeypatch.setattr("src.loading.mlflow.pyfunc.load_model", lambda *_: model)
+    monkeypatch.setattr("src.loading.MODEL_CACHE", {})
+    monkeypatch.setenv("MODEL_VERSION_ID", "v")
+    with pytest.raises(HTTPException) as error:
+        await index.predict(index.InferenceRequest(features={"days": 0}))
+    assert error.value.status_code == 422
+    assert error.value.detail == [{"column": "days", "reason": "below_min"}]
+    model.predict.assert_not_called()
