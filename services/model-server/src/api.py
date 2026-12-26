@@ -1,4 +1,5 @@
 import asyncio
+import math
 import os
 import time
 import uuid
@@ -502,6 +503,16 @@ async def _predict(
     start_time = time.perf_counter()
 
     try:
+        # HTTPX rejects non-finite JSON before the Version can validate it.
+        invalid = [
+            {"column": name, "reason": "non_finite"}
+            for name, value in features_dict.items() if isinstance(value, float) and not math.isfinite(value)
+        ]
+        if invalid:
+            paas_predictions_counter.labels(
+                tenant_id=tenant_id, project_id=project_id, model_version_id=resolved_model_version_id, status="error_422"
+            ).inc()
+            return JSONResponse(status_code=422, content={"detail": invalid})
         client = get_worker_client()
         worker_payload = build_worker_payload(model_record, features_dict, resolved_model_version_id)
         response = await client.post(

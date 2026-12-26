@@ -198,3 +198,23 @@ def test_calibrated_service_refuses_to_start_when_calibration_missing(monkeypatc
 
     service = make_service(monkeypatch, Mock())
     assert service.model is None
+
+
+def test_reject_before_inference(monkeypatch, tmp_path):
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "model-packager/src"))
+    monkeypatch.setenv("MLOPS_HAS_INPUT_RULES", "1")
+    (tmp_path / "MLmodel").touch()
+    (tmp_path / "input_schema.json").write_text(
+        '{"properties":{"days":{}},"x-mlops-rules":{"days":{"type":"integer","min":1}}}'
+    )
+    monkeypatch.setattr("src.loading.MODEL_ARTIFACT_DIR", tmp_path)
+    model = Mock()
+    service = make_service(monkeypatch, model)
+    ctx = Mock()
+    assert service.predict({"features": {"days": 0}}, ctx) == {
+        "detail": [{"column": "days", "reason": "below_min"}]
+    }
+    assert ctx.response.status_code == 422
+    model.predict.assert_not_called()

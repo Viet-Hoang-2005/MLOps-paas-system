@@ -101,6 +101,8 @@ def _prepare_supplemental_uploads(*, source_code_file, reference_data_file, json
                 raise ValueError("Expected a JSON object or array.")
         except (UnicodeDecodeError, ValueError) as exc:
             raise ValidationError({kind: "Upload a valid JSON file under 4 MiB."}) from exc
+        if kind == "input_schema" and "x-mlops-rules" in raw_content:
+            raise ValidationError({kind: "Input rules require a new Build. Upload the schema with the model."})
         prepared.append(
             _SupplementalUpload(
                 kind=kind,

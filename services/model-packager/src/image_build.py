@@ -5,6 +5,7 @@ from pathlib import Path
 
 from packaging.requirements import Requirement
 from packaging.version import Version
+from src.mlops_input_rules import read_rules
 
 # Packages the serving image pins itself; a model's requirements must not replace them.
 PROTECTED_PACKAGES = frozenset(
@@ -102,7 +103,8 @@ def write_pytorch_cpu_requirements(workspace, requirements_text):
 
 
 def render_dockerfile(
-    base_image, *, has_requirements, pytorch_cpu_requirements=None, has_transformer=False, has_calibration=False
+    base_image, *, has_requirements, pytorch_cpu_requirements=None, has_transformer=False, has_calibration=False,
+    has_input_rules=False,
 ):
     """The serving-image Dockerfile. A failed ``pip install`` fails the build."""
     lines = [f"FROM {base_image}", "USER root"]
@@ -123,6 +125,12 @@ def render_dockerfile(
             options = " ".join(PYTORCH_CPU_PIP_OPTIONS)
             install = f"pip install --no-cache-dir {options} -r {requirements_path} && {install}"
         lines.append(f"RUN {install}")
+    if has_input_rules:
+        lines.extend([
+            'RUN test "$MLOPS_INPUT_RULES_RUNTIME" = "1"',
+            "COPY mlops_input_rules.py /app/mlops_input_rules.py",
+            "ENV MLOPS_HAS_INPUT_RULES=1",
+        ])
     if has_calibration:
         lines.extend([
             'RUN test "$MLOPS_CALIBRATION_RUNTIME" = "1"',
@@ -153,12 +161,18 @@ def write_build_context(workspace, base_image, requirements_text, detail):
     if has_calibration:
         module = Path(__file__).with_name("mlops_calibration.py")
         (workspace / module.name).write_bytes(module.read_bytes())
+    schema = workspace / "model" / "input_schema.json"
+    has_input_rules = schema.is_file() and read_rules(schema) is not None
+    if has_input_rules:
+        module = Path(__file__).with_name("mlops_input_rules.py")
+        (workspace / module.name).write_bytes(module.read_bytes())
     dockerfile = render_dockerfile(
         base_image,
         has_requirements=bool(kept),
         pytorch_cpu_requirements=write_pytorch_cpu_requirements(workspace, kept),
         has_transformer=(workspace / "serving-transformer").is_dir(),
         has_calibration=has_calibration,
+        has_input_rules=has_input_rules,
     )
     (workspace / "Dockerfile").write_text(dockerfile, encoding="utf-8")
     (workspace / "requirements.txt").write_text((kept + "\n") if kept else "\n", encoding="utf-8")

@@ -96,6 +96,10 @@ def _feature_frame(loaded_model: dict[str, Any], features: dict[str, Any]) -> pd
     normalized = dict(features)
     for name in loaded_model.get("float64_features", ()):
         value = normalized[name]
+        rule = (loaded_model.get("input_rules") or {}).get(name)
+        if value is None and rule and rule.get("nullable"):
+            normalized[name] = np.nan
+            continue
         if isinstance(value, bool) or not isinstance(value, Real):
             raise ValueError(f"Feature {name!r} must be a finite number.")
         try:

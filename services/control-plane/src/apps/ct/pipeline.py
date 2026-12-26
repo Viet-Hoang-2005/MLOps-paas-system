@@ -335,6 +335,8 @@ def observe_gate(event, run, storage):
         attempt.save(update_fields=["workload_uid", "dispatched_at", "completed_at", "status"])
         if is_baseline:
             if baseline is None:
+                if result.get("reason") == "InputRejected":
+                    return publication.finish(run, "failed", "baseline_input_rejected")
                 return publication.finish(run, "failed", "candidate_baseline_unavailable")
             run.candidate_baseline = baseline
             run.state = "awaiting_update"

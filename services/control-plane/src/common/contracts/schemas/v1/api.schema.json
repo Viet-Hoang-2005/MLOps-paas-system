@@ -157,6 +157,7 @@
             "additionalProperties": false
           }
         },
+        "download_url": {"type": "string", "minLength": 1},
         "upload": {
           "description": "Present only while uploading. The URL is minted by the backend and expires.",
           "type": ["object", "null"],
