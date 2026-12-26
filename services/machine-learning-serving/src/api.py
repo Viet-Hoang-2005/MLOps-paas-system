@@ -90,6 +90,11 @@ async def predict(payload: InferenceRequest):
         model_version_id,
         os.environ.get("MODEL_VERSION", "latest"),
     )
+    if rules := loaded_model.get("input_rules"):
+        from mlops_input_rules import validate
+
+        if errors := validate(rules, payload.features):
+            raise HTTPException(status_code=422, detail=errors)
     try:
         metadata = {
             "positive_class_probability": None,

@@ -294,15 +294,28 @@ async def test_predict_upstream_and_network_errors(monkeypatch):
         "deployment_status": "succeeded",
     }
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
-    monkeypatch.setattr(index, "worker_client", FakeAsyncClient(post=FakeResponse(422, {"detail": "bad"})))
+    detail = {"detail": [{"column": "days", "reason": "below_min"}]}
+    worker = AsyncMock()
+    worker.post.return_value = FakeResponse(422, detail)
+    monkeypatch.setattr(index, "worker_client", worker)
+    counter = Mock()
+    monkeypatch.setattr(index, "paas_predictions_counter", counter)
+    tasks = BackgroundTasks()
     response = await index.predict(
         "v",
         Mock(),
-        index.InferenceRequest(features={}),
-        BackgroundTasks(),
+        index.InferenceRequest(features={"days": -1}),
+        tasks,
         {"model_record": record},
     )
     assert response.status_code == 422
+    assert json.loads(response.body) == detail
+    assert not tasks.tasks
+    worker.post.assert_awaited_once()
+    counter.labels.assert_called_once_with(
+        tenant_id="t", project_id="project", model_version_id="version", status="error_422"
+    )
+    counter.labels.return_value.inc.assert_called_once_with()
     request_error = httpx.RequestError("down", request=Mock())
     monkeypatch.setattr(index, "worker_client", FakeAsyncClient(post=request_error))
     with pytest.raises(HTTPException) as exc:
@@ -526,3 +539,17 @@ async def test_health_uses_post_for_deep_learning_runtimes_and_get_for_ml(monkey
     RecordingAsyncClient.calls = []
     assert (await index.model_health("v", {"model_record": _record("sklearn")}))["status"] == "healthy"
     assert RecordingAsyncClient.calls[0][:2] == ("GET", "http://worker:5001/health")
+
+
+@pytest.mark.asyncio
+async def test_nonfinite_json_does_not_become_a_gateway_error(monkeypatch):
+    worker = AsyncMock()
+    monkeypatch.setattr(index, "worker_client", worker)
+    tasks = BackgroundTasks()
+    response = await index.predict(
+        "v", Mock(), index.InferenceRequest(features={"days": float("inf")}), tasks, {"model_record": _record("sklearn")}
+    )
+    worker.post.assert_not_awaited()
+    assert response.status_code == 422
+    assert json.loads(response.body) == {"detail": [{"column": "days", "reason": "non_finite"}]}
+    assert not tasks.tasks

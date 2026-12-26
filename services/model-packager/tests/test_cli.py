@@ -382,7 +382,11 @@ def configure_zip_task(monkeypatch, tmp_path, remote=False):
     else:
         monkeypatch.delenv("BUILD_ENGINE", raising=False)
 
-    def download(url, destination):
+    def download(url, destination, **kwargs):
+        if url == "http://schema":
+            assert kwargs["max_bytes"] == 4 * 1024**2
+            destination.write_bytes(b'{"properties":{"x":{}},"x-mlops-rules":{"x":{"type":"number"}}}')
+            return
         with zipfile.ZipFile(destination, "w") as archive:
             archive.writestr("model/MLmodel", VALID_MLMODEL)
             archive.writestr("model/requirements.txt", "numpy==1.26.4\nmlflow==3.11.1\n")
@@ -410,9 +414,11 @@ def test_run_test_zip_task_docker(monkeypatch, tmp_path):
 
 def test_run_test_zip_task_buildkit(monkeypatch, tmp_path):
     configure_zip_task(monkeypatch, tmp_path, remote=True)
+    monkeypatch.setenv("INPUT_SCHEMA_DOWNLOAD_URL", "http://schema")
     cli.run_test_zip_task("version", "callback")
     payload = json.loads((tmp_path / "webhook_payload.json").read_text())
     assert payload["task_type"] == "TEST_ZIP"
+    assert "MLOPS_HAS_INPUT_RULES=1" in (tmp_path / "Dockerfile").read_text()
     assert "machine-learning-serving" in (tmp_path / "Dockerfile").read_text()
     assert "mlflow" not in (tmp_path / "requirements.txt").read_text()
     with zipfile.ZipFile(tmp_path / "package.zip") as archive:

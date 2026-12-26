@@ -1,5 +1,7 @@
 # Prediction contract
 
+For optional per-Version rules see [artifact upload](../../../../INSTALL.md) and the [shared validator](../../../../services/model-packager/src/mlops_input_rules.py). Check [Candidate build staging](../../../../services/control-plane/src/apps/deployment/builds/submission.py) preserves the verified Champion schema. A public 422 increments `error_422` without publishing a prediction. Pinned scoring marks the row invalid and baseline scoring stops. Gate reports `InputRejected`.
+
 1. Compare raw input names, types, required columns and missing values with the Version schema. Inspect [Web row conversion](../../../../web/src/features/overview/hooks/useModelPrediction.ts) and [gateway routing](model-server.md). Keep target labels separate from features.
 2. Confirm the optional [.skops Transformer](../../../../services/model-packager/src/mlops_transformer.py), model, class mapping, calibration and metrics belong to the same Version. Check [ML](machine-learning-serving.md) and [DL](deep-learning-serving.md) preprocessing against training. Verify the exact numeric threshold and probability semantics before comparing labels.
 3. Compare best_threshold and DECISION_THRESHOLD in [execution config](../../../../services/control-plane/src/infrastructure/execution/serving.py) and [Argo deploy](../../../../k8s/argo/workflows/deploy/workflow.yaml). Exercise scores around the boundary using actual deployment inputs.

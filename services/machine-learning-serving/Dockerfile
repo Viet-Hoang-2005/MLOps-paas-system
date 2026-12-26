@@ -36,6 +36,7 @@ RUN mkdir -p /models /app/libs
 ENV PYTHONPATH=/app/libs:/app
 ENV MLOPS_TRANSFORMER_RUNTIME=1
 ENV MLOPS_CALIBRATION_RUNTIME=1
+ENV MLOPS_INPUT_RULES_RUNTIME=1
 # Single-row requests on many-core hosts are about 1000x slower with OpenMP fan-out.
 ENV OMP_NUM_THREADS=1
 EXPOSE 5001

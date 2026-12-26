@@ -163,6 +163,8 @@ def write_split(run, snapshot, storage, role, predictions):
             score = next(predictions, None)
             if score is None or score.sample_key != sample_key(role, key) or label not in (0, 1):
                 raise service.Stop("source_changed")
+            if not score.ok and score.error_code == "invalid_input":
+                raise service.Stop("baseline_input_rejected")
             probability = score.positive_class_probability
             if (not score.ok or probability is None or not 0 <= probability <= 1
                 or score.decision_threshold != pin["threshold"] or score.calibration_version != pin["calibration_version"]
