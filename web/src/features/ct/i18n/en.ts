@@ -1215,6 +1215,7 @@ export const ctEn = {
       configuration: "Configuration",
       replay: "Replay",
       history: "History",
+      danger: "Danger Zone",
     },
     goalModes: {
       title: "Execution mode",
@@ -1297,5 +1298,17 @@ export const ctEn = {
     resetFilters: "Reset filters",
     inboxEpisodeNote:
       "Labeling Inbox shows live project-wide predictions across all episodes.",
+  },
+  danger: {
+    title: "Delete Continuous Training configuration and history",
+    description:
+      "Permanently delete all CT policy revisions, baselines, training recipes, evidence windows, label requests, maintenance runs, and replay history for this project. Model versions, deployments, prediction logs, and uploaded datasets are preserved and unlocked for deletion.",
+    action: "Delete CT data",
+    confirmTitle: "Delete Continuous Training data?",
+    confirmDescription:
+      "This permanently removes all CT configuration and execution history for this project. Your model versions, deployments, and uploaded datasets will remain intact and will no longer be locked by CT lineage.",
+    confirmAction: "Delete CT data",
+    success: "Continuous Training configuration and history deleted.",
+    error: "Failed to delete Continuous Training data.",
   },
 };
