@@ -453,6 +453,23 @@ aws ec2 describe-launch-templates --region "$region" --filters "$cluster_tag" \
 ```
 
 Đối chiếu tag và ID với cụm đã hủy. Nếu xác nhận còn tài nguyên do Karpenter tạo, dùng `aws ec2 terminate-instances` với ID cụ thể, chờ `aws ec2 wait instance-terminated`, rồi dùng `aws ec2 delete-launch-template` với ID template đã xác minh. Chạy lại các lệnh kiểm kê để xác nhận kết quả.
+### Quy tắc đầu vào cho từng Version
+
+Khi tạo Preview, tải [schema Diabetes 20 cột](models/diabetes-logreg/artifacts/input_schema.rules.json) dưới tên `input_schema.json` (tối đa 4 MiB, riêng quy tắc tối đa 16 KiB khi nén gọn JSON) hoặc thêm khóa sau vào schema gốc của mô hình. Cập nhật hai base image serving trước khi dùng Model Packager mới.
+
+```json
+{
+  "x-mlops-rules": {
+    "time_in_hospital": {"type": "integer", "min": 1, "max": 14},
+    "insulin": {"type": "string", "enum": ["No", "Steady", "Up", "Down"]}
+  }
+}
+```
+
+Khai báo cột trong `properties` hoặc `inputs`. Mỗi quy tắc cần `type` là `integer`, `number`, `string` hoặc `boolean`. Mặc định cột có quy tắc phải có giá trị. Dùng `nullable: true` để cho phép thiếu hoặc null nếu Transformer và mô hình hỗ trợ. Số nguyên như `53.0` hợp lệ. Hai biên đều tính cả điểm cuối. Chỉ đặt biên theo định nghĩa dữ liệu, không lấy cực trị quan sát khi train.
+
+Build từ chối quy tắc sai. Với quy tắc bật, API kiểm một bản ghi trước tiền xử lý và trả 422 với `detail` gồm các cặp `column`, `reason`. Cột ngoài schema được báo chung bằng `*`. Theo dõi `paas_predictions_total{status="error_422"}` để đếm yêu cầu bị loại trước khi ghi dữ liệu CT. CT dùng lại schema của Champion nếu schema do recipe xuất khớp sau khi bỏ phần quy tắc. Nếu không có `x-mlops-rules`, Version giữ cách dự đoán cũ.
+
 ### Transformer cho Raw Model và Training Output
 
 - Khi nâng cấp Docker local, build lại `model-packager`, `machine-learning-serving` và `deep-learning-serving` để các Build mới dùng base image hỗ trợ Transformer. Áp dụng migration Control Plane trước khi dùng giao diện upload.

@@ -90,6 +90,23 @@ def _stage_source(storage, tenant_id, project_public_id, build_public_id, source
     return _Staged(source, storage.copy(source.uri, f"{prefix}{source.name}"))
 
 
+def inherit_input_rules(source, artifact, storage):
+    from apps.ctconfig.bindings import read_artifact
+
+    champion = read_artifact(artifact, storage)
+    if not isinstance(champion, dict) or "x-mlops-rules" not in champion:
+        return
+    candidate = json.loads(storage.read(source.uri))
+    if candidate != champion:
+        champion.pop("x-mlops-rules")
+        if candidate != champion:
+            raise ValueError("Candidate input schema differs from the Champion.")
+    # Stage the verified bytes so publication pins the same checksum across generations.
+    source.uri = artifact.uri
+    source.checksum = artifact.checksum
+    source.size_bytes = artifact.size_bytes
+
+
 def request_training_build(*, job, backend, output_revision=None, storage=None, maintenance_run_id=None):
     """Create or reuse the image build backed by immutable training outputs."""
 
@@ -166,6 +183,17 @@ def request_training_build(*, job, backend, output_revision=None, storage=None, 
 
     # 2. Copy with no lock held.
     try:
+        schema = next((item for item in sources if item.kind == "input_schema"), None)
+        if schema:
+            from apps.registry.models import ModelArtifact
+
+            artifact = ModelArtifact.objects.filter(
+                kind="input_schema", version__project_id=job.project_id,
+                version__expected_maintenance_runs__training_job=job,
+                version__expected_maintenance_runs__project_id=job.project_id,
+            ).first()
+            if artifact:
+                inherit_input_rules(schema, artifact, storage)
         staged = [
             _stage_source(storage, tenant_id, project_public_id, build_public_id, source)
             for source in sources

@@ -14,7 +14,7 @@ import mlflow.pyfunc
 import redis
 import requests
 import yaml
-from src import config, image_build, io, pip_stream
+from src import config, image_build, io, mlops_input_rules, pip_stream
 from src.core import (
     build_preview_tree,
     load_model,
@@ -244,7 +244,7 @@ def run_build_task(build_id: str, webhook_url: str) -> None:
 
         schema_url = os.environ.get("INPUT_SCHEMA_DOWNLOAD_URL", "")
         if schema_url:
-            download_presigned_file(schema_url, package_dir / "input_schema.json")
+            download_presigned_file(schema_url, package_dir / "input_schema.json", max_bytes=mlops_input_rules.MAX_BYTES)
         calibration_url = os.environ.get("CALIBRATION_DOWNLOAD_URL", "")
         calibration_manifest = None
         if calibration_url:
@@ -267,7 +267,7 @@ def run_build_task(build_id: str, webhook_url: str) -> None:
             calibration_manifest = {"sha256": digest, "calibration_version": calibration["calibration_version"]}
         elif label_mapping_download_url:
             mapping_name = Path(label_mapping_filename or "label-mapping.json").name
-            if mapping_name.lower() == "calibration.json":
+            if mapping_name.lower() in {"calibration.json", "input_schema.json"}:
                 mapping_name = "label_mapping.json"
             download_presigned_file(label_mapping_download_url, package_dir / mapping_name)
         transformer = (
@@ -401,6 +401,11 @@ def run_test_zip_task(build_id: str, webhook_url: str) -> None:
             raise ValueError("Upload the raw model and transformer separately to build a serving transformer.")
         runtime_log.detail(f"Found MLmodel at {package_dir.relative_to(extract_dir)}")
         shutil.copytree(package_dir, workspace / "model", dirs_exist_ok=True)
+
+        if schema_url := os.environ.get("INPUT_SCHEMA_DOWNLOAD_URL"):
+            download_presigned_file(
+                schema_url, workspace / "model" / "input_schema.json", max_bytes=mlops_input_rules.MAX_BYTES
+            )
 
         requirements_text = ""
         req_file = package_dir / "requirements.txt"

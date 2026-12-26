@@ -109,6 +109,11 @@ def load_packaged_model(model_version_id: str, version_marker: str = "latest") -
             [inp.name for inp in signature.inputs if _is_double_column(inp)] if signature and signature.inputs else []
         )
 
+        input_rules = None
+        if os.getenv("MLOPS_HAS_INPUT_RULES") == "1":
+            from mlops_input_rules import read_rules
+
+            input_rules = read_rules(mlflow_model_dir / "input_schema.json")
         calibration = None
         if calibrated:
             from mlops_calibration import check_binary_estimator, read_calibration, read_class_mapping
@@ -165,6 +170,7 @@ def load_packaged_model(model_version_id: str, version_marker: str = "latest") -
 
     MODEL_CACHE[model_version_id] = {
         "model": model,
+        "input_rules": input_rules,
         "calibration": calibration,
         "expected_features": expected_features,
         "float64_features": float64_features,

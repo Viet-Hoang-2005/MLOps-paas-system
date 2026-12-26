@@ -1,0 +1,257 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "time_in_hospital": {
+      "type": "number"
+    },
+    "num_lab_procedures": {
+      "type": "number"
+    },
+    "num_procedures": {
+      "type": "number"
+    },
+    "num_medications": {
+      "type": "number"
+    },
+    "number_diagnoses": {
+      "type": "number"
+    },
+    "gender": {
+      "type": "string"
+    },
+    "age": {
+      "type": "string"
+    },
+    "admission_source_id": {
+      "type": "string"
+    },
+    "medical_specialty": {
+      "type": "string"
+    },
+    "primary_diagnosis": {
+      "type": "string"
+    },
+    "max_glu_serum": {
+      "type": "string"
+    },
+    "A1Cresult": {
+      "type": "string"
+    },
+    "insulin": {
+      "type": "string"
+    },
+    "change": {
+      "type": "string"
+    },
+    "diabetesMed": {
+      "type": "string"
+    },
+    "medicare": {
+      "type": "number"
+    },
+    "medicaid": {
+      "type": "number"
+    },
+    "had_emergency": {
+      "type": "number"
+    },
+    "had_inpatient_days": {
+      "type": "number"
+    },
+    "had_outpatient_days": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "time_in_hospital",
+    "num_lab_procedures",
+    "num_procedures",
+    "num_medications",
+    "number_diagnoses",
+    "gender",
+    "age",
+    "admission_source_id",
+    "medical_specialty",
+    "primary_diagnosis",
+    "max_glu_serum",
+    "A1Cresult",
+    "insulin",
+    "change",
+    "diabetesMed",
+    "medicare",
+    "medicaid",
+    "had_emergency",
+    "had_inpatient_days",
+    "had_outpatient_days"
+  ],
+  "additionalProperties": false,
+  "x-feature-order": [
+    "time_in_hospital",
+    "num_lab_procedures",
+    "num_procedures",
+    "num_medications",
+    "number_diagnoses",
+    "gender",
+    "age",
+    "admission_source_id",
+    "medical_specialty",
+    "primary_diagnosis",
+    "max_glu_serum",
+    "A1Cresult",
+    "insulin",
+    "change",
+    "diabetesMed",
+    "medicare",
+    "medicaid",
+    "had_emergency",
+    "had_inpatient_days",
+    "had_outpatient_days"
+  ],
+  "x-mlops-rules": {
+    "time_in_hospital": {
+      "type": "integer",
+      "min": 1,
+      "max": 14
+    },
+    "num_lab_procedures": {
+      "type": "integer",
+      "min": 0
+    },
+    "num_procedures": {
+      "type": "integer",
+      "min": 0
+    },
+    "num_medications": {
+      "type": "integer",
+      "min": 0
+    },
+    "number_diagnoses": {
+      "type": "integer",
+      "min": 0
+    },
+    "gender": {
+      "type": "string",
+      "enum": [
+        "Female",
+        "Male",
+        "Missing"
+      ]
+    },
+    "age": {
+      "type": "string",
+      "enum": [
+        "30 years or younger",
+        "30-60 years",
+        "Over 60 years",
+        "Missing"
+      ]
+    },
+    "admission_source_id": {
+      "type": "string",
+      "enum": [
+        "Emergency",
+        "Referral",
+        "Other"
+      ]
+    },
+    "medical_specialty": {
+      "type": "string",
+      "enum": [
+        "Missing",
+        "InternalMedicine",
+        "Emergency/Trauma",
+        "Family/GeneralPractice",
+        "Cardiology",
+        "Surgery",
+        "Other"
+      ]
+    },
+    "primary_diagnosis": {
+      "type": "string",
+      "enum": [
+        "Respiratory Issues",
+        "Diabetes",
+        "Genitourinary Issues",
+        "Musculoskeletal Issues",
+        "Other"
+      ]
+    },
+    "max_glu_serum": {
+      "type": "string",
+      "enum": [
+        "Missing",
+        "Norm",
+        ">200",
+        ">300"
+      ]
+    },
+    "A1Cresult": {
+      "type": "string",
+      "enum": [
+        "Missing",
+        "Norm",
+        ">7",
+        ">8"
+      ]
+    },
+    "insulin": {
+      "type": "string",
+      "enum": [
+        "No",
+        "Steady",
+        "Up",
+        "Down"
+      ]
+    },
+    "change": {
+      "type": "string",
+      "enum": [
+        "No",
+        "Ch"
+      ]
+    },
+    "diabetesMed": {
+      "type": "string",
+      "enum": [
+        "Yes",
+        "No"
+      ]
+    },
+    "medicare": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ]
+    },
+    "medicaid": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ]
+    },
+    "had_emergency": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ]
+    },
+    "had_inpatient_days": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ]
+    },
+    "had_outpatient_days": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ]
+    }
+  }
+}

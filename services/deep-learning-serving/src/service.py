@@ -45,6 +45,7 @@ class DeepLearningModelService:
         configure("deep-learning-serving")
         get_logger("bentoml._internal.server.http_app").addFilter(_keep_bentoml_operational_log)
         self.transformer = None
+        self.input_rules = None
         self.calibration = None
         self.label_mapping = None
         self.decision_threshold = load_env_decision_threshold()
@@ -64,6 +65,10 @@ class DeepLearningModelService:
             except FileNotFoundError:
                 if os.getenv("MLOPS_HAS_CALIBRATION") == "1":
                     raise
+            if os.getenv("MLOPS_HAS_INPUT_RULES") == "1":
+                from mlops_input_rules import read_rules
+
+                self.input_rules = read_rules(mlflow_dir / "input_schema.json")
             if os.getenv("MLOPS_HAS_TRANSFORMER") == "1":
                 from mlops_transformer import load_baked_transformer
 
@@ -80,9 +85,16 @@ class DeepLearningModelService:
             self.model = None
 
     @bentoml.api(route="/predict", batchable=False)
-    def predict(self, payload: Any) -> dict[str, Any]:
+    def predict(self, payload: Any, ctx: bentoml.Context = None) -> dict[str, Any]:
         if self.model is None:
             raise RuntimeError("Model failed to load at startup")
+        if self.input_rules:
+            from mlops_input_rules import validate
+
+            features = payload.get("features", payload) if isinstance(payload, dict) else payload
+            if errors := validate(self.input_rules, features):
+                ctx.response.status_code = 422
+                return {"detail": errors}
         try:
             metadata = {
                 "positive_class_probability": None,
