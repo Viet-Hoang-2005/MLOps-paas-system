@@ -32,6 +32,7 @@ pytestmark = pytest.mark.django_db
 def storage(monkeypatch):
     objects = {}
     store = Mock(bucket="test", objects=objects)
+    store.presigned_get.return_value = "https://test/download"
     store.presigned_put.side_effect = lambda uri, **kwargs: "https://test/" + uri.removeprefix("s3://test/")
     store.head.side_effect = lambda uri: SimpleNamespace(size_bytes=len(objects[uri]), etag="etag")
     store.copy.side_effect = lambda uri, key, **kwargs: objects.update({"s3://test/" + key: objects[uri]})
