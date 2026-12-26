@@ -201,7 +201,8 @@ def test_freeze_and_retry(a, storage, django_capture_on_commit_callbacks):
     assert list(iter_rows(snapshot, "replay")) == [("a", {"x": 1}, 1), ("b", {"x": 2}, 0)]
     with pytest.raises(NotFound):
         get_snapshot(Account(storage).project, ready["id"])
-    assert a.map(view, key="map").json() == ready
+    assert ready["download_url"] == storage.presigned_get.return_value
+    assert a.map(view, key="map").json() == {k: v for k, v in ready.items() if k != "download_url"}
     storage.upload_fileobj.assert_called_once()
     assert a.map(view).status_code == 409
     assert storage.copy.call_count == 1
