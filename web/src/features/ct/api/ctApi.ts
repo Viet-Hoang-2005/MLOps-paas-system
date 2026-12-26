@@ -277,4 +277,10 @@ export const ctApi = {
         { headers: { "Idempotency-Key": crypto.randomUUID() } },
       )
     ).data,
+  reset: async (projectId: string) =>
+    (
+      await apiClient.delete<{ deleted: boolean }>(
+        controlPlaneURL(`/projects/${encodeURIComponent(projectId)}/ct/`),
+      )
+    ).data,
 };

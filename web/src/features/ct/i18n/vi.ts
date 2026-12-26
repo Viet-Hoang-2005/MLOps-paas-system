@@ -1211,6 +1211,7 @@ export const ctVi = {
       configuration: "Cấu hình",
       replay: "Phòng thí nghiệm Replay",
       history: "Lịch sử",
+      danger: "Vùng nguy hiểm",
     },
     goalModes: {
       title: "Chế độ thực thi",
@@ -1294,5 +1295,17 @@ export const ctVi = {
     resetFilters: "Đặt lại bộ lọc",
     inboxEpisodeNote:
       "Hộp thư gán nhãn hiển thị các dự đoán Live trên toàn dự án (không lọc theo đợt).",
+  },
+  danger: {
+    title: "Xóa cấu hình và lịch sử Huấn luyện liên tục (CT)",
+    description:
+      "Xóa vĩnh viễn toàn bộ bản sửa đổi chính sách CT, baseline, recipe huấn luyện, cửa sổ bằng chứng, yêu cầu gán nhãn, phiên bảo trì và lịch sử Replay của dự án này. Các phiên bản mô hình, triển khai, nhật ký dự đoán và tập dữ liệu đã tải lên vẫn được giữ nguyên và được mở khóa để xóa lẻ.",
+    action: "Xóa dữ liệu CT",
+    confirmTitle: "Xóa toàn bộ dữ liệu Huấn luyện liên tục?",
+    confirmDescription:
+      "Thao tác này sẽ xóa vĩnh viễn toàn bộ cấu hình và lịch sử thực thi CT của dự án. Các phiên bản mô hình, triển khai và tập dữ liệu đã tải lên vẫn được giữ nguyên và không còn bị ràng buộc bởi dữ liệu CT.",
+    confirmAction: "Xóa dữ liệu CT",
+    success: "Đã xóa cấu hình và lịch sử Huấn luyện liên tục.",
+    error: "Không thể xóa dữ liệu Huấn luyện liên tục.",
   },
 };

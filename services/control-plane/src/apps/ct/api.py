@@ -313,6 +313,14 @@ class OwnerFeedbackEndpoint(OwnerEndpoint):
         return feedback_response(request, self.label_request(request, project_id, request_id))
 
 
+class CtResetEndpoint(OwnerEndpoint):
+    def delete(self, request, project_id):
+        from apps.ct.deletion import reset_project_ct
+
+        project = self.project(request, project_id)
+        return Response(reset_project_ct(project))
+
+
 class EvaluatorFeedbackEndpoint(APIView):
     authentication_classes = ()
     permission_classes = (AllowAny,)

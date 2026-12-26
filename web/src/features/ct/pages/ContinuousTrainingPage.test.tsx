@@ -46,6 +46,7 @@ vi.mock("@/features/ct/api/ctApi", async (importOriginal) => {
       evaluatorToken: vi.fn(),
       runs: vi.fn(),
       run: vi.fn(),
+      reset: vi.fn(),
     },
   };
 });
@@ -854,5 +855,25 @@ describe("Continuous Training page", () => {
       screen.getByRole("row", { name: /Verify cutover/ }),
     ).toHaveTextContent(formatDateTime(completed, "en"));
     expect(screen.getByText(/passed the historical checks/)).toBeVisible();
+  });
+
+  it("deletes CT configuration and history from the Danger Zone tab", async () => {
+    vi.mocked(ctApi.overview).mockResolvedValue({ configured: false });
+    vi.mocked(ctApi.reset).mockResolvedValue({ deleted: true });
+    const { user } = renderCt("?tab=overview");
+
+    await user.click(await screen.findByRole("button", { name: "Danger Zone" }));
+    expect(
+      await screen.findByText("Delete Continuous Training configuration and history"),
+    ).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Delete CT data" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("Delete Continuous Training data?")).toBeVisible();
+
+    await user.click(within(dialog).getByRole("button", { name: "Delete CT data" }));
+    await waitFor(() => {
+      expect(ctApi.reset).toHaveBeenCalledWith("project");
+    });
   });
 });

@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { Settings, RefreshCw } from "lucide-react";
 import { routes } from "@/app/router/paths";
 import { CtContent } from "@/features/ct/components/CtContent";
+import { CtDangerZone } from "@/features/ct/components/CtDangerZone";
 import { Overview } from "@/features/ct/components/Overview";
 import { useCtOverview } from "@/features/ct/hooks/useCtQueries";
 import {
@@ -64,10 +65,16 @@ const tabs = [
   "runs",
   "configuration",
   "history",
+  "danger",
 ] as const;
 type CtTab = (typeof tabs)[number];
 type CtPillar =
-  "overview" | "operations" | "configuration" | "replay" | "history";
+  | "overview"
+  | "operations"
+  | "configuration"
+  | "replay"
+  | "history"
+  | "danger";
 const filters: readonly string[] = [...labelRequestStatuses, "all"];
 
 function pillarOf(tab: CtTab): CtPillar {
@@ -76,6 +83,7 @@ function pillarOf(tab: CtTab): CtPillar {
     return "operations";
   if (tab === "replay") return "replay";
   if (tab === "history") return "history";
+  if (tab === "danger") return "danger";
   return "configuration";
 }
 
@@ -269,6 +277,13 @@ function CtProject({ projectId }: { projectId: string }) {
       isActive: pillar === "history",
       onClick: () => {
         if (tab !== "history" || id) setParams(tabParams("history"));
+      },
+    },
+    {
+      label: t("ui.pillars.danger"),
+      isActive: pillar === "danger",
+      onClick: () => {
+        if (tab !== "danger" || id) setParams(tabParams("danger"));
       },
     },
   ];
@@ -538,6 +553,13 @@ function CtProject({ projectId }: { projectId: string }) {
             detailLink: (itemId: string) =>
               `?${new URLSearchParams({ tab: "runs", id: itemId })}`,
           }}
+        />
+      )}
+
+      {tab === "danger" && (
+        <CtDangerZone
+          projectId={projectId}
+          onDeleted={() => setParams(tabParams("overview"))}
         />
       )}
     </PageStack>
