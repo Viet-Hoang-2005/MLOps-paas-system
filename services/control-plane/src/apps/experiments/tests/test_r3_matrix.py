@@ -70,7 +70,7 @@ def test_versioned_rq1_templates_endpoint_and_schema(world):  # noqa: F811
     res = world.client.get(f"/api/projects/{world.project.public_id}/ct/configurations/templates/")
     assert res.status_code == 200, res.json()
     body = res.json()
-    assert body["version"] == "rq1-v1"
+    assert body["version"] == "v1"
     ids = [item["id"] for item in body["templates"]]
     assert ids == ["b4-default", "b4-conservative", "b4-high-audit", "b4-low-budget"]
     for item in body["templates"]:
