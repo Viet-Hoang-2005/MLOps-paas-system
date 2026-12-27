@@ -6,6 +6,7 @@ from rest_framework.exceptions import ValidationError
 from apps.catalog.models import DatasetReference, ModelProject
 from apps.deployment.models import Deployment
 from apps.deployment.serving.model_server_cache import invalidate_model_server_cache
+from apps.notifications.events import notify_project_deleted
 from apps.observability.execution.argo_stops import unconfirmed_argo_deployment_stops
 from common.telemetry.logging import record_transition
 from infrastructure.execution.cleanup_backends import project_cleanup_backend
@@ -27,6 +28,7 @@ def request_project_deletion(project):
         project.deletion_state = "deleting"
         project.is_active = False
         project.save(update_fields=["deletion_state", "deletion_error", "is_active", "updated_at"])
+        transaction.on_commit(lambda: notify_project_deleted(project), robust=True)
         transaction.on_commit(lambda: _enqueue(project))
     return project
 

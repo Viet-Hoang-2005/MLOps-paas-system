@@ -1,7 +1,7 @@
 """Project emails: the same content as the web notification, queued in the outbox and sent through SMTP."""
 
 import logging
-from datetime import timedelta
+from datetime import UTC, timedelta
 from html import escape
 
 from django.conf import settings
@@ -24,17 +24,26 @@ def queue_email(notification):
     if not settings.NOTIFICATION_EMAIL_ENABLED or not user.project_emails_enabled:
         return
     recipient = str(user.public_id)
+    # shortcut: concurrent projects may exceed 20 by a few, serialize per user if the cap becomes strict.
+    now = timezone.now()
     recent = EventOutbox.objects.filter(
-        delivery_kind="email", destination=recipient, created_at__gt=timezone.now() - timedelta(days=1),
+        delivery_kind="email", destination=recipient, created_at__gt=now - timedelta(days=1),
     ).count()
     if recent >= DAILY_LIMIT:
         logger.warning("Daily project email limit reached; the notification stays on the web only.")
         return
-    EventOutbox.objects.create(
-        delivery_kind="email", destination=recipient, aggregate_type="notification",
-        aggregate_id=notification.public_id, event_type="notification.email",
-        idempotency_key=f"email:{notification.public_id}",
+    key = f"email:{notification.public_id}"
+    if notification.type == notification.Type.DRIFT:
+        key = f"email:drift:{notification.metadata['project_id']}:{now.astimezone(UTC).date()}"
+    _, created = EventOutbox.objects.get_or_create(
+        idempotency_key=key,
+        defaults={
+            "delivery_kind": "email", "destination": recipient, "aggregate_type": "notification",
+            "aggregate_id": notification.public_id, "event_type": "notification.email",
+        },
     )
+    if not created:
+        return
     from apps.notifications.tasks import send_notification_emails
 
     transaction.on_commit(send_notification_emails.delay, robust=True)

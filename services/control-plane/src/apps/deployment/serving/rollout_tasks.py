@@ -11,6 +11,7 @@ from django.utils import timezone
 from apps.deployment.execution.logs import append_deployment_log, reset_deployment_logs
 from apps.deployment.models import Deployment, Endpoint
 from apps.deployment.serving.model_server_cache import invalidate_model_server_cache
+from apps.notifications.events import notify_deployment_result
 from common.telemetry.logging import record_transition
 from infrastructure.execution import deployment_backend
 
@@ -86,6 +87,9 @@ def _mark_deployment_succeeded(deployment):
             status="succeeded", deployed_at=timezone.now(), error_message=""
         )
         Endpoint.objects.filter(deployment=deployment).update(health_status="healthy", last_checked_at=timezone.now())
+        if deployment.backend == "docker":
+            deployment.status = "succeeded"
+            transaction.on_commit(lambda: notify_deployment_result(deployment), robust=True)
         if not deployment.is_staging:
             project.active_deployment = deployment
             project.save(update_fields=["active_deployment", "updated_at"])
@@ -171,12 +175,17 @@ def execute_deployment(self, deployment_id):
         if isinstance(exc, (ConnectionError, TimeoutError)) and self.request.retries < self.max_retries:
             raise
         invalidate_model_server_cache(str(deployment.version.public_id))
+        message = str(exc)[:12000]
         changed = Deployment.objects.filter(pk=deployment.pk, status="deploying").update(
-            status="failed", error_message=str(exc)[:12000]
+            status="failed", error_message=message
         )
         if not changed:
             deployment.refresh_from_db()
             return deployment.status
+        if deployment.backend == "docker":
+            deployment.status = "failed"
+            deployment.error_message = message
+            transaction.on_commit(lambda: notify_deployment_result(deployment), robust=True)
         record_transition(
             deployment,
             "failed",

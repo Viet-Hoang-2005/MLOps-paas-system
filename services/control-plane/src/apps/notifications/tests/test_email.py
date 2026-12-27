@@ -91,7 +91,8 @@ def test_gate_verdict_reaches_web_and_email_once(case, scored, status, django_ca
     checks = notification.metadata["email"]["checks"]
     if scored["status"] == "scored":
         assert len(checks) == 4
-        assert all(row[-1] == "Pass" for row in checks) == (verdict(scored, LIMITS)[0] == "pass")
+        _, reason = verdict(scored, LIMITS)
+        assert [row[-1] for row in checks] == ["Fail" if reason == key else "Pass" for key in LIMITS]
         assert "0.5000" in message.body and "balanced_accuracy" in message.body
     else:
         assert not checks and scored["reason"] in message.body
@@ -102,16 +103,23 @@ def test_gate_verdict_reaches_web_and_email_once(case, scored, status, django_ca
     assert Notification.objects.count() == 1 and EventOutbox.objects.filter(delivery_kind="email").count() == 1
 
 
-@pytest.mark.parametrize("delta", [.01, -.01, .03, -.03])
-def test_gate_table_agrees_with_the_verdict_at_the_limits(delta):
-    for key in ("primary", "recall", "brier"):
-        scored = result(.51)
-        scored["historical_holdout"]["candidate"][key] += delta
-        review = SimpleNamespace(
-            metric_name="m", candidate_value=.51, champion_value=.5, historical_result=scored["historical_holdout"],
-        )
-        rows = events._gate_checks(review, LIMITS)
-        assert all(row[-1] == "Pass" for row in rows) == (verdict(scored, LIMITS)[0] == "pass"), (key, delta)
+@pytest.mark.parametrize("offset", [-.000001, 0, .000001])
+def test_gate_table_agrees_with_the_verdict_at_the_limits(offset):
+    scored = result(.51 + offset, recall=.47 + offset, brier=.11 - offset)
+    history = scored["historical_holdout"]
+    history["candidate"]["primary"] = .49 + offset
+    review = SimpleNamespace(
+        metric_name="m", candidate_value=.51 + offset, champion_value=.5, historical_result=history,
+    )
+    rows = events._gate_checks(review, LIMITS)
+    expected = "Fail" if offset < 0 else "Pass"
+    assert rows[0][-1] == expected
+    assert rows[1][-1] == expected
+    assert rows[2][-1] == expected
+    assert rows[3][-1] == expected
+    if offset < 0:
+        for row in rows:
+            assert float(row[3]) != float(row[4].split()[-1])
 
 
 def test_manual_mode_asks_for_approval(case, django_capture_on_commit_callbacks):
@@ -140,12 +148,14 @@ def test_champion_change_and_rollback_are_reported(case, django_capture_on_commi
         mail.outbox.clear()
         with django_capture_on_commit_callbacks(execute=True):
             publication.finish(run, state, reason)
+            publication.finish(run, state, reason)
+        assert Notification.objects.count() == int(bool(expected))
         assert [message.subject for message in mail.outbox] == ([f"[MLOps PaaS] {expected}: CT"] if expected and "Action" not in expected
                                                                else ["[MLOps PaaS] Action needed: CT could not roll back"] if expected else [])
 
 
-@pytest.mark.parametrize("mode", ["live", "replay"])
-def test_only_live_label_requests_ask_the_owner(case, mode, django_capture_on_commit_callbacks):
+@pytest.mark.parametrize(("mode", "cancelled"), [("live", False), ("replay", False), ("live", True)])
+def test_only_live_label_requests_ask_the_owner(case, mode, cancelled, django_capture_on_commit_callbacks):
     from apps.ct import policy
     from apps.ct.models import CTOutboxEvent
     from apps.ct.tests.test_core import seal
@@ -161,13 +171,17 @@ def test_only_live_label_requests_ask_the_owner(case, mode, django_capture_on_co
     assert isinstance(event, CTOutboxEvent)
     with patch("apps.ct.policy.decision_enabled", return_value=True), django_capture_on_commit_callbacks(execute=True):
         policy.evaluate(event, case.window)
+        if cancelled:
+            case.window.label_requests.update(status="cancelled")
     assert case.window.label_requests.count() == 1
-    assert [message.subject for message in mail.outbox] == (["[MLOps PaaS] Labels needed: CT"] if mode == "live" else [])
+    assert [message.subject for message in mail.outbox] == (["[MLOps PaaS] Labels needed: CT"] if mode == "live" and not cancelled else [])
+    if cancelled:
+        assert EventOutbox.objects.get(delivery_kind="email").published_at
 
 
 def test_a_broken_notification_never_changes_the_ct_outcome(case, django_capture_on_commit_callbacks):
     run = gated_run(case)
-    with patch("apps.notifications.email.EventOutbox.objects.create", side_effect=RuntimeError):
+    with patch("apps.notifications.email.EventOutbox.objects.get_or_create", side_effect=RuntimeError):
         assert observe(case, run, result(.52), django_capture_on_commit_callbacks) is True
     run.refresh_from_db()
     assert run.state == "held" and run.evaluation_gate.status == "pass"
@@ -277,8 +291,15 @@ def test_training_deployment_drift_and_deletion_emails(case, django_capture_on_c
     assert subjects(events.notify_deployment_result, deployment(True)) == []
     assert subjects(events.notify_drift_result, drift(has_drift=False)) == []
     assert subjects(events.notify_drift_result, drift(ct_managed=True)) == []
-    assert subjects(events.notify_drift_result, drift()) == ["Data Drift Alert: CT"]
+    owner.project_emails_enabled = False
     assert subjects(events.notify_drift_result, drift()) == []
+    owner.project_emails_enabled = True
+    assert subjects(events.notify_drift_result, drift()) == ["Data Drift Alert: CT"]
+    Notification.objects.filter(type=Notification.Type.DRIFT).delete()
+    assert subjects(events.notify_drift_result, drift()) == []
+    midnight = (timezone.now() + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    with patch("django.utils.timezone.now", return_value=midnight):
+        assert subjects(events.notify_drift_result, drift()) == ["Data Drift Alert: CT"]
 
     unused = project.versions.create(version="9")
     with patch("apps.registry.versions.tasks.cleanup_model_version.apply_async"):
@@ -309,3 +330,84 @@ def test_critical_project_alert_is_emailed_but_platform_alert_is_not(case, clien
         )
     assert response.json()["created_notifications"] == 3
     assert [message.subject for message in mail.outbox] == ["[MLOps PaaS] errors"]
+
+
+def test_owner_lookup_failure_preserves_version_deletion(case):
+    from django.db import DatabaseError, transaction
+
+    from apps.registry.versions.deletion import request_model_version_deletion
+
+    version = case.project.versions.create(version="9")
+
+    def broken_lookup(project):
+        transaction.set_rollback(True)
+        raise DatabaseError
+
+    with patch.object(type(case.project), "owner", property(broken_lookup)):
+        request_model_version_deletion(version)
+    version.refresh_from_db()
+    assert version.deletion_requested
+    assert not Notification.objects.exists()
+
+
+def test_single_sender_leases_one_and_requeues_backlog(case):
+    for i in range(6):
+        create_notification(case.project.owner, title=str(i), message="m", email=True)
+    emails = EventOutbox.objects.filter(delivery_kind="email")
+    leases = []
+
+    def slow_send(notification):
+        locked = emails.filter(locked_until__isnull=False)
+        leases.append(list(locked.values_list("locked_until", flat=True)))
+        if len(leases) == 1:
+            send_notification_emails()
+            assert emails.filter(attempts=0).count() == 5
+
+    with patch("apps.notifications.tasks.send_email", slow_send), patch.object(send_notification_emails, "delay") as queue:
+        send_notification_emails()
+    assert [len(batch) for batch in leases] == [1, 1, 1]
+    assert 0 < send_notification_emails.time_limit < (leases[0][0] - timezone.now()).total_seconds()
+    assert emails.filter(published_at__isnull=False).count() == 3
+    queue.assert_called_once_with()
+    send_notification_emails()
+    assert len(mail.outbox) == 3
+
+
+@pytest.mark.parametrize("change", [{"state": "held"}, {"recipe": {"approval": {"owner_id": "owner"}}}])
+def test_stale_approval_is_completed_without_sending(case, change):
+    run = make_candidate(case, setup(case))
+    events.notify_ct_approval_needed(run)
+    MaintenanceRun.objects.filter(pk=run.pk).update(**change)
+    send_notification_emails()
+    assert not mail.outbox
+    assert EventOutbox.objects.get(delivery_kind="email").published_at
+
+
+def test_inactive_project_only_gets_deletion_receipt(case):
+    events.notify_version_deleted(case.champion)
+    case.project.is_active = False
+    case.project.save(update_fields=["is_active"])
+    events.notify_project_deleted(case.project)
+    send_notification_emails()
+    assert [m.subject for m in mail.outbox] == ["[MLOps PaaS] Model Project Deleted: CT"]
+    assert EventOutbox.objects.filter(delivery_kind="email", published_at__isnull=False).count() == 2
+
+
+def test_repeat_project_delete_has_one_receipt(case, django_capture_on_commit_callbacks):
+    from rest_framework.test import APIClient
+
+    api = APIClient()
+    api.force_authenticate(case.project.owner)
+    with patch("apps.catalog.projects.deletion._enqueue"), django_capture_on_commit_callbacks(execute=True):
+        for _ in range(2):
+            assert api.delete(f"/api/projects/{case.project.public_id}/").status_code == 202
+    assert Notification.objects.count() == len(mail.outbox) == 1
+
+
+def test_local_ct_staging_stays_on_web(case, django_capture_on_commit_callbacks):
+    with patch("apps.deployment.serving.rollout_tasks.invalidate_model_server_cache"), \
+            patch("apps.deployment.serving.rollout_tasks.append_deployment_log"), \
+            django_capture_on_commit_callbacks(execute=True):
+        run = make_candidate(case, setup(case))
+    assert Notification.objects.get().metadata["deployment_id"] == str(run.deployment.public_id)
+    assert not mail.outbox
