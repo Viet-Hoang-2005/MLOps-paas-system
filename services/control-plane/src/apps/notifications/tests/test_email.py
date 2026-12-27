@@ -136,6 +136,24 @@ def test_gate_deadline_reports_an_error(case, django_capture_on_commit_callbacks
     assert "Gate ERROR" in message.subject and "gate_deadline_exceeded" in message.body
 
 
+@pytest.mark.parametrize(("state", "reason", "previous", "candidate"), [
+    ("applied", "", "Previous Champion", "Champion"),
+    ("rolled_back", "candidate_health_timeout", "Restored Champion", "Failed Candidate"),
+    ("failed", "rollback_target_unavailable", "Unavailable Champion", "Unhealthy Candidate"),
+])
+def test_cutover_facts(case, django_capture_on_commit_callbacks, state, reason, previous, candidate):
+    run = make_candidate(case, setup(case))
+    with django_capture_on_commit_callbacks(execute=True):
+        publication.finish(run, state, reason)
+    facts = [[previous, "version 1"], [candidate, "version 2"]]
+    notification = Notification.objects.get()
+    assert notification.metadata["email"]["facts"][2:] == facts
+    [message] = mail.outbox
+    for label, version in facts:
+        assert version in notification.message.lower()
+        assert f"{label}: {version}" in message.body.splitlines()
+
+
 def test_champion_change_and_rollback_are_reported(case, django_capture_on_commit_callbacks):
     run = make_candidate(case, setup(case))
     for state, reason, expected in (
