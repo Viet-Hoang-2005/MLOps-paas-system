@@ -279,12 +279,12 @@ def _create_ct(project, event_key, *, level, title, message, tab, facts=(), chec
     )
 
 
-def _run_facts(run):
+def _run_facts(run, labels=("Champion", "Candidate")):
     config = run.decision.policy.config
     return [
         ["Mode", "Replay" if config.get("mode") == "replay" else "Live"],
-        ["Champion", f"version {run.expected_champion.version}"],
-        *([["Candidate", f"version {run.candidate.version}"]] if run.candidate else []),
+        [labels[0], f"version {run.expected_champion.version}"],
+        *([[labels[1], f"version {run.candidate.version}"]] if run.candidate else []),
     ]
 
 
@@ -367,15 +367,28 @@ def notify_ct_run_finished(run):
 
     name = run.project.name
     if run.state == "applied":
+        labels = ("Previous Champion", "Champion")
         level, title = Notification.Level.SUCCESS, f"Champion updated: {name}"
-        message = "The Candidate stayed healthy after the switch and is now the Champion."
+        message = (
+            f"Version {run.candidate.version} stayed healthy after the switch "
+            f"and replaced version {run.expected_champion.version} as Champion."
+        )
     elif run.state == "rolled_back" and run.error_message != "manual_rollback":
+        labels = ("Restored Champion", "Failed Candidate")
         level, title = Notification.Level.ERROR, f"Rolled back: {name}"
-        message = f"The Candidate was unhealthy after the switch ({run.error_message}). The previous Champion serves again."
+        message = (
+            f"Version {run.candidate.version} was unhealthy after the switch ({run.error_message}). "
+            f"Version {run.expected_champion.version} is serving again as Champion."
+        )
     elif run.error_message == "rollback_target_unavailable":
+        labels = ("Unavailable Champion", "Unhealthy Candidate")
         level, title = Notification.Level.ERROR, f"Action needed: {name} could not roll back"
-        message = "The new model is unhealthy and the previous Champion is not available. Check the deployment now."
+        message = (
+            f"Version {run.candidate.version} is unhealthy and the previous Champion "
+            f"(version {run.expected_champion.version}) is unavailable. Check the deployment now."
+        )
     elif run.state in ("failed", "expired"):
+        labels = ("Champion", "Candidate")
         if EvaluationGate.objects.filter(run_id=run.pk, status__in=("fail", "hold", "error")).exists():
             return
         level, title = Notification.Level.ERROR, f"Continuous training {run.state}: {name}"
@@ -384,7 +397,7 @@ def notify_ct_run_finished(run):
         return
     _create_ct(
         run.project, f"run:{run.public_id}", run=run, tab="runs", level=level, title=title, message=message,
-        facts=_run_facts(run),
+        facts=_run_facts(run, labels),
     )
 
 
