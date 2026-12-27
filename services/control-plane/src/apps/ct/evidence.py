@@ -24,21 +24,24 @@ def decision_enabled(config):
 
 
 def sync_champion(project):
-    """Called with the project locked when its serving pointer changes."""
+    """Called with the project locked when its serving pointer or active policy changes."""
     policy = project.maintenance_policies.filter(is_active=True).first()
-    if not policy or policy.config.get("mode") != "live":
-        return
-    current = policy.serving_periods.filter(ends_at__isnull=True).first()
+    live = policy is not None and policy.config.get("mode") == "live"
     champion_id = project.active_deployment.version_id if project.active_deployment_id else None
-    if current and current.champion_id == champion_id:
-        return
     now = timezone.now()
-    if current:
-        current.ends_at = min(now, current.budget.deadline_at)
-        current.next_scan_at = now
-        current.save(update_fields=["ends_at", "next_scan_at"])
+    current = None
+    # An open period of an inactive policy would claim the predictions of the active one.
+    for period in CTServingPeriod.objects.select_related("budget").filter(
+        policy__project=project, ends_at__isnull=True,
+    ):
+        if live and period.policy_id == policy.pk and period.champion_id == champion_id:
+            current = period
+            continue
+        period.ends_at = min(now, period.budget.deadline_at)
+        period.next_scan_at = now
+        period.save(update_fields=["ends_at", "next_scan_at"])
     # A new version requires a matching calibration and reference registered by the operator.
-    if champion_id != policy.config["champion_pk"]:
+    if current or not live or champion_id != policy.config["champion_pk"]:
         return
     budget = LabelBudget.objects.get(project=project, episode_key=policy.config["episode"])
     if now < budget.deadline_at:
@@ -78,6 +81,7 @@ def materialize_period(period_id, now):
                 from apps.ctconfig.execution import deactivate_live
 
                 deactivate_live(project, reason="live_access_revoked")
+                period.refresh_from_db(fields=["ends_at"])
             period.next_scan_at = None
             period.ends_at = period.ends_at or now
             period.save(update_fields=["next_scan_at", "ends_at"])
