@@ -201,7 +201,8 @@ async def test_many_distinct_unknown_kids_cost_one_fetch_per_interval(monkeypatc
     now = 1000.0
     monkeypatch.setattr(time, "monotonic", lambda: now)
     cache = JwksKeyCache(min_refetch_interval=10.0)
-    client = _jwks_client(delay=0.01)
+    # The event loop reads the same frozen clock, so any positive delay would never elapse.
+    client = _jwks_client(delay=0)
 
     await asyncio.gather(*(_fetch(f"random-{i}", cache, client) for i in range(25)))
     assert client.get.call_count == 1
