@@ -41,7 +41,7 @@ beforeEach(() => {
 });
 
 describe("Sidebar 4-group navigation", () => {
-  it("hides Administration for non-staff users and renders Model Versions label", () => {
+  it("hides Administration for non-staff users and renders the Versions label", () => {
     getProfile.mockResolvedValue({ is_staff: false });
 
     renderWithProviders(
@@ -56,7 +56,7 @@ describe("Sidebar 4-group navigation", () => {
     expect(screen.getByRole("link", { name: "Model Projects" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Training" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Experiments" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "Model Versions" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Versions" })).toHaveAttribute(
       "href",
       "/dashboard/projects/p1/versions",
     );

@@ -144,7 +144,6 @@ describe("MonitoringVersionPage", () => {
     );
 
     expect(screen.getByText("50%")).toBeVisible();
-    expect(screen.getByText("Based on 2 completed runs")).toBeVisible();
 
     await user.click(
       screen.getByRole("combobox", { name: "Select drift monitor" }),

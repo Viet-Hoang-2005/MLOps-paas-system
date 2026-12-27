@@ -362,7 +362,7 @@ export function Chart({
           aria-hidden="true"
           className="relative shrink-0 text-right font-mono text-style-body text-color-muted-foreground tabular-nums"
         >
-          <div className="invisible flex flex-col whitespace-nowrap leading-none">
+          <div className="invisible flex flex-col whitespace-nowrap">
             {ticks.map((tick, i) => (
               <span key={i}>{valueFormatter(tick.value)}</span>
             ))}
@@ -370,7 +370,7 @@ export function Chart({
           {ticks.map((tick, i) => (
             <span
               key={i}
-              className="absolute right-0 -translate-y-1/2 whitespace-nowrap leading-none"
+              className="absolute right-0 -translate-y-1/2 whitespace-nowrap"
               style={{ top: `${(tick.y / vbHeight) * 100}%` }}
             >
               {valueFormatter(tick.value)}
