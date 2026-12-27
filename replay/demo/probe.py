@@ -51,7 +51,7 @@ def run(champion, output, token, *, version=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("champion", type=Path, help="Phase 1 diabetes-logreg directory")
-    parser.add_argument("output", type=Path, help="data/rq1-demo/phase3-<UTC>")
+    parser.add_argument("output", type=Path, help="research/rq1-locked/rq1-demo/phase3-<UTC>")
     parser.add_argument("--version", type=UUID, help="Pin the Version route. This does not follow cutover.")
     args = parser.parse_args()
     try:

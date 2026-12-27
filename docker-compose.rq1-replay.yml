@@ -10,14 +10,14 @@ services:
       <<: *replay
       CT_CONFIGURATION_CATALOG: ${CT_CONFIGURATION_CATALOG:-/rq1/provision/catalog.json}
     volumes:
-      - ./data/rq1-demo/public:/rq1/public:ro
-      - ./data/rq1-demo/provision:/rq1/provision:ro
+      - ./research/rq1-locked/rq1-demo/public:/rq1/public:ro
+      - ./research/rq1-locked/rq1-demo/provision:/rq1/provision:ro
     networks:
       - rq1-feedback
   celery-worker:
     environment: *replay
     volumes:
-      - ./data/rq1-demo/public:/rq1/public:ro
+      - ./research/rq1-locked/rq1-demo/public:/rq1/public:ro
     networks:
       - rq1-feedback
   rq1-evaluator:
@@ -31,8 +31,8 @@ services:
       - ./replay:/rq1/replay:ro
       - ./models/dataset_snapshot.py:/rq1/models/dataset_snapshot.py:ro
       - ./services/control-plane/src/ct_statistics.py:/rq1/services/control-plane/src/ct_statistics.py:ro
-      - ./data/rq1-demo/public:/rq1/public:ro
-      - ./data/rq1-demo/restricted:/rq1/restricted:ro
+      - ./research/rq1-locked/rq1-demo/public:/rq1/public:ro
+      - ./research/rq1-locked/rq1-demo/restricted:/rq1/restricted:ro
     command:
       - python
       - -m

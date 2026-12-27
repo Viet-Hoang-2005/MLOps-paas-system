@@ -15,9 +15,9 @@ Ví dụ cho BAF-MLP, với `BAF_SNAPSHOT` là đường dẫn snapshot. Lặp l
 với `diabetes-logreg` và snapshot tương ứng.
 
 ```bash
-python -m replay.pilot --design replay/pilot-design-v2.json prepare baf-mlp "$BAF_SNAPSHOT" data/pilot/baf-mlp data/benchmark-evaluator/baf-mlp
-python -m replay.pilot_champion baf-mlp "$BAF_SNAPSHOT" data/champions/baf-mlp
-python -m replay.pilot --design replay/pilot-design-v2.json run data/pilot/baf-mlp data/champions/baf-mlp data/pilot-reports/baf-mlp.json
+python -m replay.pilot --design replay/pilot-design-v2.json prepare baf-mlp "$BAF_SNAPSHOT" research/rq1-locked/pilot/baf-mlp research/rq1-locked/benchmark-evaluator/baf-mlp
+python -m replay.pilot_champion baf-mlp "$BAF_SNAPSHOT" research/rq1-locked/champions/baf-mlp
+python -m replay.pilot --design replay/pilot-design-v2.json run research/rq1-locked/pilot/baf-mlp research/rq1-locked/champions/baf-mlp research/rq1-locked/pilot-reports/baf-mlp.json
 ```
 
 `prepare` và `pilot_champion` chạy bằng quyền của người quản lý dữ liệu.
@@ -29,8 +29,8 @@ vào ở chế độ chỉ đọc và cấp một thư mục ghi báo cáo. Phâ
 và manifest không chứa checksum hay thống kê nhãn benchmark.
 
 ```bash
-python -m replay.pilot --design replay/pilot-design-v2.json lock data/pilot-config.lock.json data/pilot-reports/baf-mlp.json data/pilot-reports/diabetes-logreg.json
-python -m replay.pilot --design replay/pilot-design-v2.json verify-lock data/pilot-config.lock.json data/pilot-reports/baf-mlp.json data/pilot-reports/diabetes-logreg.json
+python -m replay.pilot --design replay/pilot-design-v2.json lock research/rq1-locked/pilot-config.lock.json research/rq1-locked/pilot-reports/baf-mlp.json research/rq1-locked/pilot-reports/diabetes-logreg.json
+python -m replay.pilot --design replay/pilot-design-v2.json verify-lock research/rq1-locked/pilot-config.lock.json research/rq1-locked/pilot-reports/baf-mlp.json research/rq1-locked/pilot-reports/diabetes-logreg.json
 ```
 
 Các lệnh xuất kết quả kiểm tra nội dung trước khi tái sử dụng đường dẫn đã có.
@@ -85,7 +85,7 @@ phần trăm. Kết quả kiểm chứng là `HOLD` ở cả ba seed. Đây là 
 Pilot từ xác suất Champion, trước khi triển khai và kiểm chứng CBPE/ATC.
 
 Cấu hình chốt ở [pilot-config.lock.json](pilot-config.lock.json). Báo cáo đầy
-đủ của lần chạy này nằm trong `data/pilot-1.3/v2/verified-reports/`. Dữ liệu,
+đủ của lần chạy này nằm trong `research/rq1-locked/pilot-1.3/v2/verified-reports/`. Dữ liệu,
 checkpoint Champion và nhãn được giữ ở local, ngoài Git.
 
 ## Replay Engine cho RQ1
@@ -103,9 +103,9 @@ ablation. Bỏ `--seed 1701` để chuẩn bị cả ba seed. Thay `baf-mlp` b�
 `diabetes-logreg` để chuẩn bị ma trận Diabetes và chọn index tương ứng.
 
 ```powershell
-python -m replay.rq1 prepare baf-mlp fixture data/rq1/fixture-public data/rq1/fixture-private --seed 1701
-python -m replay.rq1 run data/rq1/fixture-public/index-baf-mlp-fixture-all-1701.json data/rq1/fixture-runs --restricted data/rq1/fixture-private
-python -m replay.rq1 summarize data/rq1/fixture-summary data/rq1/fixture-runs/run-index.json
+python -m replay.rq1 prepare baf-mlp fixture research/rq1-locked/rq1/fixture-public research/rq1-locked/rq1/fixture-private --seed 1701
+python -m replay.rq1 run research/rq1-locked/rq1/fixture-public/index-baf-mlp-fixture-all-1701.json research/rq1-locked/rq1/fixture-runs --restricted research/rq1-locked/rq1/fixture-private
+python -m replay.rq1 summarize research/rq1-locked/rq1/fixture-summary research/rq1-locked/rq1/fixture-runs/run-index.json
 ```
 
 Để chạy bằng Champion thật, chọn bundle **Pilot v2** và thư mục Champion
@@ -113,10 +113,10 @@ python -m replay.rq1 summarize data/rq1/fixture-summary data/rq1/fixture-runs/ru
 ra phải tách nhau và tách khỏi nguồn. Chỉ người giữ nhãn thực hiện bước chuẩn bị.
 
 ```powershell
-$pilot = 'data/pilot-1.3/v2/pilot/diabetes-logreg'
-$champion = 'data/pilot-1.3/champions/diabetes-logreg'
-python -m replay.rq1 prepare diabetes-logreg pilot data/rq1/pilot-public data/rq1/pilot-private --pilot $pilot --champion $champion --seed 1701
-python -m replay.rq1 run data/rq1/pilot-public/index-diabetes-logreg-pilot-all-1701.json data/rq1/diabetes-pilot-runs --restricted data/rq1/pilot-private
+$pilot = 'research/rq1-locked/pilot-1.3/v2/pilot/diabetes-logreg'
+$champion = 'research/rq1-locked/pilot-1.3/champions/diabetes-logreg'
+python -m replay.rq1 prepare diabetes-logreg pilot research/rq1-locked/rq1/pilot-public research/rq1-locked/rq1/pilot-private --pilot $pilot --champion $champion --seed 1701
+python -m replay.rq1 run research/rq1-locked/rq1/pilot-public/index-diabetes-logreg-pilot-all-1701.json research/rq1-locked/rq1/diabetes-pilot-runs --restricted research/rq1-locked/rq1/pilot-private
 ```
 
 Với BAF, chuyển hai đường dẫn sang `baf-mlp` và thêm
@@ -179,7 +179,7 @@ Sau khi chạy, chỉ tổng hợp từ các index đã niêm phong. Không mở
 chạy lại ô đã hoàn tất. Dùng thư mục đầu ra mới cho mỗi schema.
 
 ```powershell
-$root = 'data/rq1-official'
+$root = 'research/rq1-locked/rq1-official'
 $runs = @("$root/baf-mlp/run-index.json", "$root/diabetes-logreg/run-index.json")
 python -m replay.rq1 summarize --official "$root/summary" @runs
 python -m replay.rq1 summarize "$root/v1" @runs

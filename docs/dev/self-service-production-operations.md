@@ -38,7 +38,7 @@ Khai báo tại `k8s/workloads/overlays/production/control-plane/kustomization.y
 - Mỗi lượt giao nhãn session tối đa 512 MiB (`SpooledTemporaryFile`), tối đa 4 lượt đồng thời → cấp `emptyDir` `tmp` với `sizeLimit: 2Gi` (`TMPDIR=/tmp`) và `ephemeral-storage` limit `2560Mi` để tránh `Evicted`.
 
 ### 2.3. Chạy cục bộ không cần bundle RQ1
-- `docker-compose.yml` đã tích hợp sẵn chế độ CT/Replay self-service sạch (không mount `data/rq1-demo`) cùng container `rq1-evaluator --self-service`.
+- `docker-compose.yml` đã tích hợp sẵn chế độ CT/Replay self-service sạch (không mount `research/rq1-locked/rq1-demo`) cùng container `rq1-evaluator --self-service`.
 - Giữ `docker-compose.rq1-replay.yml` riêng để tái lập/đối chiếu KLTN khi cần.
 
 ---
