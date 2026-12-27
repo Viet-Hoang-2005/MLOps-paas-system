@@ -33,15 +33,15 @@ Tài liệu này tổng hợp các quy trình thực nghiệm, giao thức đo v
 Chạy từ gốc repo bằng Python 3.12 trước các đợt đối chiếu hoặc tổng duyệt:
 
 ```powershell
-$run = "data/demo-preflight/" + (Get-Date -Format "yyyyMMdd-HHmmss")
+$run = "research/rq1-locked/demo-preflight/" + (Get-Date -Format "yyyyMMdd-HHmmss")
 python -m replay.demo validate
-python -m replay.demo inventory --data-root data --output $run
+python -m replay.demo inventory --data-root research/rq1-locked --output $run
 python -m replay.demo infrastructure --ssh-host ubuntu@18.141.106.0 --ssh-key "$HOME/.ssh/aws_key" --region ap-southeast-1 --output $run
 python -m replay.demo report --input $run
 python -m replay.demo verify --manifest "$run/manifest.json"
 ```
 
-- Đối chiếu độc lập 2 thành viên: chạy `python -m replay.demo verify --manifest "$run/manifest.json" --expected-sha256 <SHA> --data-root data --reviewer <id>` rồi xác minh `--require-two-reviews`.
+- Đối chiếu độc lập 2 thành viên: chạy `python -m replay.demo verify --manifest "$run/manifest.json" --expected-sha256 <SHA> --data-root research/rq1-locked --reviewer <id>` rồi xác minh `--require-two-reviews`.
 
 ---
 
@@ -57,7 +57,7 @@ python -m replay.rq1 summarize --official ...
 
 ### 3.2. Chấm Candidate ngoại tuyến (trên S2, S3, S5)
 ```powershell
-python -m replay.rq1.candidate "$matrix/summary" data/with-diabetes "$matrix/diabetes-logreg/run-index.json" "$matrix/public" "$matrix/restricted" --snapshot $diabetesSnapshot --champion "$champions/diabetes-logreg"
+python -m replay.rq1.candidate "$matrix/summary" research/rq1-locked/with-diabetes "$matrix/diabetes-logreg/run-index.json" "$matrix/public" "$matrix/restricted" --snapshot $diabetesSnapshot --champion "$champions/diabetes-logreg"
 python -m replay.rq1.candidate data/with-diabetes data/with-both "$matrix/baf-mlp/run-index.json" "$matrix/public" "$matrix/restricted" --snapshot $bafSnapshot --champion "$champions/baf-mlp"
 ```
 - Hỗ trợ thêm `--executed <file.json>` để gắn số liệu thực thi thật từ một `ct_run_id`.

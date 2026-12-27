@@ -20,7 +20,7 @@ def parser():
     commands = cli.add_subparsers(dest="command", required=True)
     commands.add_parser("validate")
     inv = commands.add_parser("inventory")
-    inv.add_argument("--data-root", type=Path, default=Path("data"))
+    inv.add_argument("--data-root", type=Path, default=Path("research/rq1-locked"))
     infra = commands.add_parser("infrastructure")
     src = infra.add_mutually_exclusive_group(required=True)
     src.add_argument("--ssh-host")
