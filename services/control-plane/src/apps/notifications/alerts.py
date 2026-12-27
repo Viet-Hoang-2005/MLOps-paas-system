@@ -132,6 +132,8 @@ class AlertWebhookEndpoint(APIView):
                     message=description,
                     link=link,
                     metadata=metadata,
+                    # Alertmanager itself emails operators about the platform.
+                    email=bool(project_id) and severity == "critical",
                 )
                 if notification is None:
                     continue

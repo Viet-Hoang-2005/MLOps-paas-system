@@ -22,6 +22,7 @@ def test_training_notification_targets_workspace_job_snapshot():
         owner=object(),
         status="completed",
         project_id=None,
+        maintenance_runs=SimpleNamespace(exists=lambda: False),
     )
     with patch("apps.notifications.events.create_notification") as create:
         notify_training_result(job)
