@@ -190,8 +190,20 @@ async function mockP4(
   ];
   await page.route(`${projectApi}/ct/configuration/access/`, (route) =>
     route.fulfill({
-      json: { datasets: true, revisions: true, baseline: true, replay: true },
+      json: {
+        datasets: true,
+        revisions: true,
+        baseline: true,
+        replay: true,
+        candidate: enabled,
+      },
     }),
+  );
+  await page.route(`${configs}setup/`, (route) =>
+    route.fulfill({ json: { ready: true, checks: [] } }),
+  );
+  await page.route("**/api/training-jobs/?**", (route) =>
+    route.fulfill({ json: [] }),
   );
   await page.route(`${configs}recipes/`, (route) => {
     if (route.request().method() === "POST") {
@@ -330,6 +342,10 @@ test("freezes the built-in recipe and binds the edited Gate to a policy draft", 
 }) => {
   await mockP4(page);
   await page.goto(`${root}?tab=automation`);
+  await page.getByRole("combobox", { name: "Recipe source" }).click();
+  await page
+    .getByRole("option", { name: "Built-in Bank Marketing (HGB)" })
+    .click();
   await page.getByLabel("Minimum improvement").fill("0.02");
   await page
     .getByRole("button", { name: "Freeze recipe and save policy draft" })
@@ -346,7 +362,7 @@ test("maps a Workspace snapshot and displays server validation at the output fie
     route.fulfill({
       json: [
         {
-          id: "workspace-snapshot",
+          id: "snapshot-1",
           status: "completed",
           model_flavor: "sklearn",
           model_version: "HGB snapshot",
@@ -361,7 +377,7 @@ test("maps a Workspace snapshot and displays server validation at the output fie
   await page.route(`${configs}recipes/`, (route) => {
     if (route.request().method() === "GET") return route.fallback();
     const document = route.request().postDataJSON();
-    expect(document.workspace.snapshot_id).toBe("workspace-snapshot");
+    expect(document.workspace.snapshot_id).toBe("snapshot-1");
     expect(document.workspace.entrypoint).toBe("custom_train.py");
     expect(document.outputs.model).toBe("model.json");
     return route.fulfill({
@@ -386,7 +402,8 @@ test("maps a Workspace snapshot and displays server validation at the output fie
   await page
     .getByRole("combobox", { name: "Training Workspace snapshot" })
     .click();
-  await page.getByRole("option", { name: /HGB snapshot/ }).click();
+  await page.getByRole("option", { name: "snapshot (sklearn)" }).click();
+  await page.getByRole("button", { name: "Advanced file mappings" }).click();
   await page
     .getByRole("textbox", { name: "Model", exact: true })
     .fill("model.json");
@@ -435,7 +452,12 @@ test("confirms the current Champion with the keyboard, deploys, and exports the 
   const approve = page.getByTestId("candidate-approve");
   await expect(approve).toBeEnabled();
   const main = page.locator("main");
-  await expect(main.getByText("Deployment", { exact: true })).toHaveCount(1);
+  const deployment = main.getByText("Deployment", { exact: true });
+  const stage = main
+    .getByRole("listitem")
+    .getByText("Deployment", { exact: true });
+  await expect(stage).toHaveCount(1);
+  await expect(deployment).toHaveCount(2);
   await expect(main.getByText("deploy-2", { exact: true })).toBeVisible();
   await approve.press("Enter");
   const dialog = page.getByRole("alertdialog");
@@ -447,10 +469,11 @@ test("confirms the current Champion with the keyboard, deploys, and exports the 
     .getByRole("button", { name: "Approve and deploy" })
     .press("Enter");
   await expect(page.getByText("No rollback recorded")).toBeVisible();
-  await expect(main.getByText("Deployment", { exact: true })).toHaveCount(1);
-  await page.getByRole("button", { name: "View report" }).click();
+  await expect(stage).toHaveCount(1);
+  await expect(deployment).toHaveCount(2);
+  await page.getByRole("link", { name: "View report" }).click();
   await expect(page.getByTestId("replay-report")).toContainText(
-    "Recovery not measured",
+    "Not enough windows to measure recovery",
   );
   await expect(page.getByTestId("replay-report")).toContainText(
     "760 labels used",
@@ -532,7 +555,9 @@ for (const width of [1440, 390]) {
       finish();
       await page.goto(`${root}?tab=replay&session=${session}&view=report`);
       await expect(page.getByTestId("replay-report")).toContainText(
-        language === "en" ? "Recovery not measured" : "Chưa đo mức phục hồi",
+        language === "en"
+          ? "Not enough windows to measure recovery"
+          : "Chưa đủ số cửa sổ để đo mức phục hồi",
       );
       await capture("report");
     });
