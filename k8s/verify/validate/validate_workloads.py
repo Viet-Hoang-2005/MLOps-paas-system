@@ -17,39 +17,31 @@ from ..utils import (
 
 
 @pytest.mark.validate
-def validate_replay_bundle_isolation(context: ValidationContext) -> None:
+def validate_replay_evaluator_isolation(context: ValidationContext) -> None:
+    """Only the evaluator handles labels: no baked-in bundle, no shared volume, signed delivery."""
     resources = context.render("k8s/workloads/overlays/production/control-plane")
-    sources = [
-        r for r in resources
-        if r["kind"] == "ConfigMap" and r["metadata"]["name"].startswith("rq1-bundle-source-")
-    ]
-    assert len(sources) == 1
-    for component in ("control-plane", "celery-worker", "rq1-evaluator"):
+    signing_key = {"secretKeyRef": {"name": "replay-hmac", "key": "REPLAY_EVALUATOR_KEY"}}
+    for component in ("control-plane", "celery-worker", "replay-evaluator"):
         deployment = find_resource(resources, "Deployment", f"mlops-paas-{component}")
         pod = deployment["spec"]["template"]["spec"]
-        api = component == "control-plane"
-        evaluator = component == "rq1-evaluator"
-        init = next(c for c in pod["initContainers"] if c["name"] in ("rq1-bundles", "public-bundle"))
-        assert init["envFrom"] == [{"configMapRef": {"name": sources[0]["metadata"]["name"]}}]
-        command = init["args"][0]
-        assert "fetch public /rq1/public --baf-s3" in command
-        assert ("fetch provision" in command) == api
-        if api:
-            assert "fetch provision /rq1/provision --baf-s3" in command
-            assert init["resources"]["limits"]["ephemeral-storage"] == "512Mi"
-            assert next(v for v in pod["volumes"] if v["name"] == "rq1")["emptyDir"]["sizeLimit"] == "384Mi"
-        claims = [v["persistentVolumeClaim"] for v in pod["volumes"] if "persistentVolumeClaim" in v]
-        if evaluator:
-            assert claims == [{"claimName": "rq1-baf-s3-restricted", "readOnly": True}]
-            mount = next(v for v in pod["containers"][0]["volumeMounts"] if v["name"] == "labels-baf")
-            assert mount["mountPath"] == "/rq1/restricted-baf" and mount["subPath"] == "age" and mount["readOnly"]
-            assert pod["containers"][0]["args"] == [
-                "--self-service",
-                "--bundle", "/rq1/public/diabetes-logreg/1701/S0/base", "/rq1/restricted",
-                "--bundle", "/rq1/public/baf-mlp/1701/S3/age", "/rq1/restricted-baf",
-            ]
-        else:
-            assert not claims
+        assert pod["automountServiceAccountToken"] is False
+        assert not [v for v in pod.get("volumes", []) if "persistentVolumeClaim" in v]
+        env = {e["name"]: e.get("valueFrom") for e in pod["containers"][0]["env"]}
+        assert env["REPLAY_EVALUATOR_KEY"] == signing_key
+
+    # `pod` is the evaluator, the last component above.
+    assert "initContainers" not in pod
+    assert pod["containers"][0]["args"] == ["--self-service"]
+    assert pod["containers"][0]["securityContext"]["readOnlyRootFilesystem"] is True
+
+    policy = find_resource(resources, "NetworkPolicy", "replay-evaluator")["spec"]
+    assert policy["podSelector"]["matchLabels"] == {"app.kubernetes.io/name": "mlops-paas-replay-evaluator"}
+    assert set(policy["policyTypes"]) == {"Ingress", "Egress"}
+    callers = [
+        peer["podSelector"]["matchLabels"]["app.kubernetes.io/name"]
+        for rule in policy["ingress"] for peer in rule["from"]
+    ]
+    assert sorted(callers) == ["mlops-paas-celery-worker", "mlops-paas-control-plane"]
 
 
 @pytest.mark.validate

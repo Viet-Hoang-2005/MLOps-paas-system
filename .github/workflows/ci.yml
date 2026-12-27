@@ -346,6 +346,7 @@ jobs:
     needs: [detect-changes, workflow-lint, code-quality]
     if: needs.detect-changes.result == 'success' && needs.workflow-lint.result == 'success' && needs.code-quality.result == 'success' && needs.detect-changes.outputs.unit_test_targets != '[]'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -494,6 +495,7 @@ jobs:
       needs.code-quality.result == 'success' &&
       needs.detect-changes.outputs.run_frontend_e2e == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -562,7 +564,8 @@ jobs:
         if: matrix.target.id == 'kubernetes'
         run: |
           echo "Building every Kustomize package to check syntax..."
-          mapfile -t targets < <(find k8s -name kustomization.yaml -printf '%h\n' | sort -u)
+          # A Component only builds as part of an overlay that includes it.
+          mapfile -t targets < <(find k8s -name kustomization.yaml -exec grep -LZ '^kind: Component' {} + | xargs -0 -n1 dirname | sort -u)
           for target in "${targets[@]}"; do
             output="$(echo "$target" | tr '/' '-')-manifest.yaml"
             for attempt in 1 2 3; do
@@ -606,6 +609,8 @@ jobs:
         id: validate_terraform
         if: matrix.target.id == 'terraform'
         run: |
+          # validate reads the operator's public key file, which the runner does not have.
+          mkdir -p ~/.ssh && echo "ssh-ed25519 placeholder ci" > ~/.ssh/aws_key.pub
           for dir in terraform/aws terraform/cloudflare; do
             echo "::group::Validating $dir"
             (cd "$dir" && terraform fmt -check -recursive && terraform init -backend=false -input=false && terraform validate)

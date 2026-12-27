@@ -15,7 +15,7 @@ export default defineConfig({
     globals: true,
     environment: "jsdom",
     setupFiles: ["./test/setup.ts"],
-    exclude: [...configDefaults.exclude, "e2e/**", "playwright-report/**", "test-results/**"],
+    exclude: [...configDefaults.exclude, "acceptance/**", "e2e/**", "playwright-report/**", "test-results/**"],
     testTimeout: 20000,
     coverage: {
       provider: "v8",

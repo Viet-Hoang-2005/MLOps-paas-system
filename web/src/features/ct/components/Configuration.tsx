@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
+import { routes } from "@/app/router/paths";
 import { isCtConflict } from "@/features/ct/api/ctApi";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { useConfiguration } from "@/features/ct/hooks/useCtQueries";
@@ -69,7 +70,7 @@ export function Configuration({ projectId }: { projectId: string }) {
                     t("overview.episode"),
                     current ? (
                       <CtDetailLink
-                        to={`?${new URLSearchParams({ tab: "overview", episode_key: current.episode })}`}
+                        to={`${routes.projectCt(projectId)}?${new URLSearchParams({ tab: "overview", episode_key: current.episode })}`}
                       >
                         {current.episode}
                       </CtDetailLink>
