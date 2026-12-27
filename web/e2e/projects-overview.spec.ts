@@ -50,11 +50,14 @@ test.describe("Model Projects & Overview", () => {
     await page.getByRole("button", { name: "New model project" }).click();
     await expect(page).toHaveURL(/\/dashboard\/projects\/new$/);
 
+    await page.getByRole("button", { name: "Upload existing model" }).click();
     await page.locator("#metadata-name").fill("Credit-Risk-XGB");
     await page
       .locator("#metadata-description")
       .fill("Credit risk model created from Playwright E2E");
 
+    const next = page.getByRole("button", { name: "Next", exact: true });
+    await next.click();
     const fileInput = page.locator('input[type="file"]').first();
     await fileInput.setInputFiles({
       name: "model.joblib",
@@ -62,9 +65,12 @@ test.describe("Model Projects & Overview", () => {
       buffer: Buffer.from("mock-joblib-binary"),
     });
 
-    const saveBtn = page.getByRole("button", { name: "Save Preview" });
+    await next.click();
+    await next.click();
+    const saveBtn = page.getByRole("button", { name: "Create project" });
     await expect(saveBtn).toBeEnabled();
     await saveBtn.click();
+    await page.getByRole("button", { name: "Go to overview" }).click();
 
     await expect(page).toHaveURL(/\/dashboard\/projects\/project-created\/overview$/);
     await expect(page.getByText("Credit-Risk-XGB").first()).toBeVisible();

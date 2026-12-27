@@ -2,7 +2,7 @@ import { expect, isLiveMode, test } from "./fixtures/auth";
 import { results, run } from "../test/fixtures/resilience";
 
 const shots = process.env.RESILIENCE_SHOT_DIR;
-const list = "/dashboard/experiments/resilience";
+const list = "/dashboard/experiments?section=resilience";
 const sizes = {
   "1440": { width: 1440, height: 900 },
   "390": { width: 390, height: 844 },
@@ -11,6 +11,9 @@ const sizes = {
 test.skip(isLiveMode, "Uses deterministic resilience responses");
 
 test.beforeEach(async ({ page }) => {
+  await page.route("**/api/experiments/benchmarks/", (route) =>
+    route.fulfill({ json: [] }),
+  );
   await page.route("**/api/experiments/resilience/", (route) =>
     route.fulfill({ json: results }),
   );
@@ -32,17 +35,17 @@ for (const language of ["en", "vi"] as const) {
         );
         await page.setViewportSize(viewport);
         await page.goto(list);
-        await expect(
-          page.getByRole("link", { name: new RegExp(run.id.slice(0, 8)) }),
-        ).toBeVisible();
+        const runLink = page
+          .getByRole("row")
+          .filter({ has: page.getByTitle(run.id) })
+          .getByRole("link", { name: new RegExp(run.variant) });
+        await expect(runLink).toBeVisible();
         if (shots)
           await page.screenshot({
             path: `${shots}/list-${language}-${theme}-${size}.png`,
             fullPage: true,
           });
-        await page
-          .getByRole("link", { name: new RegExp(run.id.slice(0, 8)) })
-          .click();
+        await runLink.click();
         await expect(
           page.getByRole("link", { name: /Grafana/ }),
         ).toHaveAttribute(

@@ -83,7 +83,8 @@ export default function ExperimentsPage() {
   const noReplays = accessDenied(replays.error);
   const hasDemoReplay =
     !noReplays &&
-    (replays.isPending ||
+    (noReports ||
+      replays.isPending ||
       replays.isError ||
       (replays.data?.bundles?.length ?? 0) > 0 ||
       (replays.data?.sessions?.length ?? 0) > 0);
