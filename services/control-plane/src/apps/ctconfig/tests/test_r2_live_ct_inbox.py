@@ -332,3 +332,22 @@ def test_stopping_live_ct_closes_its_serving_period(world, stop):  # noqa: F811
     else:
         _sync_ct_champion(world.project)
     assert periods.get().ends_at is not None
+
+
+@pytest.mark.django_db
+def test_revocation_found_while_materializing_keeps_the_budget_deadline(world):  # noqa: F811
+    from apps.ct.evidence import materialize_period
+    from apps.experiments.models import ReplayPlan
+
+    rev = _make_live_revision(world)
+    url = f"/api/projects/{world.project.public_id}/ct/configurations/{rev.public_id}/activate-live/"
+    assert world.client.post(url, {}, format="json").status_code == 200
+    period = CTServingPeriod.objects.get(policy__project=world.project)
+    deadline = period.starts_at
+    period.budget.deadline_at = deadline
+    period.budget.save(update_fields=["deadline_at"])
+    ReplayPlan.objects.filter(name="self-service").update(live_ct_enabled=False)
+    materialize_period(period.pk, timezone.now() + timedelta(seconds=5))
+    period.refresh_from_db()
+    assert period.ends_at == deadline
+    assert period.next_scan_at is None
