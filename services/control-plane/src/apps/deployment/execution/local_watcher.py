@@ -13,6 +13,7 @@ from django.utils import timezone
 from apps.catalog.models import ModelProject
 from apps.deployment.execution.logs import append_deployment_log
 from apps.deployment.models import Build, Deployment, Endpoint
+from apps.notifications.events import notify_deployment_result
 from common.telemetry.logging import record_transition, runtime_line
 from infrastructure.execution.local_containers import inspect_container, remove_container
 from infrastructure.images.references import temporary_image_reference
@@ -96,6 +97,7 @@ def _failure(row, kind, message):
         row.error_message = message
         row.save(update_fields=["status", "error_message"])
         Endpoint.objects.filter(deployment=row).update(health_status="unknown", last_checked_at=None)
+        transaction.on_commit(lambda: notify_deployment_result(row), robust=True)
         transaction.on_commit(lambda: append_deployment_log(row, message))
     transaction.on_commit(lambda: record_transition(row, "failed", reason=message))
 

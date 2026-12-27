@@ -1,11 +1,9 @@
 import logging
-from datetime import timedelta
 from functools import wraps
 from math import isclose
 from urllib.parse import urlencode
 
 from django.db import transaction
-from django.utils import timezone
 
 from apps.notifications.delivery import create_notification
 from apps.notifications.models import Notification
@@ -135,14 +133,6 @@ def notify_drift_result(run):
             level = Notification.Level.INFO
         else:
             return
-        # Automatic checks repeat often: email the first detection of the day, and none for checks run by CT.
-        email = (
-            bool(run.has_drift) and not run.monitor.ct_managed
-            and not Notification.objects.filter(
-                user=owner, type=Notification.Type.DRIFT, metadata__emailed=True,
-                metadata__project_id=str(project.public_id), created_at__gt=timezone.now() - timedelta(days=1),
-            ).exists()
-        )
         create_notification(
             user=owner,
             type=Notification.Type.DRIFT,
@@ -155,9 +145,8 @@ def notify_drift_result(run):
                 "has_drift": run.has_drift,
                 "score": run.drift_score,
                 "project_id": str(project.public_id),
-                "emailed": email,
             },
-            email=email,
+            email=bool(run.has_drift) and not run.monitor.ct_managed,
         )
     except Exception as exc:
         logger.warning("Failed to dispatch drift notification: %s", exc)
@@ -241,26 +230,8 @@ def notify_project_deleted(project):
         logger.warning("Failed to dispatch project deleted notification: %s", exc)
 
 
-def notify_version_deleted(version):
-    """Safely notify the project owner that a model version is being deleted."""
-    try:
-        project = version.project
-        create_notification(
-            user=project.owner,
-            type=Notification.Type.PROJECT,
-            level=Notification.Level.WARNING,
-            title=f"Model Version Deleted: {project.name} v{version.version}"[:255],
-            message=f"Version {version.version} of '{project.name}' has been deleted and its resources are queued for cleanup.",
-            link=f"/dashboard/projects/{project.public_id}/versions",
-            metadata={"project_id": str(project.public_id), "action": "version_deleted"},
-            email=True,
-        )
-    except Exception as exc:
-        logger.warning("Failed to dispatch version deleted notification: %s", exc)
-
-
-def _report_ct(notify):
-    """Report a CT event inside the caller's transaction without ever changing the outcome of that transaction."""
+def _report_safely(notify):
+    """Report an event inside the caller's transaction without ever changing the outcome of that transaction."""
 
     @wraps(notify)
     def wrapper(*args, **kwargs):
@@ -268,9 +239,25 @@ def _report_ct(notify):
             with transaction.atomic():
                 notify(*args, **kwargs)
         except Exception as exc:
-            logger.warning("Failed to dispatch CT notification: %s", type(exc).__name__)
+            logger.warning("Failed to dispatch %s: %s", notify.__name__, type(exc).__name__)
 
     return wrapper
+
+
+@_report_safely
+def notify_version_deleted(version):
+    """Safely notify the project owner that a model version is being deleted."""
+    project = version.project
+    create_notification(
+        user=project.owner,
+        type=Notification.Type.PROJECT,
+        level=Notification.Level.WARNING,
+        title=f"Model Version Deleted: {project.name} v{version.version}"[:255],
+        message=f"Version {version.version} of '{project.name}' has been deleted and its resources are queued for cleanup.",
+        link=f"/dashboard/projects/{project.public_id}/versions",
+        metadata={"project_id": str(project.public_id), "action": "version_deleted"},
+        email=True,
+    )
 
 
 def _create_ct(project, event_key, *, level, title, message, tab, facts=(), checks=(), run=None):
@@ -316,19 +303,21 @@ def _gate_checks(review, limits):
     checks = []
     for name, champion, candidate, key in rows:
         limit, difference = limits[key], candidate - champion
-        if key == "minimum_primary_improvement":
-            ok, rule = difference > limit, f"at least {limit:+.4f}"
-        elif key == "historical_max_brier_increase":
-            ok, rule = difference < limit, f"at most {limit:+.4f}"
-        else:
-            ok, rule = -difference < limit, f"at least {-limit:+.4f}"
+        maximum = key == "historical_max_brier_increase"
         bound = -limit if key in ("historical_max_primary_loss", "historical_max_recall_loss") else limit
-        ok = ok or isclose(difference, bound, rel_tol=0, abs_tol=1e-12)
-        checks.append([name, f"{champion:.4f}", f"{candidate:.4f}", f"{difference:+.4f}", rule, "Pass" if ok else "Fail"])
+        ok = (difference < bound if maximum else difference > bound) or isclose(difference, bound, rel_tol=0, abs_tol=1e-12)
+        digits = 4
+        while not ok and round(difference, digits) == round(bound, digits):
+            digits += 1
+        rule = f"{'at most' if maximum else 'at least'} {bound:+.{digits}f}"
+        checks.append([
+            name, f"{champion:.{digits}f}", f"{candidate:.{digits}f}", f"{difference:+.{digits}f}", rule,
+            "Pass" if ok else "Fail",
+        ])
     return checks
 
 
-@_report_ct
+@_report_safely
 def notify_ct_gate_result(run):
     """Report the Evaluation Gate verdict that compares the Candidate with the Champion."""
     from apps.ct import publication
@@ -360,7 +349,7 @@ def notify_ct_gate_result(run):
     )
 
 
-@_report_ct
+@_report_safely
 def notify_ct_approval_needed(run):
     deadline = [["Approve before", f"{run.deadline_at:%Y-%m-%d %H:%M} UTC"]] if run.deadline_at else []
     _create_ct(
@@ -371,7 +360,7 @@ def notify_ct_approval_needed(run):
     )
 
 
-@_report_ct
+@_report_safely
 def notify_ct_run_finished(run):
     """Report an outcome the owner did not cause and has not already read in the Gate notification."""
     from apps.ct.models import EvaluationGate
@@ -399,7 +388,7 @@ def notify_ct_run_finished(run):
     )
 
 
-@_report_ct
+@_report_safely
 def notify_ct_labels_needed(window, key, purpose, count, deadline):
     project = window.project
     _create_ct(
