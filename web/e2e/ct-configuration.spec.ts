@@ -100,7 +100,7 @@ test.describe("CT configuration", () => {
     });
     await page.goto(root);
     await page.getByRole("button", { name: "Configure this project" }).click();
-    await expect(page).toHaveURL(`${root}?tab=configuration`);
+    await expect(page).toHaveURL(`${root}/configure?tab=configuration`);
     await page.getByText("Locked Pilot parameters").click();
     await expect(page.getByText("512", { exact: true })).toBeVisible();
     await page.getByRole("combobox", { name: "Automation" }).click();
@@ -233,7 +233,7 @@ test.describe("CT configuration", () => {
       "enable the drift watcher",
     );
     await page.getByText("View saved settings").click();
-    await expect(page.getByText(champion_id)).toBeVisible();
+    await expect(page.getByTitle(champion_id)).toBeVisible();
     await expect(page.getByText(baseline.calibration_version)).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Activate episode" }),
