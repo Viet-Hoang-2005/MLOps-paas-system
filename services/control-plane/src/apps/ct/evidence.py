@@ -81,6 +81,7 @@ def materialize_period(period_id, now):
                 from apps.ctconfig.execution import deactivate_live
 
                 deactivate_live(project, reason="live_access_revoked")
+                period.refresh_from_db(fields=["ends_at"])
             period.next_scan_at = None
             period.ends_at = period.ends_at or now
             period.save(update_fields=["next_scan_at", "ends_at"])
