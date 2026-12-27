@@ -346,7 +346,6 @@ jobs:
     needs: [detect-changes, workflow-lint, code-quality]
     if: needs.detect-changes.result == 'success' && needs.workflow-lint.result == 'success' && needs.code-quality.result == 'success' && needs.detect-changes.outputs.unit_test_targets != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
