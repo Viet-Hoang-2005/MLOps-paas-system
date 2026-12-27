@@ -199,6 +199,9 @@ async function mockP4(
       },
     }),
   );
+  await page.route(`${configs}templates/`, (route) =>
+    route.fulfill({ json: { templates: [] } }),
+  );
   await page.route(`${configs}setup/`, (route) =>
     route.fulfill({ json: { ready: true, checks: [] } }),
   );
@@ -351,6 +354,9 @@ test("freezes the built-in recipe and binds the edited Gate to a policy draft", 
     .getByRole("button", { name: "Freeze recipe and save policy draft" })
     .click();
   await expect(page).toHaveURL(/&revision=draft-1$/);
+  await page
+    .getByRole("button", { name: "Advanced policy parameters" })
+    .click();
   await expect(page.getByLabel("Minimum improvement")).toHaveValue("0.02");
 });
 
