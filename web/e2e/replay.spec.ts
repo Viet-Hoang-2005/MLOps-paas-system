@@ -344,6 +344,10 @@ test("stop shows pending work and CT links", async ({ page }) => {
   });
   await page.goto(detail);
   await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await page
+    .getByRole("alertdialog", { name: "Stop Replay session?" })
+    .getByRole("button", { name: "Stop" })
+    .click();
   await expect(page.getByText("Stopping", { exact: true })).toBeVisible();
   await expect(
     page.getByText("Waiting for CT maintenance (training)."),
