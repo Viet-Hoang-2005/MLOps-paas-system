@@ -127,3 +127,6 @@ k8s/platform/harbor/charts/
 
 # Thesis materials (CV, paper, slides, topic) are kept outside the repository.
 /graduate/
+
+# Experiment results shared through Google Drive
+/research/
