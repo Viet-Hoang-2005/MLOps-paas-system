@@ -91,9 +91,6 @@ class ModelProjectDetailEndpoint(generics.RetrieveUpdateDestroyAPIView):
     def destroy(self, request, *args, **kwargs):
         project = self.get_object()
         project = request_project_deletion(project)
-        from apps.notifications.events import notify_project_deleted
-
-        notify_project_deleted(project)
         return Response(ModelProjectSerializer(project).data, status=status.HTTP_202_ACCEPTED)
 
 

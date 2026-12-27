@@ -55,6 +55,7 @@ const original = {
   company: "",
   field_of_work: "",
   country: "",
+  project_emails_enabled: true,
 } satisfies UserProfile;
 
 describe("single account avatar in Settings and Header", () => {

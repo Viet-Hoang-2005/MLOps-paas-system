@@ -11,6 +11,7 @@ from django.utils.dateparse import parse_datetime
 from apps.ct.evidence import decision_enabled, event_is_current
 from apps.ct.labeling import enqueue, project_lock, release, reserve
 from apps.ct.models import EvidenceWindowSample, Feedback, LabelRequest, MaintenanceDecision, MaintenanceRun
+from apps.notifications import events
 from ct_statistics import POOLS, decide_b4, stable_hash, verify_error
 
 
@@ -155,6 +156,7 @@ def collect(project, window, now):
         return terminal(window)
     record(window, "hold", "collecting_train_and_gate_labels", counts=counts,
            details={"review_at": deadline.isoformat()})
+    requested = 0
     for pool, key in (("train", "retrain"), ("gate", "gate")):
         if support(labels[pool], policy[key]):
             continue
@@ -170,6 +172,9 @@ def collect(project, window, now):
             count = available(eligible, pool, window.budget.total_quota)
             if count:
                 request_labels(eligible, pool, 1, count, deadline)
+                requested += count
+    if requested:
+        events.notify_ct_labels_needed(window, "collect", "Train and Gate", requested, deadline)
     return False
 
 
@@ -258,6 +263,8 @@ def evaluate(event, window):
         result = request_labels(window, "verify", next_round, count, deadline)
         record(window, "request_labels", reason, round_number=next_round, counts={"verify": len(labels)},
                details={**evidence, "request_id": result["id"], "review_at": deadline.isoformat()})
+        if config["mode"] != "replay":
+            events.notify_ct_labels_needed(window, f"verify-{next_round}", "Verify", count, deadline)
         return False
     if action == "HARM":
         record(window, "hold", "confirmed_harm", round_number=round_number, counts={"verify": len(labels)}, details=evidence)

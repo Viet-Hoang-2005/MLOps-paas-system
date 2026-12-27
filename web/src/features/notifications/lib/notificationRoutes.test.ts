@@ -153,5 +153,14 @@ describe("getNotificationDestination", () => {
         metadata: { project_id: "proj-1", ct_run_id: "ct-run-4" },
       }),
     ).toBe("/dashboard/projects/proj-1/ct?tab=runs&id=ct-run-4");
+
+    expect(
+      getNotificationDestination({
+        ...baseNotification,
+        type: "alert",
+        link: "/dashboard/projects/proj-1/ct?tab=labels",
+        metadata: { project_id: "proj-1" },
+      }),
+    ).toBe("/dashboard/projects/proj-1/ct?tab=labels");
   });
 });
