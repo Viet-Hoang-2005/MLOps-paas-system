@@ -1,9 +1,21 @@
 import logging
+from datetime import timedelta
+from functools import wraps
+from math import isclose
+from urllib.parse import urlencode
+
+from django.db import transaction
+from django.utils import timezone
 
 from apps.notifications.delivery import create_notification
 from apps.notifications.models import Notification
 
 logger = logging.getLogger(__name__)
+
+
+def _owned_by_ct(resource):
+    """CT reports its own runs, so their training jobs and staging deployments stay on the web."""
+    return resource.maintenance_runs.exists()
 
 
 def notify_training_result(job):
@@ -34,6 +46,7 @@ def notify_training_result(job):
                 "status": job.status,
                 "project_id": str(job.project.public_id) if job.project_id else None,
             },
+            email=not _owned_by_ct(job),
         )
     except Exception as exc:
         logger.warning("Failed to dispatch training notification: %s", exc)
@@ -97,6 +110,7 @@ def notify_deployment_result(deployment):
                 "status": deployment.status,
                 "project_id": str(project.public_id),
             },
+            email=not _owned_by_ct(deployment),
         )
     except Exception as exc:
         logger.warning("Failed to dispatch deployment notification: %s", exc)
@@ -121,6 +135,14 @@ def notify_drift_result(run):
             level = Notification.Level.INFO
         else:
             return
+        # Automatic checks repeat often: email the first detection of the day, and none for checks run by CT.
+        email = (
+            bool(run.has_drift) and not run.monitor.ct_managed
+            and not Notification.objects.filter(
+                user=owner, type=Notification.Type.DRIFT, metadata__emailed=True,
+                metadata__project_id=str(project.public_id), created_at__gt=timezone.now() - timedelta(days=1),
+            ).exists()
+        )
         create_notification(
             user=owner,
             type=Notification.Type.DRIFT,
@@ -133,7 +155,9 @@ def notify_drift_result(run):
                 "has_drift": run.has_drift,
                 "score": run.drift_score,
                 "project_id": str(project.public_id),
+                "emailed": email,
             },
+            email=email,
         )
     except Exception as exc:
         logger.warning("Failed to dispatch drift notification: %s", exc)
@@ -209,7 +233,178 @@ def notify_project_deleted(project):
             title=f"Model Project Deleted: {project.name}",
             message=f"Model project '{project.name}' has been deleted and its resources are queued for cleanup.",
             link="/dashboard/projects",
-            metadata={"project_id": str(project.public_id), "action": "deleted"},
+            # Not "project_id": cleanup removes the notifications of the Project, and this one must outlive it.
+            metadata={"deleted_project_id": str(project.public_id), "action": "deleted"},
+            email=True,
         )
     except Exception as exc:
         logger.warning("Failed to dispatch project deleted notification: %s", exc)
+
+
+def notify_version_deleted(version):
+    """Safely notify the project owner that a model version is being deleted."""
+    try:
+        project = version.project
+        create_notification(
+            user=project.owner,
+            type=Notification.Type.PROJECT,
+            level=Notification.Level.WARNING,
+            title=f"Model Version Deleted: {project.name} v{version.version}"[:255],
+            message=f"Version {version.version} of '{project.name}' has been deleted and its resources are queued for cleanup.",
+            link=f"/dashboard/projects/{project.public_id}/versions",
+            metadata={"project_id": str(project.public_id), "action": "version_deleted"},
+            email=True,
+        )
+    except Exception as exc:
+        logger.warning("Failed to dispatch version deleted notification: %s", exc)
+
+
+def _report_ct(notify):
+    """Report a CT event inside the caller's transaction without ever changing the outcome of that transaction."""
+
+    @wraps(notify)
+    def wrapper(*args, **kwargs):
+        try:
+            with transaction.atomic():
+                notify(*args, **kwargs)
+        except Exception as exc:
+            logger.warning("Failed to dispatch CT notification: %s", type(exc).__name__)
+
+    return wrapper
+
+
+def _create_ct(project, event_key, *, level, title, message, tab, facts=(), checks=(), run=None):
+    query = {"tab": tab, **({"id": str(run.public_id)} if run else {})}
+    create_notification(
+        user=project.owner,
+        type=Notification.Type.ALERT,
+        level=level,
+        title=title[:255],
+        message=message,
+        link=f"/dashboard/projects/{project.public_id}/ct?{urlencode(query)}",
+        metadata={
+            "project_id": str(project.public_id),
+            "event_key": event_key,
+            "email": {"facts": [["Project", project.name], *facts], "checks": list(checks)},
+            **({"ct_run_id": str(run.public_id)} if run else {}),
+        },
+        email=True,
+    )
+
+
+def _run_facts(run):
+    config = run.decision.policy.config
+    return [
+        ["Mode", "Replay" if config.get("mode") == "replay" else "Live"],
+        ["Champion", f"version {run.expected_champion.version}"],
+        *([["Candidate", f"version {run.candidate.version}"]] if run.candidate else []),
+    ]
+
+
+def _gate_checks(review, limits):
+    """The four Gate conditions, in the order and with the tolerance of ct_statistics.verdict."""
+    if review.candidate_value is None:
+        return []
+    old, new = review.historical_result["champion"], review.historical_result["candidate"]
+    metric = review.metric_name or "Primary metric"
+    rows = [
+        (f"C1 {metric}, current data", review.champion_value, review.candidate_value, "minimum_primary_improvement"),
+        (f"C2 {metric}, historical data", old["primary"], new["primary"], "historical_max_primary_loss"),
+        ("C3 Recall, historical data", old["recall"], new["recall"], "historical_max_recall_loss"),
+        ("C4 Brier score, historical data", old["brier"], new["brier"], "historical_max_brier_increase"),
+    ]
+    checks = []
+    for name, champion, candidate, key in rows:
+        limit, difference = limits[key], candidate - champion
+        if key == "minimum_primary_improvement":
+            ok, rule = difference > limit, f"at least {limit:+.4f}"
+        elif key == "historical_max_brier_increase":
+            ok, rule = difference < limit, f"at most {limit:+.4f}"
+        else:
+            ok, rule = -difference < limit, f"at least {-limit:+.4f}"
+        bound = -limit if key in ("historical_max_primary_loss", "historical_max_recall_loss") else limit
+        ok = ok or isclose(difference, bound, rel_tol=0, abs_tol=1e-12)
+        checks.append([name, f"{champion:.4f}", f"{candidate:.4f}", f"{difference:+.4f}", rule, "Pass" if ok else "Fail"])
+    return checks
+
+
+@_report_ct
+def notify_ct_gate_result(run):
+    """Report the Evaluation Gate verdict that compares the Candidate with the Champion."""
+    from apps.ct import publication
+    from apps.ct.models import EvaluationGate
+
+    review = EvaluationGate.objects.select_related("candidate", "champion").get(run_id=run.pk)
+    if review.status == "pass":
+        level = Notification.Level.SUCCESS
+        if publication.stops_at_candidate(run):
+            message = "The Candidate passed. This project stops here, so the Champion keeps serving."
+        elif publication.manual(run):
+            message = "The Candidate passed. It replaces the Champion only after you approve it."
+        else:
+            message = "The Candidate passed. The platform will switch traffic to it and watch its health."
+    elif review.status == "fail":
+        level = Notification.Level.WARNING
+        message = f"The Candidate did not pass ({review.reason}). The Champion keeps serving."
+    else:
+        level = Notification.Level.WARNING if review.status == "hold" else Notification.Level.ERROR
+        message = f"The Gate could not compare the models ({review.reason}). The Champion keeps serving."
+    _create_ct(
+        run.project, f"gate:{run.public_id}", run=run, tab="runs", level=level,
+        title=(
+            f"Gate {review.status.upper()}: {run.project.name}, "
+            f"Candidate v{review.candidate.version} vs Champion v{review.champion.version}"
+        ),
+        message=message, facts=_run_facts(run),
+        checks=_gate_checks(review, run.decision.policy.config.get("gate_limits", {})),
+    )
+
+
+@_report_ct
+def notify_ct_approval_needed(run):
+    deadline = [["Approve before", f"{run.deadline_at:%Y-%m-%d %H:%M} UTC"]] if run.deadline_at else []
+    _create_ct(
+        run.project, f"approval:{run.public_id}", run=run, tab="runs", level=Notification.Level.WARNING,
+        title=f"Approval needed: {run.project.name}, Candidate v{run.candidate.version}",
+        message="The Candidate is ready. Approve it to replace the Champion, or reject it to keep the Champion.",
+        facts=[*_run_facts(run), *deadline],
+    )
+
+
+@_report_ct
+def notify_ct_run_finished(run):
+    """Report an outcome the owner did not cause and has not already read in the Gate notification."""
+    from apps.ct.models import EvaluationGate
+
+    name = run.project.name
+    if run.state == "applied":
+        level, title = Notification.Level.SUCCESS, f"Champion updated: {name}"
+        message = "The Candidate stayed healthy after the switch and is now the Champion."
+    elif run.state == "rolled_back" and run.error_message != "manual_rollback":
+        level, title = Notification.Level.ERROR, f"Rolled back: {name}"
+        message = f"The Candidate was unhealthy after the switch ({run.error_message}). The previous Champion serves again."
+    elif run.error_message == "rollback_target_unavailable":
+        level, title = Notification.Level.ERROR, f"Action needed: {name} could not roll back"
+        message = "The new model is unhealthy and the previous Champion is not available. Check the deployment now."
+    elif run.state in ("failed", "expired"):
+        if EvaluationGate.objects.filter(run_id=run.pk, status__in=("fail", "hold", "error")).exists():
+            return
+        level, title = Notification.Level.ERROR, f"Continuous training {run.state}: {name}"
+        message = f"The run ended before the Champion could change ({run.error_message}). The Champion keeps serving."
+    else:
+        return
+    _create_ct(
+        run.project, f"run:{run.public_id}", run=run, tab="runs", level=level, title=title, message=message,
+        facts=_run_facts(run),
+    )
+
+
+@_report_ct
+def notify_ct_labels_needed(window, key, purpose, count, deadline):
+    project = window.project
+    _create_ct(
+        project, f"labels:{window.public_id}:{key}", tab="labels", level=Notification.Level.WARNING,
+        title=f"Labels needed: {project.name}",
+        message="Continuous training is waiting for labels. Without them it holds and the Champion keeps serving.",
+        facts=[["Purpose", purpose], ["Samples", str(count)], ["Label before", f"{deadline:%Y-%m-%d %H:%M} UTC"]],
+    )

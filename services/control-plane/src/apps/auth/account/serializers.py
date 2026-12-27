@@ -20,6 +20,7 @@ class UserSerializer(serializers.ModelSerializer):
             "avatar",
             "field_of_work",
             "country",
+            "project_emails_enabled",
             "auth_provider",
             "date_joined",
             "is_staff",

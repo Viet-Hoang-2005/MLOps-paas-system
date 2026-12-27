@@ -9,6 +9,7 @@ from apps.deployment.models import Build, BuildInputAsset, Deployment
 from apps.deployment.serving.model_server_cache import invalidate_model_server_cache
 from apps.drift.models import DriftMonitor, DriftRun
 from apps.drift.monitors.deletion import cleanup_drift_monitor
+from apps.notifications.events import notify_version_deleted
 from apps.registry.models import ModelArtifact, ModelVersion, RegistryAlias
 from common.api.exceptions import Conflict, ServiceUnavailable
 from common.deletion_retry import deletion_cleanup_retry_at
@@ -78,6 +79,7 @@ def request_model_version_deletion(version: ModelVersion) -> None:
         locked.deletion_requested = True
         locked.deletion_cleanup_due_at = deletion_cleanup_retry_at()
         locked.save(update_fields=["deletion_requested", "deletion_cleanup_due_at"])
+        notify_version_deleted(locked)
         transaction.on_commit(
             lambda: cleanup_model_version.apply_async(args=[str(locked.public_id)], retry=False),
             robust=True,

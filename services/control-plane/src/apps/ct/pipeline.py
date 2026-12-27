@@ -21,6 +21,7 @@ from apps.deployment.builds.tasks import cancel_build
 from apps.deployment.models import Deployment
 from apps.deployment.serving.rollout import request_deployment
 from apps.deployment.serving.rollout_tasks import claim_deployment_stop
+from apps.notifications import events
 from apps.training.jobs.lifecycle import _submit_job_atomic, cancel_job
 from apps.training.jobs.models import TrainingJob
 from apps.training.jobs.project_assignment import assign_project
@@ -341,6 +342,8 @@ def observe_gate(event, run, storage):
             run.candidate_baseline = baseline
             run.state = "awaiting_update"
             run.save(update_fields=["candidate_baseline", "state", "updated_at"])
+            if publication.manual(run):
+                events.notify_ct_approval_needed(run)
             return False
         review = run.evaluation_gate
         review.status, review.reason = gate.verdict(result, run.decision.policy.config["gate_limits"])
@@ -354,12 +357,15 @@ def observe_gate(event, run, storage):
             review.delta = review.candidate_value - review.champion_value
             review.historical_result = result["historical_holdout"]
         review.save()
+        events.notify_ct_gate_result(run)
         if review.status == "pass":
             if publication.stops_at_candidate(run):
                 return publication.finish(run, "held", "gate_passed_candidate_only")
             if run.recipe.get("session_id"):
                 run.state = "awaiting_update"
                 run.save(update_fields=["state", "updated_at"])
+                if publication.manual(run):
+                    events.notify_ct_approval_needed(run)
                 return False
             start_step(run, "baseline")
             return False
@@ -372,9 +378,10 @@ def fail(event, observed, reason):
         run = MaintenanceRun.objects.select_for_update().get(pk=observed.pk)
         if not valid(project, run, event):
             return True
-        EvaluationGate.objects.filter(run=run, status="running").update(
+        if EvaluationGate.objects.filter(run=run, status="running").update(
             status="error", reason=reason, evaluated_at=timezone.now(),
-        )
+        ):
+            events.notify_ct_gate_result(run)
         run.step_attempts.filter(status="running").update(status="failed", completed_at=timezone.now(), error_message=reason)
         return publication.finish(run, "failed", reason)
 

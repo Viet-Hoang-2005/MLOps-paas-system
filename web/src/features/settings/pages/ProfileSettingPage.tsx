@@ -109,6 +109,8 @@ export default function ProfileSettingPage() {
     loading,
     saving,
     avatarSaving,
+    projectEmailsSaving,
+    setProjectEmails,
     profileChanged,
     passwordModalStep,
     newPassword,
@@ -578,6 +580,27 @@ export default function ProfileSettingPage() {
                 ]}
               />
             </div>
+          </div>
+          <Divider />
+          <Title
+            title={t("profilePage.projectEmailsTitle")}
+            description={t("profilePage.projectEmailsDesc")}
+          />
+          <div>
+            <SegmentedControl
+              ariaLabel={t("profilePage.projectEmailsTitle")}
+              value={profile?.project_emails_enabled ? "on" : "off"}
+              onChange={(next) => setProjectEmails(next === "on")}
+              options={(["on", "off"] as const).map((value) => ({
+                value,
+                label: t(
+                  value === "on"
+                    ? "profilePage.projectEmailsOn"
+                    : "profilePage.projectEmailsOff",
+                ),
+                disabled: !profile || projectEmailsSaving,
+              }))}
+            />
           </div>
         </Card>
       )}

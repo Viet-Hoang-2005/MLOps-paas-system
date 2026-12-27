@@ -15,6 +15,7 @@ from apps.ct.labeling import digest, enqueue, project_lock
 from apps.ct.models import DatasetSnapshot, MaintenancePolicy, MaintenanceRun
 from apps.deployment.models import Deployment
 from apps.deployment.serving.rollout_tasks import _sync_ct_champion, claim_deployment_stop
+from apps.notifications import events
 from ct_statistics import fit_atc
 from infrastructure.execution import deployment_backend
 from infrastructure.storage.paths import project_prefix
@@ -76,6 +77,7 @@ def finish(run, state, reason=""):
     run.completed_at = timezone.now()
     run.save(update_fields=["state", "error_message", "completed_at", "updated_at"])
     enqueue(run.project_id, "cleanup-maintenance", run.public_id)
+    events.notify_ct_run_finished(run)
     return True
 
 
