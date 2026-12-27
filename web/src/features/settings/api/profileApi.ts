@@ -29,6 +29,15 @@ export const updateProfileAvatar = async (
   ).data;
 };
 
+export const updateProjectEmails = async (
+  enabled: boolean,
+): Promise<MessageResponse> =>
+  (
+    await apiClient.put<MessageResponse>("/auth/profile/", {
+      project_emails_enabled: enabled,
+    })
+  ).data;
+
 export const deleteAccount = async (): Promise<MessageResponse> =>
   (await apiClient.delete<MessageResponse>("/auth/profile/")).data;
 

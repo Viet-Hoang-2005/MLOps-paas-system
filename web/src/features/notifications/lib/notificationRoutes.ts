@@ -83,6 +83,12 @@ export function getNotificationDestination(
       if (projectId && ctRunId) {
         return `${routes.projectCt(projectId)}?${new URLSearchParams({ tab: "runs", id: ctRunId })}`;
       }
+      if (
+        projectId &&
+        notification.link?.startsWith(`${routes.projectCt(projectId)}?`)
+      ) {
+        return notification.link;
+      }
       return projectId ? routes.projectOverview(projectId) : routes.overview;
     }
 

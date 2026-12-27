@@ -417,3 +417,32 @@ def test_callback_rejects_invalid_success_metadata_or_expired_deadline(attempt, 
     assert response.status_code == (409 if change == "deadline" else 400)
     attempt.refresh_from_db()
     assert attempt.status == "building"
+
+
+@pytest.mark.parametrize(("status", "outcome"), [("running", "succeeded"), ("exited", "failed")])
+def test_local_result_notifies_once_after_commit(candidate, settings, status, outcome, django_capture_on_commit_callbacks):
+    from django.core import mail
+
+    from apps.notifications.models import Notification
+
+    settings.NOTIFICATION_EMAIL_ENABLED = True
+    with django_capture_on_commit_callbacks(execute=True):
+        for _ in range(2):
+            check(candidate, kind="deploy", status=status, probe=Mock(check=Mock(return_value="healthy")))
+        assert not Notification.objects.exists()
+    assert Notification.objects.get().metadata["status"] == outcome
+    assert [m.subject for m in mail.outbox] == [f"[MLOps PaaS] Endpoint Deployment: watch project ({outcome})"]
+
+
+def test_local_dispatch_failure_notifies(candidate, settings, monkeypatch, django_capture_on_commit_callbacks):
+    from django.core import mail
+
+    from apps.deployment.serving.rollout_tasks import execute_deployment
+
+    settings.NOTIFICATION_EMAIL_ENABLED = True
+    backend = Mock()
+    backend.deploy.side_effect = ValueError("dispatch failed")
+    monkeypatch.setattr("apps.deployment.serving.rollout_tasks.deployment_backend", lambda kind: backend)
+    with django_capture_on_commit_callbacks(execute=True), pytest.raises(ValueError, match="dispatch failed"):
+        execute_deployment(str(candidate.public_id))
+    assert [m.subject for m in mail.outbox] == ["[MLOps PaaS] Endpoint Deployment: watch project (failed)"]

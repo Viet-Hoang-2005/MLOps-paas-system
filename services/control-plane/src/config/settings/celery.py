@@ -18,6 +18,7 @@ from .execution import (
     STOP_RECONCILE_INTERVAL_SECONDS,
     TRAINING_EXECUTION_WATCH_ENABLED,
 )
+from .identity import NOTIFICATION_EMAIL_ENABLED
 from .redis import REDIS_CONNECTION_MODE, REDIS_PASSWORD, _inject_redis_password
 
 CELERY_CONNECTION_MODE = env("CELERY_CONNECTION_MODE", REDIS_CONNECTION_MODE)
@@ -103,6 +104,13 @@ CELERY_BEAT_SCHEDULE = {
         "options": {"queue": "celery", "expires": 3600},
     },
 }
+if NOTIFICATION_EMAIL_ENABLED:
+    CELERY_BEAT_SCHEDULE["notification-emails"] = {
+        "task": "apps.notifications.tasks.send_notification_emails",
+        "schedule": 60,
+        "options": {"queue": "celery", "expires": 60},
+    }
+
 if CT_ENABLED:
     CELERY_BEAT_SCHEDULE["replay-scan"] = {
         "task": "apps.experiments.tasks.scan_replays",
