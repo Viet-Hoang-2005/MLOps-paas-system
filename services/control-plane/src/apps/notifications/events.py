@@ -4,6 +4,7 @@ from math import isclose
 from urllib.parse import urlencode
 
 from django.db import transaction
+from django.utils import timezone
 
 from apps.notifications.delivery import create_notification
 from apps.notifications.models import Notification
@@ -45,6 +46,12 @@ def notify_training_result(job):
                 "project_id": str(job.project.public_id) if job.project_id else None,
             },
             email=not _owned_by_ct(job),
+            email_facts={
+                "Project": job.project.name if job.project_id else "Not assigned",
+                "Status": job.status,
+                "Model type": job.model_flavor,
+                "Job": str(job.public_id)[:8],
+            },
         )
     except Exception as exc:
         logger.warning("Failed to dispatch training notification: %s", exc)
@@ -109,6 +116,7 @@ def notify_deployment_result(deployment):
                 "project_id": str(project.public_id),
             },
             email=not _owned_by_ct(deployment),
+            email_facts={"Project": project.name, "Version": deployment.version.version, "Status": deployment.status},
         )
     except Exception as exc:
         logger.warning("Failed to dispatch deployment notification: %s", exc)
@@ -147,6 +155,11 @@ def notify_drift_result(run):
                 "project_id": str(project.public_id),
             },
             email=bool(run.has_drift) and not run.monitor.ct_managed,
+            email_facts={
+                "Project": project.name,
+                "Version": run.monitor.version.version,
+                "Drift score": run.drift_score,
+            },
         )
     except Exception as exc:
         logger.warning("Failed to dispatch drift notification: %s", exc)
@@ -225,6 +238,10 @@ def notify_project_deleted(project):
             # Not "project_id": cleanup removes the notifications of the Project, and this one must outlive it.
             metadata={"deleted_project_id": str(project.public_id), "action": "deleted"},
             email=True,
+            email_facts={
+                "Project": project.name,
+                "Requested at": f"{timezone.now():%Y-%m-%d %H:%M} UTC",
+            },
         )
     except Exception as exc:
         logger.warning("Failed to dispatch project deleted notification: %s", exc)
@@ -257,6 +274,7 @@ def notify_version_deleted(version):
         link=f"/dashboard/projects/{project.public_id}/versions",
         metadata={"project_id": str(project.public_id), "action": "version_deleted"},
         email=True,
+        email_facts={"Project": project.name, "Version": version.version},
     )
 
 

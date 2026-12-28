@@ -121,6 +121,10 @@ class AlertWebhookEndpoint(APIView):
                 metadata["project_id"] = str(project_id)
                 metadata["model_version_id"] = str(model_version_id) if model_version_id else ""
 
+            # Alertmanager itself emails operators about the platform.
+            email = bool(project_id) and severity == "critical"
+            facts = {"Project": project.name, "Severity": severity, "Alert": alertname} if email else None
+
             for recipient in recipients:
                 if _is_duplicate_alert(recipient, fingerprint):
                     continue
@@ -132,8 +136,8 @@ class AlertWebhookEndpoint(APIView):
                     message=description,
                     link=link,
                     metadata=metadata,
-                    # Alertmanager itself emails operators about the platform.
-                    email=bool(project_id) and severity == "critical",
+                    email=email,
+                    email_facts=facts,
                 )
                 if notification is None:
                     continue
