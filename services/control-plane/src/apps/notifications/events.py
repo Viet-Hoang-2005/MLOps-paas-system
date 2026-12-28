@@ -30,8 +30,9 @@ def notify_training_result(job):
             if job.status == "failed"
             else Notification.Level.WARNING
         )
-        title = f"Training Job: {job.public_id} ({job.status})"
-        message = f"Training '{job.public_id}' completed with status '{job.status}'."
+        short_id = str(job.public_id)[:8]
+        title = f"Training Job: {short_id} ({job.status})"
+        message = f"Training job '{short_id}' finished with status '{job.status}'."
         create_notification(
             user=owner,
             type=Notification.Type.TRAINING,

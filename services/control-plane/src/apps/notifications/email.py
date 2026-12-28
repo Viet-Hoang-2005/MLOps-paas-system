@@ -14,7 +14,7 @@ from common import email as email_card
 
 logger = logging.getLogger(__name__)
 # Project emails share one Gmail account with OTP codes, which have no limit here.
-DAILY_LIMIT = 20
+DAILY_LIMIT = 50
 LEVEL_COLORS = {
     "info": ("#1d4ed8", "#eff6ff", "#bfdbfe"),
     "success": ("#15803d", "#f0fdf4", "#bbf7d0"),
@@ -22,14 +22,50 @@ LEVEL_COLORS = {
     "error": ("#b91c1c", "#fef2f2", "#fecaca"),
 }
 BADGES = {
-    "gate": "GATE RESULT",
     "approval": "APPROVAL NEEDED",
     "labels": "LABELS NEEDED",
-    "run": "CONTINUOUS TRAINING",
-    "version_deleted": "VERSION DELETION",
-    "deleted": "PROJECT DELETION",
+    "version_deleted": "VERSION DELETED",
+    "deleted": "PROJECT DELETED",
     "critical": "CRITICAL ALERT",
 }
+GATE_BADGES = (
+    ("Gate PASS:", "GATE PASSED"),
+    ("Gate FAIL:", "GATE FAILED"),
+    ("Gate HOLD:", "GATE HOLD"),
+    ("Gate ERROR:", "GATE ERROR"),
+)
+RUN_BADGES = (
+    ("Champion updated:", "CHAMPION UPDATED"),
+    ("Rolled back:", "ROLLBACK COMPLETED"),
+    ("Action needed:", "ROLLBACK FAILED"),
+    ("Continuous training failed:", "CT RUN FAILED"),
+    ("Continuous training expired:", "CT RUN EXPIRED"),
+)
+
+
+def _badge(notification):
+    metadata = notification.metadata or {}
+    event = metadata.get("event_key", "").partition(":")[0]
+    kind = event or metadata.get("action") or metadata.get("severity")
+    status = str(metadata.get("status") or "").strip().upper()
+
+    if notification.type == notification.Type.TRAINING and status:
+        return f"TRAINING {status}"
+    if notification.type == notification.Type.DEPLOYMENT and status:
+        return f"DEPLOYMENT {status}"
+    if notification.type == notification.Type.DRIFT and metadata.get("has_drift"):
+        return "DATA DRIFT DETECTED"
+    if event == "gate":
+        for prefix, label in GATE_BADGES:
+            if notification.title.startswith(prefix):
+                return label
+        return "GATE RESULT"
+    if event == "run":
+        for prefix, label in RUN_BADGES:
+            if notification.title.startswith(prefix):
+                return label
+        return "CONTINUOUS TRAINING"
+    return BADGES.get(kind, notification.get_type_display().upper())
 
 
 def queue_email(notification):
@@ -88,10 +124,7 @@ def _text(notification, facts, checks, url):
 
 
 def _html(notification, facts, checks, url):
-    metadata = notification.metadata
-    event = metadata.get("event_key", "").partition(":")[0]
-    kind = event or metadata.get("action") or metadata.get("severity")
-    badge = BADGES.get(kind, notification.get_type_display().upper())
+    badge = _badge(notification)
     button = (
         f'<a href="{escape(url)}" style="display:inline-block;padding:10px 18px;border-radius:6px;'
         'background-color:#0f172a;color:#ffffff;text-decoration:none;">Open in MLOps PaaS</a>'

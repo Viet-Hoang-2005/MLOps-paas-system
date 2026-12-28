@@ -35,26 +35,33 @@ def email_enabled(settings):
     settings.WEB_PUBLIC_URL = "https://web.example.test"
 
 
-@pytest.mark.parametrize(("kind", "metadata", "level", "badge", "color"), [
-    ("alert", {"event_key": "approval:1"}, "warning", "APPROVAL NEEDED", "#b45309"),
-    ("alert", {"event_key": "labels:1:verify"}, "warning", "LABELS NEEDED", "#b45309"),
-    ("alert", {"event_key": "run:1"}, "success", "CONTINUOUS TRAINING", "#15803d"),
-    ("alert", {"event_key": "run:2"}, "error", "CONTINUOUS TRAINING", "#b91c1c"),
-    ("alert", {"severity": "critical"}, "error", "CRITICAL ALERT", "#b91c1c"),
-    ("training", {}, "success", "TRAINING", "#15803d"),
-    ("training", {}, "warning", "TRAINING", "#b45309"),
-    ("training", {}, "error", "TRAINING", "#b91c1c"),
-    ("deployment", {}, "success", "DEPLOYMENT", "#15803d"),
-    ("deployment", {}, "error", "DEPLOYMENT", "#b91c1c"),
-    ("drift", {}, "warning", "DATA DRIFT", "#b45309"),
-    ("project", {"action": "version_deleted"}, "warning", "VERSION DELETION", "#b45309"),
-    ("project", {"action": "deleted"}, "warning", "PROJECT DELETION", "#b45309"),
-    ("system", {}, "info", "SYSTEM", "#1d4ed8"),
+@pytest.mark.parametrize(("kind", "metadata", "title", "level", "badge", "color"), [
+    ("alert", {"event_key": "approval:1"}, "Approval needed: CT", "warning", "APPROVAL NEEDED", "#b45309"),
+    ("alert", {"event_key": "labels:1:verify"}, "Labels needed: CT", "warning", "LABELS NEEDED", "#b45309"),
+    ("alert", {"event_key": "run:1"}, "Champion updated: CT", "success", "CHAMPION UPDATED", "#15803d"),
+    ("alert", {"event_key": "run:2"}, "Rolled back: CT", "error", "ROLLBACK COMPLETED", "#b91c1c"),
+    ("alert", {"event_key": "run:3"}, "Action needed: CT could not roll back", "error", "ROLLBACK FAILED", "#b91c1c"),
+    ("alert", {"event_key": "run:4"}, "Continuous training failed: CT", "error", "CT RUN FAILED", "#b91c1c"),
+    ("alert", {"event_key": "run:5"}, "Continuous training expired: CT", "error", "CT RUN EXPIRED", "#b91c1c"),
+    ("alert", {"event_key": "run:6"}, "Other", "info", "CONTINUOUS TRAINING", "#1d4ed8"),
+    ("alert", {"severity": "critical"}, "errors", "error", "CRITICAL ALERT", "#b91c1c"),
+    ("training", {"status": "completed"}, "Training", "success", "TRAINING COMPLETED", "#15803d"),
+    ("training", {"status": "cancelled"}, "Training", "warning", "TRAINING CANCELLED", "#b45309"),
+    ("training", {"status": "failed"}, "Training", "error", "TRAINING FAILED", "#b91c1c"),
+    ("training", {}, "Training", "success", "TRAINING", "#15803d"),
+    ("deployment", {"status": "succeeded"}, "Deploy", "success", "DEPLOYMENT SUCCEEDED", "#15803d"),
+    ("deployment", {"status": "failed"}, "Deploy", "error", "DEPLOYMENT FAILED", "#b91c1c"),
+    ("deployment", {}, "Deploy", "success", "DEPLOYMENT", "#15803d"),
+    ("drift", {"has_drift": True}, "Drift", "warning", "DATA DRIFT DETECTED", "#b45309"),
+    ("drift", {}, "Drift", "warning", "DATA DRIFT", "#b45309"),
+    ("project", {"action": "version_deleted"}, "Version", "warning", "VERSION DELETED", "#b45309"),
+    ("project", {"action": "deleted"}, "Project", "warning", "PROJECT DELETED", "#b45309"),
+    ("system", {}, "System", "info", "SYSTEM", "#1d4ed8"),
 ])
-def test_project_card(case, kind, metadata, level, badge, color):
+def test_project_card(case, kind, metadata, title, level, badge, color):
     name = '<img src=x> & "test"'
     send_email(Notification(user=case.project.owner, type=kind, level=level, metadata=metadata,
-                            title=name, message=name, link="/dashboard/projects"))
+                            title=f"{title} {name}", message=name, link="/dashboard/projects"))
     [message] = mail.outbox
     html = message.alternatives[0][0]
     assert name in message.body and name not in html
@@ -139,7 +146,8 @@ def test_gate_verdict_reaches_web_and_email_once(case, scored, status, django_ca
         assert not checks and scored["reason"] in message.body
     html = message.alternatives[0][0]
     color = {"PASS": "#15803d", "FAIL": "#b45309", "HOLD": "#b45309", "ERROR": "#b91c1c"}[status]
-    assert "GATE RESULT" in html and f"color:{color};" in html
+    badge = {"PASS": "GATE PASSED", "FAIL": "GATE FAILED", "HOLD": "GATE HOLD", "ERROR": "GATE ERROR"}[status]
+    assert badge in html and f"color:{color};" in html
     assert ("1px dashed" in html) == bool(checks)
     assert html.index(">Project</td>") < html.index("Open in MLOps PaaS")
     if checks:
@@ -335,7 +343,7 @@ def test_project_email_facts(case, kind):
     not_ct = SimpleNamespace(exists=lambda: False)
     if kind == "training":
         events.notify_training_result(SimpleNamespace(
-            public_id="12345678-abcd", workspace=SimpleNamespace(public_id="w"), owner=case.project.owner,
+            public_id="12345678-abcd-ef01-2345-6789abcdef01", workspace=SimpleNamespace(public_id="w"), owner=case.project.owner,
             status="completed", model_flavor="sklearn", project_id=None, maintenance_runs=not_ct,
         ))
         expected = [["Project", "Not assigned"], ["Status", "completed"], ["Model type", "sklearn"], ["Job", "12345678"]]
@@ -357,6 +365,9 @@ def test_project_email_facts(case, kind):
         expected = [["Project", "CT"], ["Requested at", f"{timezone.now():%Y-%m-%d %H:%M} UTC"]]
     notification = Notification.objects.get()
     assert notification.metadata["email"]["facts"] == expected
+    if kind == "training":
+        assert notification.title == "Training Job: 12345678 (completed)"
+        assert notification.message == "Training job '12345678' finished with status 'completed'."
     send_email(notification)
     [message] = mail.outbox
     html = message.alternatives[0][0]
