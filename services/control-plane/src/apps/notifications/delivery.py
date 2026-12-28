@@ -16,6 +16,7 @@ def create_notification(
     link: str = "",
     metadata: dict | None = None,
     email: bool = False,
+    email_facts: dict | None = None,
 ) -> Notification | None:
     """Create a persistent notification for a user, and queue it as an email when `email` is set.
 
@@ -31,6 +32,9 @@ def create_notification(
         if event_key and Notification.objects.filter(user=user, metadata__event_key=event_key).exists():
             return None
     tenant_id = getattr(user, "tenant_id", "")
+    if email and email_facts:
+        facts = [[name, str(value)] for name, value in email_facts.items() if value is not None and str(value).strip()]
+        metadata = {**(metadata or {}), "email": {"facts": facts}}
     notification = Notification.objects.create(
         user=user,
         tenant_id=tenant_id,
