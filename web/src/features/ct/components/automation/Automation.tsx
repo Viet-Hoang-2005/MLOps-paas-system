@@ -1,8 +1,9 @@
 import { useRef, useState, type FormEvent } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { routes } from "@/app/router/paths";
 import { useBuildTrainingSources } from "@/features/training/hooks/useBuildTrainingSources";
+import { trainingInputOptions } from "@/features/training/queryOptions";
 import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { CtContent } from "@/features/ct/components/CtContent";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
@@ -14,6 +15,7 @@ import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
+import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { Select } from "@/shared/components/ui/Select";
@@ -35,7 +37,7 @@ const snapshotRecipe: RecipeDocument = {
   schema_version: 1,
   title: "",
   flavor: "sklearn",
-  algorithm: "hist_gradient_boosting",
+  algorithm: "",
   workspace: {
     snapshot_id: null,
     entrypoint: "train.py",
@@ -184,14 +186,12 @@ function AutomationDraft({
 }) {
   const { t } = useCtFormatters();
   const client = useQueryClient();
-  const [, navigate] = useSearchParams();
   const [source, setSource] = useState("snapshot");
   const [selectedDatasetId, setSelectedDatasetId] = useState(
     base?.document.bindings.dataset_id ?? readySnapshots[0]?.id ?? "",
   );
-  const [recipe, setRecipe] = useState(() => ({
+  const [recipe, setRecipe] = useState<RecipeDocument>(() => ({
     ...snapshotRecipe,
-    title: t("p4.snapshotTitle"),
   }));
   const [gate, setGate] = useState<ConfigRevision["document"]["gate"] | null>(
     base ? base.document.gate : null,
@@ -208,8 +208,11 @@ function AutomationDraft({
   const [busy, setBusy] = useState(false);
   const [validating, setValidating] = useState(false);
   const [dryRunning, setDryRunning] = useState(false);
+  const [deletingRecipe, setDeletingRecipe] = useState(false);
   const [confirmDryRun, setConfirmDryRun] = useState(false);
+  const [confirmDeleteRecipe, setConfirmDeleteRecipe] = useState(false);
   const [validationNotice, setValidationNotice] = useState("");
+  const [frozenRecipeId, setFrozenRecipeId] = useState("");
   const [dryRunJob, setDryRunJob] = useState<{
     job_id: string;
     workspace_id: string;
@@ -219,6 +222,36 @@ function AutomationDraft({
   const intent = useRef<{ body: string; key: string }>(null);
   const recipesQuery = useRecipes(projectId, true);
   const capabilities = recipesQuery.data?.capabilities ?? null;
+  const frozenRecipes = recipesQuery.data?.recipes ?? [];
+  const frozenSnapshotIds = new Set(
+    frozenRecipes
+      .map((item) => item.document.workspace.snapshot_id)
+      .filter((id): id is string => Boolean(id)),
+  );
+  const matchingFrozenRecipe =
+    source === "snapshot" && recipe.workspace.snapshot_id
+      ? frozenRecipes.find(
+          (item) =>
+            item.document.workspace.snapshot_id ===
+            recipe.workspace.snapshot_id,
+        )
+      : undefined;
+  const displayedFrozenRecipeId =
+    frozenRecipeId || matchingFrozenRecipe?.id || "";
+  const isSnapshotFrozen = Boolean(displayedFrozenRecipeId);
+  const preparedRecipe = (doc: RecipeDocument): RecipeDocument => ({
+    ...doc,
+    algorithm: doc.algorithm.trim() || "custom",
+  });
+  const trainingSources = useBuildTrainingSources();
+  const selectedSnapshotJob = trainingSources.data?.training_jobs.find(
+    (job) => job.id === recipe.workspace.snapshot_id,
+  );
+  const snapshotInput = useQuery({
+    ...trainingInputOptions(recipe.workspace.snapshot_id ?? ""),
+    enabled:
+      source === "snapshot" && Boolean(recipe.workspace.snapshot_id),
+  });
   const datasetId =
     base?.document.bindings.dataset_id ?? selectedDatasetId ?? "";
 
@@ -232,7 +265,7 @@ function AutomationDraft({
     try {
       const result = await automationApi.validateRecipe(
         projectId,
-        source === "snapshot" ? recipe : undefined,
+        source === "snapshot" ? preparedRecipe(recipe) : undefined,
         datasetId,
       );
       if (result.valid) {
@@ -264,7 +297,7 @@ function AutomationDraft({
       const result = await automationApi.dryRunRecipe(
         projectId,
         datasetId,
-        source === "snapshot" ? recipe : undefined,
+        source === "snapshot" ? preparedRecipe(recipe) : undefined,
       );
       setDryRunJob({
         job_id: result.job_id,
@@ -285,16 +318,18 @@ function AutomationDraft({
     setBusy(true);
     setError("");
     setErrors([]);
+    setValidationNotice("");
+    setFrozenRecipeId("");
     try {
       const frozen = await automationApi.freeze(
         projectId,
-        source === "snapshot" ? recipe : undefined,
+        source === "snapshot" ? preparedRecipe(recipe) : undefined,
       );
       await client.invalidateQueries({
         queryKey: ctQueryKeys.recipes(projectId),
       });
       if (!base || !gate) {
-        navigate({ tab: "revisions", recipe: frozen.id });
+        setFrozenRecipeId(frozen.id);
         return;
       }
       const document = {
@@ -306,7 +341,7 @@ function AutomationDraft({
       const body = JSON.stringify(document);
       if (intent.current?.body !== body)
         intent.current = { body, key: crypto.randomUUID() };
-      const draft = await ctWorkspaceApi.draft(
+      await ctWorkspaceApi.draft(
         projectId,
         document,
         base.id,
@@ -315,12 +350,39 @@ function AutomationDraft({
       await client.invalidateQueries({
         queryKey: ctQueryKeys.revisions(projectId),
       });
-      navigate({ tab: "revisions", revision: draft.id });
+      setFrozenRecipeId(frozen.id);
     } catch (failure) {
       setErrors(requestIssues(failure));
       setError(getApiErrorMessage(failure, t("self.error")));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function removeFrozenRecipe() {
+    if (deletingRecipe || !displayedFrozenRecipeId) return;
+    setDeletingRecipe(true);
+    setError("");
+    setErrors([]);
+    try {
+      await automationApi.deleteRecipe(projectId, displayedFrozenRecipeId);
+      await Promise.all([
+        client.invalidateQueries({
+          queryKey: ctQueryKeys.recipes(projectId),
+        }),
+        client.invalidateQueries({
+          queryKey: ctQueryKeys.revisions(projectId),
+        }),
+      ]);
+      setFrozenRecipeId("");
+      setValidationNotice("");
+      setConfirmDeleteRecipe(false);
+    } catch (failure) {
+      setErrors(requestIssues(failure));
+      setError(getApiErrorMessage(failure, t("self.error")));
+      setConfirmDeleteRecipe(false);
+    } finally {
+      setDeletingRecipe(false);
     }
   }
 
@@ -381,12 +443,26 @@ function AutomationDraft({
               <Snapshots
                 projectId={projectId}
                 value={recipe.workspace.snapshot_id ?? ""}
+                frozenSnapshotIds={frozenSnapshotIds}
                 disabled={busy}
                 choose={(id, entrypoint, flavor) => {
+                  setFrozenRecipeId("");
+                  setValidationNotice("");
+                  setError("");
+                  setErrors([]);
+                  const existing = frozenRecipes.find(
+                    (item) => item.document.workspace.snapshot_id === id,
+                  );
+                  if (existing) {
+                    setRecipe(existing.document);
+                    return;
+                  }
                   const nextFlavor: RecipeDocument["flavor"] =
                     flavor === "pytorch" ? "pytorch" : "sklearn";
                   setRecipe({
                     ...recipe,
+                    title: "",
+                    algorithm: "",
                     flavor: nextFlavor,
                     outputs: {
                       ...recipe.outputs,
@@ -417,12 +493,19 @@ function AutomationDraft({
                 }}
               />
               {recipe.workspace.snapshot_id && (
-                <RecipeFields
-                  recipe={recipe}
-                  capabilities={capabilities}
-                  errors={errors}
-                  changeRecipe={setRecipe}
-                />
+                <fieldset
+                  disabled={busy || isSnapshotFrozen}
+                  className="min-w-0"
+                >
+                  <RecipeFields
+                    recipe={recipe}
+                    capabilities={capabilities}
+                    errors={errors}
+                    snapshotInputEntries={snapshotInput.data?.entries}
+                    snapshotOutputs={selectedSnapshotJob?.outputs}
+                    changeRecipe={setRecipe}
+                  />
+                </fieldset>
               )}
             </>
           ) : (
@@ -446,6 +529,18 @@ function AutomationDraft({
         )}
         {validationNotice && (
           <Callout variant="success" title={validationNotice} />
+        )}
+        {displayedFrozenRecipeId && (
+          <Callout
+            variant="success"
+            title={
+              <span className="flex flex-wrap items-center gap-2">
+                <span>{t("p4.recipeFrozen")}</span>
+                <ResourceId value={displayedFrozenRecipeId} />
+              </span>
+            }
+            description={t("p4.recipeFrozenDescription")}
+          />
         )}
         {dryRunJob && (
           <Callout
@@ -472,37 +567,55 @@ function AutomationDraft({
           />
         )}
         <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            loading={validating}
-            disabled={
-              busy || (source === "snapshot" && !recipe.workspace.snapshot_id)
-            }
-            onClick={() => void validateCurrent()}
-          >
-            {t("p4.validateRecipe")}
-          </Button>
-          {datasetId && (
+          {isSnapshotFrozen ? (
             <Button
               type="button"
-              variant="secondary"
-              loading={dryRunning}
-              disabled={
-                busy || (source === "snapshot" && !recipe.workspace.snapshot_id)
-              }
-              onClick={() => setConfirmDryRun(true)}
+              variant="danger"
+              loading={deletingRecipe}
+              disabled={busy}
+              onClick={() => setConfirmDeleteRecipe(true)}
             >
-              {t("p4.dryRun")}
+              {t("p4.deleteFrozenRecipe")}
             </Button>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="secondary"
+                loading={validating}
+                disabled={
+                  busy ||
+                  (source === "snapshot" && !recipe.workspace.snapshot_id)
+                }
+                onClick={() => void validateCurrent()}
+              >
+                {t("p4.validateRecipe")}
+              </Button>
+              {datasetId && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  loading={dryRunning}
+                  disabled={
+                    busy ||
+                    (source === "snapshot" && !recipe.workspace.snapshot_id)
+                  }
+                  onClick={() => setConfirmDryRun(true)}
+                >
+                  {t("p4.dryRun")}
+                </Button>
+              )}
+              <Button
+                type="submit"
+                loading={busy}
+                disabled={
+                  source === "snapshot" && !recipe.workspace.snapshot_id
+                }
+              >
+                {base ? t("p4.saveDraft") : t("p4.freezeRecipe")}
+              </Button>
+            </>
           )}
-          <Button
-            type="submit"
-            loading={busy}
-            disabled={source === "snapshot" && !recipe.workspace.snapshot_id}
-          >
-            {base ? t("p4.saveDraft") : t("p4.freezeRecipe")}
-          </Button>
         </div>
       </form>
       <ConfirmDialog
@@ -526,6 +639,19 @@ function AutomationDraft({
           })();
         }}
       />
+      <ConfirmDialog
+        open={confirmDeleteRecipe}
+        tone="danger"
+        title={t("p4.confirmDeleteRecipeTitle")}
+        description={t("p4.confirmDeleteRecipeDescription")}
+        loading={deletingRecipe}
+        onCancel={() => {
+          if (!deletingRecipe) setConfirmDeleteRecipe(false);
+        }}
+        onConfirm={() => {
+          void removeFrozenRecipe();
+        }}
+      />
     </Card>
   );
 }
@@ -533,11 +659,13 @@ function AutomationDraft({
 function Snapshots({
   projectId,
   value,
+  frozenSnapshotIds,
   choose,
   disabled,
 }: {
   projectId: string;
   value: string;
+  frozenSnapshotIds: Set<string>;
   choose: (id: string, entrypoint: string, flavor: string) => void;
   disabled: boolean;
 }) {
@@ -564,6 +692,11 @@ function Snapshots({
             options={options.map((job) => ({
               value: job.id,
               label: `${job.project_name ? `${job.project_name} · ` : ""}${job.id.slice(0, 8)} (${job.model_flavor}) · ${date(job.completed_at)}`,
+              badge: frozenSnapshotIds.has(job.id) ? (
+                <Badge variant="success" className="shrink-0">
+                  {t("p4.recipeFrozenBadge")}
+                </Badge>
+              ) : undefined,
             }))}
             onChange={(id) => {
               const job = options.find((row) => row.id === id);
@@ -571,9 +704,15 @@ function Snapshots({
             }}
           />
         ) : (
-          <p className="text-style-body text-color-muted-foreground">
-            {t("p4.noSnapshots")}
-          </p>
+          <Callout
+            variant="warning"
+            title={t("p4.noSnapshots")}
+            action={
+              <Button asChild variant="primary" size="md">
+                <Link to={routes.training}>{t("p4.openTrainingWorkspace")}</Link>
+              </Button>
+            }
+          />
         );
       }}
     </CtContent>

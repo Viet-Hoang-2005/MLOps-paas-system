@@ -176,6 +176,16 @@ class RecipeEndpoint(ConfigEndpoint):
         return {"id": str(recipe.public_id), "document": recipe.document, "checksum": recipe.checksum}
 
 
+class RecipeDetailEndpoint(ConfigEndpoint):
+    @transaction.atomic
+    def delete(self, request, project_id, recipe_id):
+        project = self.project(request, project_id, lock=True)
+        if not recipes.enabled(project):
+            raise NotFound()
+        recipes.delete_recipe(project, recipe_id)
+        return Response(status=204)
+
+
 class RecipeValidateEndpoint(ConfigEndpoint):
     def post(self, request, project_id):
         project = self.project(request, project_id)
@@ -259,6 +269,19 @@ class RevisionEndpoint(ConfigEndpoint):
 
         data = dto(request, "ConfigDraftUpdateRequest")
         return Response(command(request, project, f"update.{revision_id}", data, apply))
+
+    @transaction.atomic
+    def delete(self, request, project_id, revision_id):
+        project = self.project(request, project_id, lock=True)
+        row = revision(project, revision_id)
+        if row.state not in ("draft", "validated"):
+            raise RevisionError(
+                "revision_immutable",
+                "Published or superseded B4 policy revisions cannot be deleted.",
+                409,
+            )
+        row.delete()
+        return Response(status=204)
 
 
 class ValidateEndpoint(ConfigEndpoint):

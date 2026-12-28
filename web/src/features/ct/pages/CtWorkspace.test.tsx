@@ -259,7 +259,6 @@ it("uses server validation pointers in both form and JSON modes", async () => {
   });
   const { user } = open("revisions");
   const size = await screen.findByLabelText("Rows per window");
-  fireEvent.change(size, { target: { value: "10" } });
   await user.click(screen.getByRole("button", { name: "Validate" }));
   expect(
     await screen.findByText("/document/window/size_rows · Server row limit"),
@@ -285,7 +284,7 @@ it("keeps local edits after an expected_version conflict until explicitly reload
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent(/changed elsewhere/i);
   expect(size).toHaveValue(900);
-  expect(screen.getByRole("button", { name: "Validate" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
   expect(put.mock.calls[0][1]).toMatchObject({ expected_version: 2 });
   get.mockResolvedValueOnce({ data: { ...draft, version: 3 } });
   await user.click(

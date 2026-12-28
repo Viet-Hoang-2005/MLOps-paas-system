@@ -62,6 +62,16 @@ export function TrainingAssignmentForm({ job }: { job: TrainingJob }) {
     slots,
     t,
   } = form;
+  const hasSlotFile = (slot: TrainingAssignmentFormState["slots"][number]) =>
+    modes[slot] === "metadata"
+      ? Boolean(choices[slot])
+      : modes[slot] === "upload"
+        ? Boolean(files[slot])
+        : false;
+  const missingInputSchema =
+    hasSlotFile("transformer") && !hasSlotFile("input_schema");
+  const missingLabelMapping =
+    hasSlotFile("calibration") && !hasSlotFile("label_mapping");
   return (
     <div className="flex flex-col gap-page">
       <Card padding="lg" className="flex flex-col gap-relaxed shadow-control">
@@ -168,6 +178,8 @@ export function TrainingAssignmentForm({ job }: { job: TrainingJob }) {
             (requirementsMode === "upload" &&
               !requirementsFile &&
               !effectiveRequirements.trim()) ||
+            missingInputSchema ||
+            missingLabelMapping ||
             (projectId === "new" && !name.trim())
           }
           onClick={() => void save()}
@@ -474,7 +486,18 @@ function ArtifactSlotField({
 }
 
 function AssignmentArtifactsSection({ form }: SectionProps) {
-  const { busy, modelId, modelOptions, modes, setModelId, t } = form;
+  const { busy, choices, files, modelId, modelOptions, modes, setModelId, t } =
+    form;
+  const hasSlotFile = (slot: TrainingAssignmentFormState["slots"][number]) =>
+    modes[slot] === "metadata"
+      ? Boolean(choices[slot])
+      : modes[slot] === "upload"
+        ? Boolean(files[slot])
+        : false;
+  const missingInputSchema =
+    hasSlotFile("transformer") && !hasSlotFile("input_schema");
+  const missingLabelMapping =
+    hasSlotFile("calibration") && !hasSlotFile("label_mapping");
   return (
     <Stack as="section" gap="group">
       <Title
@@ -512,6 +535,28 @@ function AssignmentArtifactsSection({ form }: SectionProps) {
                   <ArtifactSlotField key={slot} slot={slot} form={form} />
                 ))}
               </div>
+              {group.key === "inputContract" && missingInputSchema && (
+                <div className="mt-4">
+                  <Callout
+                    variant="warning"
+                    title={t("assignment.transformerRequiresSchemaTitle")}
+                    description={t(
+                      "assignment.transformerRequiresSchemaDescription",
+                    )}
+                  />
+                </div>
+              )}
+              {group.key === "calibrationContract" && missingLabelMapping && (
+                <div className="mt-4">
+                  <Callout
+                    variant="warning"
+                    title={t("assignment.calibrationRequiresLabelMappingTitle")}
+                    description={t(
+                      "assignment.calibrationRequiresLabelMappingDescription",
+                    )}
+                  />
+                </div>
+              )}
             </CollapsibleSection>
           );
         })}

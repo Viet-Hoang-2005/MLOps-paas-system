@@ -160,6 +160,7 @@ function TrainingTrainingWorkspace() {
     selectedJob?.status === "pending" && !selectedJob.submitted_at;
   const matchesWorkspaceRevision = Boolean(
     draft &&
+    draft.entries.length > 0 &&
     selectedJob?.input_revision != null &&
     selectedJob.input_revision === draft.revision,
   );

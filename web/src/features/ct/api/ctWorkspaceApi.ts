@@ -243,6 +243,8 @@ export const ctWorkspaceApi = {
         { headers: headers(key) },
       )
     ).data,
+  deleteRevision: (id: string, revision: string) =>
+    apiClient.delete(`${configs(id)}${revision}/`),
   validate: async (id: string, document: object) =>
     (
       await apiClient.post<ConfigValidateResponse>(`${configs(id)}validate/`, {

@@ -65,7 +65,7 @@ export const monitoringEn = {
     "loadFailed": "Unable to load the report.",
     "datasetDrift": "Dataset Drift",
     "driftDetected": "Drift Detected",
-    "noDrift": "Healthy (No Drift)",
+    "noDrift": "Healthy",
     "driftScore": "Drift Score",
     "threshold": "Threshold",
     "driftedFeatures": "Drifted Features",

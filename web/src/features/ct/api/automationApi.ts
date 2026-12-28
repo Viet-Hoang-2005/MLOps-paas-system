@@ -20,6 +20,9 @@ export const automationApi = {
     (await apiClient.get<RecipeCatalog>(recipes(id), { signal })).data,
   freeze: async (id: string, recipe?: RecipeDocument) =>
     (await apiClient.post<FrozenRecipe>(recipes(id), recipe ?? {})).data,
+  deleteRecipe: async (id: string, recipeId: string) => {
+    await apiClient.delete(`${recipes(id)}${recipeId}/`);
+  },
   validateRecipe: async (
     id: string,
     document?: RecipeDocument,

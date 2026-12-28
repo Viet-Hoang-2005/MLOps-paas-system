@@ -3,8 +3,11 @@ import { Title } from "@/shared/components/layout/Title";
 import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
 import { Divider } from "@/shared/components/ui/Divider";
 import { Input } from "@/shared/components/ui/Input";
-import { Select } from "@/shared/components/ui/Select";
+import { Select, type SelectOption } from "@/shared/components/ui/Select";
+import { formatDuration } from "@/shared/lib/formatDuration";
 import { choices } from "@/features/ct/lib/policy";
+import type { TrainingOutput } from "@/features/training/types";
+import type { WorkspaceEntry } from "@/features/training/workspaceTypes";
 import type {
   Issue,
   PolicyDocument,
@@ -39,16 +42,83 @@ const gateNumbers = [
 const group = "grid min-w-0 gap-4 sm:grid-cols-2";
 const fileNamePattern = "(?!.*[.][.])[A-Za-z0-9_][A-Za-z0-9_.\\-]{0,63}";
 const configKeyPattern = "(?!.*[.][.])[A-Za-z0-9_][A-Za-z0-9_.\\-]{0,127}";
+const defaultRuntimeOptions = [300, 600, 900, 1800, 3600];
+
+const basename = (path: string) => path.split("/").pop() ?? path;
+
+function workspaceFileOptions(
+  entries: WorkspaceEntry[] | undefined,
+  key: (typeof workspaceFiles)[number],
+  currentValue: string,
+): SelectOption[] {
+  if (!entries?.length) return [];
+  const files = entries.filter((entry) => entry.kind !== "folder");
+  const suffix =
+    key === "entrypoint"
+      ? ".py"
+      : key === "requirements_file"
+        ? ".txt"
+        : ".json";
+  const matched = files.filter((entry) =>
+    entry.path.toLowerCase().endsWith(suffix),
+  );
+  const source = matched.length > 0 ? matched : files;
+  const options: SelectOption[] = source.map((entry) => ({
+    value: entry.path,
+    label: entry.path,
+  }));
+  if (currentValue && !options.some((opt) => opt.value === currentValue)) {
+    options.unshift({ value: currentValue, label: currentValue });
+  }
+  return options;
+}
+
+function outputFileOptions(
+  outputs: TrainingOutput[] | undefined,
+  role: (typeof requiredOutputRoles)[number] | "transformer",
+  currentValue: string,
+): SelectOption[] {
+  if (!outputs?.length) return [];
+  const matched = outputs.filter((asset) => {
+    const groupName = asset.metadata?.group;
+    const lower = asset.relative_path.toLowerCase();
+    if (role === "model") return groupName === "model";
+    if (role === "transformer") {
+      return groupName === "metadata" && lower.endsWith(".skops");
+    }
+    return groupName === "metadata" && lower.endsWith(".json");
+  });
+  const seen = new Set<string>();
+  const options: SelectOption[] = [];
+  for (const asset of matched) {
+    const name = basename(asset.relative_path);
+    if (seen.has(name)) continue;
+    seen.add(name);
+    options.push({ value: name, label: asset.relative_path });
+  }
+  if (
+    options.length > 0 &&
+    currentValue &&
+    !options.some((opt) => opt.value === currentValue)
+  ) {
+    options.unshift({ value: currentValue, label: currentValue });
+  }
+  return options;
+}
 
 export function RecipeFields({
   recipe,
   capabilities,
   errors,
+  snapshotInputEntries,
+  snapshotOutputs,
   changeRecipe,
 }: {
   recipe: RecipeDocument;
   capabilities?: RecipeCapabilities | null;
   errors: Issue[];
+  snapshotInputEntries?: WorkspaceEntry[];
+  snapshotOutputs?: TrainingOutput[];
   changeRecipe: (recipe: RecipeDocument) => void;
 }) {
   const { t } = useTranslation("ct");
@@ -56,6 +126,10 @@ export function RecipeFields({
     errors.find(
       (issue) => issue.path === path || issue.path === `/document${path}`,
     )?.message;
+  const runtimeChoices = capabilities?.runtime_options?.length
+    ? capabilities.runtime_options
+    : defaultRuntimeOptions;
+  const runtimeError = fieldError("/resources/max_runtime_seconds");
   const cpuProfiles = capabilities?.cpu_profiles ?? [
     "small",
     "medium",
@@ -84,6 +158,7 @@ export function RecipeFields({
           controlSize="lg"
           maxLength={80}
           label={t("self.params.title.name")}
+          placeholder={t("p4.titlePlaceholder")}
           value={recipe.title}
           error={fieldError("/title")}
           onChange={(event) =>
@@ -91,11 +166,11 @@ export function RecipeFields({
           }
         />
         <Input
-          required
           controlSize="lg"
           maxLength={64}
           pattern="[A-Za-z][A-Za-z0-9_]{0,63}"
-          label={t("p4.algorithm")}
+          label={`${t("p4.algorithm")} (${t("setup.optional")})`}
+          placeholder={t("p4.algorithmPlaceholder")}
           value={recipe.algorithm}
           error={fieldError("/algorithm")}
           onChange={(event) =>
@@ -182,29 +257,31 @@ export function RecipeFields({
             })
           }
         />
-        <Input
-          required
-          controlSize="lg"
-          type="number"
-          min={60}
-          max={3600}
-          label={t("p4.runtime")}
-          value={
-            Number.isNaN(recipe.resources.max_runtime_seconds)
-              ? ""
-              : recipe.resources.max_runtime_seconds
-          }
-          error={fieldError("/resources/max_runtime_seconds")}
-          onChange={(event) =>
-            changeRecipe({
-              ...recipe,
-              resources: {
-                ...recipe.resources,
-                max_runtime_seconds: event.target.valueAsNumber,
-              },
-            })
-          }
-        />
+        <div>
+          <Select
+            size="lg"
+            label={t("p4.runtime")}
+            value={String(recipe.resources.max_runtime_seconds)}
+            options={runtimeChoices.map((seconds) => ({
+              value: String(seconds),
+              label: `${formatDuration(seconds)} (${seconds}s)`,
+            }))}
+            onChange={(value) =>
+              changeRecipe({
+                ...recipe,
+                resources: {
+                  ...recipe.resources,
+                  max_runtime_seconds: Number(value),
+                },
+              })
+            }
+          />
+          {runtimeError && (
+            <p className="mt-1 text-style-caption text-color-danger">
+              {runtimeError}
+            </p>
+          )}
+        </div>
         {capabilities?.gpu_enabled && recipe.flavor === "pytorch" && (
           <>
             <Select
@@ -259,23 +336,54 @@ export function RecipeFields({
         contentClassName="flex flex-col gap-page"
       >
         <div className={group}>
-          {workspaceFiles.map((key) => (
-            <Input
-              key={key}
-              required
-              controlSize="lg"
-              pattern={fileNamePattern}
-              label={t(`p4.workspace.${key}`)}
-              value={recipe.workspace[key]}
-              error={fieldError(`/workspace/${key}`)}
-              onChange={(event) =>
-                changeRecipe({
-                  ...recipe,
-                  workspace: { ...recipe.workspace, [key]: event.target.value },
-                })
-              }
-            />
-          ))}
+          {workspaceFiles.map((key) => {
+            const options = workspaceFileOptions(
+              snapshotInputEntries,
+              key,
+              recipe.workspace[key],
+            );
+            const error = fieldError(`/workspace/${key}`);
+            if (options.length > 0) {
+              return (
+                <div key={key}>
+                  <Select
+                    size="lg"
+                    label={t(`p4.workspace.${key}`)}
+                    value={recipe.workspace[key]}
+                    options={options}
+                    onChange={(value) =>
+                      changeRecipe({
+                        ...recipe,
+                        workspace: { ...recipe.workspace, [key]: value },
+                      })
+                    }
+                  />
+                  {error && (
+                    <p className="mt-1 text-style-caption text-color-danger">
+                      {error}
+                    </p>
+                  )}
+                </div>
+              );
+            }
+            return (
+              <Input
+                key={key}
+                required
+                controlSize="lg"
+                pattern={fileNamePattern}
+                label={t(`p4.workspace.${key}`)}
+                value={recipe.workspace[key]}
+                error={error}
+                onChange={(event) =>
+                  changeRecipe({
+                    ...recipe,
+                    workspace: { ...recipe.workspace, [key]: event.target.value },
+                  })
+                }
+              />
+            );
+          })}
         </div>
         <Divider />
         <div className={group}>
@@ -320,43 +428,114 @@ export function RecipeFields({
           <h4 className="col-span-full text-style-heading text-color-foreground">
             {t("p4.outputs")}
           </h4>
-          {requiredOutputRoles.map((role) => (
-            <Input
-              key={role}
-              required
-              controlSize="lg"
-              pattern={fileNamePattern}
-              label={t(`p4.roles.${role}`)}
-              value={recipe.outputs[role]}
-              error={fieldError(`/outputs/${role}`)}
-              onChange={(event) =>
-                changeRecipe({
-                  ...recipe,
-                  outputs: { ...recipe.outputs, [role]: event.target.value },
-                })
-              }
-            />
-          ))}
-          <Input
-            controlSize="lg"
-            required={recipe.flavor === "pytorch"}
-            pattern={fileNamePattern}
-            placeholder={t("p4.transformerPlaceholder")}
-            label={
+          {requiredOutputRoles.map((role) => {
+            const options = outputFileOptions(
+              snapshotOutputs,
+              role,
+              recipe.outputs[role],
+            );
+            const error = fieldError(`/outputs/${role}`);
+            if (options.length > 0) {
+              return (
+                <div key={role}>
+                  <Select
+                    size="lg"
+                    label={t(`p4.roles.${role}`)}
+                    value={recipe.outputs[role]}
+                    options={options}
+                    onChange={(value) =>
+                      changeRecipe({
+                        ...recipe,
+                        outputs: { ...recipe.outputs, [role]: value },
+                      })
+                    }
+                  />
+                  {error && (
+                    <p className="mt-1 text-style-caption text-color-danger">
+                      {error}
+                    </p>
+                  )}
+                </div>
+              );
+            }
+            return (
+              <Input
+                key={role}
+                required
+                controlSize="lg"
+                pattern={fileNamePattern}
+                label={t(`p4.roles.${role}`)}
+                value={recipe.outputs[role]}
+                error={error}
+                onChange={(event) =>
+                  changeRecipe({
+                    ...recipe,
+                    outputs: { ...recipe.outputs, [role]: event.target.value },
+                  })
+                }
+              />
+            );
+          })}
+          {(() => {
+            const transformerOptions = outputFileOptions(
+              snapshotOutputs,
+              "transformer",
+              recipe.outputs.transformer ?? "",
+            );
+            const transformerError = fieldError("/outputs/transformer");
+            const transformerLabel =
               recipe.flavor === "pytorch"
                 ? t("p4.roles.transformer")
-                : `${t("p4.roles.transformer")} (${t("setup.optional")})`
+                : `${t("p4.roles.transformer")} (${t("setup.optional")})`;
+            if (transformerOptions.length > 0) {
+              const selectOptions =
+                recipe.flavor === "pytorch"
+                  ? transformerOptions
+                  : [
+                      { value: "", label: t("p4.noTransformer") },
+                      ...transformerOptions,
+                    ];
+              return (
+                <div>
+                  <Select
+                    size="lg"
+                    label={transformerLabel}
+                    value={recipe.outputs.transformer ?? ""}
+                    options={selectOptions}
+                    onChange={(value) => {
+                      const nextOutputs = { ...recipe.outputs };
+                      if (value.trim()) nextOutputs.transformer = value;
+                      else delete nextOutputs.transformer;
+                      changeRecipe({ ...recipe, outputs: nextOutputs });
+                    }}
+                  />
+                  {transformerError && (
+                    <p className="mt-1 text-style-caption text-color-danger">
+                      {transformerError}
+                    </p>
+                  )}
+                </div>
+              );
             }
-            value={recipe.outputs.transformer ?? ""}
-            error={fieldError("/outputs/transformer")}
-            onChange={(event) => {
-              const value = event.target.value;
-              const nextOutputs = { ...recipe.outputs };
-              if (value.trim()) nextOutputs.transformer = value;
-              else delete nextOutputs.transformer;
-              changeRecipe({ ...recipe, outputs: nextOutputs });
-            }}
-          />
+            return (
+              <Input
+                controlSize="lg"
+                required={recipe.flavor === "pytorch"}
+                pattern={fileNamePattern}
+                placeholder={t("p4.transformerPlaceholder")}
+                label={transformerLabel}
+                value={recipe.outputs.transformer ?? ""}
+                error={transformerError}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  const nextOutputs = { ...recipe.outputs };
+                  if (value.trim()) nextOutputs.transformer = value;
+                  else delete nextOutputs.transformer;
+                  changeRecipe({ ...recipe, outputs: nextOutputs });
+                }}
+              />
+            );
+          })()}
         </div>
       </CollapsibleSection>
     </div>

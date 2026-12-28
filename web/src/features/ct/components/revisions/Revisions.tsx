@@ -64,6 +64,7 @@ export function Revisions({
   canComputeBaseline,
   canLive,
   canAutoCutover,
+  defaultMode,
 }: {
   projectId: string;
   revisions: ConfigRevision[];
@@ -72,6 +73,7 @@ export function Revisions({
   canComputeBaseline: boolean;
   canLive?: boolean;
   canAutoCutover?: boolean;
+  defaultMode?: "live" | "replay";
 }) {
   const { t, date, number } = useCtFormatters();
   const client = useQueryClient();
@@ -89,7 +91,9 @@ export function Revisions({
   const [importing, setImporting] = useState(false);
   const [imported, setImported] = useState<PolicyDocument>();
   const [confirmPublish, setConfirmPublish] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [confirmDeleteDraft, setConfirmDeleteDraft] = useState(false);
+  const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const busy = pendingAction !== null;
   const [error, setError] = useState("");
   const [issues, setIssues] = useState<Issue[]>([]);
   const saveIntent = useRef<{ body: string; key: string }>(null);
@@ -183,8 +187,8 @@ export function Revisions({
       published_at: null,
     });
   }
-  async function perform(action: () => Promise<void>) {
-    setBusy(true);
+  async function perform(action: () => Promise<void>, kind = "other") {
+    setPendingAction(kind);
     setIssues([]);
     setError("");
     try {
@@ -194,7 +198,7 @@ export function Revisions({
       setIssues(requestIssues(failure));
       setError(getApiErrorMessage(failure, t("self.error")));
     } finally {
-      setBusy(false);
+      setPendingAction(null);
     }
   }
   async function updateRevision(row: ConfigRevision) {
@@ -256,7 +260,25 @@ export function Revisions({
           await ctWorkspaceApi.revisionCommand(projectId, saved, "validate"),
         );
       }
-    });
+    }, state);
+  }
+  function removeDraft() {
+    if (!selected || !selected.version || locked || busy) return;
+    const targetId = selected.id;
+    void perform(async () => {
+      await ctWorkspaceApi.deleteRevision(projectId, targetId);
+      setConfirmDeleteDraft(false);
+      const remaining = revisions.filter((row) => row.id !== targetId);
+      if (remaining[0]) {
+        load(remaining[0]);
+      } else {
+        select(undefined);
+        setText("");
+      }
+      await client.invalidateQueries({
+        queryKey: ctQueryKeys.revisions(projectId),
+      });
+    }, "delete");
   }
   function exportPolicy(row: ConfigRevision) {
     void perform(async () => {
@@ -307,7 +329,7 @@ export function Revisions({
               label: String(value).slice(0, 12),
             });
           }
-          return [{ value: "", label: t("self.unbound") }, ...mapped];
+          return mapped;
         })(),
       }[path] ??
       choices[path as keyof typeof choices]
@@ -428,7 +450,14 @@ export function Revisions({
     );
   }
 
-  const canPublish = !dirty && selected?.state === "validated" && !conflict;
+  const needsSave = Boolean(selected && (!selected.version || dirty));
+  const needsValidate = Boolean(
+    selected && !needsSave && selected.state === "draft",
+  );
+  const canPublish = Boolean(
+    selected && !needsSave && selected.state === "validated" && !conflict,
+  );
+  const canDeleteDraft = Boolean(selected && selected.version && !locked);
 
   return (
     <fieldset disabled={busy} className="flex flex-col min-w-0 gap-section">
@@ -461,18 +490,17 @@ export function Revisions({
             </Button>
             <Button
               size="md"
-              loading={busy}
+              loading={pendingAction === "new"}
               onClick={() =>
                 void perform(async () => {
                   const chosen = templatesQuery.data?.templates.find(
                     (tpl) => tpl.id === selectedTemplateId,
                   );
-                  if (chosen) {
-                    draft(chosen.document);
-                    return;
-                  }
-                  draft(await ctWorkspaceApi.template(projectId));
-                })
+                  const baseDoc = chosen
+                    ? chosen.document
+                    : await ctWorkspaceApi.template(projectId);
+                  draft({ ...baseDoc, mode: defaultMode ?? baseDoc.mode });
+                }, "new")
               }
             >
               {t("self.new")}
@@ -496,34 +524,8 @@ export function Revisions({
         />
       )}
 
-      {error && !conflict && (
+      {error && !conflict && !selected && (
         <Callout role="alert" variant="danger" title={error} />
-      )}
-
-      {live && (
-        <LiveCtBanner
-          live={live}
-          canActivateLive={canLive ?? false}
-          canAutoCutover={canAutoCutover ?? false}
-          selected={selected}
-          busy={busy}
-          onActivate={async (revisionId) => {
-            await perform(async () => {
-              await ctWorkspaceApi.activateLive(projectId, revisionId);
-              await client.invalidateQueries({
-                queryKey: ctQueryKeys.liveStatus(projectId),
-              });
-            });
-          }}
-          onDeactivate={async () => {
-            await perform(async () => {
-              await ctWorkspaceApi.deactivateLive(projectId);
-              await client.invalidateQueries({
-                queryKey: ctQueryKeys.liveStatus(projectId),
-              });
-            });
-          }}
-        />
       )}
 
       {versions.isError && (
@@ -720,42 +722,64 @@ export function Revisions({
                 </div>
               )}
 
+            {error && !conflict && (
+              <div className="px-section pt-section">
+                <Callout role="alert" variant="danger" title={error} />
+              </div>
+            )}
             {!locked && (
-              <div className="flex flex-wrap items-center justify-between gap-3 p-section">
-                {!canPublish ? (
-                  <p className="text-style-body text-color-muted-foreground">
-                    {t("ui.publishNeedsValidation")}
-                  </p>
-                ) : (
-                  <span />
-                )}
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    size="md"
-                    variant="secondary"
-                    loading={busy}
-                    disabled={!doc || conflict}
-                    onClick={() => save("draft")}
-                  >
-                    {t("self.save")}
-                  </Button>
-                  <Button
-                    size="md"
-                    variant="secondary"
-                    loading={busy}
-                    disabled={!doc || conflict}
-                    onClick={() => save("validated")}
-                  >
-                    {t("self.validate")}
-                  </Button>
-                  <Button
-                    size="md"
-                    loading={busy}
-                    disabled={!canPublish}
-                    onClick={() => setConfirmPublish(true)}
-                  >
-                    {t("self.publish")}
-                  </Button>
+              <div className="flex flex-col gap-3 p-section">
+                <Callout
+                  role="status"
+                  variant="info"
+                  description={
+                    needsSave
+                      ? t("ui.draftStepSave")
+                      : needsValidate
+                        ? t("ui.draftStepValidate")
+                        : t("ui.draftStepPublish")
+                  }
+                />
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {canDeleteDraft && (
+                    <Button
+                      size="md"
+                      variant="danger"
+                      loading={pendingAction === "delete"}
+                      disabled={busy}
+                      onClick={() => setConfirmDeleteDraft(true)}
+                    >
+                      {t("ui.deleteDraft")}
+                    </Button>
+                  )}
+                  {needsSave ? (
+                    <Button
+                      size="md"
+                      loading={pendingAction === "draft"}
+                      disabled={!doc || conflict}
+                      onClick={() => save("draft")}
+                    >
+                      {t("self.save")}
+                    </Button>
+                  ) : needsValidate ? (
+                    <Button
+                      size="md"
+                      loading={pendingAction === "validated"}
+                      disabled={!doc || conflict}
+                      onClick={() => save("validated")}
+                    >
+                      {t("self.validate")}
+                    </Button>
+                  ) : (
+                    <Button
+                      size="md"
+                      loading={pendingAction === "published"}
+                      disabled={!canPublish}
+                      onClick={() => setConfirmPublish(true)}
+                    >
+                      {t("self.publish")}
+                    </Button>
+                  )}
                 </div>
               </div>
             )}
@@ -776,7 +800,7 @@ export function Revisions({
             title={t("ui.confirmPublishTitle")}
             description={t("ui.confirmPublishDescription")}
             confirmText={t("self.publish")}
-            loading={busy}
+            loading={pendingAction === "published"}
             onCancel={() => {
               if (!busy) setConfirmPublish(false);
             }}
@@ -784,7 +808,47 @@ export function Revisions({
               if (!busy) save("published");
             }}
           />
+          <ConfirmDialog
+            open={confirmDeleteDraft}
+            tone="danger"
+            title={t("ui.confirmDeleteDraftTitle")}
+            description={t("ui.confirmDeleteDraftDescription")}
+            confirmText={t("ui.deleteDraft")}
+            loading={pendingAction === "delete"}
+            onCancel={() => {
+              if (!busy) setConfirmDeleteDraft(false);
+            }}
+            onConfirm={() => {
+              if (!busy) removeDraft();
+            }}
+          />
         </>
+      )}
+
+      {live && (
+        <LiveCtBanner
+          live={live}
+          canActivateLive={canLive ?? false}
+          canAutoCutover={canAutoCutover ?? false}
+          selected={selected}
+          busy={busy}
+          onActivate={async (revisionId) => {
+            await perform(async () => {
+              await ctWorkspaceApi.activateLive(projectId, revisionId);
+              await client.invalidateQueries({
+                queryKey: ctQueryKeys.liveStatus(projectId),
+              });
+            });
+          }}
+          onDeactivate={async () => {
+            await perform(async () => {
+              await ctWorkspaceApi.deactivateLive(projectId);
+              await client.invalidateQueries({
+                queryKey: ctQueryKeys.liveStatus(projectId),
+              });
+            });
+          }}
+        />
       )}
     </fieldset>
   );

@@ -103,6 +103,35 @@ def freeze(project, document=None):
     return TrainingRecipe.objects.get_or_create(project=project, checksum=digest, defaults={"document": document, "files": refs})[0]
 
 
+def delete_recipe(project, recipe_id):
+    from apps.ctconfig.revisions import RevisionError
+
+    recipe = get_object_or_404(TrainingRecipe, project=project, public_id=recipe_id)
+    recipe_key = str(recipe.public_id)
+    in_published_revision = project.config_revisions.filter(
+        state__in=("published", "superseded"),
+        document__bindings__recipe_id=recipe_key,
+    ).exists()
+    in_run = project.maintenance_runs.filter(recipe__id=recipe_key).exists()
+    if in_published_revision or in_run:
+        raise RevisionError(
+            "recipe_in_use",
+            "This frozen recipe is referenced by a published B4 policy or CT run and cannot be deleted.",
+            409,
+        )
+    for draft in project.config_revisions.filter(
+        state__in=("draft", "validated"),
+        document__bindings__recipe_id=recipe_key,
+    ):
+        doc = dict(draft.document)
+        doc["bindings"] = {**doc.get("bindings", {}), "recipe_id": None}
+        draft.document = doc
+        draft.state = "draft"
+        draft.version += 1
+        draft.save(update_fields=["document", "state", "version", "updated_at"])
+    recipe.delete()
+
+
 def workspace_files(project, document):
     from apps.ctconfig.revisions import RevisionError
 

@@ -19,6 +19,7 @@ export const ctVi = {
       "Xuất bản chính sách có bộ dữ liệu sẵn sàng và mô hình chính để cấu hình tự động hóa.",
     noSnapshots:
       "Dự án này chưa có bản chụp không gian huấn luyện sklearn hoặc PyTorch đã hoàn tất.",
+    openTrainingWorkspace: "Đi tới Không gian huấn luyện",
     deploymentMode: "Sau khi ứng viên vượt qua đánh giá",
     builtInHint:
       "Công thức tích hợp sẵn cung cấp tệp huấn luyện, ánh xạ vai trò và cấu hình CPU. Tiêu chí đánh giá được lưu trong bản nháp chính sách mới.",
@@ -83,12 +84,23 @@ export const ctVi = {
     gpuModel: "Dòng GPU",
     validateRecipe: "Kiểm tra công thức",
     recipeValid: "Công thức khớp với bản chụp Workspace và lược đồ dữ liệu.",
+    recipeFrozen: "Đã đóng băng công thức huấn luyện thành công.",
+    recipeFrozenBadge: "Đã đóng băng",
+    recipeFrozenDescription:
+      "Bạn có thể nhấn Tiếp theo để chuyển sang bước Chính sách & Baseline.",
+    deleteFrozenRecipe: "Xóa công thức đã đóng băng",
+    confirmDeleteRecipeTitle: "Xóa công thức đã đóng băng?",
+    confirmDeleteRecipeDescription:
+      "Thao tác này sẽ xóa công thức đã đóng băng để bạn chỉnh sửa và đóng băng lại từ bản chụp này. Công thức đang được chính sách B4 tham chiếu sẽ không thể xóa.",
+    titlePlaceholder: "VD: Diabetes Logreg policy",
+    algorithmPlaceholder: "VD: logistic_regression",
     dryRun: "Chạy thử công thức",
     dryRunStarted: "Đã khởi chạy Training Job kiểm thử công thức.",
     dryRunStartedDescription:
       "Mở snapshot của Training Job để xem đầy đủ các file Input đã đóng gói, Training logs và Output artifacts.",
     openDryRun: "Mở Training Job",
     transformerPlaceholder: "preprocessor.skops",
+    noTransformer: "Không sử dụng (tùy chọn)",
     observed: "Giá trị quan sát",
     threshold: "Ngưỡng",
     stages: {
@@ -1275,6 +1287,16 @@ export const ctVi = {
       "Tải tệp CSV và ánh xạ đủ các cột bắt buộc để tiếp tục.",
     publishNeedsValidation:
       "Lưu bản nháp và chạy Kiểm tra (Validate) thành công trước khi phát hành.",
+    deleteDraft: "Xóa bản nháp",
+    confirmDeleteDraftTitle: "Xóa bản nháp B4?",
+    confirmDeleteDraftDescription:
+      "Thao tác này sẽ xóa vĩnh viễn bản nháp chưa phát hành này. Các phiên bản đã phát hành sẽ không bị ảnh hưởng.",
+    draftStepSave:
+      "Bước 1/3: Lưu bản nháp sau khi chỉnh sửa để tiến hành Kiểm tra (Validate).",
+    draftStepValidate:
+      "Bước 2/3: Bấm Kiểm tra để xác nhận bản nháp hợp lệ trước khi phát hành.",
+    draftStepPublish:
+      "Bước 3/3: Kiểm tra thành công. Bạn có thể bấm Phát hành để chốt phiên bản chính sách B4 này.",
     liveEligibilityHint:
       "Chọn một phiên bản chính sách chế độ Live đã phát hành và có Baseline sẵn sàng để kích hoạt Live CT.",
     invalidSeedsHint:
