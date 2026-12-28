@@ -65,7 +65,7 @@ export const monitoringVi = {
     "loadFailed": "Không thể tải báo cáo.",
     "datasetDrift": "Lệch dữ liệu tập mẫu",
     "driftDetected": "Phát hiện lệch dữ liệu",
-    "noDrift": "Bình thường (Không lệch)",
+    "noDrift": "Bình thường",
     "driftScore": "Điểm lệch dữ liệu",
     "threshold": "Ngưỡng kích hoạt",
     "driftedFeatures": "Đặc trưng bị lệch",

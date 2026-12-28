@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Badge } from "@/shared/components/ui/Badge";
@@ -45,22 +46,20 @@ export function LiveCtBanner({
       <Card padding="md" className="flex flex-col min-w-0 gap-group">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-style-heading text-color-foreground">
+            <h3 className="text-style-section-title text-color-foreground">
               {t("liveCt.title")}
             </h3>
             <Badge variant={live.active ? "success" : "neutral"}>
               {t(live.active ? "liveCt.active" : "liveCt.inactive")}
             </Badge>
             {live.active && live.episode_key && (
-              <span className="font-mono text-style-code-sm text-color-muted-foreground">
-                {live.episode_key}
-              </span>
+              <ResourceId value={live.episode_key} />
             )}
           </div>
           <div className="flex flex-wrap gap-2">
             {canActivate && (
               <Button
-                size="sm"
+                size="md"
                 disabled={busy}
                 onClick={() => setConfirmAction("activate")}
               >
@@ -69,8 +68,8 @@ export function LiveCtBanner({
             )}
             {live.active && (
               <Button
-                size="sm"
-                variant="danger-outline"
+                size="md"
+                variant="danger"
                 disabled={busy}
                 onClick={() => setConfirmAction("deactivate")}
               >
@@ -80,7 +79,7 @@ export function LiveCtBanner({
           </div>
         </div>
         {!live.active && !canActivate && (
-          <p className="text-style-caption text-color-muted-foreground">
+          <p className="text-style-body text-color-muted-foreground">
             {t("ui.liveEligibilityHint")}
           </p>
         )}

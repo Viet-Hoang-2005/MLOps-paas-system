@@ -100,7 +100,70 @@ def validate_monitoring_secret_bootstrap(context: ValidationContext) -> None:
     }
     values = yaml.safe_load(monitoring["spec"]["source"]["helm"]["values"])
     assert secret["metadata"]["namespace"] == monitoring["spec"]["destination"]["namespace"]
-    assert secret["spec"]["target"]["name"] in values["alertmanager"]["alertmanagerSpec"]["secrets"]
+    alertmanager = values["alertmanager"]
+    assert "config" not in alertmanager
+    assert alertmanager["alertmanagerSpec"]["useExistingSecret"] is True
+    chart = context.render_helm(monitoring)
+    (instance,) = [r for r in chart if r["kind"] == "Alertmanager"]
+    assert secret["spec"]["target"]["name"] in instance["spec"]["secrets"]
+    assert not any(r["kind"] == "Secret" and "alertmanager.yaml" in r.get("data", {}) for r in chart)
+
+    config = find_resource(resources, "ExternalSecret", "alertmanager-config-sync")
+    assert config["metadata"]["namespace"] == secret["metadata"]["namespace"]
+    assert config["spec"]["secretStoreRef"] == secret["spec"]["secretStoreRef"]
+    target = config["spec"]["target"]
+    assert instance["spec"]["configSecret"] == target["name"]
+    assert target["template"]["engineVersion"] == "v2"
+    assert {
+        item["secretKey"]: (item["remoteRef"]["key"], item["remoteRef"]["property"])
+        for item in config["spec"]["data"]
+    } == {key: ("mlops/production-secrets", key) for key in ("EMAIL_HOST_USER", "EMAIL_HOST_PASSWORD")}
+
+
+@pytest.mark.validate
+def validate_alertmanager_routes(context: ValidationContext) -> None:
+    """Only critical alerts without a project also go to the operator."""
+    app = context.application("mlops-prod-addon-monitoring-secrets")
+    resources = context.render(app["spec"]["source"]["path"])
+    secret = find_resource(resources, "ExternalSecret", "alertmanager-config-sync")
+    raw = secret["spec"]["target"]["template"]["data"]["alertmanager.yaml"]
+    # Substitute only ESO inputs. Alertmanager template expressions would also run in ESO.
+    spaced = "  spaced value  "
+    rendered = raw.replace("{{ .EMAIL_HOST_USER }}", "mailbox").replace(
+        "{{ .EMAIL_HOST_PASSWORD }}", spaced
+    )
+    assert "{{" not in rendered and "@" not in rendered
+    config = yaml.safe_load(rendered)
+    smtp = config["global"]
+    assert smtp["smtp_smarthost"] == "smtp.gmail.com:587"
+    assert smtp["smtp_from"] == smtp["smtp_auth_username"] == "mailbox"
+    assert smtp["smtp_auth_password"] == spaced
+
+    receivers = {r["name"]: r for r in config["receivers"]}
+    assert receivers["null"] == {"name": "null"}
+    assert receivers["operator-email"]["email_configs"] == [{"to": "mailbox", "send_resolved": True}]
+    webhook = receivers["control-plane-webhook"]
+    assert "email_configs" not in webhook
+    (endpoint,) = webhook["webhook_configs"]
+    assert endpoint["url"] == (
+        "http://mlops-paas-control-plane.mlops-paas-core.svc.cluster.local:8000/internal/webhooks/alerts/"
+    )
+    assert endpoint["http_config"]["authorization"] == {
+        "type": "Bearer",
+        "credentials_file": "/etc/alertmanager/secrets/alertmanager-control-plane-webhook/CONTROL_PLANE_WEBHOOK_SECRET",
+    }
+
+    # Sibling order and continue determine whether the webhook also receives a match.
+    assert config["route"]["receiver"] == "control-plane-webhook"
+    assert config["route"]["routes"] == [
+        {"receiver": "null", "matchers": ['alertname = "Watchdog"']},
+        {
+            "receiver": "operator-email",
+            "matchers": ['severity = "critical"', 'project_id = ""'],
+            "continue": True,
+        },
+        {"receiver": "control-plane-webhook"},
+    ]
 
 
 @pytest.mark.validate

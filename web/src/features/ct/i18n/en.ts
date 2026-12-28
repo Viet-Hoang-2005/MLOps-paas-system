@@ -21,6 +21,7 @@ export const ctEn = {
       "Publish a policy with a ready dataset and Champion to configure automation.",
     noSnapshots:
       "No completed sklearn or PyTorch Workspace snapshots are available for this project.",
+    openTrainingWorkspace: "Open Training Workspace",
     deploymentMode: "After the Candidate passes",
     builtInHint:
       "The built-in recipe supplies the training files, role mappings, and CPU profile. Gate settings are saved on a new policy draft.",
@@ -85,12 +86,23 @@ export const ctEn = {
     gpuModel: "GPU model",
     validateRecipe: "Validate recipe",
     recipeValid: "Recipe matches the Workspace snapshot and dataset schema.",
+    recipeFrozen: "Training recipe frozen successfully.",
+    recipeFrozenBadge: "Frozen",
+    recipeFrozenDescription:
+      "You can now click Next to continue to Policy & Baseline.",
+    deleteFrozenRecipe: "Delete frozen recipe",
+    confirmDeleteRecipeTitle: "Delete frozen recipe?",
+    confirmDeleteRecipeDescription:
+      "This permanently removes this frozen recipe so you can edit and freeze a new one from this snapshot. Recipes referenced by a B4 policy cannot be deleted.",
+    titlePlaceholder: "e.g. Diabetes Logreg policy",
+    algorithmPlaceholder: "e.g. logistic_regression",
     dryRun: "Dry-run recipe",
     dryRunStarted: "Dry-run Training Job started.",
     dryRunStartedDescription:
       "Open the job snapshot to inspect the packaged Input files, Training logs, and Output artifacts.",
     openDryRun: "Open Training Job",
     transformerPlaceholder: "preprocessor.skops",
+    noTransformer: "None (optional)",
     observed: "Observed",
     threshold: "Threshold",
     stages: {
@@ -1278,6 +1290,16 @@ export const ctEn = {
       "Upload a CSV file and map required columns to continue.",
     publishNeedsValidation:
       "Save your draft and run Validate before publishing.",
+    deleteDraft: "Delete draft",
+    confirmDeleteDraftTitle: "Delete B4 draft?",
+    confirmDeleteDraftDescription:
+      "This permanently deletes this unpublished draft revision. Published policies are not affected.",
+    draftStepSave:
+      "Step 1 of 3: Save your draft changes before running validation.",
+    draftStepValidate:
+      "Step 2 of 3: Run validation to verify this draft before publishing.",
+    draftStepPublish:
+      "Step 3 of 3: Validation passed. You can now publish this B4 policy revision.",
     liveEligibilityHint:
       "Select a published Live-mode revision with a ready baseline to activate Live CT.",
     invalidSeedsHint:

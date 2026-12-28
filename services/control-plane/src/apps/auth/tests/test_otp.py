@@ -496,6 +496,7 @@ def test_registration_otp_endpoints_rate_throttled():
     ("purpose", "expected_subject", "expected_badge", "expected_action"),
     [
         ("registration", "Account Registration Code", "ACCOUNT REGISTRATION", "New Account Registration"),
+        ("device_check", "Device Check Code", "DEVICE CHECK", "Device Check"),
         ("password_reset", "Forgot Password Reset Code", "FORGOT PASSWORD", "Forgot Password Recovery"),
         (
             "password_change",
@@ -519,7 +520,8 @@ def test_otp_emails_clearly_distinguish_purpose_and_include_html(
     code = cache.get(_cache_key(email, purpose))
     assert code is not None
     assert sent.from_email == "MLOps PaaS <security@mlops.test>"
-    assert expected_subject in sent.subject
+    assert sent.subject == f"[MLOps PaaS] {expected_subject}"
+    assert sent.body.splitlines()[0] == f"[MLOps PaaS] {expected_action}"
     assert code in sent.body
     assert expected_action in sent.body
     assert email in sent.body
@@ -527,6 +529,8 @@ def test_otp_emails_clearly_distinguish_purpose_and_include_html(
     alternatives = dict((mimetype, content) for content, mimetype in sent.alternatives)
     assert "text/html" in alternatives
     html_body = alternatives["text/html"]
+    assert f"[MLOps PaaS] {expected_action} Code: {code}" in html_body
+    assert "Security Verification" in html_body
     assert code in html_body
     assert expected_badge in html_body
     assert expected_action in html_body

@@ -15,16 +15,27 @@ def create_notification(
     level: str = Notification.Level.INFO,
     link: str = "",
     metadata: dict | None = None,
+    email: bool = False,
+    email_facts: dict | None = None,
 ) -> Notification | None:
-    """Create a persistent notification for a user."""
+    """Create a persistent notification for a user, and queue it as an email when `email` is set.
+
+    A Project event that carries `event_key` in its metadata is reported once.
+    """
     if project_id := (metadata or {}).get("project_id"):
         from apps.catalog.models import ModelProject
 
         # Serialize with removal so a late reporter cannot recreate a deleted Project's notifications.
         if not ModelProject.objects.select_for_update(no_key=True).filter(public_id=project_id).exists():
             return None
+        event_key = metadata.get("event_key")
+        if event_key and Notification.objects.filter(user=user, metadata__event_key=event_key).exists():
+            return None
     tenant_id = getattr(user, "tenant_id", "")
-    return Notification.objects.create(
+    if email and email_facts:
+        facts = [[name, str(value)] for name, value in email_facts.items() if value is not None and str(value).strip()]
+        metadata = {**(metadata or {}), "email": {"facts": facts}}
+    notification = Notification.objects.create(
         user=user,
         tenant_id=tenant_id,
         title=title,
@@ -34,6 +45,11 @@ def create_notification(
         link=link,
         metadata=metadata or {},
     )
+    if email:
+        from apps.notifications.email import queue_email
+
+        queue_email(notification)
+    return notification
 
 
 def mark_notification_as_read(user, public_id) -> Notification | None:

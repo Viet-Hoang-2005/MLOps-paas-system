@@ -30,6 +30,7 @@ import {
 } from "@/features/ct/api/ctWorkspaceApi";
 import {
   useDatasetSnapshots,
+  useRecipes,
   useRevisions,
 } from "@/features/ct/hooks/useCtWorkspaceQueries";
 
@@ -46,9 +47,15 @@ export default function CtWorkspace({
 }) {
   const { t } = useCtFormatters();
   const navigate = useNavigate();
-  const [, setParams] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [setupVersionId, setSetupVersionId] = useState("");
-  const [goalMode, setGoalMode] = useState<"live" | "replay">("replay");
+  const goalMode: "live" | "replay" =
+    params.get("mode") === "live" ? "live" : "replay";
+  const setGoalMode = (mode: "live" | "replay") => {
+    const next = new URLSearchParams(params);
+    next.set("mode", mode);
+    setParams(next, { replace: true });
+  };
   const canViewSetup = Boolean(access.revisions || access.datasets);
   const setupReadiness = useQuery({
     queryKey: ctQueryKeys.setup(projectId, setupVersionId || undefined),
@@ -62,6 +69,7 @@ export default function CtWorkspace({
     access.datasets || access.replay,
   );
   const revisions = useRevisions(projectId, access.revisions || access.replay);
+  const recipes = useRecipes(projectId, candidateEnabled && access.revisions);
 
   const setupReady = Boolean(setupReadiness.data?.ready);
   const schemaCheck = setupReadiness.data?.checks.find(
@@ -77,7 +85,8 @@ export default function CtWorkspace({
     ),
   );
   const hasAutomation = Boolean(
-    revisions.data?.some((item) => Boolean(item.document.bindings.recipe_id)),
+    revisions.data?.some((item) => Boolean(item.document.bindings.recipe_id)) ||
+      (recipes.data?.recipes?.length ?? 0) > 0,
   );
 
   const workflowSteps: StepLineStep[] = [
@@ -149,7 +158,11 @@ export default function CtWorkspace({
     if (index <= activeStepIndex) return true;
     if (step.id === "datasets") return hasInputSchema;
     if (step.id === "revisions")
-      return hasInputSchema && (hasReadyDataset || hasPublishedPolicy);
+      return (
+        hasInputSchema &&
+        (hasReadyDataset || hasPublishedPolicy) &&
+        (hasAutomation || hasPublishedPolicy)
+      );
     if (step.id === "automation")
       return (
         hasInputSchema &&
@@ -170,7 +183,9 @@ export default function CtWorkspace({
   );
 
   function goToStep(stepId: string) {
-    setParams({ tab: stepId });
+    const next = new URLSearchParams({ tab: stepId });
+    if (goalMode === "live") next.set("mode", "live");
+    setParams(next);
   }
 
   const stepLineNode = (
@@ -316,6 +331,7 @@ export default function CtWorkspace({
               canComputeBaseline={access.baseline}
               canLive={access.live_ct}
               canAutoCutover={access.automatic_cutover}
+              defaultMode={goalMode}
             />
           )}
         </CtContent>

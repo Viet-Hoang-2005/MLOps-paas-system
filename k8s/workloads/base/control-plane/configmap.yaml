@@ -55,6 +55,8 @@ data:
   CONTROL_PLANE_INTERNAL_URL: "http://mlops-paas-control-plane.mlops-paas-core.svc.cluster.local:8000"
   MODEL_RUNTIME_NAMESPACE: "mlops-paas-serving"
   MODEL_SERVER_PUBLIC_URL: "https://mlops-nids-nt114.id.vn"
+  WEB_PUBLIC_URL: "https://mlops-nids-nt114.id.vn"
+  NOTIFICATION_EMAIL_ENABLED: "true"
   PROMETHEUS_INTERNAL_URL: "http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090"
   LOKI_URL: "http://loki.mlops-logging.svc.cluster.local:3100"
   ACCOUNT_DELETION_RETENTION_DAYS: "30"

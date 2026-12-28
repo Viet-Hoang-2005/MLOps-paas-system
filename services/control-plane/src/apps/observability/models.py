@@ -8,7 +8,7 @@ def new_idempotency_key():
 
 
 class EventOutbox(models.Model):
-    DELIVERY_KINDS = (("kafka", "Kafka"), ("webhook", "Webhook"))
+    DELIVERY_KINDS = (("kafka", "Kafka"), ("webhook", "Webhook"), ("email", "Email"))
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     idempotency_key = models.CharField(max_length=255, unique=True, default=new_idempotency_key)

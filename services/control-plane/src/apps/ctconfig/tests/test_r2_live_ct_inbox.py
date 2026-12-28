@@ -7,6 +7,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 
 from apps.ct.models import (
+    CTServingPeriod,
     EvidenceWindowSample,
     LabelRequest,
     LabelRequestItem,
@@ -302,3 +303,51 @@ def test_revoking_live_access_closes_active_policy_and_budget(world):  # noqa: F
     assert policy.config["deactivated_reason"] == "live_access_revoked"
     assert world.project.label_budgets.get(episode_key=policy.config["episode"]).status == "closed"
     assert world.client.post(url, {}, format="json").status_code == 404
+
+
+@pytest.mark.django_db
+def test_reactivating_live_ct_hands_the_serving_period_to_the_new_policy(world):  # noqa: F811
+    rev = _make_live_revision(world)
+    url = f"/api/projects/{world.project.public_id}/ct/configurations/{rev.public_id}/activate-live/"
+    assert world.client.post(url, {}, format="json").status_code == 200
+    old = world.project.maintenance_policies.get(is_active=True)
+    assert world.client.post(url, {}, format="json").status_code == 200
+    new = world.project.maintenance_policies.get(is_active=True)
+    assert new.pk != old.pk
+    current = CTServingPeriod.objects.get(policy__project=world.project, ends_at__isnull=True)
+    assert current.policy_id == new.pk
+    assert old.serving_periods.get().ends_at <= current.starts_at
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("stop", ["pause", "champion_change"])
+def test_stopping_live_ct_closes_its_serving_period(world, stop):  # noqa: F811
+    rev = _make_live_revision(world)
+    base = f"/api/projects/{world.project.public_id}/ct/configurations/"
+    assert world.client.post(f"{base}{rev.public_id}/activate-live/", {}, format="json").status_code == 200
+    periods = CTServingPeriod.objects.filter(policy__project=world.project)
+    assert periods.get().ends_at is None
+    if stop == "pause":
+        assert world.client.post(f"{base}live/deactivate/", {}, format="json").status_code == 200
+    else:
+        _sync_ct_champion(world.project)
+    assert periods.get().ends_at is not None
+
+
+@pytest.mark.django_db
+def test_revocation_found_while_materializing_keeps_the_budget_deadline(world):  # noqa: F811
+    from apps.ct.evidence import materialize_period
+    from apps.experiments.models import ReplayPlan
+
+    rev = _make_live_revision(world)
+    url = f"/api/projects/{world.project.public_id}/ct/configurations/{rev.public_id}/activate-live/"
+    assert world.client.post(url, {}, format="json").status_code == 200
+    period = CTServingPeriod.objects.get(policy__project=world.project)
+    deadline = period.starts_at
+    period.budget.deadline_at = deadline
+    period.budget.save(update_fields=["deadline_at"])
+    ReplayPlan.objects.filter(name="self-service").update(live_ct_enabled=False)
+    materialize_period(period.pk, timezone.now() + timedelta(seconds=5))
+    period.refresh_from_db()
+    assert period.ends_at == deadline
+    assert period.next_scan_at is None

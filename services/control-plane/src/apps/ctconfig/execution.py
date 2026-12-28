@@ -297,10 +297,13 @@ def activate_live(project, revision_id, actor):
 
 @transaction.atomic
 def deactivate_live(project, reason="owner_paused"):
+    from apps.ct.evidence import sync_champion
+
     project = project_lock(project.pk)
     for pol in project.maintenance_policies.filter(is_active=True, config__origin="self_service", config__mode="live"):
         pol.is_active = False
         pol.config = {**pol.config, "deactivated_reason": reason}
         pol.save(update_fields=["is_active", "config", "updated_at"])
     project.label_budgets.filter(status="open", episode_key__startswith="live-").update(status="closed")
+    sync_champion(project)
     return live_status(project)

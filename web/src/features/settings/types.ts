@@ -7,6 +7,7 @@ export interface UserProfile {
   avatar: string | null;
   field_of_work: string | null;
   country: string | null;
+  project_emails_enabled: boolean;
   tenant_id: string;
   auth_provider: string;
   date_joined: string;

@@ -222,9 +222,9 @@ function BuildDeploymentContent() {
         flavor: selectedJob.model_flavor || "sklearn",
         artifact_format: "raw",
         requirements_text:
-          selectedJob.requirements_text ||
-          trainingOutput.data?.build_requirements_text ||
-          trainingOutput.data?.requirements_text ||
+          trainingOutput.data?.build_requirements_text ??
+          trainingOutput.data?.requirements_text ??
+          selectedJob.requirements_text ??
           "",
         source_artifact: null,
         source_code_file: null,

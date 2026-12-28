@@ -20,7 +20,7 @@ Training resource capabilities expose at most one GPU. Argo jobs require `accele
 10. **`observability`:** Health endpoints (`/health/live`, `/health/ready`), Prometheus metrics (`/health/metrics`), transactional event outbox, runtime log proxy.
 
 11. **ctconfig** owns snapshot bindings, revisions and baseline execution. **scoring** handles pinned inference. **experiments** owns sessions, matrices, reports and operator actions. See the [domain map](../../mlops-paas-ct-replay/references/domain-map.md).
-12. **notifications** owns user notices. **mlflow** exposes tracking APIs. Inspect [URL mounts](../../../../services/control-plane/src/config/urls.py) before adding routes.
+12. **notifications** owns user notices. Events created with `email=True` are also queued in the outbox and sent through SMTP when `NOTIFICATION_EMAIL_ENABLED` is on and the owner has not opted out. Sending never runs inside the CT transaction. **mlflow** exposes tracking APIs. Inspect [URL mounts](../../../../services/control-plane/src/config/urls.py) before adding routes.
 
 ## Browser Authentication Contract
 

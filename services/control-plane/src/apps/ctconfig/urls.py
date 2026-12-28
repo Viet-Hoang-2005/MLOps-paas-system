@@ -12,6 +12,7 @@ urlpatterns = [
     path("templates/", api.TemplateListEndpoint.as_view()),
     path("templates/b4/", api.TemplateEndpoint.as_view()),
     path("recipes/", api.RecipeEndpoint.as_view()),
+    path("recipes/<uuid:recipe_id>/", api.RecipeDetailEndpoint.as_view()),
     path("recipes/validate/", api.RecipeValidateEndpoint.as_view()),
     path("recipes/dry-run/", api.RecipeDryRunEndpoint.as_view()),
     path("drafts/", api.DraftEndpoint.as_view()),

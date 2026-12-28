@@ -76,7 +76,7 @@ export function WorkspaceExplorer({
   const { t } = useTranslation("training");
   return (
     <div
-      className="relative flex flex-col border-l border-border bg-surface shrink-0"
+      className="relative flex min-h-0 flex-col overflow-hidden border-l border-border bg-surface shrink-0"
       aria-busy={loading}
     >
       {loading && (
@@ -174,7 +174,7 @@ export function WorkspaceExplorer({
 
       {/* DirectoryTree with Drag & Drop */}
       <div
-        className="flex-1 overflow-y-auto p-2"
+        className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-2"
         onClick={(event) => {
           if (event.target === event.currentTarget) {
             if (activeTab === "input") setSelected(null);

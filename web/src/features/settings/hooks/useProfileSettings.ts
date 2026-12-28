@@ -6,6 +6,7 @@ import {
   requestPasswordChangeOTP,
   updateProfile,
   updateProfileAvatar,
+  updateProjectEmails,
   verifyPasswordChangeOTP,
 } from "@/features/settings/api/profileApi";
 import { settingsQueryKeys } from "@/features/settings/queryKeys";
@@ -127,6 +128,20 @@ export function useProfileSettings() {
       toast.error(
         getApiErrorMessage(error, t("profilePage.avatarUpdateFailed")),
       );
+    },
+  });
+
+  const projectEmailsMutation = useMutation({
+    mutationFn: updateProjectEmails,
+    onSuccess: (_response, enabled) => {
+      queryClient.setQueryData<UserProfile>(
+        settingsQueryKeys.profile(),
+        (current) => current && { ...current, project_emails_enabled: enabled },
+      );
+      toast.success(t("profilePage.projectEmailsUpdated"));
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error, t("profilePage.updateFailed")));
     },
   });
 
@@ -266,6 +281,8 @@ export function useProfileSettings() {
     loading: profileQuery.isLoading,
     saving: updateProfileMutation.isPending,
     avatarSaving: updateAvatarMutation.isPending,
+    projectEmailsSaving: projectEmailsMutation.isPending,
+    setProjectEmails: projectEmailsMutation.mutate,
     profileChanged,
     passwordModalStep,
     otpCode,
