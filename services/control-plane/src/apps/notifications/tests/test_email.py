@@ -13,10 +13,11 @@ from apps.ct.tests import test_automation
 from apps.ct.tests.test_automation import claimed, make_candidate, setup
 from apps.notifications import events
 from apps.notifications.delivery import create_notification
-from apps.notifications.email import DAILY_LIMIT
+from apps.notifications.email import DAILY_LIMIT, send_email
 from apps.notifications.models import Notification
 from apps.notifications.tasks import MAX_ATTEMPTS, send_notification_emails
 from apps.observability.models import EventOutbox
+from common import email
 from ct_statistics import verdict
 
 case = test_automation.case
@@ -32,6 +33,46 @@ pytestmark = pytest.mark.django_db
 def email_enabled(settings):
     settings.NOTIFICATION_EMAIL_ENABLED = True
     settings.WEB_PUBLIC_URL = "https://web.example.test"
+
+
+@pytest.mark.parametrize(("kind", "metadata", "level", "badge", "color"), [
+    ("alert", {"event_key": "approval:1"}, "warning", "APPROVAL NEEDED", "#b45309"),
+    ("alert", {"event_key": "labels:1:verify"}, "warning", "LABELS NEEDED", "#b45309"),
+    ("alert", {"event_key": "run:1"}, "success", "CONTINUOUS TRAINING", "#15803d"),
+    ("alert", {"event_key": "run:2"}, "error", "CONTINUOUS TRAINING", "#b91c1c"),
+    ("alert", {"severity": "critical"}, "error", "CRITICAL ALERT", "#b91c1c"),
+    ("training", {}, "success", "TRAINING", "#15803d"),
+    ("training", {}, "warning", "TRAINING", "#b45309"),
+    ("training", {}, "error", "TRAINING", "#b91c1c"),
+    ("deployment", {}, "success", "DEPLOYMENT", "#15803d"),
+    ("deployment", {}, "error", "DEPLOYMENT", "#b91c1c"),
+    ("drift", {}, "warning", "DATA DRIFT", "#b45309"),
+    ("project", {"action": "version_deleted"}, "warning", "VERSION DELETION", "#b45309"),
+    ("project", {"action": "deleted"}, "warning", "PROJECT DELETION", "#b45309"),
+    ("system", {}, "info", "SYSTEM", "#1d4ed8"),
+])
+def test_project_card(case, kind, metadata, level, badge, color):
+    name = '<img src=x> & "test"'
+    send_email(Notification(user=case.project.owner, type=kind, level=level, metadata=metadata,
+                            title=name, message=name, link="/dashboard/projects"))
+    [message] = mail.outbox
+    html = message.alternatives[0][0]
+    assert name in message.body and name not in html
+    assert "&lt;img src=x&gt; &amp; &quot;test&quot;" in html
+    assert "Project Notification" in html and ">ML</span>" in html and ">life</span>" in html
+    assert badge in html and f"color:{color};" in html
+    assert "Open in MLOps PaaS" in html and "Settings &gt; Preferences" in html
+    assert "1px dashed" not in html
+
+
+def test_otp_and_project_use_shared_card(case):
+    from apps.auth.otp.email import send_otp_email
+
+    owner = case.project.owner
+    with patch.object(email, "render_card", wraps=email.render_card) as render:
+        send_otp_email(email=owner.email, purpose="registration", code="123456", ttl_seconds=600, max_attempts=5)
+        send_email(Notification(user=owner, title="Update", message="Ready"))
+    assert [call.kwargs["header"] for call in render.call_args_list] == ["Security Verification", "Project Notification"]
 
 
 def side(primary, recall=.5, brier=.1):
@@ -97,6 +138,17 @@ def test_gate_verdict_reaches_web_and_email_once(case, scored, status, django_ca
     else:
         assert not checks and scored["reason"] in message.body
     html = message.alternatives[0][0]
+    color = {"PASS": "#15803d", "FAIL": "#b45309", "HOLD": "#b45309", "ERROR": "#b91c1c"}[status]
+    assert "GATE RESULT" in html and f"color:{color};" in html
+    assert ("1px dashed" in html) == bool(checks)
+    assert html.index(">Project</td>") < html.index("Open in MLOps PaaS")
+    if checks:
+        assert html.count("<th ") == 6
+        for header in ("Condition", "Champion", "Candidate", "Difference", "Limit", "Result"):
+            assert f">{header}</th>" in html
+        for row in checks:
+            for value in row:
+                assert f">{value}</td>" in html
     assert "s3://" not in html + message.body and "X-Amz" not in html
 
     events.notify_ct_gate_result(MaintenanceRun.objects.get(pk=run.pk))
@@ -278,6 +330,40 @@ def test_email_escapes_the_project_name(case, django_capture_on_commit_callbacks
     assert "<script>" not in message.alternatives[0][0] and "<b>m" not in message.alternatives[0][0]
 
 
+@pytest.mark.parametrize("kind", ["training", "deployment", "drift", "version", "project"])
+def test_project_email_facts(case, kind):
+    not_ct = SimpleNamespace(exists=lambda: False)
+    if kind == "training":
+        events.notify_training_result(SimpleNamespace(
+            public_id="12345678-abcd", workspace=SimpleNamespace(public_id="w"), owner=case.project.owner,
+            status="completed", model_flavor="sklearn", project_id=None, maintenance_runs=not_ct,
+        ))
+        expected = [["Project", "Not assigned"], ["Status", "completed"], ["Model type", "sklearn"], ["Job", "12345678"]]
+    elif kind == "deployment":
+        events.notify_deployment_result(SimpleNamespace(
+            public_id="d", version=case.champion, status="succeeded", maintenance_runs=not_ct,
+        ))
+        expected = [["Project", "CT"], ["Version", "1"], ["Status", "succeeded"]]
+    elif kind == "drift":
+        events.notify_drift_result(SimpleNamespace(
+            public_id="r", has_drift=True, drift_score=0.4, monitor=SimpleNamespace(version=case.champion, ct_managed=False),
+        ))
+        expected = [["Project", "CT"], ["Version", "1"], ["Drift score", "0.4"]]
+    elif kind == "version":
+        events.notify_version_deleted(case.champion)
+        expected = [["Project", "CT"], ["Version", "1"]]
+    else:
+        events.notify_project_deleted(case.project)
+        expected = [["Project", "CT"], ["Requested at", f"{timezone.now():%Y-%m-%d %H:%M} UTC"]]
+    notification = Notification.objects.get()
+    assert notification.metadata["email"]["facts"] == expected
+    send_email(notification)
+    [message] = mail.outbox
+    html = message.alternatives[0][0]
+    assert all(f"{name}: {value}" in message.body and f">{value}</td>" in html for name, value in expected)
+    assert html.index(f">{expected[-1][1]}</td>") < html.index("Open in MLOps PaaS")
+
+
 def test_training_deployment_drift_and_deletion_emails(case, django_capture_on_commit_callbacks):
     from apps.registry.versions.deletion import request_model_version_deletion
 
@@ -293,7 +379,7 @@ def test_training_deployment_drift_and_deletion_emails(case, django_capture_on_c
         return SimpleNamespace(exists=lambda: by_ct)
 
     def job(by_ct):
-        return SimpleNamespace(public_id="job", workspace=SimpleNamespace(public_id="w"), owner=owner, status="failed",
+        return SimpleNamespace(public_id="job", workspace=SimpleNamespace(public_id="w"), owner=owner, status="failed", model_flavor="sklearn",
                                project_id=project.pk, project=project, maintenance_runs=owned(by_ct))
 
     def deployment(by_ct):
@@ -305,8 +391,10 @@ def test_training_deployment_drift_and_deletion_emails(case, django_capture_on_c
 
     assert subjects(events.notify_training_result, job(False)) == ["Training Job: job (failed)"]
     assert subjects(events.notify_training_result, job(True)) == []
+    assert "email" not in Notification.objects.first().metadata
     assert subjects(events.notify_deployment_result, deployment(False)) == ["Endpoint Deployment: CT (succeeded)"]
     assert subjects(events.notify_deployment_result, deployment(True)) == []
+    assert "email" not in Notification.objects.first().metadata
     assert subjects(events.notify_drift_result, drift(has_drift=False)) == []
     assert subjects(events.notify_drift_result, drift(ct_managed=True)) == []
     owner.project_emails_enabled = False
@@ -348,6 +436,10 @@ def test_critical_project_alert_is_emailed_but_platform_alert_is_not(case, clien
         )
     assert response.json()["created_notifications"] == 3
     assert [message.subject for message in mail.outbox] == ["[MLOps PaaS] errors"]
+    assert not Notification.objects.exclude(title="errors").filter(metadata__has_key="email").exists()
+    assert Notification.objects.get(title="errors").metadata["email"]["facts"] == [
+        ["Project", "CT"], ["Severity", "critical"], ["Alert", "errors"],
+    ]
 
 
 def test_owner_lookup_failure_preserves_version_deletion(case):

@@ -9,13 +9,27 @@ from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
 from django.utils import timezone
 
-from apps.auth.otp.email import _sender_address
 from apps.observability.models import EventOutbox
+from common import email as email_card
 
 logger = logging.getLogger(__name__)
 # Project emails share one Gmail account with OTP codes, which have no limit here.
 DAILY_LIMIT = 20
-LEVEL_COLORS = {"info": "#1d4ed8", "success": "#15803d", "warning": "#b45309", "error": "#b91c1c"}
+LEVEL_COLORS = {
+    "info": ("#1d4ed8", "#eff6ff", "#bfdbfe"),
+    "success": ("#15803d", "#f0fdf4", "#bbf7d0"),
+    "warning": ("#b45309", "#fffbeb", "#fde68a"),
+    "error": ("#b91c1c", "#fef2f2", "#fecaca"),
+}
+BADGES = {
+    "gate": "GATE RESULT",
+    "approval": "APPROVAL NEEDED",
+    "labels": "LABELS NEEDED",
+    "run": "CONTINUOUS TRAINING",
+    "version_deleted": "VERSION DELETION",
+    "deleted": "PROJECT DELETION",
+    "critical": "CRITICAL ALERT",
+}
 
 
 def queue_email(notification):
@@ -57,7 +71,7 @@ def send_email(notification):
         # A Project name may contain a newline, which Django refuses in a header.
         subject=" ".join(f"[MLOps PaaS] {notification.title}".split()),
         body=_text(notification, facts, checks, url),
-        from_email=_sender_address(),
+        from_email=email_card.sender_address(),
         to=[notification.user.email],
     )
     message.attach_alternative(_html(notification, facts, checks, url), "text/html")
@@ -74,35 +88,44 @@ def _text(notification, facts, checks, url):
 
 
 def _html(notification, facts, checks, url):
-    cell = "padding:8px;border-bottom:1px solid #e2e8f0;text-align:left;"
-    fact_rows = "".join(
-        f'<tr><td style="{cell}color:#64748b;">{escape(name)}</td><td style="{cell}font-weight:600;">{escape(value)}</td></tr>'
-        for name, value in facts
+    metadata = notification.metadata
+    event = metadata.get("event_key", "").partition(":")[0]
+    kind = event or metadata.get("action") or metadata.get("severity")
+    badge = BADGES.get(kind, notification.get_type_display().upper())
+    button = (
+        f'<a href="{escape(url)}" style="display:inline-block;padding:10px 18px;border-radius:6px;'
+        'background-color:#0f172a;color:#ffffff;text-decoration:none;">Open in MLOps PaaS</a>'
     )
-    table = ""
+    panel = ""
     if checks:
+        cell = "padding:8px 2px;border-bottom:1px solid #e2e8f0;text-align:left;overflow-wrap:anywhere;"
         head = "".join(
-            f'<th style="{cell}">{name}</th>'
-            for name in ("Condition", "Champion", "Candidate", "Difference", "Limit", "Result")
+            f'<th scope="col" style="{cell}width:{width}%;font-size:11px;letter-spacing:-0.02em;">{name}</th>'
+            for name, width in (
+                ("Condition", 21), ("Champion", 17), ("Candidate", 17), ("Difference", 18), ("Limit", 15), ("Result", 12),
+            )
         )
         body = "".join("<tr>" + "".join(f'<td style="{cell}">{escape(value)}</td>' for value in row) + "</tr>" for row in checks)
-        table = (
-            '<table width="100%" cellspacing="0" cellpadding="0" style="margin-top:20px;border-collapse:collapse;font-size:13px;">'
+        panel = (
+            '<table width="100%" cellspacing="0" cellpadding="0" '
+            'style="table-layout:fixed;border-collapse:collapse;font-size:12px;line-height:1.4;">'
             f"<tr>{head}</tr>{body}</table>"
         )
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<body style="margin:0;padding:24px;background-color:#f1f5f9;font-family:'Segoe UI',Roboto,Arial,sans-serif;color:#0f172a;">
-  <div style="max-width:640px;margin:0 auto;background-color:#ffffff;border:1px solid #e2e8f0;border-top:4px solid {LEVEL_COLORS[notification.level]};border-radius:8px;padding:28px;">
-    <h1 style="margin:0 0 12px 0;font-size:20px;">{escape(notification.title)}</h1>
-    <p style="margin:0 0 20px 0;font-size:15px;line-height:1.6;">{escape(notification.message)}</p>
-    <table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-size:13px;">{fact_rows}</table>
-    {table}
-    <p style="margin:24px 0 0 0;"><a href="{escape(url)}" style="display:inline-block;padding:10px 18px;border-radius:6px;background-color:#0f172a;color:#ffffff;text-decoration:none;">Open in MLOps PaaS</a></p>
-    <p style="margin:24px 0 0 0;font-size:12px;color:#64748b;">{_FOOTER}</p>
-  </div>
-</body>
-</html>"""
+    return email_card.render_card(
+        subject=f"[MLOps PaaS] {notification.title}",
+        preheader=notification.message,
+        header="Project Notification",
+        badge=badge,
+        colors=LEVEL_COLORS[notification.level],
+        heading=notification.title,
+        summary=notification.message,
+        panel_html=panel,
+        panel_padding="0 8px",
+        facts=facts,
+        action_html=button,
+        footer_html=escape(_FOOTER),
+        width=640,
+    )
 
 
 _FOOTER = "You receive this because you own the project. Turn these emails off in Settings > Preferences."

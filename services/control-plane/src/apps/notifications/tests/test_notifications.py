@@ -21,6 +21,7 @@ def test_training_notification_targets_workspace_job_snapshot():
         workspace=SimpleNamespace(public_id=workspace_id),
         owner=object(),
         status="completed",
+        model_flavor="sklearn",
         project_id=None,
         maintenance_runs=SimpleNamespace(exists=lambda: False),
     )
