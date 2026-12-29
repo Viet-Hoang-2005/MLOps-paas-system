@@ -571,6 +571,9 @@ services:
 
   # 9.2 Self-service CT / Replay Evaluator
   replay-evaluator:
+    build:
+      context: ./services/control-plane
+      dockerfile: Dockerfile
     image: mlops-paas-control-plane
     restart: unless-stopped
     working_dir: /replay
