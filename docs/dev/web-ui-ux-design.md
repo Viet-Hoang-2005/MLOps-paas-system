@@ -1,4 +1,4 @@
-# MLLife — Định hướng tái cấu trúc UI/UX Website MLOps PaaS
+# Định hướng tái cấu trúc UI/UX Website MLOps PaaS
 
 **Trạng thái đề xuất** · [Lộ trình triển khai và nghiệm thu](./web-ui-ux-roadmap.md)
 

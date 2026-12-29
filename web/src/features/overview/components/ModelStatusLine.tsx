@@ -141,6 +141,7 @@ function RuntimeLogs({ deploymentId }: { deploymentId: string }) {
       <TerminalViewer
         title={t("workflow.runtimeLogs")}
         logs={logs.logs}
+        maxLines={500}
         placeholder={deploymentId && !logs.status && !logs.error ? <Loading size="sm" /> : t("workflow.noRuntimeLogs")}
       />
       {logs.error && <Callout variant="warning" title={t("workflow.runtimeLogsUnavailable")} description={logs.error} />}

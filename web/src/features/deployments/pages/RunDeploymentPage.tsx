@@ -2,6 +2,7 @@ import { routes } from "@/app/router/paths";
 import { RouteFallback } from "@/app/router/RouteFallback";
 import { deploymentStatuses } from "@/features/deployments/buildHistoryStatus";
 import { DeploymentStepLine } from "@/features/deployments/components/DeploymentStepLine";
+import { useRenameDeployment } from "@/features/deployments/hooks/useBuildActions";
 import { useRunDeployment } from "@/features/deployments/hooks/useRunDeployment";
 import { useStopDeployment } from "@/features/deployments/hooks/useStopDeployment";
 import {
@@ -10,17 +11,24 @@ import {
 } from "@/features/deployments/navigation";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
-import { ResourceId } from "@/shared/components/data-display/ResourceId";
+import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { CardSummary } from "@/shared/components/ui/Card";
+import { Input } from "@/shared/components/ui/Input";
 import { MetricGrid } from "@/shared/components/layout/MetricGrid";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { PageStack } from "@/shared/components/layout/PageStack";
 import { TerminalViewer } from "@/shared/components/viewers/TerminalViewer";
 import { useRuntimeLogStream } from "@/shared/hooks/useRuntimeLogStream";
+import {
+  DISPLAY_NAME_MAX_LENGTH,
+  defaultDisplayName,
+} from "@/shared/lib/resourceName";
+import { toast } from "@/shared/lib/toastStore";
 import { Play, Square } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
@@ -46,6 +54,8 @@ function RunDeploymentContent({
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const run = useRunDeployment(projectId, buildId, params.get("deploymentId"));
+  const renameDeploymentMutation = useRenameDeployment(projectId);
+  const [deploymentName, setDeploymentName] = useState("");
   const breadcrumbs = [
     {
       label: t("navigation.deployment", { ns: "common" }),
@@ -172,7 +182,27 @@ function RunDeploymentContent({
         title={t("workflow.runDeployment")}
         description={t("workflow.runDeploymentDescription")}
         breadcrumbs={breadcrumbs}
-        actions={buildId ? <ResourceId value={buildId} /> : undefined}
+        actions={
+          run.selected ? (
+            <EditableResourceName
+              name={
+                run.selected.display_name ||
+                defaultDisplayName("deploy", run.selected.id)
+              }
+              isDefaultName={
+                run.selected.is_default_name ?? !run.selected.display_name
+              }
+              isPending={renameDeploymentMutation.isPending}
+              onSave={async (nextName) => {
+                await renameDeploymentMutation.mutateAsync({
+                  id: run.selected!.id,
+                  displayName: nextName,
+                });
+                toast.success(t("workflow.deploymentNameUpdated"));
+              }}
+            />
+          ) : undefined
+        }
         back
       />
       <ConfirmDialog {...stop.dialog} />
@@ -244,6 +274,18 @@ function RunDeploymentContent({
         )}
 
       <div className="flex flex-col gap-section">
+        {!viewingActiveAttempt && !stopping && (
+          <Input
+            label={t("workflow.deploymentName")}
+            size="md"
+            maxLength={DISPLAY_NAME_MAX_LENGTH}
+            placeholder={t("resourceName.placeholder", { ns: "common" })}
+            value={deploymentName}
+            onChange={(event) => setDeploymentName(event.target.value)}
+            disabled={!run.canDeploy || run.deploy.isPending}
+          />
+        )}
+
         <TerminalViewer
           bodyClassName="h-96 max-h-[45vh] min-h-72"
           logs={logs.logs}
@@ -279,8 +321,9 @@ function RunDeploymentContent({
                       ),
                     disabled: !run.canDeploy || run.deploy.isPending,
                     onClick: () =>
-                      run.deploy.mutate(undefined, {
+                      run.deploy.mutate(deploymentName.trim() || undefined, {
                         onSuccess: (deployment) => {
+                          setDeploymentName("");
                           void navigate(
                             runDeploymentPath(
                               projectId,

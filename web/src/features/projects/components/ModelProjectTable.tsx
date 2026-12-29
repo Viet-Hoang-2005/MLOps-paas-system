@@ -1,3 +1,4 @@
+import { routes } from "@/app/router/paths";
 import { useProjectActions } from "@/features/projects/hooks/useProjectActions";
 
 import { EditMetadataDialog } from "@/features/projects/components/EditMetadataDialog";
@@ -8,9 +9,11 @@ import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
 import { ModelStatusBadge } from "@/shared/components/ui/ModelStatusBadge";
 import { Table } from "@/shared/components/data-display/Table";
 import { formatDateTime } from "@/shared/i18n/formatters";
+import { toast } from "@/shared/lib/toastStore";
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { PenLine, Settings2, Trash2 } from "lucide-react";
@@ -38,27 +41,39 @@ export function ModelProjectTable({
     null,
   );
 
-  const { update, remove } = useProjectActions({
+  const { update, patch, remove } = useProjectActions({
     onUpdated: () => setEditingProject(null),
     onDeletionRequested: () => setDeletingProject(null),
   });
+
+  const { mutateAsync: patchProjectAsync, isPending: patchPending } = patch;
 
   const columns = useMemo<ColumnDef<ModelProject>[]>(
     () => [
       {
         accessorKey: "name",
         header: t("workflow.name"),
-        cell: ({ row }) => (
-          <Button
-            variant="link"
-            size="inline"
-            onClick={() =>
-              navigate(`/dashboard/projects/${row.original.id}/overview`)
-            }
-          >
-            {row.original.name}
-          </Button>
-        ),
+        cell: ({ row }) => {
+          const project = row.original;
+          return (
+            <EditableResourceName
+              mode="popover"
+              name={project.name}
+              isDefaultName
+              editable={project.deletion_state !== "deleting"}
+              isPending={patchPending}
+              to={routes.projectOverview(project.id)}
+              onSave={async (nextName) => {
+                if (!nextName) return;
+                await patchProjectAsync({
+                  id: project.id,
+                  payload: { name: nextName },
+                });
+                toast.success(t("messages.updateSuccess"));
+              }}
+            />
+          );
+        },
       },
       {
         accessorKey: "description",
@@ -176,7 +191,7 @@ export function ModelProjectTable({
         ),
       },
     ],
-    [t, i18n.language, navigate],
+    [t, i18n.language, navigate, patchPending, patchProjectAsync],
   );
 
   return (
@@ -184,6 +199,7 @@ export function ModelProjectTable({
       <Table
         columns={columns}
         data={data}
+        getRowId={(row) => row.id}
         loading={loading}
         emptyMessage={emptyMessage}
       />

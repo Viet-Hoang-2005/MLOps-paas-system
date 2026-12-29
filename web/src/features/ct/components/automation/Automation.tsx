@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { routes } from "@/app/router/paths";
 import { useBuildTrainingSources } from "@/features/training/hooks/useBuildTrainingSources";
 import { trainingInputOptions } from "@/features/training/queryOptions";
+import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
 import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { CtContent } from "@/features/ct/components/CtContent";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
@@ -17,6 +18,11 @@ import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
+import {
+  defaultDisplayName,
+  formatResourceLabel,
+} from "@/shared/lib/resourceName";
+import { toast } from "@/shared/lib/toastStore";
 import { Card } from "@/shared/components/ui/Card";
 import { Select } from "@/shared/components/ui/Select";
 import {
@@ -115,9 +121,9 @@ export function Automation({
                 className="w-64 sm:w-72"
                 value={base.id}
                 onChange={setBase}
-                options={options.map(({ id, revision, document }) => ({
+                options={options.map(({ id, revision, display_name, document }) => ({
                   value: id,
-                  label: `#${number(revision)} · ${document.title}`,
+                  label: `#${number(revision)} · ${formatResourceLabel(display_name ?? document.title, id)}`,
                 }))}
               />
               {canTrial && (
@@ -238,6 +244,9 @@ function AutomationDraft({
       : undefined;
   const displayedFrozenRecipeId =
     frozenRecipeId || matchingFrozenRecipe?.id || "";
+  const displayedFrozenRecipe = frozenRecipes.find(
+    (item) => item.id === displayedFrozenRecipeId,
+  );
   const isSnapshotFrozen = Boolean(displayedFrozenRecipeId);
   const preparedRecipe = (doc: RecipeDocument): RecipeDocument => ({
     ...doc,
@@ -433,7 +442,10 @@ function AutomationDraft({
                 onChange={setSelectedDatasetId}
                 options={readySnapshots.map((item) => ({
                   value: item.id,
-                  label: `${item.title} · ${item.id.slice(0, 8)}`,
+                  label: formatResourceLabel(
+                    item.display_name ?? item.title,
+                    item.id,
+                  ),
                 }))}
               />
             )}
@@ -536,6 +548,27 @@ function AutomationDraft({
             title={
               <span className="flex flex-wrap items-center gap-2">
                 <span>{t("p4.recipeFrozen")}</span>
+                <EditableResourceName
+                  name={
+                    displayedFrozenRecipe?.display_name ||
+                    defaultDisplayName("recipe", displayedFrozenRecipeId)
+                  }
+                  isDefaultName={
+                    displayedFrozenRecipe?.is_default_name ??
+                    !displayedFrozenRecipe?.display_name
+                  }
+                  onSave={async (nextName) => {
+                    await automationApi.renameRecipe(
+                      projectId,
+                      displayedFrozenRecipeId,
+                      nextName,
+                    );
+                    await client.invalidateQueries({
+                      queryKey: ctQueryKeys.recipes(projectId),
+                    });
+                    toast.success(t("fields.recipeNameUpdated"));
+                  }}
+                />
                 <ResourceId value={displayedFrozenRecipeId} />
               </span>
             }
@@ -691,7 +724,7 @@ function Snapshots({
             disabled={disabled}
             options={options.map((job) => ({
               value: job.id,
-              label: `${job.project_name ? `${job.project_name} · ` : ""}${job.id.slice(0, 8)} (${job.model_flavor}) · ${date(job.completed_at)}`,
+              label: `${job.project_name ? `${job.project_name} · ` : ""}${formatResourceLabel(job.display_name ?? "", job.id)} (${job.model_flavor}) · ${date(job.completed_at)}`,
               badge: frozenSnapshotIds.has(job.id) ? (
                 <Badge variant="success" className="shrink-0">
                   {t("p4.recipeFrozenBadge")}

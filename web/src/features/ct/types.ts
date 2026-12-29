@@ -271,6 +271,8 @@ export type GateStatus =
 
 export interface MaintenanceRun {
   id: string;
+  display_name?: string;
+  is_default_name?: boolean;
   state: RunState;
   reason: string;
   decision_id: string;
@@ -279,10 +281,14 @@ export interface MaintenanceRun {
   completed_at: string | null;
   cutover_at: string | null;
   training_job_id: string | null;
+  training_job_display_name?: string | null;
   build_id: string | null;
+  build_display_name?: string | null;
   candidate_id: string | null;
   deployment_id: string | null;
+  deployment_display_name?: string | null;
   previous_deployment_id: string | null;
+  previous_deployment_display_name?: string | null;
   expected_deployment_id: string | null;
   expected_champion_id: string | null;
   dataset_snapshot_id: string | null;

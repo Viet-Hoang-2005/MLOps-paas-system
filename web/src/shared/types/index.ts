@@ -1,4 +1,10 @@
-export type ResourceId = string;
+import type { ResourceId } from "./resource";
+
+export type {
+  NamedResource,
+  RenameResourcePayload,
+  ResourceId,
+} from "./resource";
 
 export type SemanticTone =
   "neutral" | "info" | "success" | "warning" | "danger";

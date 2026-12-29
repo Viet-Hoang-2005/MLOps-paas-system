@@ -11,6 +11,7 @@ class ConfigRevision(models.Model):
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     project = models.ForeignKey("catalog.ModelProject", on_delete=models.CASCADE, related_name="config_revisions")
+    display_name = models.CharField(max_length=128, blank=True, default="")
     revision = models.PositiveIntegerField()
     # Optimistic lock: every write to a draft and the publish step bump it.
     version = models.PositiveIntegerField(default=1)
@@ -46,6 +47,7 @@ class BaselineRun(models.Model):
     # Also the subject of the scoring session, so a retried start finds the same run.
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     project = models.ForeignKey("catalog.ModelProject", on_delete=models.CASCADE, related_name="baseline_runs")
+    display_name = models.CharField(max_length=128, blank=True, default="")
     revision = models.ForeignKey(ConfigRevision, on_delete=models.CASCADE, related_name="baselines")
     version = models.ForeignKey("registry.ModelVersion", on_delete=models.CASCADE, related_name="+")
     dataset_id = models.UUIDField()

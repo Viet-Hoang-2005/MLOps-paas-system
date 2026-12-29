@@ -31,12 +31,15 @@ PREPARATION_LEASE = timedelta(minutes=10)
 
 def create_workspace(*, owner, values=None):
     with transaction.atomic():
-        workspace = TrainingWorkspace.objects.create(owner=owner)
-        if values:
+        values = dict(values or {})
+        display_name = values.pop("display_name", "")
+        workspace = TrainingWorkspace.objects.create(owner=owner, display_name=display_name)
+        changes = {key: value for key, value in values.items() if key != "revision"}
+        if changes:
             workspace = workspaces.update_workspace(
                 workspace,
                 revision=workspace.revision,
-                changes={key: value for key, value in values.items() if key != "revision"},
+                changes=changes,
             )
         return workspace
 
@@ -74,7 +77,7 @@ def recover_preparations():
     return recovered
 
 
-def run_workspace(workspace, *, revision, run_key):
+def run_workspace(workspace, *, revision, run_key, display_name=""):
     from apps.training.resources.options import validate_resources
 
     with transaction.atomic():
@@ -95,6 +98,7 @@ def run_workspace(workspace, *, revision, run_key):
         job = TrainingJob(
             workspace=locked,
             owner=locked.owner,
+            display_name=display_name,
             backend=settings.TRAINING_BACKEND,
             storage_layout="tenant",
             input_revision=locked.revision,

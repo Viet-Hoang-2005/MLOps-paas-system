@@ -98,9 +98,14 @@ class ModelProjectSerializer(serializers.ModelSerializer):
             else:
                 prediction_url = f"{endpoint_base_url}/predict"
                 health_url = f"{endpoint_base_url}/health"
+            from common.display_names import effective_display_name
+
             return {
                 "id": str(endpoint.public_id),
                 "deployment_id": str(deployment.public_id),
+                "deployment_display_name": effective_display_name(
+                    deployment.display_name, deployment.public_id, "deploy"
+                ),
                 "version_id": str(deployment.version.public_id),
                 "version_number": deployment.version.version,
                 "url": prediction_url,

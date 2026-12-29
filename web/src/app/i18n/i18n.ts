@@ -92,15 +92,23 @@ export const resources = {
   },
 } as const;
 
-void i18n.use(initReactI18next).init({
-  initAsync: false,
-  resources,
-  lng: initialLanguage,
-  supportedLngs: ["en", "vi"],
-  load: "languageOnly",
-  fallbackLng: "en",
-  defaultNS: "common",
-  interpolation: { escapeValue: false },
-});
+if (!i18n.isInitialized) {
+  void i18n.use(initReactI18next).init({
+    initAsync: false,
+    resources,
+    lng: initialLanguage,
+    supportedLngs: ["en", "vi"],
+    load: "languageOnly",
+    fallbackLng: "en",
+    defaultNS: "common",
+    interpolation: { escapeValue: false },
+  });
+} else {
+  for (const [lng, namespaces] of Object.entries(resources)) {
+    for (const [ns, bundle] of Object.entries(namespaces)) {
+      i18n.addResourceBundle(lng, ns, bundle, true, true);
+    }
+  }
+}
 
 export default i18n;

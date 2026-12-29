@@ -215,7 +215,19 @@ def register_window(claim):
             session.wait_reason = "Reconciling outstanding Replay work."
         session.feedback_until = None
         session.version += 1
-        session.save()
+        session.save(
+            update_fields=[
+                "state",
+                "error",
+                "wait_reason",
+                "current_window",
+                "latest_window_id",
+                "next_window_at",
+                "feedback_until",
+                "version",
+                "checked_at",
+            ]
+        )
 
 
 def _write_window(session, scoring, start, end, rows):

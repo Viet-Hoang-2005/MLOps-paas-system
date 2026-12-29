@@ -312,7 +312,22 @@ def reconcile(session_id):
     work = progress(session)
     if snapshot(session) != before:
         session.version += 1
-        session.save()
+        session.save(
+            update_fields=[
+                "state",
+                "cursor",
+                "current_window",
+                "latest_window_id",
+                "run_id",
+                "wait_reason",
+                "error",
+                "deadline_at",
+                "feedback_until",
+                "next_window_at",
+                "version",
+                "checked_at",
+            ]
+        )
     else:
         session.save(update_fields=["checked_at", "feedback_until"])
     return (session, work) if work else None

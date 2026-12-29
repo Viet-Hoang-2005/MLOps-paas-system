@@ -8,7 +8,7 @@ from apps.drift.runs.tasks import execute_drift_run
 from common.api.exceptions import Conflict
 
 
-def request_run(monitor, idempotency_key=None):
+def request_run(monitor, idempotency_key=None, *, display_name=""):
     key = idempotency_key or str(uuid.uuid4())
     with transaction.atomic():
         project = ModelProject.objects.select_for_update().filter(pk=monitor.version.project_id).first()
@@ -18,7 +18,9 @@ def request_run(monitor, idempotency_key=None):
         if not monitor or monitor.deletion_requested or monitor.version.deletion_requested:
             raise Conflict("This monitor or model version is being deleted.")
         run, created = DriftRun.objects.get_or_create(
-            monitor=monitor, idempotency_key=key, defaults={"status": "queued"}
+            monitor=monitor,
+            idempotency_key=key,
+            defaults={"status": "queued", "display_name": display_name},
         )
         if created:
             transaction.on_commit(lambda: _enqueue(run))

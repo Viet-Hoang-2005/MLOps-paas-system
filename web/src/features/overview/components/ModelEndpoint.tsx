@@ -112,7 +112,7 @@ export function ModelEndpoint({ model }: { model: ModelProject }) {
 
         <div className="flex flex-col gap-inline rounded-surface border border-border bg-muted/30 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+            <div className="flex flex-wrap items-center gap-2">
               <p className="text-style-heading text-color-foreground">
                 {t("workflow.championEndpoint")}
               </p>

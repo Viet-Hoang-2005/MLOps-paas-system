@@ -8,6 +8,7 @@ from uuid import uuid5
 
 from apps.ct import candidate
 from apps.ct.models import Feedback
+from common.display_names import effective_display_name, is_default_display_name
 from ct_statistics import POOLS, wilson
 
 from .dataset_replay import scoring_for
@@ -72,6 +73,11 @@ def render(session):
         "missing": [] if any(item["quality"] for item in windows) else ["observed_quality"],
     }
     return {"report": report, "details": {
+        "session_display_name": effective_display_name(session.display_name, session.public_id, "replay"),
+        "session_is_default_name": is_default_display_name(session.display_name),
+        "scenario_display_name": effective_display_name(
+            session.scenario_input.display_name, session.scenario_input.public_id, "scenario"
+        ),
         "windows": details,
         "label_clock": scenario["label_clock"],
         "label_units_used": sum(row["used"] for row in ledger.values()),

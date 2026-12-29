@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   useCtConfigurationAccess,
@@ -8,7 +9,11 @@ import {
   useReplaySessions,
   useRevisions,
 } from "@/features/ct/hooks/useCtWorkspaceQueries";
-import type { ReplaySession } from "@/features/ct/api/replayApi";
+import {
+  replayApi as ctReplayApi,
+  type ReplaySession,
+} from "@/features/ct/api/replayApi";
+import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { CompareRuns } from "@/features/ct/components/replay/CompareRuns";
 import { MatrixWorkspace } from "@/features/ct/components/replay/MatrixWorkspace";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
@@ -23,7 +28,10 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { routes } from "@/app/router/paths";
+import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
 import { ResourceId } from "@/shared/components/data-display/ResourceId";
+import { defaultDisplayName } from "@/shared/lib/resourceName";
+import { toast } from "@/shared/lib/toastStore";
 import { Table } from "@/shared/components/data-display/Table";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
@@ -56,6 +64,7 @@ type ExperimentsSection =
 
 export default function ExperimentsPage() {
   const { t } = useTranslation("experiments");
+  const client = useQueryClient();
   const { models = [], selectedModel } = useModelSelection();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -211,9 +220,31 @@ export default function ExperimentsPage() {
 
   const sessionColumns: ColumnDef<ReplaySession>[] = [
     {
+      accessorKey: "display_name",
+      header: t("ui.name"),
+      cell: ({ row }) => {
+        const item = row.original;
+        const name = item.display_name || defaultDisplayName("replay", item.id);
+        return (
+          <EditableResourceName
+            mode="popover"
+            name={name}
+            isDefaultName={item.is_default_name ?? !item.display_name}
+            onSave={async (nextName) => {
+              await ctReplayApi.renameSession(item.id, nextName);
+              await client.invalidateQueries({
+                queryKey: ctQueryKeys.replaySessions(activeProjectId),
+              });
+              toast.success(t("ui.sessionNameUpdated"));
+            }}
+          />
+        );
+      },
+    },
+    {
       accessorKey: "id",
       header: t("ui.sessionId"),
-      cell: ({ row }) => <ResourceId value={row.original.id} />,
+      cell: ({ row }) => <ResourceId value={row.original.id} maxLength={8} />,
     },
     {
       accessorKey: "mode",

@@ -136,8 +136,9 @@ export function Candidate({
               aria-live="polite"
             >
               <span ref={heading} tabIndex={-1} className="outline-none">
-                {t("p4.candidate")}
+                {run.display_name || t("p4.candidate")}
               </span>
+              <ResourceId value={run.id} maxLength={8} />
               <CtStatusBadge status={run.state} />
             </span>
           }
@@ -155,6 +156,30 @@ export function Candidate({
           {champion && (
             <InfoItem label={t("fields.champion")} value={champion.name} />
           )}
+          {run.training_job_id && (
+            <InfoItem label={t("runs.job")}>
+              <span className="flex flex-wrap items-center gap-1.5">
+                {run.training_job_display_name && (
+                  <span className="text-style-body-strong text-color-foreground">
+                    {run.training_job_display_name}
+                  </span>
+                )}
+                <ResourceId value={run.training_job_id} maxLength={8} />
+              </span>
+            </InfoItem>
+          )}
+          {run.build_id && (
+            <InfoItem label={t("runs.build")}>
+              <span className="flex flex-wrap items-center gap-1.5">
+                {run.build_display_name && (
+                  <span className="text-style-body-strong text-color-foreground">
+                    {run.build_display_name}
+                  </span>
+                )}
+                <ResourceId value={run.build_id} maxLength={8} />
+              </span>
+            </InfoItem>
+          )}
         </div>
         {run.reason && (
           <p className="wrap-anywhere text-style-body text-color-foreground">
@@ -166,6 +191,11 @@ export function Candidate({
           <div className="grid grid-cols-1 gap-section sm:grid-cols-2 lg:grid-cols-4">
             <InfoItem label={t("p4.stages.deployment")}>
               <span className="flex min-w-0 flex-wrap items-center gap-2">
+                {run.deployment_display_name && (
+                  <span className="text-style-body-strong text-color-foreground">
+                    {run.deployment_display_name}
+                  </span>
+                )}
                 <ResourceId value={run.deployment_id} />
                 {run.steps.update && (
                   <CtStatusBadge status={run.steps.update} />

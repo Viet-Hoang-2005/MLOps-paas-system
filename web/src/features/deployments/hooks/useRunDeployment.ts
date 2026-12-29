@@ -88,9 +88,9 @@ export function useRunDeployment(
   const canDeploy =
     eligible && !loading && !error && !mismatch && !busy && !running;
   const deploy = useMutation({
-    mutationFn: () => {
+    mutationFn: (displayName?: string) => {
       if (!canDeploy) throw new Error(t("workflow.runNotEligible"));
-      return deployBuild(buildId);
+      return deployBuild(buildId, displayName);
     },
     onSuccess: async (result) => {
       client.setQueryData(deploymentQueryKeys.deployment(result.id), result);

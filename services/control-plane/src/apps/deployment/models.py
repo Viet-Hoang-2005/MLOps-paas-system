@@ -19,6 +19,7 @@ class Build(ExecutionWatch):
         for value in ("pending", "queued", "building", "ready", "failed", "cancelled")
     )
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    display_name = models.CharField(max_length=128, blank=True, default="")
     project = models.ForeignKey("catalog.ModelProject", on_delete=models.CASCADE, related_name="builds")
     source_job = models.ForeignKey(
         "training.TrainingJob",
@@ -129,6 +130,7 @@ class Deployment(ExecutionWatch):
         UNCONFIRMED = "unconfirmed", "Unconfirmed"
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    display_name = models.CharField(max_length=128, blank=True, default="")
     version = models.ForeignKey("registry.ModelVersion", on_delete=models.PROTECT, related_name="deployments")
     build = models.ForeignKey(Build, on_delete=models.PROTECT, related_name="deployments")
     backend = models.CharField(max_length=30, default="docker")

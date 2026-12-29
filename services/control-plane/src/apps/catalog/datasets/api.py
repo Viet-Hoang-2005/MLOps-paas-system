@@ -13,6 +13,11 @@ from apps.catalog.datasets import service
 from apps.catalog.models import DatasetReceipt, ModelProject
 from apps.ct.api import idempotency_key
 from common.contracts.validator import validate, validate_dto
+from common.display_names import (
+    DisplayNameMetadataSerializer,
+    filter_by_display_name_or_id,
+    order_by_display_name,
+)
 from ct_statistics import canonical_json
 
 
@@ -65,15 +70,27 @@ class DatasetEndpoint(APIView):
             rows = project.datasets.annotate(
                 references_count=Count("references", distinct=True), consumers_count=Count("consumers", distinct=True),
             ).order_by("-pk")
-            if cursor is not None:
+            if search := request.query_params.get("search"):
+                rows = filter_by_display_name_or_id(rows, search, "dataset")
+            ordering = request.query_params.get("ordering")
+            if ordering == "display_name":
+                rows = order_by_display_name(rows, "dataset", descending=False)
+            elif ordering == "-display_name":
+                rows = order_by_display_name(rows, "dataset", descending=True)
+            elif cursor is not None:
                 if not cursor.isascii() or not cursor.isdecimal() or len(cursor) > 18:
                     raise service.DatasetError(400, "validation_failed", "Use the next cursor returned by the server.")
                 rows = rows.filter(pk__lt=int(cursor))
             page = list(rows[:101])
+            next_cursor = (
+                None
+                if ordering in {"display_name", "-display_name"}
+                else (str(page[99].pk) if len(page) > 100 else None)
+            )
             return Response({"items": [service.view(row, include_upload=False,
                                                     reference_count=row.references_count + row.consumers_count)
                                        for row in page[:100]],
-                             "next_cursor": str(page[99].pk) if len(page) > 100 else None})
+                             "next_cursor": next_cursor})
         if self.action == "schema":
             version = find(project.versions, public_id=version_id, deletion_requested=False)
             storage = service.S3Storage()
@@ -139,6 +156,24 @@ class DatasetEndpoint(APIView):
         if self.action != "detail":
             return self.http_method_not_allowed(request)
         return self.write(request, project_id, dataset_id)
+
+    @transaction.atomic
+    def patch(self, request, project_id, dataset_id=None):
+        if self.action != "metadata":
+            return self.http_method_not_allowed(request)
+        serializer = DisplayNameMetadataSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        project = self.project(request, project_id, lock=True)
+        if project.deletion_state != "active":
+            raise service.DatasetError(409, "project_deleting", "This project is being deleted and cannot be renamed.")
+        dataset = find(project.datasets.select_for_update(), public_id=dataset_id)
+        if dataset.provenance.get("type") == "sealed_snapshot":
+            raise service.DatasetError(409, "revision_immutable", "This imported snapshot file is read-only.")
+        if dataset.state == "deleting":
+            raise service.DatasetError(409, "dataset_deleting", "This dataset is being deleted and cannot be renamed.")
+        dataset.display_name = serializer.validated_data["display_name"]
+        dataset.save(update_fields=["display_name"])
+        return Response(service.view(dataset, include_upload=False))
 
     @transaction.atomic
     def write(self, request, project_id, dataset_id):

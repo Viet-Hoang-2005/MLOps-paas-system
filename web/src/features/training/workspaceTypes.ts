@@ -24,6 +24,8 @@ export interface TrainingWorkspace extends Pick<
   | "deletion_error"
 > {
   status: "ready" | "preparing" | "running" | "deleting" | "delete_failed";
+  display_name?: string;
+  is_default_name?: boolean;
   job_count: number;
   active_job_id: string | null;
   outputs_purged_at?: string | null;

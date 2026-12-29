@@ -130,6 +130,7 @@ REPLAY_TERMINAL = ("stopped", "completed", "failed")
 class ReplayScenario(models.Model):
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     project = models.ForeignKey("catalog.ModelProject", on_delete=models.CASCADE, related_name="replay_scenarios")
+    display_name = models.CharField(max_length=128, blank=True, default="")
     checksum = models.CharField(max_length=64)
     manifest = models.JSONField()
 
@@ -146,6 +147,7 @@ class ReplaySession(models.Model):
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     project = models.ForeignKey("catalog.ModelProject", on_delete=models.CASCADE, related_name="replay_sessions")
+    display_name = models.CharField(max_length=128, blank=True, default="")
     policy = models.ForeignKey("ct.MaintenancePolicy", on_delete=models.CASCADE)
     policy_version = models.PositiveIntegerField()
     config_digest = models.CharField(max_length=64)
@@ -200,6 +202,7 @@ class ReplayMatrix(models.Model):
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     project = models.ForeignKey("catalog.ModelProject", on_delete=models.CASCADE, related_name="replay_matrices")
+    display_name = models.CharField(max_length=128, blank=True, default="")
     title = models.CharField(max_length=160)
     description = models.TextField(blank=True, default="")
     state = models.CharField(max_length=16, choices=[(key, key) for key in STATES], default="ready")

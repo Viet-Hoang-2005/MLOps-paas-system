@@ -16,6 +16,7 @@ from apps.ct.labeling import project_lock
 from apps.ct.models import LabelBudget, MaintenancePolicy
 from apps.experiments.models import REPLAY_TERMINAL
 from common.contracts import validator
+from common.display_names import effective_display_name
 from ct_statistics import POOLS
 
 from . import baseline, bindings, snapshots
@@ -155,6 +156,9 @@ def live_status(project):
             "active": True,
             "public_endpoint": project.access_mode == "public",
             "revision_id": rev_id,
+            "revision_display_name": (
+                effective_display_name(rev.display_name, rev.public_id, "config") if rev else None
+            ),
             "episode_key": config.get("episode"),
             "cutover_mode": config.get("cutover_mode", "manual_approval"),
             "policy_version": active.version,
@@ -167,10 +171,15 @@ def live_status(project):
         .order_by("-version")
         .first()
     )
+    last_rev_id = last.config.get("revision_id") if last else None
+    last_rev = project.config_revisions.filter(public_id=last_rev_id).first() if last_rev_id else None
     return {
         "active": False,
         "public_endpoint": project.access_mode == "public",
-        "revision_id": last.config.get("revision_id") if last else None,
+        "revision_id": last_rev_id,
+        "revision_display_name": (
+            effective_display_name(last_rev.display_name, last_rev.public_id, "config") if last_rev else None
+        ),
         "episode_key": last.config.get("episode") if last else None,
         "cutover_mode": last.config.get("cutover_mode") if last else None,
         "policy_version": last.version if last else None,

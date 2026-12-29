@@ -1,7 +1,11 @@
 import { routes } from "@/app/router/paths";
-import { useDriftReportData } from "@/features/monitoring/hooks/useDriftMonitoring";
+import {
+  useDriftReportData,
+  useRenameDriftRun,
+} from "@/features/monitoring/hooks/useDriftMonitoring";
 import { DriftDistributionModal } from "@/features/monitoring/components/DriftDistributionModal";
 import type { DriftColumnReport } from "@/features/monitoring/types";
+import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { CardSummary } from "@/shared/components/ui/Card";
@@ -15,6 +19,8 @@ import { Search } from "@/shared/components/ui/Search";
 import { Select } from "@/shared/components/ui/Select";
 import { Table } from "@/shared/components/data-display/Table";
 import { formatNumber } from "@/shared/i18n/formatters";
+import { defaultDisplayName } from "@/shared/lib/resourceName";
+import { toast } from "@/shared/lib/toastStore";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   Activity,
@@ -39,6 +45,7 @@ export default function DriftReportPage() {
     useState<DriftColumnReport | null>(null);
 
   const { data, isLoading, error } = useDriftReportData(runId);
+  const renameRun = useRenameDriftRun(data?.monitor_id, modelId);
 
   const handleDownloadFile = async (
     fileUrl: string | null | undefined,
@@ -175,9 +182,27 @@ export default function DriftReportPage() {
             to: modelId ? routes.projectMonitoring(modelId) : routes.monitoring,
           },
           {
-            label: runId ? runId.slice(0, 8) : t("reportPage.title"),
+            label:
+              data?.display_name ||
+              (runId ? runId.slice(0, 8) : t("reportPage.title")),
           },
         ]}
+        actions={
+          runId && data ? (
+            <EditableResourceName
+              name={data.display_name || defaultDisplayName("drift", runId)}
+              isDefaultName={data.is_default_name ?? !data.display_name}
+              isPending={renameRun.isPending}
+              onSave={async (nextName) => {
+                await renameRun.mutateAsync({
+                  runId,
+                  displayName: nextName,
+                });
+                toast.success(t("runNameUpdated"));
+              }}
+            />
+          ) : undefined
+        }
         back
       />
 

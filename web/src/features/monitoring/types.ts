@@ -6,6 +6,9 @@ export interface DriftMonitoringResult {
   execution_deadline_at?: string | null;
   runtime_started_at?: string | null;
   id: ResourceId;
+  display_name?: string;
+  is_default_name?: boolean;
+  monitor_display_name?: string;
   status: string;
   report_html_uri: string;
   report_json_uri: string;
@@ -26,6 +29,8 @@ export interface DriftMonitoringJob {
   version_id: ResourceId;
   reference_name: string;
   name: string;
+  display_name?: string;
+  is_default_name?: boolean;
   trigger_threshold: number;
   backend: string;
   is_active: boolean;
@@ -39,6 +44,7 @@ export interface DriftMonitorInput {
   project_id: ResourceId;
   trigger_threshold: number;
   version_id: ResourceId;
+  display_name?: string | null;
   reference_file?: File | null;
 }
 
@@ -71,7 +77,10 @@ export interface DriftColumnReport {
 
 export interface DriftReportData {
   run_id: string;
+  display_name?: string;
+  is_default_name?: boolean;
   monitor_id: string;
+  monitor_display_name?: string;
   project_id: string;
   project_name: string;
   version: string;

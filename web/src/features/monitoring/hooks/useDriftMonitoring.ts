@@ -9,6 +9,8 @@ import {
   getProductionDataCount,
   listDriftMonitoringJobs,
   listProductionData,
+  renameDriftMonitor,
+  renameDriftRun,
   runDriftMonitoringJob,
   updateDriftMonitoringJob,
 } from "@/features/monitoring/api/driftApi";
@@ -218,5 +220,68 @@ export function useDriftReportData(runId?: string) {
     queryKey: driftQueryKeys.reportData(runId ?? ""),
     queryFn: () => getDriftReportData(runId!),
     enabled: Boolean(runId),
+  });
+}
+
+export function useRenameDriftMonitor(projectId?: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      displayName,
+    }: {
+      id: string;
+      displayName: string | null;
+    }) => renameDriftMonitor(id, displayName),
+    onSuccess: async (monitor) => {
+      queryClient.setQueryData(driftQueryKeys.detail(monitor.id), monitor);
+      const targetProjectId = projectId || monitor.project_id;
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: driftQueryKeys.detail(monitor.id),
+        }),
+        ...(targetProjectId
+          ? [
+              queryClient.invalidateQueries({
+                queryKey: driftQueryKeys.monitors(targetProjectId),
+              }),
+            ]
+          : []),
+      ]);
+    },
+  });
+}
+
+export function useRenameDriftRun(monitorId?: string, projectId?: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      runId,
+      displayName,
+    }: {
+      runId: string;
+      displayName: string | null;
+    }) => renameDriftRun(runId, displayName),
+    onSuccess: async (_run, variables) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: driftQueryKeys.reportData(variables.runId),
+        }),
+        ...(monitorId
+          ? [
+              queryClient.invalidateQueries({
+                queryKey: driftQueryKeys.detail(monitorId),
+              }),
+            ]
+          : []),
+        ...(projectId
+          ? [
+              queryClient.invalidateQueries({
+                queryKey: driftQueryKeys.monitors(projectId),
+              }),
+            ]
+          : []),
+      ]);
+    },
   });
 }

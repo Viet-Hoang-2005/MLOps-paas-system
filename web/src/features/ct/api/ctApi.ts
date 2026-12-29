@@ -277,6 +277,17 @@ export const ctApi = {
         { headers: { "Idempotency-Key": crypto.randomUUID() } },
       )
     ).data,
+  renameMaintenanceRun: async (
+    projectId: string,
+    runId: string,
+    displayName: string | null,
+  ) =>
+    (
+      await apiClient.patch<MaintenanceRun>(
+        ctURL(projectId, "maintenance-runs", runId, "metadata"),
+        { display_name: displayName },
+      )
+    ).data,
   reset: async (projectId: string) =>
     (
       await apiClient.delete<{ deleted: boolean }>(

@@ -1,14 +1,17 @@
+from django.db import transaction
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.drift.models import DriftRun
 from apps.drift.monitors.deletion import delete_drift_run
 from apps.drift.runs.lifecycle import request_run
 from apps.drift.runs.logs import drift_run_logs
 from apps.drift.runs.reports import get_drift_report_data, report_uri_for_run
-from apps.drift.runs.serializers import DriftRunSerializer
+from apps.drift.runs.serializers import DriftRunCreateSerializer, DriftRunSerializer
 from apps.drift.selectors import monitor_for_user, run_for_user, run_for_user_readonly
 from common.api.exceptions import Conflict
+from common.display_names import DisplayNameMetadataSerializer
 from infrastructure.storage import S3Storage
 from infrastructure.telemetry.runtime_logs import runtime_log_page
 
@@ -16,7 +19,13 @@ from infrastructure.telemetry.runtime_logs import runtime_log_page
 class DriftRunEndpoint(APIView):
     def post(self, request, monitor_id):
         monitor = monitor_for_user(request.user, monitor_id)
-        run = request_run(monitor, request.headers.get("Idempotency-Key"))
+        payload = DriftRunCreateSerializer(data=request.data or {})
+        payload.is_valid(raise_exception=True)
+        run = request_run(
+            monitor,
+            request.headers.get("Idempotency-Key"),
+            display_name=payload.validated_data.get("display_name", ""),
+        )
         return Response(DriftRunSerializer(run).data, status=status.HTTP_202_ACCEPTED)
 
 
@@ -54,10 +63,36 @@ class DriftRunReportDataEndpoint(APIView):
 
 
 class DriftRunDetailEndpoint(APIView):
+    def get(self, request, run_id):
+        run = run_for_user_readonly(request.user, run_id)
+        return Response(DriftRunSerializer(run).data)
+
     def delete(self, request, run_id):
         run = run_for_user(request.user, run_id)
         delete_drift_run(run)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class DriftRunMetadataEndpoint(APIView):
+    def patch(self, request, run_id):
+        serializer = DisplayNameMetadataSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            run = run_for_user(request.user, run_id)
+            locked = (
+                DriftRun.objects.select_for_update()
+                .select_related("monitor", "monitor__version", "monitor__version__project")
+                .get(pk=run.pk)
+            )
+            if (
+                locked.monitor.deletion_requested
+                or locked.monitor.version.deletion_requested
+                or locked.monitor.version.project.deletion_state != "active"
+            ):
+                raise Conflict("This drift run is being deleted and cannot be renamed.")
+            locked.display_name = serializer.validated_data["display_name"]
+            locked.save(update_fields=["display_name"])
+        return Response(DriftRunSerializer(locked).data)
 
 
 class DriftRunCancelEndpoint(APIView):

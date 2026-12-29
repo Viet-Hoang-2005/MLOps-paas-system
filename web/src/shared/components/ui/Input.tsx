@@ -10,16 +10,17 @@ import { Eye, EyeOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/shared/components/ui/Button";
 
-export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+export interface InputProps
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, "size"> {
   label?: string;
   error?: string;
   helperText?: string;
   icon?: ReactNode;
   rightElement?: ReactNode;
-  controlSize?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg";
 }
 
-const inputSizeClasses: Record<NonNullable<InputProps["controlSize"]>, string> = {
+const inputSizeClasses: Record<NonNullable<InputProps["size"]>, string> = {
   sm: "h-9 px-3",
   md: "h-10 px-3",
   lg: "h-12 px-4",
@@ -32,7 +33,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     helperText,
     icon,
     rightElement,
-    controlSize,
+    size="lg",
     className,
     id,
     ...props
@@ -73,7 +74,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
             placeholder:text-color-muted-foreground hover:border-input-hover focus:border-input-hover focus-visible:ring-2 focus-visible:ring-ring/20
             disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-disabled disabled:text-color-foreground-disabled
             disabled:hover:border-border`,
-            controlSize ? inputSizeClasses[controlSize] : "h-14 px-4",
+            size ? inputSizeClasses[size] : "h-14 px-4",
             icon && "pl-11",
             rightElement && "pr-12",
             error &&

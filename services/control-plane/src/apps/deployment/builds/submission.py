@@ -107,7 +107,9 @@ def inherit_input_rules(source, artifact, storage):
     source.size_bytes = artifact.size_bytes
 
 
-def request_training_build(*, job, backend, output_revision=None, storage=None, maintenance_run_id=None):
+def request_training_build(
+    *, job, backend, output_revision=None, storage=None, maintenance_run_id=None, display_name=""
+):
     """Create or reuse the image build backed by immutable training outputs."""
 
     storage = storage or S3Storage()
@@ -221,6 +223,7 @@ def request_training_build(*, job, backend, output_revision=None, storage=None, 
                 return existing, False
             build = Build.objects.create(
                 public_id=build_public_id,
+                display_name=display_name,
                 project=job.project,
                 source_job=job,
                 source_job_reference=job.public_id,
@@ -284,7 +287,7 @@ def _training_summaries(storage, summary_sources):
     return result
 
 
-def request_preview_build(*, project, revision, backend, storage=None):
+def request_preview_build(*, project, revision, backend, storage=None, display_name=""):
     storage = storage or S3Storage()
 
     # 1. Validate and snapshot under the lock.
@@ -320,6 +323,7 @@ def request_preview_build(*, project, revision, backend, storage=None):
             _check_preview(project, revision)
             build = Build.objects.create(
                 public_id=build_public_id,
+                display_name=display_name,
                 project=project,
                 preview_revision=revision,
                 flavor=flavor,

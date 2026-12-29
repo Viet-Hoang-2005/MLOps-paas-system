@@ -220,7 +220,7 @@ export function ResilienceOperatorPanel({
                     }))}
                   />
                   <Input
-                    controlSize="lg"
+                    size="lg"
                     type="number"
                     min={1}
                     label={t("resilience.operator.seed")}
@@ -228,7 +228,7 @@ export function ResilienceOperatorPanel({
                     onChange={(e) => setSeed(e.target.value)}
                   />
                   <Input
-                    controlSize="lg"
+                    size="lg"
                     label={t("resilience.operator.revision")}
                     value={revision}
                     onChange={(e) => setRevision(e.target.value)}

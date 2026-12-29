@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { notificationQueryKeys } from "@/features/notifications/queryKeys";
 import {
   deleteModelProject,
+  patchModelProject,
   updateModelProject,
 } from "@/features/projects/api/projectApi";
 import {
@@ -36,6 +37,23 @@ export function useProjectActions(callbacks: ProjectActionCallbacks = {}) {
       callbacks.afterUpdate?.();
     },
   });
+  const patch = useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: Partial<ModelProjectFormValues>;
+    }) => patchModelProject(id, payload),
+    onSuccess: async (_, { id }) => {
+      callbacks.onUpdated?.();
+      await Promise.all([
+        invalidateProject(client, id),
+        client.invalidateQueries({ queryKey: notificationQueryKeys.all }),
+      ]);
+      callbacks.afterUpdate?.();
+    },
+  });
   const remove = useMutation({
     mutationFn: (id: string) => deleteModelProject(id),
     onSuccess: async (_, id) => {
@@ -44,5 +62,5 @@ export function useProjectActions(callbacks: ProjectActionCallbacks = {}) {
       callbacks.afterDelete?.();
     },
   });
-  return { update, remove };
+  return { update, patch, remove };
 }

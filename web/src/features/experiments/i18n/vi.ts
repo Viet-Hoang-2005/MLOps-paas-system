@@ -347,6 +347,10 @@ export const experimentsVi = {
     openReplayConsole: "Mở bảng điều khiển Replay",
     noProjectSelected: "Chọn một dự án mô hình để xem các lượt Replay, so sánh hoặc chạy ma trận thực nghiệm.",
     sessionId: "ID phiên",
+    name: "Tên",
+    id: "ID",
+    searchPlaceholder: "Tìm theo tên hoặc ID...",
+    sessionNameUpdated: "Đã cập nhật tên phiên Replay.",
     openSession: "Mở",
     selfServiceTitle: "Huấn luyện liên tục Self-Service · {{project}}",
     selfServiceDescription:

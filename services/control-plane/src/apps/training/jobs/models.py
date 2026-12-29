@@ -33,6 +33,7 @@ class TrainingJob(ExecutionWatch):
     ACCELERATORS = (("none", "None"), ("gpu", "GPU"))
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    display_name = models.CharField(max_length=128, blank=True, default="")
     project = models.ForeignKey(
         "catalog.ModelProject", on_delete=models.SET_NULL, related_name="training_jobs", null=True, blank=True
     )

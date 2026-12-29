@@ -9,6 +9,7 @@ import { useRecipes } from "@/features/ct/hooks/useCtWorkspaceQueries";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { CtContent } from "@/features/ct/components/CtContent";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
 import { InfoItem } from "@/shared/components/data-display/InfoItem";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
@@ -19,6 +20,11 @@ import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
 import { ResourceId } from "@/shared/components/data-display/ResourceId";
+import {
+  defaultDisplayName,
+  formatResourceLabel,
+} from "@/shared/lib/resourceName";
+import { toast } from "@/shared/lib/toastStore";
 import { Input } from "@/shared/components/ui/Input";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { Select } from "@/shared/components/ui/Select";
@@ -315,13 +321,16 @@ export function Revisions({
           .filter((row) => row.state === "ready")
           .map((row) => ({
             value: row.id,
-            label: row.title + " · " + row.id.slice(0, 8),
+            label: formatResourceLabel(row.display_name ?? row.title, row.id),
           })),
         "bindings.recipe_id": (() => {
           const list = recipesQuery.data?.recipes ?? [];
           const mapped = list.map((item) => ({
             value: item.id,
-            label: `${item.document.title} · ${item.id.slice(0, 8)}`,
+            label: formatResourceLabel(
+              item.display_name ?? item.document.title,
+              item.id,
+            ),
           }));
           if (value && !list.some((item) => item.id === String(value))) {
             mapped.unshift({
@@ -392,7 +401,7 @@ export function Revisions({
     return (
       <Input
         key={path}
-        controlSize="lg"
+        size="lg"
         label={label}
         helperText={hint}
         disabled={locked || busy}
@@ -440,9 +449,15 @@ export function Revisions({
   }
 
   function revisionLabel(r: ConfigRevision) {
+    const labelName = formatResourceLabel(
+      r.display_name ?? r.document.title,
+      r.id,
+    );
     return (
       "#" +
       number(r.revision) +
+      " · " +
+      labelName +
       " · " +
       t("self." + r.state) +
       " · " +
@@ -597,7 +612,39 @@ export function Revisions({
               <Title
                 title={
                   <span className="inline-flex flex-wrap items-center gap-2">
-                    <span>{doc?.title || selected.document.title}</span>
+                    {selected.version > 0 ? (
+                      <>
+                        <EditableResourceName
+                          name={
+                            selected.display_name ||
+                            defaultDisplayName("config", selected.id)
+                          }
+                          isDefaultName={
+                            selected.is_default_name ?? !selected.display_name
+                          }
+                          onSave={async (nextName) => {
+                            const updated = await ctWorkspaceApi.renameRevision(
+                              projectId,
+                              selected.id,
+                              nextName,
+                            );
+                            select(updated);
+                            await Promise.all([
+                              client.invalidateQueries({
+                                queryKey: ctQueryKeys.revisions(projectId),
+                              }),
+                              client.invalidateQueries({
+                                queryKey: ctQueryKeys.liveStatus(projectId),
+                              }),
+                            ]);
+                            toast.success(t("fields.revisionNameUpdated"));
+                          }}
+                        />
+                        <ResourceId value={selected.id} maxLength={8} />
+                      </>
+                    ) : (
+                      <span>{doc?.title || selected.document.title}</span>
+                    )}
                     <Badge
                       variant={
                         locked
@@ -896,6 +943,30 @@ function Baseline({
               <span className="text-style-section-title text-color-foreground">
                 {t("self.baseline")}
               </span>
+              {baseline.id && (
+                <>
+                  <EditableResourceName
+                    name={
+                      baseline.display_name ||
+                      defaultDisplayName("baseline", baseline.id)
+                    }
+                    isDefaultName={
+                      baseline.is_default_name ?? !baseline.display_name
+                    }
+                    onSave={async (nextName) => {
+                      await ctWorkspaceApi.renameBaseline(
+                        projectId,
+                        revision,
+                        baseline.id!,
+                        nextName,
+                      );
+                      await query.refetch();
+                      toast.success(t("fields.baselineNameUpdated"));
+                    }}
+                  />
+                  <ResourceId value={baseline.id} maxLength={8} />
+                </>
+              )}
               <Badge
                 variant={
                   baseline.state === "ready"

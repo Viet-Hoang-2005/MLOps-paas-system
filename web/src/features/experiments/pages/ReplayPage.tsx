@@ -8,10 +8,13 @@ import {
   ReplayStatus,
 } from "@/features/experiments/components/ReplayDetails";
 import {
+  useRenameReplay,
   useReplay,
   useReplayCommand,
 } from "@/features/experiments/hooks/useReplays";
 import { replayActions } from "@/features/experiments/types";
+import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Loading } from "@/shared/components/feedback/Loading";
@@ -20,6 +23,8 @@ import { PageStack } from "@/shared/components/layout/PageStack";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { formatDateTime } from "@/shared/i18n/formatters";
+import { defaultDisplayName } from "@/shared/lib/resourceName";
+import { toast } from "@/shared/lib/toastStore";
 
 export default function ReplayPage() {
   const { replayId = "" } = useParams();
@@ -50,6 +55,7 @@ function ReplayConsole({ id }: { id: string }) {
   const { t, i18n } = useTranslation("experiments");
   const query = useReplay(id);
   const command = useReplayCommand();
+  const renameReplay = useRenameReplay();
   const [confirmStop, setConfirmStop] = useState(false);
 
   if (query.isPending) return <Loading className="min-h-64" />;
@@ -65,12 +71,32 @@ function ReplayConsole({ id }: { id: string }) {
     <>
       <Card padding="md" className="flex flex-col gap-section">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 wrap-anywhere">
-            <h2 className="text-style-section-title text-color-foreground">
-              {session.project_name}
-            </h2>
-            <p className="text-style-body text-color-muted-foreground">
-              {t("replay." + session.mode)}
+          <div className="min-w-0 wrap-anywhere flex flex-col gap-tight">
+            <div className="flex flex-wrap items-center gap-2">
+              <EditableResourceName
+                name={
+                  session.display_name ||
+                  defaultDisplayName("replay", session.id)
+                }
+                isDefaultName={
+                  session.is_default_name ?? !session.display_name
+                }
+                textClassName="text-style-section-title text-color-foreground"
+                isPending={renameReplay.isPending}
+                onSave={async (nextName) => {
+                  await renameReplay.mutateAsync({
+                    id: session.id,
+                    displayName: nextName,
+                  });
+                  toast.success(t("ui.sessionNameUpdated"));
+                }}
+              />
+              <ResourceId value={session.id} maxLength={8} />
+            </div>
+            <p className="flex flex-wrap items-center gap-1.5 text-style-body text-color-muted-foreground">
+              <span>{session.project_name}</span>
+              <span aria-hidden="true">·</span>
+              <span>{t("replay." + session.mode)}</span>
             </p>
           </div>
           <div role="status">

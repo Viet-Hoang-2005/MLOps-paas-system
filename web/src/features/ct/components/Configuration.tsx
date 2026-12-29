@@ -434,7 +434,7 @@ function EpisodeForm({
                 required
                 maxLength={160}
                 pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]*"
-                controlSize="lg"
+                size="lg"
                 label={t("overview.episode")}
                 helperText={t("ui.episodePatternHint")}
                 defaultValue={current?.episode}
@@ -454,7 +454,7 @@ function EpisodeForm({
               <Input
                 name="deadline"
                 required
-                controlSize="lg"
+                size="lg"
                 label={t("configuration.deadline")}
                 placeholder={t("configuration.example")}
                 helperText={t("configuration.example")}
@@ -472,7 +472,7 @@ function EpisodeForm({
                 name="seed"
                 required
                 type="number"
-                controlSize="lg"
+                size="lg"
                 label={t("configuration.seed")}
                 min={0}
                 max={Number.MAX_SAFE_INTEGER}
@@ -482,7 +482,7 @@ function EpisodeForm({
                 name="window_seconds"
                 required
                 type="number"
-                controlSize="lg"
+                size="lg"
                 label={t("configuration.window_seconds")}
                 min={60}
                 max={86400}
@@ -492,7 +492,7 @@ function EpisodeForm({
                 name="grace_seconds"
                 required
                 type="number"
-                controlSize="lg"
+                size="lg"
                 label={t("configuration.grace_seconds")}
                 min={0}
                 max={3600}
@@ -512,7 +512,7 @@ function EpisodeForm({
                   type="number"
                   name={name}
                   required
-                  controlSize="lg"
+                  size="lg"
                   min={0}
                   max={2147483647}
                   label={t("configuration.quota", {

@@ -1,6 +1,10 @@
 import { routes } from "@/app/router/paths";
 import { useTrainingJobsList } from "@/features/training/hooks/useTrainingJobsList";
 import {
+  useRenameTrainingJob,
+  useRenameTrainingWorkspace,
+} from "@/features/training/hooks/useRenameTraining";
+import {
   useTrainingWorkspaces,
   useTrainingWorkspaceActions,
 } from "@/features/training/hooks/useTrainingWorkspaces";
@@ -8,6 +12,7 @@ import { useProjectList } from "@/features/projects/hooks/useModelProjects";
 import type { TrainingJob } from "@/features/training/types";
 import { type TrainingWorkspace } from "@/features/training/workspaceTypes";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
 import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Table } from "@/shared/components/data-display/Table";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
@@ -18,9 +23,11 @@ import { PageStack } from "@/shared/components/layout/PageStack";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
+import { Input } from "@/shared/components/ui/Input";
 import { Select } from "@/shared/components/ui/Select";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { formatDateTime, formatDuration } from "@/shared/i18n/formatters";
+import { shortenResourceId } from "@/shared/lib/resourceName";
 import { toast } from "@/shared/lib/toastStore";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -67,12 +74,17 @@ export default function TrainingModelPage() {
   );
 
   const [workspaceStatus, setWorkspaceStatus] = useState("all");
+  const [workspaceSearch, setWorkspaceSearch] = useState("");
   const [jobStatus, setJobStatus] = useState("all");
+  const [jobSearch, setJobSearch] = useState("");
   const [computeFilter, setComputeFilter] = useState<"all" | "cpu" | "gpu">(
     "all",
   );
   const [deleting, setDeleting] = useState<TrainingWorkspace | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const renameWorkspace = useRenameTrainingWorkspace();
+  const renameJob = useRenameTrainingJob();
 
   const { create, remove, refresh, clear } = useTrainingWorkspaceActions(
     (workspace) => {
@@ -104,17 +116,38 @@ export default function TrainingModelPage() {
   const workspaceColumns = useMemo<ColumnDef<TrainingWorkspace>[]>(
     () => [
       {
+        accessorKey: "display_name",
+        header: t("workspaceHistory.name"),
+        cell: ({ row }) => {
+          const ws = row.original;
+          const displayName =
+            ws.display_name || `workspace-${shortenResourceId(ws.id)}`;
+          return (
+            <EditableResourceName
+              name={displayName}
+              isDefaultName={ws.is_default_name ?? true}
+              editable={ws.status !== "deleting"}
+              isPending={
+                renameWorkspace.isPending &&
+                renameWorkspace.variables?.id === ws.id
+              }
+              mode="popover"
+              to={routes.trainingWorkspace(ws.id)}
+              onSave={async (nextName) => {
+                await renameWorkspace.mutateAsync({
+                  id: ws.id,
+                  displayName: nextName,
+                });
+                toast.success(t("studio.workspaceNameUpdated"));
+              }}
+            />
+          );
+        },
+      },
+      {
         accessorKey: "id",
         header: t("workspaceHistory.workspaceId"),
-        cell: ({ row }) => (
-          <Button
-            variant="link"
-            size="inline"
-            onClick={() => open(row.original.id)}
-          >
-            {row.original.id}
-          </Button>
-        ),
+        cell: ({ row }) => <ResourceId value={row.original.id} />,
       },
       { accessorKey: "job_count", header: t("workspaceHistory.title") },
       {
@@ -187,11 +220,30 @@ export default function TrainingModelPage() {
         ),
       },
     ],
-    [t, tCommon, i18n.language, open],
+    [t, tCommon, i18n.language, open, renameWorkspace],
   );
+
+  const filteredWorkspaces = useMemo(() => {
+    const query = workspaceSearch.trim().toLowerCase();
+    return (workspacesQuery.data?.workspaces ?? []).filter((row) => {
+      if (workspaceStatus !== "all" && row.status !== workspaceStatus) {
+        return false;
+      }
+      if (!query) return true;
+      const name = (
+        row.display_name || `workspace-${shortenResourceId(row.id)}`
+      ).toLowerCase();
+      return (
+        name.includes(query) ||
+        row.id.toLowerCase().includes(query) ||
+        row.id.replace(/-/g, "").toLowerCase().startsWith(query.replace(/-/g, ""))
+      );
+    });
+  }, [workspaceSearch, workspaceStatus, workspacesQuery.data?.workspaces]);
 
   const filteredJobs = useMemo(() => {
     const list = jobsQuery.data?.training_jobs ?? [];
+    const query = jobSearch.trim().toLowerCase();
     return list.filter((job) => {
       if (project === "unassigned") {
         if (job.project_id) return false;
@@ -202,29 +254,57 @@ export default function TrainingModelPage() {
       const isGpu = job.accelerator_type === "gpu";
       if (computeFilter === "gpu" && !isGpu) return false;
       if (computeFilter === "cpu" && isGpu) return false;
+      if (query) {
+        const name = (
+          job.display_name || `training-${shortenResourceId(job.id)}`
+        ).toLowerCase();
+        const match =
+          name.includes(query) ||
+          job.id.toLowerCase().includes(query) ||
+          job.id
+            .replace(/-/g, "")
+            .toLowerCase()
+            .startsWith(query.replace(/-/g, ""));
+        if (!match) return false;
+      }
       return true;
     });
-  }, [computeFilter, jobStatus, jobsQuery.data?.training_jobs, project]);
+  }, [computeFilter, jobSearch, jobStatus, jobsQuery.data?.training_jobs, project]);
 
   const jobColumns = useMemo<ColumnDef<TrainingJob>[]>(
     () => [
       {
+        accessorKey: "display_name",
+        header: t("workspaceHistory.name"),
+        cell: ({ row }) => {
+          const job = row.original;
+          const displayName =
+            job.display_name || `training-${shortenResourceId(job.id)}`;
+          return (
+            <EditableResourceName
+              name={displayName}
+              isDefaultName={job.is_default_name ?? true}
+              editable={!job.deletion_pending}
+              isPending={
+                renameJob.isPending && renameJob.variables?.id === job.id
+              }
+              mode="popover"
+              to={routes.trainingJob(job.workspace_id, job.id)}
+              onSave={async (nextName) => {
+                await renameJob.mutateAsync({
+                  id: job.id,
+                  displayName: nextName,
+                });
+                toast.success(t("studio.jobNameUpdated"));
+              }}
+            />
+          );
+        },
+      },
+      {
         accessorKey: "id",
         header: t("workspaceHistory.jobId"),
-        cell: ({ row }) => (
-          <Button
-            asChild
-            variant="link"
-            size="inline"
-            className="font-mono"
-          >
-            <Link
-              to={routes.trainingJob(row.original.workspace_id, row.original.id)}
-            >
-              {row.original.id.slice(0, 12)}
-            </Link>
-          </Button>
-        ),
+        cell: ({ row }) => <ResourceId value={row.original.id} />,
       },
       {
         accessorKey: "workspace_id",
@@ -329,7 +409,7 @@ export default function TrainingModelPage() {
         ),
       },
     ],
-    [i18n.language, projectNameMap, t, tCommon],
+    [i18n.language, projectNameMap, renameJob, t, tCommon],
   );
 
   return (
@@ -390,8 +470,13 @@ export default function TrainingModelPage() {
       {tab === "workspaces" && (
         <>
           <FilterBar
-            hasActiveFilters={workspaceStatus !== "all"}
-            onReset={() => setWorkspaceStatus("all")}
+            hasActiveFilters={
+              workspaceStatus !== "all" || workspaceSearch.trim() !== ""
+            }
+            onReset={() => {
+              setWorkspaceStatus("all");
+              setWorkspaceSearch("");
+            }}
             actions={
               <Button
                 className="shrink-0"
@@ -405,6 +490,15 @@ export default function TrainingModelPage() {
               </Button>
             }
           >
+            <div className="w-full sm:w-64">
+              <Input
+                size="md"
+                aria-label={t("workspaceHistory.searchPlaceholder")}
+                placeholder={t("workspaceHistory.searchPlaceholder")}
+                value={workspaceSearch}
+                onChange={(event) => setWorkspaceSearch(event.target.value)}
+              />
+            </div>
             <div className="w-full sm:w-60">
               <Select
                 aria-label={t("workspaceHistory.workspaceStatus")}
@@ -444,10 +538,7 @@ export default function TrainingModelPage() {
             />
           ) : (
             <Table
-              data={(workspacesQuery.data?.workspaces ?? []).filter(
-                (row) =>
-                  workspaceStatus === "all" || row.status === workspaceStatus,
-              )}
+              data={filteredWorkspaces}
               columns={workspaceColumns}
               getRowId={(row) => row.id}
               loading={workspacesQuery.isLoading}
@@ -460,10 +551,15 @@ export default function TrainingModelPage() {
       {tab === "jobs" && (
         <>
           <FilterBar
-            hasActiveFilters={jobStatus !== "all" || computeFilter !== "all"}
+            hasActiveFilters={
+              jobStatus !== "all" ||
+              computeFilter !== "all" ||
+              jobSearch.trim() !== ""
+            }
             onReset={() => {
               setJobStatus("all");
               setComputeFilter("all");
+              setJobSearch("");
             }}
             actions={
               <Button
@@ -478,6 +574,15 @@ export default function TrainingModelPage() {
               </Button>
             }
           >
+            <div className="w-full sm:w-64">
+              <Input
+                size="md"
+                aria-label={t("workspaceHistory.searchPlaceholder")}
+                placeholder={t("workspaceHistory.searchPlaceholder")}
+                value={jobSearch}
+                onChange={(event) => setJobSearch(event.target.value)}
+              />
+            </div>
             <div className="w-full sm:w-52">
               <Select
                 aria-label={t("workspaceHistory.status")}

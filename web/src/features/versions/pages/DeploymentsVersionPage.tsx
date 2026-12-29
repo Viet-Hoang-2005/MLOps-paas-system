@@ -8,6 +8,7 @@ import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { formatDateTime } from "@/shared/i18n/formatters";
+import { defaultDisplayName } from "@/shared/lib/resourceName";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ExternalLink } from "lucide-react";
 import { useMemo } from "react";
@@ -33,14 +34,44 @@ export function DeploymentsVersionPage({
 
   const columns: ColumnDef<Deployment>[] = [
     {
+      accessorKey: "display_name",
+      header: tCommon("fields.name"),
+      cell: ({ row }) => {
+        const name =
+          row.original.display_name ||
+          defaultDisplayName("deploy", row.original.id);
+        return (
+          <Link
+            to={runDeploymentPath(
+              projectId,
+              row.original.build_id,
+              row.original.id,
+            )}
+            className="text-style-body-strong text-color-primary hover:underline"
+          >
+            {name}
+          </Link>
+        );
+      },
+    },
+    {
       accessorKey: "id",
       header: t("workspace.deploymentId"),
-      cell: ({ row }) => <ResourceId value={row.original.id} />,
+      cell: ({ row }) => <ResourceId value={row.original.id} maxLength={8} />,
     },
     {
       accessorKey: "build_id",
       header: t("workspace.buildId"),
-      cell: ({ row }) => <ResourceId value={row.original.build_id} />,
+      cell: ({ row }) => (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {row.original.build_display_name && (
+            <span className="max-w-36 truncate text-style-body text-color-foreground">
+              {row.original.build_display_name}
+            </span>
+          )}
+          <ResourceId value={row.original.build_id} maxLength={8} />
+        </div>
+      ),
     },
     {
       accessorKey: "status",

@@ -8,11 +8,15 @@ import type { DriftMonitoringJob } from "@/features/monitoring/types";
 const {
   useDriftMonitoringJobs,
   useDeleteDriftMonitoringJob,
+  useRenameDriftMonitor,
+  useRenameDriftRun,
   useRunDriftMonitoringJob,
   useProjectVersions,
 } = vi.hoisted(() => ({
   useDriftMonitoringJobs: vi.fn(),
   useDeleteDriftMonitoringJob: vi.fn(),
+  useRenameDriftMonitor: vi.fn(),
+  useRenameDriftRun: vi.fn(),
   useRunDriftMonitoringJob: vi.fn(),
   useProjectVersions: vi.fn(),
 }));
@@ -20,6 +24,8 @@ const {
 vi.mock("@/features/monitoring/hooks/useDriftMonitoring", () => ({
   useDriftMonitoringJobs,
   useDeleteDriftMonitoringJob,
+  useRenameDriftMonitor,
+  useRenameDriftRun,
   useRunDriftMonitoringJob,
 }));
 
@@ -88,6 +94,14 @@ beforeEach(() => {
     reset: vi.fn(),
   });
   useRunDriftMonitoringJob.mockReturnValue({ mutate: vi.fn() });
+  useRenameDriftMonitor.mockReturnValue({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  });
+  useRenameDriftRun.mockReturnValue({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  });
   useProjectVersions.mockReturnValue({
     data: [{ id: "ver-1", version: "1" }],
   });
@@ -114,7 +128,7 @@ describe("DriftMonitoringPage", () => {
     ).toHaveAttribute("href", "/dashboard/projects/proj-1/ct");
 
     await user.click(screen.getByRole("button", { name: "Run history" }));
-    expect(screen.getByText("run-drift-1")).toBeVisible();
-    expect(screen.getByText("run-fail-2")).toBeVisible();
+    expect(screen.getByText("run-drif")).toBeVisible();
+    expect(screen.getByText("run-fail")).toBeVisible();
   });
 });

@@ -48,6 +48,7 @@ class MaintenanceRun(VersionReferenceModel):
     )
 
     project = models.ForeignKey("catalog.ModelProject", on_delete=models.CASCADE, related_name="maintenance_runs")
+    display_name = models.CharField(max_length=128, blank=True, default="")
     decision = models.OneToOneField("ct.MaintenanceDecision", on_delete=models.PROTECT, related_name="maintenance_run")
     expected_champion = models.ForeignKey(
         "registry.ModelVersion", on_delete=models.PROTECT, related_name="expected_maintenance_runs"

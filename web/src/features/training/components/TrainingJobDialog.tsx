@@ -2,6 +2,8 @@ import {
   useTrainingJobs,
   useTrainingJobDeletion,
 } from "@/features/training/hooks/useTrainingJobs";
+import { useRenameTrainingJob } from "@/features/training/hooks/useRenameTraining";
+import { routes } from "@/app/router/paths";
 
 import { useCallback, useMemo, useState } from "react";
 
@@ -10,6 +12,8 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Eye, Trash2, ArrowLeft } from "lucide-react";
 import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
+import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Table } from "@/shared/components/data-display/Table";
 import { Button } from "@/shared/components/ui/Button";
 import { Badge } from "@/shared/components/ui/Badge";
@@ -18,6 +22,7 @@ import { Select } from "@/shared/components/ui/Select";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { formatDateTime } from "@/shared/i18n/formatters";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import { shortenResourceId } from "@/shared/lib/resourceName";
 import { toast } from "@/shared/lib/toastStore";
 
 import { getJobStatusVariant } from "@/features/training/lib/status";
@@ -46,6 +51,7 @@ export function TrainingJobDialog({
   const { t, i18n } = useTranslation("training");
   const navigate = useNavigate();
   const { remove, refresh, clear } = useTrainingJobDeletion(workspaceId);
+  const renameJob = useRenameTrainingJob();
   const [statusFilter, setStatusFilter] = useState("all");
   const [deleting, setDeleting] = useState<TrainingJob | null>(null);
   const [busy, setBusy] = useState(false);
@@ -73,17 +79,38 @@ export function TrainingJobDialog({
   const columns = useMemo<ColumnDef<TrainingJob>[]>(
     () => [
       {
+        accessorKey: "display_name",
+        header: t("workspaceHistory.name"),
+        cell: ({ row }) => {
+          const job = row.original;
+          const displayName =
+            job.display_name || `training-${shortenResourceId(job.id)}`;
+          return (
+            <EditableResourceName
+              name={displayName}
+              isDefaultName={job.is_default_name ?? true}
+              editable={!job.deletion_pending}
+              isPending={
+                renameJob.isPending && renameJob.variables?.id === job.id
+              }
+              mode="popover"
+              to={routes.trainingJob(workspaceId, job.id)}
+              onNavigate={onClose}
+              onSave={async (nextName) => {
+                await renameJob.mutateAsync({
+                  id: job.id,
+                  displayName: nextName,
+                });
+                toast.success(t("studio.jobNameUpdated"));
+              }}
+            />
+          );
+        },
+      },
+      {
         accessorKey: "id",
         header: t("workspaceHistory.jobId"),
-        cell: ({ row }) => (
-          <Button
-            variant="link"
-            size="inline"
-            onClick={() => open(row.original.id)}
-          >
-            {row.original.id}
-          </Button>
-        ),
+        cell: ({ row }) => <ResourceId value={row.original.id} />,
       },
       {
         accessorKey: "project_name",
@@ -135,7 +162,7 @@ export function TrainingJobDialog({
         ),
       },
     ],
-    [t, i18n.language, open],
+    [t, i18n.language, onClose, open, renameJob, workspaceId],
   );
   return (
     <BaseDialog

@@ -52,6 +52,9 @@ export function LiveCtBanner({
             <Badge variant={live.active ? "success" : "neutral"}>
               {t(live.active ? "liveCt.active" : "liveCt.inactive")}
             </Badge>
+            {live.active && live.revision_display_name && (
+              <Badge variant="info">{live.revision_display_name}</Badge>
+            )}
             {live.active && live.episode_key && (
               <ResourceId value={live.episode_key} />
             )}

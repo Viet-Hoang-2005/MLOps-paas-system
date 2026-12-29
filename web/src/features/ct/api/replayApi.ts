@@ -47,10 +47,21 @@ export interface ReplayPreview {
   checksum: string | null;
 }
 
+export interface ReplayScenarioItem {
+  id: string;
+  display_name?: string;
+  is_default_name?: boolean;
+  document: ScenarioDocument;
+  checksum?: string;
+}
+
 export interface ReplaySession {
   id: string;
+  display_name?: string;
+  is_default_name?: boolean;
   project_id: string;
   scenario_id: string;
+  scenario_display_name?: string;
   execution_mode?: ExecutionMode;
   run_number: number;
   state:
@@ -84,7 +95,7 @@ const replays = `${base}replays/`;
 export const replayApi = {
   scenarios: async (id: string, signal: AbortSignal) =>
     (
-      await apiClient.get<{ id: string; document: ScenarioDocument }[]>(
+      await apiClient.get<ReplayScenarioItem[]>(
         scenarios(id),
         { signal },
       )
@@ -96,7 +107,30 @@ export const replayApi = {
       })
     ).data,
   save: async (id: string, document: ScenarioDocument) =>
-    (await apiClient.post<{ id: string }>(scenarios(id), { document })).data,
+    (
+      await apiClient.post<{
+        id: string;
+        display_name?: string;
+        is_default_name?: boolean;
+      }>(scenarios(id), { document })
+    ).data,
+  renameScenario: async (
+    projectId: string,
+    scenarioId: string,
+    displayName: string | null,
+  ) =>
+    (
+      await apiClient.patch<ReplayScenarioItem>(
+        `${scenarios(projectId)}${scenarioId}/metadata/`,
+        { display_name: displayName },
+      )
+    ).data,
+  renameSession: async (sessionId: string, displayName: string | null) =>
+    (
+      await apiClient.patch<ReplaySession>(`${replays}${sessionId}/metadata/`, {
+        display_name: displayName,
+      })
+    ).data,
   sessions: async (id: string, signal: AbortSignal) => {
     const { data } = await apiClient.get<{ sessions: ReplaySession[] }>(
       replays,

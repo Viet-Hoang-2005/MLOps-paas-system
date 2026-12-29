@@ -37,6 +37,18 @@ export const commonVi = {
     download: "Tải xuống",
     copyId: "Sao chép ID",
   },
+  resourceName: {
+    rename: "Đổi tên",
+    save: "Lưu tên",
+    cancel: "Hủy đổi tên",
+    resetDefault: "Khôi phục tên mặc định",
+    placeholder: "Nhập tên hiển thị",
+    defaultHint: "Để trống để hệ thống tự sinh tên mặc định.",
+    emptyError: "Tên hiển thị không được để trống.",
+    maxLengthError: "Tên hiển thị tối đa {{max}} ký tự.",
+    controlCharError: "Tên hiển thị không được chứa ký tự điều khiển hoặc xuống dòng.",
+    saveFailed: "Không thể cập nhật tên hiển thị.",
+  },
   navigation: {
     primary: "Điều hướng chính",
     breadcrumb: "Đường dẫn điều hướng",

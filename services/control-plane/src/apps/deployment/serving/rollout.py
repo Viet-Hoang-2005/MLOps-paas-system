@@ -14,7 +14,7 @@ from common.telemetry.logging import runtime_line
 from infrastructure.execution import deployment_backend
 
 
-def request_deployment(build, backend, *, staging=False):
+def request_deployment(build, backend, *, staging=False, display_name=""):
     with transaction.atomic():
         from apps.catalog.models import ModelProject
 
@@ -37,7 +37,12 @@ def request_deployment(build, backend, *, staging=False):
         if staging and backend not in {"docker", "argo"}:
             raise ValidationError({"backend": "CT staging requires Docker or Argo."})
         deployment = Deployment.objects.create(
-            version=build.version, build=build, backend=backend, status="pending", is_staging=staging,
+            version=build.version,
+            build=build,
+            display_name=display_name,
+            backend=backend,
+            status="pending",
+            is_staging=staging,
         )
         transaction.on_commit(lambda: _enqueue(deployment), robust=staging)
     return deployment

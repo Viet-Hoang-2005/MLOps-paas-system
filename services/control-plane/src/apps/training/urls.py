@@ -8,6 +8,7 @@ from apps.training.jobs.api import (
     TrainingJobInputEndpoint,
     TrainingJobListEndpoint,
     TrainingJobLogsEndpoint,
+    TrainingJobMetadataEndpoint,
     TrainingJobProjectEndpoint,
 )
 from apps.training.jobs.metrics_api import (
@@ -41,6 +42,7 @@ urlpatterns = [
     path("compare/", TrainingJobsCompareEndpoint.as_view(), name="training-jobs-compare"),
     path("usage/", TrainingUsageEndpoint.as_view(), name="training-usage"),
     path("<uuid:job_id>/", TrainingJobDetailEndpoint.as_view(), name="training-job-detail"),
+    path("<uuid:job_id>/metadata/", TrainingJobMetadataEndpoint.as_view(), name="training-job-metadata"),
     path(
         "<uuid:job_id>/experiment-metrics/",
         TrainingJobExperimentMetricsEndpoint.as_view(),

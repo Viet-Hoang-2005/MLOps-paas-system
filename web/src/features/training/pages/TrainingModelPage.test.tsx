@@ -126,13 +126,13 @@ describe("TrainingModelPage URL project filter sync", () => {
       { initialEntries: ["/dashboard/training?tab=jobs"] },
     );
 
-    expect(screen.getByText("job-cpu-1111")).toBeVisible();
-    expect(screen.getByText("job-gpu-2222")).toBeVisible();
+    expect(screen.getByText("job-cpu-111111")).toBeVisible();
+    expect(screen.getByText("job-gpu-222222")).toBeVisible();
 
     await user.click(screen.getByRole("combobox", { name: "Compute" }));
     await user.click(screen.getByRole("option", { name: "GPU" }));
 
-    expect(screen.queryByText("job-cpu-1111")).toBeNull();
-    expect(screen.getByText("job-gpu-2222")).toBeVisible();
+    expect(screen.queryByText("job-cpu-111111")).toBeNull();
+    expect(screen.getByText("job-gpu-222222")).toBeVisible();
   });
 });

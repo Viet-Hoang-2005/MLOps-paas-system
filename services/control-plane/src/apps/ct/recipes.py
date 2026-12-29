@@ -20,6 +20,7 @@ from apps.training.jobs.storage_scope import validate_training_uri
 from apps.training.resources.local_capacity import MAX_POOL_VCPU
 from apps.training.resources.options import GPU_MODELS, runtime_options
 from common.contracts import validator
+from common.display_names import coerce_initial_display_name
 from common.validation.transformer import validate_transformer_file
 from infrastructure.storage import S3Storage
 from infrastructure.storage.paths import project_prefix
@@ -100,7 +101,12 @@ def freeze(project, document=None):
     prefix = f"{project_prefix(project.owner.tenant_id, project.public_id)}/ct/recipes"
     refs = {name: store(storage, prefix, name, raw) for name, raw in files.items()}
     digest = validator.checksum({"document": document, "files": refs})
-    return TrainingRecipe.objects.get_or_create(project=project, checksum=digest, defaults={"document": document, "files": refs})[0]
+    initial_name = coerce_initial_display_name(document.get("title") if isinstance(document, dict) else "")
+    return TrainingRecipe.objects.get_or_create(
+        project=project,
+        checksum=digest,
+        defaults={"document": document, "files": refs, "display_name": initial_name},
+    )[0]
 
 
 def delete_recipe(project, recipe_id):

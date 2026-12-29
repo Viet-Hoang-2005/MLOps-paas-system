@@ -201,6 +201,16 @@ export const ctWorkspaceApi = {
     ).data,
   deleteDataset: (id: string, dataset: string) =>
     apiClient.delete(`${datasets(id)}${dataset}/`, { headers: headers() }),
+  renameDataset: async (
+    id: string,
+    dataset: string,
+    displayName: string | null,
+  ) =>
+    (
+      await apiClient.patch<DatasetView>(`${datasets(id)}${dataset}/metadata/`, {
+        display_name: displayName,
+      })
+    ).data,
   revisions: (id: string, signal: AbortSignal) =>
     pages<ConfigRevision>(configs(id), signal),
   revision: async (id: string, revision: string) =>
@@ -245,6 +255,17 @@ export const ctWorkspaceApi = {
     ).data,
   deleteRevision: (id: string, revision: string) =>
     apiClient.delete(`${configs(id)}${revision}/`),
+  renameRevision: async (
+    id: string,
+    revision: string,
+    displayName: string | null,
+  ) =>
+    (
+      await apiClient.patch<ConfigRevision>(
+        `${configs(id)}${revision}/metadata/`,
+        { display_name: displayName },
+      )
+    ).data,
   validate: async (id: string, document: object) =>
     (
       await apiClient.post<ConfigValidateResponse>(`${configs(id)}validate/`, {
@@ -293,10 +314,29 @@ export const ctWorkspaceApi = {
   baseline: async (id: string, revision: string, signal: AbortSignal) =>
     (
       await apiClient.get<{
+        id?: string | null;
+        display_name?: string | null;
+        is_default_name?: boolean | null;
         state: BaselineState;
         reason: string;
         result?: BaselineResult;
       }>(`${configs(id)}${revision}/baseline/`, { signal })
+    ).data,
+  renameBaseline: async (
+    id: string,
+    revision: string,
+    baselineId: string,
+    displayName: string | null,
+  ) =>
+    (
+      await apiClient.patch<{
+        id: string;
+        display_name: string;
+        is_default_name: boolean;
+        state: BaselineState;
+      }>(`${configs(id)}${revision}/baseline/${baselineId}/metadata/`, {
+        display_name: displayName,
+      })
     ).data,
   computeBaseline: (id: string, revision: string) =>
     apiClient.post(

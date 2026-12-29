@@ -7,7 +7,13 @@ import {
   CtDetailLink,
   CtStatusBadge,
 } from "@/features/ct/components/CtContent";
+import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
 import { ResourceId } from "@/shared/components/data-display/ResourceId";
+import {
+  defaultDisplayName,
+  formatResourceLabel,
+} from "@/shared/lib/resourceName";
+import { toast } from "@/shared/lib/toastStore";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import {
   useEvidenceWindows,
@@ -33,8 +39,8 @@ import {
   replayApi,
   replayFinished,
   type ReplayMode,
+  type ReplayScenarioItem,
   type ReplaySession,
-  type ScenarioDocument,
 } from "@/features/ct/api/replayApi";
 import type { ConfigRevision, DatasetView } from "@/features/ct/workspaceTypes";
 import { automationApi } from "@/features/ct/api/automationApi";
@@ -245,6 +251,7 @@ export function Replay({
                 <>
                   {launchable.length > 0 && (
                     <LaunchReplay
+                      projectId={projectId}
                       scenarios={launchable}
                       scenario={scenarioId}
                       select={setScenarioId}
@@ -253,6 +260,16 @@ export function Replay({
                       busy={busy}
                       disabled={busy || !!active}
                       start={(id) => void start(id, null, mode)}
+                      onRenamed={async () => {
+                        await Promise.all([
+                          client.invalidateQueries({
+                            queryKey: ctQueryKeys.replayScenarios(projectId),
+                          }),
+                          client.invalidateQueries({
+                            queryKey: ctQueryKeys.replaySessions(projectId),
+                          }),
+                        ]);
+                      }}
                     />
                   )}
                   {executionMode === "candidate_only" && (
@@ -275,9 +292,16 @@ export function Replay({
                         options={rows.map((row) => ({
                           value: row.id,
                           label: t("self.replayConsole.runLabel", {
-                            title:
-                              items.find((item) => item.id === row.scenario_id)
-                                ?.document.title ?? row.scenario_id,
+                            title: formatResourceLabel(
+                              row.display_name ||
+                                row.scenario_display_name ||
+                                items.find((item) => item.id === row.scenario_id)
+                                  ?.display_name ||
+                                items.find((item) => item.id === row.scenario_id)
+                                  ?.document.title ||
+                                row.scenario_id,
+                              row.id,
+                            ),
                             run: number(row.run_number),
                           }),
                           hint: `${t("self.replayConsole.states." + row.state)} · ${number(row.cursor)}/${number(row.total_windows)}`,
@@ -289,7 +313,28 @@ export function Replay({
                   {session ? (
                     <Card as="section" padding="md" gap="group" className="min-w-0">
                       <Title
-                        title={t("self.replayConsole.progress")}
+                        title={
+                          <span className="inline-flex flex-wrap items-center gap-2">
+                            <EditableResourceName
+                              name={
+                                session.display_name ||
+                                defaultDisplayName("replay", session.id)
+                              }
+                              isDefaultName={
+                                session.is_default_name ?? !session.display_name
+                              }
+                              onSave={async (nextName) => {
+                                const updated = await replayApi.renameSession(
+                                  session.id,
+                                  nextName,
+                                );
+                                await remember(updated);
+                                toast.success(t("fields.sessionNameUpdated"));
+                              }}
+                            />
+                            <ResourceId value={session.id} maxLength={8} />
+                          </span>
+                        }
                         description={t("self.replayConsole.progressDescription")}
                         badge={
                           <Badge
@@ -605,6 +650,7 @@ function SessionCandidate({ session }: { session: ReplaySession }) {
 }
 
 function LaunchReplay({
+  projectId,
   scenarios,
   scenario,
   select,
@@ -613,8 +659,10 @@ function LaunchReplay({
   start,
   busy,
   disabled,
+  onRenamed,
 }: {
-  scenarios: { id: string; document: ScenarioDocument }[];
+  projectId: string;
+  scenarios: ReplayScenarioItem[];
   scenario: string;
   select: (id: string) => void;
   mode: ReplayMode;
@@ -622,6 +670,7 @@ function LaunchReplay({
   start: (id: string) => void;
   busy: boolean;
   disabled: boolean;
+  onRenamed: () => Promise<void>;
 }) {
   const { t } = useCtFormatters();
   const chosen = scenarios.find((item) => item.id === scenario) ?? scenarios[0];
@@ -637,7 +686,10 @@ function LaunchReplay({
           value={id}
           onChange={select}
           options={scenarios.map((item) => ({
-            label: item.document.title,
+            label: formatResourceLabel(
+              item.display_name ?? item.document.title,
+              item.id,
+            ),
             value: item.id,
           }))}
         />
@@ -660,6 +712,18 @@ function LaunchReplay({
         >
           {t(isTrial ? "p4.trial" : "self.replayConsole.createRun")}
         </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-style-caption text-color-muted-foreground">
+        <EditableResourceName
+          name={chosen.display_name || defaultDisplayName("scenario", chosen.id)}
+          isDefaultName={chosen.is_default_name ?? !chosen.display_name}
+          onSave={async (nextName) => {
+            await replayApi.renameScenario(projectId, chosen.id, nextName);
+            await onRenamed();
+            toast.success(t("fields.scenarioNameUpdated"));
+          }}
+        />
+        <ResourceId value={chosen.id} maxLength={8} />
       </div>
       {disabled && !busy && (
         <p className="text-style-caption text-color-muted-foreground">

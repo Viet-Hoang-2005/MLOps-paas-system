@@ -13,6 +13,7 @@ from apps.catalog.models import ModelProject
 from apps.ct.labeling import digest, receipt, release
 from apps.ct.models import LabelRequest, MaintenanceRun
 from common.api.exceptions import Conflict
+from common.display_names import effective_display_name, is_default_display_name
 
 from .models import REPLAY_TERMINAL, ReplaySession
 
@@ -46,6 +47,8 @@ def actions(session):
 def snapshot(session):
     data = {
         "id": str(session.public_id),
+        "display_name": effective_display_name(session.display_name, session.public_id, "replay"),
+        "is_default_name": is_default_display_name(session.display_name),
         "project_id": str(session.project.public_id),
         "mode": session.mode,
         "state": session.state,
@@ -67,6 +70,9 @@ def snapshot(session):
             **data,
             "deadline_at": data["deadline_at"].replace("+00:00", "Z") if data["deadline_at"] else None,
             "scenario_id": str(session.scenario_input.public_id),
+            "scenario_display_name": effective_display_name(
+                session.scenario_input.display_name, session.scenario_input.public_id, "scenario"
+            ),
             "policy_revision_id": document["bindings"]["policy_revision_id"],
             "dataset_id": document["bindings"]["dataset_id"],
             "version_id": document["bindings"]["champion_version_id"],
@@ -275,7 +281,17 @@ def command(user, session_id, action, expected_version, key):
             session.pause_after_window = action == "advance"
             session.wait_reason = "Waiting for the next window."
         session.version += 1
-        session.save()
+        session.save(
+            update_fields=[
+                "state",
+                "pause_after_window",
+                "wait_reason",
+                "deadline_at",
+                "run_id",
+                "version",
+                "checked_at",
+            ]
+        )
         transaction.on_commit(partial(reconcile_replay.delay, str(session_id)), robust=True)
         return snapshot(session)
 
