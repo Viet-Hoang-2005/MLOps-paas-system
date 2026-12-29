@@ -36,6 +36,18 @@ export const commonEn = {
     download: "Download",
     copyId: "Copy ID",
   },
+  resourceName: {
+    rename: "Rename",
+    save: "Save name",
+    cancel: "Cancel rename",
+    resetDefault: "Restore default name",
+    placeholder: "Enter display name",
+    defaultHint: "Leave blank to generate a name automatically.",
+    emptyError: "Display name cannot be blank.",
+    maxLengthError: "Display name must be at most {{max}} characters.",
+    controlCharError: "Display name cannot contain line breaks or control characters.",
+    saveFailed: "Failed to update display name.",
+  },
   navigation: {
     primary: "Primary navigation",
     breadcrumb: "Breadcrumb",

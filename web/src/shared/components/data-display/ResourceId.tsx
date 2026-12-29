@@ -1,20 +1,13 @@
 import { Link } from "react-router-dom";
 import { CopyButton } from "@/shared/components/ui/CopyButton";
 import { cn } from "@/shared/lib/cn";
+import { shortenResourceId } from "@/shared/lib/resourceName";
 import { useTranslation } from "react-i18next";
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const SHA256_RE = /^[0-9a-f]{64}$/i;
-
-function shortenResourceId(value: string, maxLength?: number): string {
-  if (maxLength !== undefined) {
-    return value.length > maxLength ? value.slice(0, maxLength) : value;
-  }
-  if (SHA256_RE.test(value)) return value.slice(0, 7);
-  if (UUID_RE.test(value)) return value.slice(0, 8);
-  return value;
-}
+export {
+  EditableResourceName,
+  type EditableResourceNameProps,
+} from "./EditableResourceName";
 
 export interface ResourceIdProps {
   value: string | null | undefined;
