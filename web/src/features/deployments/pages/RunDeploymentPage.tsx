@@ -12,7 +12,6 @@ import {
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
-import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Callout } from "@/shared/components/feedback/Callout";
@@ -185,28 +184,23 @@ function RunDeploymentContent({
         breadcrumbs={breadcrumbs}
         actions={
           run.selected ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <EditableResourceName
-                name={
-                  run.selected.display_name ||
-                  defaultDisplayName("deploy", run.selected.id)
-                }
-                isDefaultName={
-                  run.selected.is_default_name ?? !run.selected.display_name
-                }
-                isPending={renameDeploymentMutation.isPending}
-                onSave={async (nextName) => {
-                  await renameDeploymentMutation.mutateAsync({
-                    id: run.selected!.id,
-                    displayName: nextName,
-                  });
-                  toast.success(t("workflow.deploymentNameUpdated"));
-                }}
-              />
-              <ResourceId value={run.selected.id} maxLength={8} />
-            </div>
-          ) : buildId ? (
-            <ResourceId value={buildId} maxLength={8} />
+            <EditableResourceName
+              name={
+                run.selected.display_name ||
+                defaultDisplayName("deploy", run.selected.id)
+              }
+              isDefaultName={
+                run.selected.is_default_name ?? !run.selected.display_name
+              }
+              isPending={renameDeploymentMutation.isPending}
+              onSave={async (nextName) => {
+                await renameDeploymentMutation.mutateAsync({
+                  id: run.selected!.id,
+                  displayName: nextName,
+                });
+                toast.success(t("workflow.deploymentNameUpdated"));
+              }}
+            />
           ) : undefined
         }
         back
@@ -283,7 +277,7 @@ function RunDeploymentContent({
         {!viewingActiveAttempt && !stopping && (
           <Input
             label={t("workflow.deploymentName")}
-            controlSize="md"
+            size="md"
             maxLength={DISPLAY_NAME_MAX_LENGTH}
             placeholder={t("resourceName.placeholder", { ns: "common" })}
             value={deploymentName}

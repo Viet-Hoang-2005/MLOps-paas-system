@@ -6,7 +6,6 @@ import {
 import { DriftDistributionModal } from "@/features/monitoring/components/DriftDistributionModal";
 import type { DriftColumnReport } from "@/features/monitoring/types";
 import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
-import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { CardSummary } from "@/shared/components/ui/Card";
@@ -190,21 +189,18 @@ export default function DriftReportPage() {
         ]}
         actions={
           runId && data ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <EditableResourceName
-                name={data.display_name || defaultDisplayName("drift", runId)}
-                isDefaultName={data.is_default_name ?? !data.display_name}
-                isPending={renameRun.isPending}
-                onSave={async (nextName) => {
-                  await renameRun.mutateAsync({
-                    runId,
-                    displayName: nextName,
-                  });
-                  toast.success(t("runNameUpdated"));
-                }}
-              />
-              <ResourceId value={runId} maxLength={8} />
-            </div>
+            <EditableResourceName
+              name={data.display_name || defaultDisplayName("drift", runId)}
+              isDefaultName={data.is_default_name ?? !data.display_name}
+              isPending={renameRun.isPending}
+              onSave={async (nextName) => {
+                await renameRun.mutateAsync({
+                  runId,
+                  displayName: nextName,
+                });
+                toast.success(t("runNameUpdated"));
+              }}
+            />
           ) : undefined
         }
         back

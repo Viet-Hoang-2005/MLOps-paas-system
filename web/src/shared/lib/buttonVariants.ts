@@ -1,7 +1,7 @@
 import { cva } from "class-variance-authority";
 
 export const buttonVariants = cva(
-  "inline-flex select-none items-center justify-center whitespace-nowrap border transition-[background-color,border-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-disabled disabled:text-color-foreground-disabled",
+  "inline-flex select-none items-center justify-center whitespace-nowrap border transition-[background-color,border-color,color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-disabled disabled:text-color-foreground-disabled",
   {
     variants: {
       size: {
@@ -19,7 +19,7 @@ export const buttonVariants = cva(
         outline:
           "border-border bg-transparent text-color-foreground hover:border-border-strong hover:bg-surface-hover active:bg-surface-active",
         ghost:
-          "border-transparent bg-transparent text-color-muted-foreground shadow-none hover:bg-surface-hover hover:text-color-foreground active:bg-surface-active disabled:border-transparent disabled:bg-transparent",
+          "border-transparent bg-transparent text-color-muted-foreground shadow-none hover:scale-110 hover:text-color-foreground active:scale-95 motion-reduce:hover:scale-100 motion-reduce:active:scale-100 disabled:border-transparent disabled:bg-transparent",
         link: "border-transparent bg-transparent text-color-primary shadow-none hover:text-color-primary-hover hover:underline active:opacity-80 disabled:border-transparent disabled:bg-transparent",
         info: "border-info bg-info text-color-info-foreground shadow-control hover:border-info-hover hover:bg-info-hover active:border-info-active active:bg-info-active",
         success:

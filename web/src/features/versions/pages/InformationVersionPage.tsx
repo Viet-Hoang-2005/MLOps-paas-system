@@ -69,8 +69,6 @@ export function InformationVersionPage({
     "—";
 
   const resolvedBuildId = build?.id || version.build_id || "";
-  const buildDisplayName =
-    build?.display_name || version.build_display_name || "";
   const sourceJobDisplayName =
     version.source_job_display_name || sourceJob.data?.display_name || "";
 
@@ -196,35 +194,24 @@ export function InformationVersionPage({
           <CardSummary
             label={t("workspace.image")}
             value={
-              <span
-                className="block truncate font-mono text-style-body text-color-foreground"
-                title={imageUri}
-              >
-                {imageUri}
-              </span>
+              <ResourceId
+                value={imageUri === "—" ? null : imageUri}
+                className="max-w-full"
+                codeClassName="truncate"
+              />
             }
             icon={<Container className="h-5 w-5" />}
           />
           <CardSummary
             label={t("workspace.buildId")}
             value={
-              resolvedBuildId ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  {buildDisplayName && (
-                    <span
-                      className="truncate text-style-body-strong text-color-foreground"
-                      title={buildDisplayName}
-                    >
-                      {buildDisplayName}
-                    </span>
-                  )}
-                  <ResourceId value={resolvedBuildId} maxLength={8} />
-                </div>
-              ) : (
-                "—"
-              )
+              <ResourceId
+                value={resolvedBuildId || null}
+                maxLength={resolvedBuildId ? resolvedBuildId.length : undefined}
+                className="max-w-full"
+                codeClassName="truncate"
+              />
             }
-            className="text-style-body-strong text-color-foreground"
             icon={<Hash className="h-5 w-5" />}
           />
         </div>

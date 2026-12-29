@@ -190,7 +190,7 @@ export function Datasets({
         <Stack gap="inline">
           <div className="w-full sm:w-72">
             <Input
-              controlSize="md"
+              size="md"
               icon={<Search className="h-4 w-4" />}
               aria-label={t("fields.searchPlaceholder")}
               placeholder={t("fields.searchPlaceholder")}

@@ -398,7 +398,7 @@ export function MatrixWorkspace({
             <>
               <div className="grid gap-4 md:grid-cols-2">
                 <Input
-                  controlSize="lg"
+                  size="lg"
                   maxLength={DISPLAY_NAME_MAX_LENGTH}
                   label={t("r3.matrixTitle")}
                   value={title}
@@ -408,7 +408,7 @@ export function MatrixWorkspace({
                   }}
                 />
                 <Input
-                  controlSize="lg"
+                  size="lg"
                   label={t("r3.seeds")}
                   helperText={t("r3.seedsHint")}
                   value={seedsText}
@@ -487,7 +487,7 @@ export function MatrixWorkspace({
                       className="grid gap-3 rounded-surface border border-border p-3 md:grid-cols-5"
                     >
                       <Input
-                        controlSize="lg"
+                        size="lg"
                         label={t("r3.variantKey")}
                         value={v.key}
                         onChange={(e) =>
@@ -495,7 +495,7 @@ export function MatrixWorkspace({
                         }
                       />
                       <Input
-                        controlSize="lg"
+                        size="lg"
                         label={t("r3.variantTitle")}
                         value={v.title}
                         onChange={(e) =>
@@ -528,7 +528,7 @@ export function MatrixWorkspace({
                       />
                       {v.labelMode === "fixed_delay" ? (
                         <Input
-                          controlSize="lg"
+                          size="lg"
                           type="number"
                           min={0}
                           max={64}
@@ -560,7 +560,7 @@ export function MatrixWorkspace({
               <Divider />
               <div className="grid gap-4 md:grid-cols-3">
                 <Input
-                  controlSize="lg"
+                  size="lg"
                   type="number"
                   min={16}
                   label={t("r3.maxRows")}
@@ -571,7 +571,7 @@ export function MatrixWorkspace({
                   }}
                 />
                 <Input
-                  controlSize="lg"
+                  size="lg"
                   type="number"
                   min={1}
                   max={128}
@@ -583,7 +583,7 @@ export function MatrixWorkspace({
                   }}
                 />
                 <Input
-                  controlSize="lg"
+                  size="lg"
                   type="number"
                   min={60}
                   label={t("r3.windowWallSeconds")}
@@ -688,7 +688,7 @@ export function MatrixWorkspace({
               <div className="flex flex-col gap-page">
                 <div className="w-full sm:w-72">
                   <Input
-                    controlSize="md"
+                    size="md"
                     icon={<Search className="h-4 w-4" />}
                     aria-label={t("fields.searchPlaceholder")}
                     placeholder={t("fields.searchPlaceholder")}

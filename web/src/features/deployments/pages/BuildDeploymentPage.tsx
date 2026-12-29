@@ -34,7 +34,6 @@ import type {
 } from "@/features/projects/previewTypes";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
-import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Callout } from "@/shared/components/feedback/Callout";
@@ -448,27 +447,24 @@ function BuildDeploymentContent() {
         ]}
         actions={
           build.data ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <EditableResourceName
-                name={
-                  build.data.display_name ||
-                  defaultDisplayName("build", build.data.id)
-                }
-                isDefaultName={
-                  build.data.is_default_name ?? !build.data.display_name
-                }
-                editable={build.data.deletion_state === "active"}
-                isPending={renameBuildMutation.isPending}
-                onSave={async (nextName) => {
-                  await renameBuildMutation.mutateAsync({
-                    id: build.data.id,
-                    displayName: nextName,
-                  });
-                  toast.success(t("workflow.buildNameUpdated"));
-                }}
-              />
-              <ResourceId value={build.data.id} maxLength={8} />
-            </div>
+            <EditableResourceName
+              name={
+                build.data.display_name ||
+                defaultDisplayName("build", build.data.id)
+              }
+              isDefaultName={
+                build.data.is_default_name ?? !build.data.display_name
+              }
+              editable={build.data.deletion_state === "active"}
+              isPending={renameBuildMutation.isPending}
+              onSave={async (nextName) => {
+                await renameBuildMutation.mutateAsync({
+                  id: build.data.id,
+                  displayName: nextName,
+                });
+                toast.success(t("workflow.buildNameUpdated"));
+              }}
+            />
           ) : undefined
         }
         back
@@ -491,7 +487,7 @@ function BuildDeploymentContent() {
         {!buildId && (
           <Input
             label={t("workflow.buildName")}
-            controlSize="md"
+            size="md"
             maxLength={DISPLAY_NAME_MAX_LENGTH}
             placeholder={t("resourceName.placeholder", { ns: "common" })}
             value={buildName}

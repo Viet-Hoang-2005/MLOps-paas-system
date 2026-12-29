@@ -155,7 +155,7 @@ export function RecipeFields({
         />
         <Input
           required
-          controlSize="lg"
+          size="lg"
           maxLength={80}
           label={t("self.params.title.name")}
           placeholder={t("p4.titlePlaceholder")}
@@ -166,7 +166,7 @@ export function RecipeFields({
           }
         />
         <Input
-          controlSize="lg"
+          size="lg"
           maxLength={64}
           pattern="[A-Za-z][A-Za-z0-9_]{0,63}"
           label={`${t("p4.algorithm")} (${t("setup.optional")})`}
@@ -370,7 +370,7 @@ export function RecipeFields({
               <Input
                 key={key}
                 required
-                controlSize="lg"
+                size="lg"
                 pattern={fileNamePattern}
                 label={t(`p4.workspace.${key}`)}
                 value={recipe.workspace[key]}
@@ -396,7 +396,7 @@ export function RecipeFields({
                 <Input
                   key={key}
                   required
-                  controlSize="lg"
+                  size="lg"
                   pattern={
                     key === "file_name" ? fileNamePattern : configKeyPattern
                   }
@@ -462,7 +462,7 @@ export function RecipeFields({
               <Input
                 key={role}
                 required
-                controlSize="lg"
+                size="lg"
                 pattern={fileNamePattern}
                 label={t(`p4.roles.${role}`)}
                 value={recipe.outputs[role]}
@@ -519,7 +519,7 @@ export function RecipeFields({
             }
             return (
               <Input
-                controlSize="lg"
+                size="lg"
                 required={recipe.flavor === "pytorch"}
                 pattern={fileNamePattern}
                 placeholder={t("p4.transformerPlaceholder")}
@@ -578,7 +578,7 @@ export function GateFields({
           <Input
             key={key}
             required
-            controlSize="lg"
+            size="lg"
             type="number"
             min={key.startsWith("min_") ? 1 : 0}
             max={key.startsWith("min_") ? 1_000_000 : 1}

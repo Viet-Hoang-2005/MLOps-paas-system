@@ -790,7 +790,7 @@ function TrainingTrainingWorkspace() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="min-w-0 flex-1">
               <Input
-                controlSize="md"
+                size="md"
                 label={t("studio.workspaceName")}
                 placeholder={tCommon("resourceName.placeholder")}
                 maxLength={DISPLAY_NAME_MAX_LENGTH + 16}

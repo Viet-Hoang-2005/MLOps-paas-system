@@ -317,19 +317,7 @@ export default function DriftMonitoringDetailPage() {
       accessorKey: "id",
       header: t("runId"),
       cell: ({ row }) => (
-        <div className="flex items-center gap-1.5">
-          <ResourceId value={row.original.id} maxLength={8} />
-          {row.original.status === "completed" &&
-            row.original.report_html_uri && (
-              <Button
-                variant="link"
-                size="inline"
-                onClick={() => handleViewReport(row.original.id)}
-              >
-                {t("viewReport")}
-              </Button>
-            )}
-        </div>
+        <ResourceId value={row.original.id} maxLength={8} />
       ),
     },
     {
@@ -415,27 +403,24 @@ export default function DriftMonitoringDetailPage() {
         description={t("detailDescription")}
         breadcrumbs={breadcrumbs}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <EditableResourceName
-              name={
-                activeJob.display_name ||
-                defaultDisplayName("monitor", activeJob.id)
-              }
-              isDefaultName={
-                activeJob.is_default_name ?? !activeJob.display_name
-              }
-              editable={!activeJob.deletion_requested}
-              isPending={renameMonitor.isPending}
-              onSave={async (nextName) => {
-                await renameMonitor.mutateAsync({
-                  id: activeJob.id,
-                  displayName: nextName,
-                });
-                toast.success(t("monitorNameUpdated"));
-              }}
-            />
-            <ResourceId value={activeJob.id} maxLength={8} />
-          </div>
+          <EditableResourceName
+            name={
+              activeJob.display_name ||
+              defaultDisplayName("monitor", activeJob.id)
+            }
+            isDefaultName={
+              activeJob.is_default_name ?? !activeJob.display_name
+            }
+            editable={!activeJob.deletion_requested}
+            isPending={renameMonitor.isPending}
+            onSave={async (nextName) => {
+              await renameMonitor.mutateAsync({
+                id: activeJob.id,
+                displayName: nextName,
+              });
+              toast.success(t("monitorNameUpdated"));
+            }}
+          />
         }
         back
         onBack={handleBack}
@@ -535,7 +520,7 @@ export default function DriftMonitoringDetailPage() {
             action={
               <div className="w-full sm:w-64">
                 <Input
-                  controlSize="md"
+                  size="md"
                   icon={<Search className="h-4 w-4" />}
                   aria-label={t("searchPlaceholder")}
                   placeholder={t("searchPlaceholder")}

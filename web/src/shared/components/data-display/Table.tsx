@@ -156,10 +156,12 @@ export function Table<T>({
                             : "px-4 py-3.5 align-middle text-color-foreground"
                         }
                       >
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext(),
-                        )}
+                        {typeof cell.column.columnDef.cell === "function"
+                          ? cell.column.columnDef.cell(cell.getContext())
+                          : flexRender(
+                              cell.column.columnDef.cell,
+                              cell.getContext(),
+                            )}
                       </td>
                     ))}
                   </tr>

@@ -401,7 +401,7 @@ export function Revisions({
     return (
       <Input
         key={path}
-        controlSize="lg"
+        size="lg"
         label={label}
         helperText={hint}
         disabled={locked || busy}

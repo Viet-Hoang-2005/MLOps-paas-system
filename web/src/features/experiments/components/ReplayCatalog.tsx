@@ -178,7 +178,7 @@ export function ReplayCatalogSection({ catalog }: { catalog: ReplayCatalog }) {
           catalog.sessions.length > 0 ? (
             <div className="w-full sm:w-64">
               <Input
-                controlSize="md"
+                size="md"
                 icon={<Search className="h-4 w-4" />}
                 aria-label={t("ui.searchPlaceholder")}
                 placeholder={t("ui.searchPlaceholder")}

@@ -95,6 +95,7 @@ export function TrainingJobDialog({
               }
               mode="popover"
               to={routes.trainingJob(workspaceId, job.id)}
+              onNavigate={onClose}
               onSave={async (nextName) => {
                 await renameJob.mutateAsync({
                   id: job.id,
@@ -161,7 +162,7 @@ export function TrainingJobDialog({
         ),
       },
     ],
-    [t, i18n.language, open, renameJob, workspaceId],
+    [t, i18n.language, onClose, open, renameJob, workspaceId],
   );
   return (
     <BaseDialog

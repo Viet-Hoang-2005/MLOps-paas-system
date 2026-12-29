@@ -24,6 +24,7 @@ export interface EditableResourceNameProps {
   editable?: boolean;
   isPending?: boolean;
   to?: string;
+  onNavigate?: () => void;
   mode?: "inline" | "popover";
   className?: string;
   textClassName?: string;
@@ -36,6 +37,7 @@ export function EditableResourceName({
   editable = true,
   isPending = false,
   to,
+  onNavigate,
   mode = "inline",
   className,
   textClassName,
@@ -136,7 +138,7 @@ export function EditableResourceName({
       <div className="flex min-w-0 items-center gap-tight">
         <Input
           ref={inputRef}
-          controlSize="sm"
+          size="sm"
           value={draft}
           disabled={busy}
           maxLength={DISPLAY_NAME_MAX_LENGTH + 16}
@@ -153,7 +155,7 @@ export function EditableResourceName({
         <Button
           type="button"
           size="icon"
-          variant="primary"
+          variant="ghost"
           disabled={busy}
           aria-label={t("resourceName.save")}
           title={t("resourceName.save")}
@@ -225,6 +227,7 @@ export function EditableResourceName({
     <Link
       to={to}
       title={name}
+      onClick={onNavigate}
       className={cn(
         "min-w-0 truncate rounded-compact text-style-body-strong text-color-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         textClassName,

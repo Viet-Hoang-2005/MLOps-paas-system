@@ -67,6 +67,17 @@ export const updateModelProject = async (
     )
   ).data;
 
+export const patchModelProject = async (
+  modelId: string,
+  payload: Partial<ModelProjectFormValues>,
+): Promise<ModelProject> =>
+  (
+    await apiClient.patch<ModelProject>(
+      controlPlaneURL(`/projects/${modelId}/`),
+      payload,
+    )
+  ).data;
+
 export const deleteModelProject = async (
   modelId: string,
   force = false,

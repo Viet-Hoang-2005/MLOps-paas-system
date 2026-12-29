@@ -71,7 +71,7 @@ function Filters() {
       {(["variant", "project_id"] as const).map((key) => (
         <Input
           key={key}
-          controlSize="md"
+          size="md"
           label={key === "variant" ? t("variant") : t("resilience.project")}
           name={key}
           defaultValue={params.get(key) ?? ""}
@@ -94,7 +94,7 @@ function Filters() {
       {(["from", "to"] as const).map((key) => (
         <Input
           key={key}
-          controlSize="md"
+          size="md"
           type="datetime-local"
           step="any"
           name={key}

@@ -10,6 +10,7 @@ import { Callout } from "@/shared/components/feedback/Callout";
 import { Card } from "@/shared/components/ui/Card";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { DataViewer } from "@/shared/components/viewers/DataViewer";
+import { Divider } from "@/shared/components/ui/Divider";
 import { FileDropzone } from "@/shared/components/files/FileDropzone";
 import { Input } from "@/shared/components/ui/Input";
 import { Loading } from "@/shared/components/feedback/Loading";
@@ -214,35 +215,43 @@ function CreateDriftMonitorContent({
         }}
       >
         <Card padding="lg" className="flex flex-col gap-page">
-          <Select
-            value={form.projectId}
-            disabled={Boolean(monitorId) || form.save.isPending}
-            onChange={onSelectProject}
-            placeholder={t("selectProject")}
-            options={(form.projects.data?.models ?? [])
-              .filter(
-                (item) =>
-                  item.active_endpoint?.deployment_status === "succeeded",
-              )
-              .map((item) => ({
-                value: item.id,
-                label: item.name,
-                badge: (
-                  <Badge variant="success" className="shrink-0">
-                    {t("createPage.runningBadge")}
-                  </Badge>
-                ),
-              }))}
-          />
-          <Input
-            label={t("createPage.monitorName")}
-            controlSize="md"
-            maxLength={DISPLAY_NAME_MAX_LENGTH}
-            placeholder={t("resourceName.placeholder", { ns: "common" })}
-            value={form.displayName}
-            onChange={(event) => form.setDisplayName(event.target.value)}
-            disabled={form.save.isPending}
-          />
+          <Stack as="section" gap="group">
+            <Title
+              title={t("createPage.detailsTitle")}
+              description={t("createPage.detailsDescription")}
+            />
+            <Input
+              label={t("createPage.monitorName")}
+              size="lg"
+              maxLength={DISPLAY_NAME_MAX_LENGTH}
+              placeholder={t("resourceName.placeholder", { ns: "common" })}
+              value={form.displayName}
+              onChange={(event) => form.setDisplayName(event.target.value)}
+              disabled={form.save.isPending}
+            />
+            <Select
+              label={t("createPage.modelProjectLabel")}
+              value={form.projectId}
+              disabled={Boolean(monitorId) || form.save.isPending}
+              onChange={onSelectProject}
+              placeholder={t("selectProject")}
+              options={(form.projects.data?.models ?? [])
+                .filter(
+                  (item) =>
+                    item.active_endpoint?.deployment_status === "succeeded",
+                )
+                .map((item) => ({
+                  value: item.id,
+                  label: item.name,
+                  badge: (
+                    <Badge variant="success" className="shrink-0">
+                      {t("createPage.runningBadge")}
+                    </Badge>
+                  ),
+                }))}
+            />
+          </Stack>
+          <Divider />
           <Stack as="section" gap="group">
             <Title
               title={t("createPage.referenceTitle")}

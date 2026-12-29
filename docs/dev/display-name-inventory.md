@@ -1,4 +1,4 @@
-# Kiểm kê hợp đồng Display Name — 14 tài nguyên MLOps PaaS (Đợt 0)
+# Kiểm kê hợp đồng Display Name — 14 tài nguyên MLOps PaaS
 
 Tài liệu này khóa hợp đồng kỹ thuật cho đủ 14 loại tài nguyên trong [lộ trình Display Name](./display-name-roadmap.md) trước khi triển khai migration và UI theo từng đợt.
 

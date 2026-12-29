@@ -506,13 +506,13 @@ export function DatasetUploadDialog({
               {sourceMode === "artifact" && selectedArtifact && (
                 <div className={grid}>
                   <Input
-                    controlSize="lg"
+                    size="lg"
                     label={t("self.params.title.name")}
                     value={title}
                     onChange={(event) => setTitle(event.target.value)}
                   />
                   <Input
-                    controlSize="lg"
+                    size="lg"
                     label={t("self.label")}
                     value={label}
                     onChange={(event) => setLabel(event.target.value)}
@@ -535,13 +535,13 @@ export function DatasetUploadDialog({
                   />
 
                   <Input
-                    controlSize="lg"
+                    size="lg"
                     label={t("self.positiveClass")}
                     value={positive}
                     onChange={(event) => setPositive(event.target.value)}
                   />
                   <Input
-                    controlSize="lg"
+                    size="lg"
                     label={t("self.negativeClass")}
                     value={negative}
                     onChange={(event) => setNegative(event.target.value)}
@@ -551,7 +551,7 @@ export function DatasetUploadDialog({
               {sourceMode === "upload" && data && (
                 <div className={grid}>
                   <Input
-                    controlSize="lg"
+                    size="lg"
                     label={t("self.params.title.name")}
                     value={title}
                     onChange={(event) => setTitle(event.target.value)}
@@ -577,13 +577,13 @@ export function DatasetUploadDialog({
                     onChange={setSampleId}
                   />
                   <Input
-                    controlSize="lg"
+                    size="lg"
                     label={t("self.positiveClass")}
                     value={positive}
                     onChange={(event) => setPositive(event.target.value)}
                   />
                   <Input
-                    controlSize="lg"
+                    size="lg"
                     label={t("self.negativeClass")}
                     value={negative}
                     onChange={(event) => setNegative(event.target.value)}
@@ -693,7 +693,7 @@ export function DatasetUploadDialog({
                 <div className="flex flex-col gap-group">
                   <div className="grid gap-4 sm:grid-cols-3">
                     <Input
-                      controlSize="lg"
+                      size="lg"
                       type="number"
                       min={0}
                       max={2147483647}
@@ -706,7 +706,7 @@ export function DatasetUploadDialog({
                     {splitPurposes.map((item) => (
                       <Input
                         key={item}
-                        controlSize="lg"
+                        size="lg"
                         type="number"
                         min={0}
                         max={100}

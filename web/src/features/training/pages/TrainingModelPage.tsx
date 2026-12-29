@@ -492,7 +492,7 @@ export default function TrainingModelPage() {
           >
             <div className="w-full sm:w-64">
               <Input
-                controlSize="md"
+                size="md"
                 aria-label={t("workspaceHistory.searchPlaceholder")}
                 placeholder={t("workspaceHistory.searchPlaceholder")}
                 value={workspaceSearch}
@@ -576,7 +576,7 @@ export default function TrainingModelPage() {
           >
             <div className="w-full sm:w-64">
               <Input
-                controlSize="md"
+                size="md"
                 aria-label={t("workspaceHistory.searchPlaceholder")}
                 placeholder={t("workspaceHistory.searchPlaceholder")}
                 value={jobSearch}

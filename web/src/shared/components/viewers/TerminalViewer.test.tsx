@@ -140,5 +140,21 @@ describe("TerminalViewer Component", () => {
     expect(screen.getByText("Queued job")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Preparing Input...");
   });
+
+  it("limits rendered log lines to the latest maxLines entries", () => {
+    renderWithProviders(
+      <TerminalViewer
+        logs={["Line 1", "Line 2", "Line 3", "Line 4", "Line 5"]}
+        maxLines={3}
+      />,
+      { language: "en" },
+    );
+
+    expect(screen.queryByText("Line 1")).not.toBeInTheDocument();
+    expect(screen.queryByText("Line 2")).not.toBeInTheDocument();
+    expect(screen.getByText("Line 3")).toBeInTheDocument();
+    expect(screen.getByText("Line 4")).toBeInTheDocument();
+    expect(screen.getByText("Line 5")).toBeInTheDocument();
+  });
 });
 

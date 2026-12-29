@@ -4,7 +4,6 @@ import {
 } from "@/features/overview/endpointHelpers";
 import { useRunningAttributes } from "@/features/projects/hooks/useProjectAssets";
 import type { ModelProject } from "@/features/projects/types";
-import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { BaseDialog } from "@/shared/components/dialogs/BaseDialog";
 import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
@@ -117,17 +116,6 @@ export function ModelEndpoint({ model }: { model: ModelProject }) {
               <p className="text-style-heading text-color-foreground">
                 {t("workflow.championEndpoint")}
               </p>
-              {model.active_endpoint?.deployment_display_name && (
-                <Badge variant="neutral">
-                  {model.active_endpoint.deployment_display_name}
-                </Badge>
-              )}
-              {model.active_endpoint?.deployment_id && (
-                <ResourceId
-                  value={model.active_endpoint.deployment_id}
-                  maxLength={8}
-                />
-              )}
             </div>
             <CopyButton
               value={championUrl}

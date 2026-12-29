@@ -18,6 +18,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MAX_REFERENCE_DATA_BYTES } from "@/shared/api/s3Upload";
 import { CSV_PREVIEW_BYTES, completeCsvPreview } from "@/shared/api/csvPreview";
+import { defaultDisplayName } from "@/shared/lib/resourceName";
 
 export const THRESHOLD_VALUES = [500, 1000, 2000, 5000, 10000, 20000];
 
@@ -117,8 +118,8 @@ export function useDriftMonitorForm(
     threshold ?? existing.data?.trigger_threshold ?? 1000;
   const displayName =
     displayNameDraft ??
-    (monitorId && existing.data && !existing.data.is_default_name
-      ? (existing.data.display_name ?? "")
+    (monitorId && existing.data
+      ? existing.data.display_name || defaultDisplayName("monitor", monitorId)
       : "");
   const allowedThresholds = [
     ...new Set([...THRESHOLD_VALUES, triggerThreshold]),

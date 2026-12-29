@@ -291,6 +291,7 @@ export interface TerminalViewerProps {
   title?: ReactNode;
   badge?: ReactNode;
   logs?: readonly string[];
+  maxLines?: number;
   loading?: boolean;
   loadingText?: ReactNode;
   placeholder?: ReactNode;
@@ -314,6 +315,7 @@ export function TerminalViewer({
   title,
   badge,
   logs = [],
+  maxLines,
   loading = false,
   loadingText,
   placeholder,
@@ -324,7 +326,12 @@ export function TerminalViewer({
 }: TerminalViewerProps) {
   const { t } = useTranslation("common");
   const terminalRef = useRef<HTMLDivElement>(null);
-  const displayLogs = useMemo(() => terminalLines(logs), [logs]);
+  const displayLogs = useMemo(() => {
+    const lines = terminalLines(logs);
+    return maxLines && maxLines > 0 && lines.length > maxLines
+      ? lines.slice(-maxLines)
+      : lines;
+  }, [logs, maxLines]);
   const previousLogs = useRef<readonly string[]>([]);
 
   useEffect(() => {

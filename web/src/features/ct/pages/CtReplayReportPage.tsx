@@ -10,7 +10,6 @@ import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
-import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { PageStack } from "@/shared/components/layout/PageStack";
@@ -86,31 +85,28 @@ function CtReplayReportContent({
         ]}
         actions={
           query.data ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <EditableResourceName
-                name={
-                  query.data.details.session_display_name ||
-                  defaultDisplayName("replay", sessionId)
-                }
-                isDefaultName={
-                  query.data.details.session_is_default_name ??
-                  !query.data.details.session_display_name
-                }
-                onSave={async (nextName) => {
-                  await replayApi.renameSession(sessionId, nextName);
-                  await Promise.all([
-                    client.invalidateQueries({
-                      queryKey: ctQueryKeys.replayReport(projectId, sessionId),
-                    }),
-                    client.invalidateQueries({
-                      queryKey: ctQueryKeys.replaySessions(projectId),
-                    }),
-                  ]);
-                  toast.success(t("fields.sessionNameUpdated"));
-                }}
-              />
-              <ResourceId value={sessionId} maxLength={8} />
-            </div>
+            <EditableResourceName
+              name={
+                query.data.details.session_display_name ||
+                defaultDisplayName("replay", sessionId)
+              }
+              isDefaultName={
+                query.data.details.session_is_default_name ??
+                !query.data.details.session_display_name
+              }
+              onSave={async (nextName) => {
+                await replayApi.renameSession(sessionId, nextName);
+                await Promise.all([
+                  client.invalidateQueries({
+                    queryKey: ctQueryKeys.replayReport(projectId, sessionId),
+                  }),
+                  client.invalidateQueries({
+                    queryKey: ctQueryKeys.replaySessions(projectId),
+                  }),
+                ]);
+                toast.success(t("fields.sessionNameUpdated"));
+              }}
+            />
           ) : undefined
         }
         backLink={{ to: replayUrl, label: t("p4.report.back") }}

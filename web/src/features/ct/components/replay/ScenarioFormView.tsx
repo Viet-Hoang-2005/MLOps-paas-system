@@ -238,7 +238,7 @@ export function ScenarioFormView({
         className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3"
       >
         <Input
-          controlSize="lg"
+          size="lg"
           maxLength={DISPLAY_NAME_MAX_LENGTH}
           label={t("self.replayConsole.title")}
           value={title}
@@ -297,7 +297,7 @@ export function ScenarioFormView({
           }}
         />
         <Input
-          controlSize="lg"
+          size="lg"
           type="number"
           label={t("self.replayConsole.maxWindows")}
           value={Number.isFinite(limit) ? limit : ""}
@@ -323,7 +323,7 @@ export function ScenarioFormView({
         />
         {labelClock === "fixed_delay" && (
           <Input
-            controlSize="lg"
+            size="lg"
             type="number"
             step="any"
             label={t("self.replayConsole.delay")}

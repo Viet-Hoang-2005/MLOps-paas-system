@@ -162,31 +162,46 @@ export default function DeploymentPage() {
     }
   };
 
-  const deploymentColumns: ColumnDef<Deployment>[] = [
-    {
-      accessorKey: "display_name",
-      header: t("workflow.name"),
-      cell: ({ row }) => {
-        const item = row.original;
-        const name = item.display_name || defaultDisplayName("deploy", item.id);
-        return (
-          <EditableResourceName
-            mode="popover"
-            name={name}
-            isDefaultName={item.is_default_name ?? !item.display_name}
-            to={runDeploymentPath(modelId, item.build_id, item.id)}
-            isPending={renameDeploymentMutation.isPending}
-            onSave={async (nextName) => {
-              await renameDeploymentMutation.mutateAsync({
-                id: item.id,
-                displayName: nextName,
-              });
-              toast.success(t("workflow.deploymentNameUpdated"));
-            }}
-          />
-        );
+  const {
+    isPending: renameDeploymentPending,
+    mutateAsync: renameDeploymentAsync,
+  } = renameDeploymentMutation;
+  const {
+    isPending: renameBuildPending,
+    mutateAsync: renameBuildAsync,
+  } = renameBuildMutation;
+  const { reset: resetRebuild } = rebuild;
+  const { reset: resetRemove } = remove;
+  const { reset: resetDeleteDeployment } = deleteDeployment;
+  const { stopping: stopStopping, openDialog: openStopDialog } = stop;
+  const activeDeploymentId = activeEndpoint?.deployment_id;
+
+  const deploymentColumns = useMemo<ColumnDef<Deployment>[]>(
+    () => [
+      {
+        accessorKey: "display_name",
+        header: t("workflow.name"),
+        cell: ({ row }) => {
+          const item = row.original;
+          const name = item.display_name || defaultDisplayName("deploy", item.id);
+          return (
+            <EditableResourceName
+              mode="popover"
+              name={name}
+              isDefaultName={item.is_default_name ?? !item.display_name}
+              to={runDeploymentPath(modelId, item.build_id, item.id)}
+              isPending={renameDeploymentPending}
+              onSave={async (nextName) => {
+                await renameDeploymentAsync({
+                  id: item.id,
+                  displayName: nextName,
+                });
+                toast.success(t("workflow.deploymentNameUpdated"));
+              }}
+            />
+          );
+        },
       },
-    },
     {
       accessorKey: "id",
       header: t("workflow.deploymentId"),
@@ -209,21 +224,9 @@ export default function DeploymentPage() {
     {
       accessorKey: "build_id",
       header: t("workflow.buildId"),
-      cell: ({ row }) => {
-        const build = buildById.get(row.original.build_id);
-        const buildLabel =
-          build?.display_name || row.original.build_display_name;
-        return (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {buildLabel && (
-              <span className="max-w-36 truncate text-style-body text-color-foreground">
-                {buildLabel}
-              </span>
-            )}
-            <ResourceId value={row.original.build_id} maxLength={8} />
-          </div>
-        );
-      },
+      cell: ({ row }) => (
+        <ResourceId value={row.original.build_id} maxLength={8} />
+      ),
     },
     {
       accessorKey: "status",
@@ -264,7 +267,7 @@ export default function DeploymentPage() {
       enableSorting: false,
       cell: ({ row }) => {
         const item = row.original;
-        const isActive = activeEndpoint?.deployment_id === item.id;
+        const isActive = activeDeploymentId === item.id;
         return (
           <div className="flex flex-wrap items-center gap-1">
             {isActive ? (
@@ -272,19 +275,19 @@ export default function DeploymentPage() {
                 size="icon"
                 variant="ghost"
                 icon={<Square className="h-4 w-4" />}
-                loading={stop.stopping}
-                disabled={actionPending || stop.stopping}
+                loading={stopStopping}
+                disabled={actionPending || stopStopping}
                 title={t(
-                  stop.stopping
+                  stopStopping
                     ? "workflow.stoppingDeployment"
                     : "workflow.stopDeployment",
                 )}
                 aria-label={t(
-                  stop.stopping
+                  stopStopping
                     ? "workflow.stoppingDeployment"
                     : "workflow.stopDeployment",
                 )}
-                onClick={stop.openDialog}
+                onClick={openStopDialog}
               />
             ) : (
               <Button
@@ -326,7 +329,7 @@ export default function DeploymentPage() {
               title={t("workflow.deleteDeployment")}
               aria-label={t("workflow.deleteDeploymentLabel", { id: item.id })}
               onClick={() => {
-                deleteDeployment.reset();
+                resetDeleteDeployment();
                 setDeletingDeployment(item);
               }}
             />
@@ -334,38 +337,55 @@ export default function DeploymentPage() {
         );
       },
     },
-  ];
+    ],
+    [
+      actionPending,
+      activeDeploymentId,
+      buildById,
+      i18n.language,
+      modelId,
+      navigate,
+      openStopDialog,
+      renameDeploymentAsync,
+      renameDeploymentPending,
+      resetDeleteDeployment,
+      stopStopping,
+      t,
+      tCommon,
+    ],
+  );
 
-  const buildColumns: ColumnDef<Build>[] = [
-    {
-      accessorKey: "display_name",
-      header: t("workflow.name"),
-      cell: ({ row }) => {
-        const build = row.original;
-        const name =
-          build.display_name || defaultDisplayName("build", build.id);
-        return (
-          <EditableResourceName
-            mode="popover"
-            name={name}
-            isDefaultName={build.is_default_name ?? !build.display_name}
-            editable={build.deletion_state === "active"}
-            to={buildDeploymentPath({
-              projectId: build.project_id,
-              buildId: build.id,
-            })}
-            isPending={renameBuildMutation.isPending}
-            onSave={async (nextName) => {
-              await renameBuildMutation.mutateAsync({
-                id: build.id,
-                displayName: nextName,
-              });
-              toast.success(t("workflow.buildNameUpdated"));
-            }}
-          />
-        );
+  const buildColumns = useMemo<ColumnDef<Build>[]>(
+    () => [
+      {
+        accessorKey: "display_name",
+        header: t("workflow.name"),
+        cell: ({ row }) => {
+          const build = row.original;
+          const name =
+            build.display_name || defaultDisplayName("build", build.id);
+          return (
+            <EditableResourceName
+              mode="popover"
+              name={name}
+              isDefaultName={build.is_default_name ?? !build.display_name}
+              editable={build.deletion_state === "active"}
+              to={buildDeploymentPath({
+                projectId: build.project_id,
+                buildId: build.id,
+              })}
+              isPending={renameBuildPending}
+              onSave={async (nextName) => {
+                await renameBuildAsync({
+                  id: build.id,
+                  displayName: nextName,
+                });
+                toast.success(t("workflow.buildNameUpdated"));
+              }}
+            />
+          );
+        },
       },
-    },
     {
       accessorKey: "id",
       header: t("workflow.buildId"),
@@ -440,8 +460,8 @@ export default function DeploymentPage() {
               title={t("workflow.rebuild")}
               aria-label={t("workflow.rebuildLabel", { id: build.id })}
               onClick={() => {
-                rebuild.reset();
-                remove.reset();
+                resetRebuild();
+                resetRemove();
                 setAction({ kind: "rebuild", build });
               }}
             />
@@ -459,8 +479,8 @@ export default function DeploymentPage() {
               }
               aria-label={t("workflow.deleteBuildLabel", { id: build.id })}
               onClick={() => {
-                rebuild.reset();
-                remove.reset();
+                resetRebuild();
+                resetRemove();
                 setAction({ kind: "delete", build });
               }}
             />
@@ -474,7 +494,19 @@ export default function DeploymentPage() {
         );
       },
     },
-  ];
+    ],
+    [
+      actionPending,
+      i18n.language,
+      navigate,
+      renameBuildAsync,
+      renameBuildPending,
+      resetRebuild,
+      resetRemove,
+      t,
+      tCommon,
+    ],
+  );
 
   const buildStatusOptions = useMemo<SelectOption[]>(
     () => [
@@ -600,7 +632,7 @@ export default function DeploymentPage() {
           >
             <div className="w-full sm:w-64">
               <Input
-                controlSize="md"
+                size="md"
                 icon={<Search className="h-4 w-4" />}
                 aria-label={t("workflow.searchPlaceholder")}
                 placeholder={t("workflow.searchPlaceholder")}
@@ -655,7 +687,7 @@ export default function DeploymentPage() {
           >
             <div className="w-full sm:w-64">
               <Input
-                controlSize="md"
+                size="md"
                 icon={<Search className="h-4 w-4" />}
                 aria-label={t("workflow.searchPlaceholder")}
                 placeholder={t("workflow.searchPlaceholder")}

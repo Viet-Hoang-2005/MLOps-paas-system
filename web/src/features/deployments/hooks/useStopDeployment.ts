@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { stopDeployment } from "@/features/deployments/api/deploymentApi";
 import { deploymentQueryKeys } from "@/features/deployments/queryKeys";
@@ -54,10 +54,11 @@ export function useStopDeployment(projectId: string, activeId?: string) {
       }
     },
   };
+  const openDialog = useCallback(() => setConfirmedId(activeId), [activeId]);
   return {
     deployment,
     stopping,
     dialog,
-    openDialog: () => setConfirmedId(activeId),
+    openDialog,
   };
 }
