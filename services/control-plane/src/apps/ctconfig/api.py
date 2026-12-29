@@ -17,6 +17,13 @@ from apps.ct.bootstrap import active_champion
 from apps.ct.labeling import project_lock, receipt
 from common.api.exceptions import Conflict
 from common.contracts import validator
+from common.display_names import (
+    DisplayNameMetadataSerializer,
+    effective_display_name,
+    filter_by_display_name_or_id,
+    is_default_display_name,
+    order_by_display_name,
+)
 
 from . import baseline, bindings, execution, revisions
 from .revisions import RevisionError
@@ -96,14 +103,18 @@ def revision(project, revision_id):
 class ConfigEndpoint(OwnerEndpoint):
     parser_classes = (ContractJSONParser, FormParser, MultiPartParser)
 
-    def project(self, request, project_id, *, lock=False):
+    def project(self, request, project_id, *, lock=False, conflict_on_deleting=False):
         project = super().project(request, project_id)
         if lock:
             try:
                 project = project_lock(project.pk)
             except ObjectDoesNotExist:
                 raise NotFound() from None
-        if project.owner_id != request.user.pk or not revisions.enabled(project):
+        if project.owner_id != request.user.pk:
+            raise NotFound()
+        if conflict_on_deleting and project.deletion_state != "active":
+            raise Conflict("This project is being deleted and cannot be renamed.")
+        if not revisions.enabled(project):
             raise NotFound()
         return project
 
@@ -151,12 +162,19 @@ class RecipeEndpoint(ConfigEndpoint):
     def get(self, request, project_id):
         project = self.project(request, project_id)
         enabled = recipes.enabled(project)
+        rows = project.training_recipes.order_by("pk") if enabled else []
+        if enabled:
+            if search := request.query_params.get("search"):
+                rows = filter_by_display_name_or_id(rows, search, "recipe")
+            ordering = request.query_params.get("ordering")
+            if ordering == "display_name":
+                rows = order_by_display_name(rows, "recipe", descending=False)
+            elif ordering == "-display_name":
+                rows = order_by_display_name(rows, "recipe", descending=True)
         return Response({
             "candidate_enabled": enabled,
             "capabilities": recipes.capabilities() if enabled else None,
-            "recipes": [
-                self.render(recipe) for recipe in project.training_recipes.order_by("pk")
-            ] if enabled else [],
+            "recipes": [self.render(recipe) for recipe in rows] if enabled else [],
         })
 
     @transaction.atomic
@@ -173,7 +191,27 @@ class RecipeEndpoint(ConfigEndpoint):
 
     @staticmethod
     def render(recipe):
-        return {"id": str(recipe.public_id), "document": recipe.document, "checksum": recipe.checksum}
+        return {
+            "id": str(recipe.public_id),
+            "display_name": effective_display_name(recipe.display_name, recipe.public_id, "recipe"),
+            "is_default_name": is_default_display_name(recipe.display_name),
+            "document": recipe.document,
+            "checksum": recipe.checksum,
+        }
+
+
+class RecipeMetadataEndpoint(ConfigEndpoint):
+    @transaction.atomic
+    def patch(self, request, project_id, recipe_id):
+        serializer = DisplayNameMetadataSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        project = self.project(request, project_id, lock=True, conflict_on_deleting=True)
+        if not recipes.enabled(project):
+            raise NotFound()
+        recipe = get_object_or_404(project.training_recipes.select_for_update(), public_id=recipe_id)
+        recipe.display_name = serializer.validated_data["display_name"]
+        recipe.save(update_fields=["display_name"])
+        return Response(RecipeEndpoint.render(recipe))
 
 
 class RecipeDetailEndpoint(ConfigEndpoint):
@@ -284,6 +322,18 @@ class RevisionEndpoint(ConfigEndpoint):
         return Response(status=204)
 
 
+class RevisionMetadataEndpoint(ConfigEndpoint):
+    @transaction.atomic
+    def patch(self, request, project_id, revision_id):
+        serializer = DisplayNameMetadataSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        project = self.project(request, project_id, lock=True, conflict_on_deleting=True)
+        row = revision(project, revision_id)
+        row.display_name = serializer.validated_data["display_name"]
+        row.save(update_fields=["display_name"])
+        return Response(revisions.render(row, active_champion(project)))
+
+
 class ValidateEndpoint(ConfigEndpoint):
     def post(self, request, project_id):
         project = self.project(request, project_id)
@@ -347,8 +397,16 @@ class BaselineEndpoint(ConfigEndpoint):
         result = job.result if state == "ready" and job else {}
         fields = ("calibration_source", "calibration_version", "threshold", "class_mapping", "artifact_checksums",
                   "dataset_sha256", "revision_sha256", "split_digests", "reference_errors", "atc_threshold", "sha256")
-        return Response({"state": state, "provenance": row.provenance, "pilot_lock_sha256": row.pilot_lock_sha256 or None,
-                         "reason": job.reason if job else "", "result": {key: result[key] for key in fields if key in result}})
+        return Response({
+            "id": str(job.public_id) if job else None,
+            "display_name": effective_display_name(job.display_name, job.public_id, "baseline") if job else None,
+            "is_default_name": is_default_display_name(job.display_name) if job else None,
+            "state": state,
+            "provenance": row.provenance,
+            "pilot_lock_sha256": row.pilot_lock_sha256 or None,
+            "reason": job.reason if job else "",
+            "result": {key: result[key] for key in fields if key in result},
+        })
 
     @transaction.atomic
     def post(self, request, project_id, revision_id):
@@ -357,16 +415,46 @@ class BaselineEndpoint(ConfigEndpoint):
 
         def apply():
             run = baseline.begin(project, row)
-            return {"id": str(run.public_id), "state": run.state}
+            return {
+                "id": str(run.public_id),
+                "display_name": effective_display_name(run.display_name, run.public_id, "baseline"),
+                "is_default_name": is_default_display_name(run.display_name),
+                "state": run.state,
+            }
 
         return Response(command(request, project, f"baseline.{revision_id}", {}, apply), status=202)
+
+
+class BaselineMetadataEndpoint(ConfigEndpoint):
+    @transaction.atomic
+    def patch(self, request, project_id, revision_id, baseline_id):
+        serializer = DisplayNameMetadataSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        project = self.project(request, project_id, lock=True, conflict_on_deleting=True)
+        row = revision(project, revision_id)
+        job = get_object_or_404(row.baselines.select_for_update(), public_id=baseline_id)
+        job.display_name = serializer.validated_data["display_name"]
+        job.save(update_fields=["display_name"])
+        return Response({
+            "id": str(job.public_id),
+            "display_name": effective_display_name(job.display_name, job.public_id, "baseline"),
+            "is_default_name": is_default_display_name(job.display_name),
+            "state": job.state,
+        })
 
 
 class ListEndpoint(ConfigEndpoint):
     def get(self, request, project_id):
         project = self.project(request, project_id)
         rows = project.config_revisions.select_related("project", "parent").prefetch_related("baselines").order_by("-revision")
-        if cursor := request.query_params.get("cursor"):
+        if search := request.query_params.get("search"):
+            rows = filter_by_display_name_or_id(rows, search, "config")
+        ordering = request.query_params.get("ordering")
+        if ordering == "display_name":
+            rows = order_by_display_name(rows, "config", descending=False)
+        elif ordering == "-display_name":
+            rows = order_by_display_name(rows, "config", descending=True)
+        elif cursor := request.query_params.get("cursor"):
             try:
                 if len(cursor) > 14:
                     raise ValueError
@@ -378,8 +466,13 @@ class ListEndpoint(ConfigEndpoint):
             rows = rows.filter(revision__lt=number)
         page = list(rows[:101])
         champion = active_champion(project)
+        next_cursor = (
+            None
+            if ordering in {"display_name", "-display_name"}
+            else (self.encode_cursor(page[99].revision) if len(page) > 100 else None)
+        )
         return Response({"items": [revisions.render(row, champion) for row in page[:100]],
-                         "next_cursor": self.encode_cursor(page[99].revision) if len(page) > 100 else None})
+                         "next_cursor": next_cursor})
 
     @staticmethod
     def encode_cursor(number):

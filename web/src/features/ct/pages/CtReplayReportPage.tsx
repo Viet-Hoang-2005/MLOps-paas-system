@@ -1,16 +1,21 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useParams } from "react-router-dom";
 import { routes } from "@/app/router/paths";
 import { automationApi } from "@/features/ct/api/automationApi";
+import { replayApi } from "@/features/ct/api/replayApi";
 import { CtContent } from "@/features/ct/components/CtContent";
 import { ReplayReport } from "@/features/ct/components/replay/ReplayReport";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { PageStack } from "@/shared/components/layout/PageStack";
+import { defaultDisplayName } from "@/shared/lib/resourceName";
+import { toast } from "@/shared/lib/toastStore";
 
 export default function CtReplayReportPage() {
   const { modelId, sessionId } = useParams();
@@ -33,6 +38,7 @@ function CtReplayReportContent({
   sessionId: string;
 }) {
   const { t } = useCtFormatters();
+  const client = useQueryClient();
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
   const replayUrl = `${routes.projectCt(projectId)}?${new URLSearchParams({
@@ -72,8 +78,41 @@ function CtReplayReportContent({
         breadcrumbs={[
           { label: t("title"), to: routes.projectCt(projectId) },
           { label: t("tabs.replay"), to: replayUrl },
-          { label: t("p4.report.title") },
+          {
+            label:
+              query.data?.details.session_display_name ||
+              defaultDisplayName("replay", sessionId),
+          },
         ]}
+        actions={
+          query.data ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <EditableResourceName
+                name={
+                  query.data.details.session_display_name ||
+                  defaultDisplayName("replay", sessionId)
+                }
+                isDefaultName={
+                  query.data.details.session_is_default_name ??
+                  !query.data.details.session_display_name
+                }
+                onSave={async (nextName) => {
+                  await replayApi.renameSession(sessionId, nextName);
+                  await Promise.all([
+                    client.invalidateQueries({
+                      queryKey: ctQueryKeys.replayReport(projectId, sessionId),
+                    }),
+                    client.invalidateQueries({
+                      queryKey: ctQueryKeys.replaySessions(projectId),
+                    }),
+                  ]);
+                  toast.success(t("fields.sessionNameUpdated"));
+                }}
+              />
+              <ResourceId value={sessionId} maxLength={8} />
+            </div>
+          ) : undefined
+        }
         backLink={{ to: replayUrl, label: t("p4.report.back") }}
       />
       {error && <Callout role="alert" variant="danger" title={error} />}

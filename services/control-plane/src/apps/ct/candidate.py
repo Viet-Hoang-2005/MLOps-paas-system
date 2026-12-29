@@ -12,6 +12,7 @@ from apps.ctconfig.revisions import RevisionError
 from apps.experiments import entitlements
 from apps.training.jobs.lifecycle import ACTIVE_STATUSES
 from apps.training.resources.models import LocalTrainingReservation, TrainingQuotaReservation
+from common.display_names import effective_display_name, is_default_display_name
 
 HEAVY_STATES = ("awaiting_execution", "running", "awaiting_gate")
 
@@ -85,8 +86,23 @@ def view(run):
         and not previous_dep.version.deletion_requested
     )
     return {
-        "id": str(run.public_id), "state": run.state, "reason": run.error_message,
+        "id": str(run.public_id),
+        "display_name": effective_display_name(run.display_name, run.public_id, "maintenance"),
+        "is_default_name": is_default_display_name(run.display_name),
+        "state": run.state, "reason": run.error_message,
         "candidate_version_id": str(run.candidate.public_id) if run.candidate_id else None,
+        "training_job_id": str(run.training_job.public_id) if run.training_job_id else None,
+        "training_job_display_name": (
+            effective_display_name(run.training_job.display_name, run.training_job.public_id, "training")
+            if run.training_job_id
+            else None
+        ),
+        "build_id": str(run.build.public_id) if run.build_id else None,
+        "build_display_name": (
+            effective_display_name(run.build.display_name, run.build.public_id, "build")
+            if run.build_id
+            else None
+        ),
         "gate": {"status": gate.status, "reason": gate.reason, "metric": gate.metric_name,
                  "champion": gate.champion_value, "candidate": gate.candidate_value, "delta": gate.delta,
                  "historical": gate.historical_result, "limits": config.get("gate_limits", {})} if gate else None,
@@ -100,6 +116,11 @@ def view(run):
         "approval": run.recipe.get("approval"),
         "manual_rollback": run.recipe.get("manual_rollback"),
         "deployment_id": str(run.deployment.public_id) if run.deployment_id else None,
+        "deployment_display_name": (
+            effective_display_name(run.deployment.display_name, run.deployment.public_id, "deploy")
+            if run.deployment_id
+            else None
+        ),
         "cutover_at": run.cutover_at.isoformat() if run.cutover_at else None,
     }
 

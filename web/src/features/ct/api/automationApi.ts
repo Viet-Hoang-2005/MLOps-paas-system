@@ -23,6 +23,16 @@ export const automationApi = {
   deleteRecipe: async (id: string, recipeId: string) => {
     await apiClient.delete(`${recipes(id)}${recipeId}/`);
   },
+  renameRecipe: async (
+    id: string,
+    recipeId: string,
+    displayName: string | null,
+  ) =>
+    (
+      await apiClient.patch<FrozenRecipe>(`${recipes(id)}${recipeId}/metadata/`, {
+        display_name: displayName,
+      })
+    ).data,
   validateRecipe: async (
     id: string,
     document?: RecipeDocument,

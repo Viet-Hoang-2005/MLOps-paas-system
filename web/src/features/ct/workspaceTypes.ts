@@ -29,6 +29,8 @@ export type DatasetState =
 export interface DatasetView {
   id: string;
   project_id: string;
+  display_name?: string;
+  is_default_name?: boolean;
   version: number;
   state: DatasetState;
   read_only?: boolean;
@@ -154,6 +156,7 @@ export interface LiveCtStatus {
   public_endpoint?: boolean;
   active: boolean;
   revision_id: string | null;
+  revision_display_name?: string | null;
   episode_key: string | null;
   cutover_mode: string | null;
   policy_version: number | null;
@@ -225,6 +228,8 @@ export interface PolicyDocument {
 export interface ConfigRevision {
   id: string;
   project_id: string;
+  display_name?: string;
+  is_default_name?: boolean;
   revision: number;
   version: number;
   state: RevisionState;
@@ -328,6 +333,8 @@ export interface RecipeDryRunResponse {
 
 export interface FrozenRecipe {
   id: string;
+  display_name?: string;
+  is_default_name?: boolean;
   document: RecipeDocument;
   checksum: string;
 }
@@ -351,10 +358,17 @@ interface HoldoutMetrics {
 
 export interface CandidateView {
   id: string;
+  display_name?: string;
+  is_default_name?: boolean;
   state: RunState;
   reason: string;
   candidate_version_id: string | null;
+  training_job_id?: string | null;
+  training_job_display_name?: string | null;
+  build_id?: string | null;
+  build_display_name?: string | null;
   deployment_id: string | null;
+  deployment_display_name?: string | null;
   cutover_at: Timestamp | null;
   approval: { at: Timestamp } | null;
   steps: Partial<Record<StepName, StepStatus>>;
@@ -450,6 +464,9 @@ export type ReplayLabelClock =
 export interface ReplayReportView {
   report: ReportDocument;
   details: {
+    session_display_name?: string;
+    session_is_default_name?: boolean;
+    scenario_display_name?: string;
     windows: {
       ordinal: number;
       decisions: { action: string; reason: string }[];

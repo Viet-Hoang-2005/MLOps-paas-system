@@ -82,6 +82,8 @@ export const replayActions = [
 export type ReplayAction = (typeof replayActions)[number];
 
 export interface ReplaySession extends ReplaySource {
+  display_name?: string;
+  is_default_name?: boolean;
   bundle_id: string;
   mode: ReplayMode;
   state:

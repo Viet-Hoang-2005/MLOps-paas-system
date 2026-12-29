@@ -94,6 +94,7 @@ class PreviewAsset(models.Model):
 class Dataset(models.Model):
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     project = models.ForeignKey(ModelProject, on_delete=models.CASCADE, related_name="datasets")
+    display_name = models.CharField(max_length=128, blank=True, default="")
     version_id = models.UUIDField()
     labels = models.ForeignKey("self", null=True, on_delete=models.RESTRICT, related_name="consumers")
     version = models.PositiveIntegerField(default=1)

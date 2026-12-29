@@ -18,6 +18,7 @@ from apps.ct.labeling import project_lock
 from apps.ctconfig import baseline, snapshots
 from apps.ctconfig.revisions import RevisionError
 from common.contracts import conditions, validator
+from common.display_names import coerce_initial_display_name
 from ct_statistics import POOLS, pool_and_rank
 
 from . import entitlements
@@ -236,5 +237,11 @@ def checked_inputs(project, manifest):
 def save(project, manifest, checksum):
     project = project_lock(project.pk)
     checked_inputs(project, manifest)
-    scenario, _ = ReplayScenario.objects.get_or_create(project=project, checksum=checksum, defaults={"manifest": manifest})
+    doc = manifest.get("document") if isinstance(manifest, dict) else {}
+    initial_name = coerce_initial_display_name(doc.get("title") if isinstance(doc, dict) else "")
+    scenario, _ = ReplayScenario.objects.get_or_create(
+        project=project,
+        checksum=checksum,
+        defaults={"manifest": manifest, "display_name": initial_name},
+    )
     return scenario

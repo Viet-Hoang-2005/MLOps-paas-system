@@ -4,10 +4,14 @@ import { Eye, RefreshCw, Trash2 } from "lucide-react";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
+import { defaultDisplayName } from "@/shared/lib/resourceName";
+import { toast } from "@/shared/lib/toastStore";
 import { ctWorkspaceApi } from "@/features/ct/api/ctWorkspaceApi";
 import type { DatasetView } from "@/features/ct/workspaceTypes";
 
@@ -78,9 +82,35 @@ export function DatasetSnapshotCard({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col min-w-0 gap-tight">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="wrap-anywhere text-style-heading text-color-foreground">
-              {snapshot.title}
-            </h3>
+            <EditableResourceName
+              name={
+                snapshot.display_name ||
+                snapshot.title ||
+                defaultDisplayName("dataset", snapshot.id)
+              }
+              isDefaultName={
+                snapshot.is_default_name ?? !snapshot.display_name
+              }
+              editable={!snapshot.read_only && snapshot.state !== "deleting"}
+              textClassName="wrap-anywhere text-style-heading text-color-foreground"
+              onSave={async (nextName) => {
+                await ctWorkspaceApi.renameDataset(
+                  projectId,
+                  snapshot.id,
+                  nextName,
+                );
+                await Promise.all([
+                  client.invalidateQueries({
+                    queryKey: ctQueryKeys.datasets(projectId),
+                  }),
+                  client.invalidateQueries({
+                    queryKey: ctQueryKeys.datasetDetail(projectId, snapshot.id),
+                  }),
+                ]);
+                toast.success(t("fields.datasetNameUpdated"));
+              }}
+            />
+            <ResourceId value={snapshot.id} maxLength={8} />
             <Badge
               variant={
                 snapshot.state === "ready"
@@ -97,11 +127,12 @@ export function DatasetSnapshotCard({
               )}
             </Badge>
           </div>
-          {snapshot.rows != null && (
-            <p className="wrap-anywhere text-style-caption text-color-muted-foreground">
-              {snapshot.file_name} · {t("self.rows", { value: number(snapshot.rows) })} ·{" "} {t("self.positive", { value: number(snapshot.positive_rows) })}
-            </p>
-          )}
+          <p className="wrap-anywhere text-style-caption text-color-muted-foreground">
+            {snapshot.file_name}
+            {snapshot.rows != null
+              ? ` · ${t("self.rows", { value: number(snapshot.rows) })} · ${t("self.positive", { value: number(snapshot.positive_rows) })}`
+              : ""}
+          </p>
           {snapshot.referenced_by > 0 && (
             <p className="text-style-caption text-color-muted-foreground">
               {t("self.referenced", { value: number(snapshot.referenced_by) })}

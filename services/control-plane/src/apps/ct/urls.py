@@ -18,6 +18,7 @@ urlpatterns = [
     path("feedback/upload/", api.FeedbackUploadEndpoint.as_view()),
     path("maintenance-runs/", api.MaintenanceRunListEndpoint.as_view()),
     path("maintenance-runs/<uuid:run_id>/", api.MaintenanceRunDetailEndpoint.as_view()),
+    path("maintenance-runs/<uuid:run_id>/metadata/", api.MaintenanceRunMetadataEndpoint.as_view()),
     path("maintenance-runs/<uuid:run_id>/approve/", api.MaintenanceRunDecisionEndpoint.as_view(), {"approved": True}),
     path("maintenance-runs/<uuid:run_id>/reject/", api.MaintenanceRunDecisionEndpoint.as_view(), {"approved": False}),
     path("maintenance-runs/<uuid:run_id>/rollback/", api.MaintenanceRunRollbackEndpoint.as_view()),

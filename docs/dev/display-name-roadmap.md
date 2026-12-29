@@ -255,19 +255,19 @@ Nguồn chính gồm [drift/models.py](../../services/control-plane/src/apps/dri
 
 Nguồn chính gồm [Recipe](../../services/control-plane/src/apps/ct/recipes.py), [ConfigRevision](../../services/control-plane/src/apps/ctconfig/models.py) và [Revisions](../../web/src/features/ct/components/revisions/Revisions.tsx).
 
-- [ ] Thêm migration và khởi tạo tên từ title hợp lệ. Tách mutation metadata khỏi lưu document, validate và publish.
-- [ ] Cập nhật Recipe Table, Recipe Selector, Create Revision, Revision Table, Automation và Live CT Banner. Giữ cột Revision, State riêng.
-- [ ] Khi đăng ký lại cùng Recipe theo Project và checksum, trả tài nguyên hiện có và giữ tên đã đặt.
-- [ ] Kiểm tra đổi tên Draft, Validated, Published và Superseded. Giữ document, checksum, revision, optimistic lock, Pilot lock, baseline binding, thời điểm publish và nội dung export.
+- [x] Thêm migration và khởi tạo tên từ title hợp lệ. Tách mutation metadata khỏi lưu document, validate và publish.
+- [x] Cập nhật Recipe Table, Recipe Selector, Create Revision, Revision Table, Automation và Live CT Banner. Giữ cột Revision, State riêng.
+- [x] Khi đăng ký lại cùng Recipe theo Project và checksum, trả tài nguyên hiện có và giữ tên đã đặt.
+- [x] Kiểm tra đổi tên Draft, Validated, Published và Superseded. Giữ document, checksum, revision, optimistic lock, Pilot lock, baseline binding, thời điểm publish và nội dung export.
 
 **Đạt khi** đổi tên Recipe hoặc Published Revision không yêu cầu validate, publish, tính lại baseline hay khởi động lại Live CT.
 
 ### Đợt 6 — Dataset, Baseline và Maintenance Run · P1
 
-- [ ] Thêm migration và API trong [catalog](../../services/control-plane/src/apps/catalog/models.py), [ctconfig](../../services/control-plane/src/apps/ctconfig/models.py) và [ct](../../services/control-plane/src/apps/ct/models/maintenance.py).
-- [ ] Cập nhật Upload Dataset, Dataset List và Selector. Giữ File name riêng với Name.
-- [ ] Cập nhật Baseline History, Baseline Selector, Maintenance Runs và các Job liên quan tại Candidate Detail.
-- [ ] Kiểm tra snapshot digest, file gốc, binding, trạng thái pipeline và tên mặc định của các lượt chạy tự động.
+- [x] Thêm migration và API trong [catalog](../../services/control-plane/src/apps/catalog/models.py), [ctconfig](../../services/control-plane/src/apps/ctconfig/models.py) và [ct](../../services/control-plane/src/apps/ct/models/maintenance.py).
+- [x] Cập nhật Upload Dataset, Dataset List và Selector. Giữ File name riêng với Name.
+- [x] Cập nhật Baseline History, Baseline Selector, Maintenance Runs và các Job liên quan tại Candidate Detail.
+- [x] Kiểm tra snapshot digest, file gốc, binding, trạng thái pipeline và tên mặc định của các lượt chạy tự động.
 
 **Đạt khi** chọn đúng Dataset và Baseline trùng tên, truy ngược được các Job của một Maintenance Run và giữ nguyên dữ liệu đã khóa.
 
@@ -275,10 +275,10 @@ Nguồn chính gồm [Recipe](../../services/control-plane/src/apps/ct/recipes.p
 
 Nguồn chính là [experiments/models.py](../../services/control-plane/src/apps/experiments/models.py) và các feature `ct`, `experiments`.
 
-- [ ] Thêm migration và API Scenario, Session, Matrix. Chuyển tên Matrix hiện có theo quy tắc tại mục 3.
-- [ ] Cập nhật Scenario Form, Selector, Create Session, Replay History, Console, Report, Compare Runs và Matrix Workspace.
-- [ ] Cập nhật tham chiếu Session và Matrix trong Experiments. Giữ quyền xem và quyền sửa độc lập.
-- [ ] Kiểm tra đổi tên khi Replay chạy hoặc tạm dừng. Đối chiếu cursor, state, seed, tham số, matrix cells và kết quả RQ1/RQ2. Khi đăng ký lại cùng `ReplayScenario` theo `(project, checksum)`, trả tài nguyên hiện có và giữ tên đã đặt.
+- [x] Thêm migration và API Scenario, Session, Matrix. Chuyển tên Matrix hiện có theo quy tắc tại mục 3.
+- [x] Cập nhật Scenario Form, Selector, Create Session, Replay History, Console, Report, Compare Runs và Matrix Workspace.
+- [x] Cập nhật tham chiếu Session và Matrix trong Experiments. Giữ quyền xem và quyền sửa độc lập.
+- [x] Kiểm tra đổi tên khi Replay chạy hoặc tạm dừng. Đối chiếu cursor, state, seed, tham số, matrix cells và kết quả RQ1/RQ2. Khi đăng ký lại cùng `ReplayScenario` theo `(project, checksum)`, trả tài nguyên hiện có và giữ tên đã đặt.
 
 **Đạt khi** chọn và so sánh đúng các lượt trùng tên, tiếp tục phiên đang dừng và tái lập kết quả với cấu hình gốc.
 

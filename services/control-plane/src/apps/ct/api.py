@@ -1,6 +1,7 @@
 """Owner CT endpoints and request-scoped Evaluator feedback."""
 
 from django.conf import settings
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -13,6 +14,14 @@ from apps.ct.evidence import late_predictions
 from apps.ct.labeling import issue_evaluator_token, release, request_result, reserve, submit_feedback
 from apps.ct.models import EvidenceWindow, LabelRequest
 from apps.ct.quality import decision_evidence, episode_active, quality_point, quality_windows
+from common.api.exceptions import Conflict
+from common.display_names import (
+    DisplayNameMetadataSerializer,
+    effective_display_name,
+    filter_by_display_name_or_id,
+    is_default_display_name,
+    order_by_display_name,
+)
 from ct_statistics import POOLS
 
 
@@ -144,13 +153,38 @@ class LabelRequestListEndpoint(OwnerEndpoint):
 
 def run_result(run):
     result = {
-        "id": run.public_id, "state": run.state, "reason": run.error_message, "decision_id": run.decision.public_id,
+        "id": run.public_id,
+        "display_name": effective_display_name(run.display_name, run.public_id, "maintenance"),
+        "is_default_name": is_default_display_name(run.display_name),
+        "state": run.state, "reason": run.error_message, "decision_id": run.decision.public_id,
         "window_id": run.decision.window.public_id, "created_at": run.created_at, "completed_at": run.completed_at,
         "cutover_at": run.cutover_at,
     }
     for name in ("training_job", "build", "candidate", "deployment", "previous_deployment",
                  "expected_deployment", "expected_champion", "dataset_snapshot"):
         result[f"{name}_id"] = str(value.public_id) if (value := getattr(run, name)) else None
+    result["training_job_display_name"] = (
+        effective_display_name(run.training_job.display_name, run.training_job.public_id, "training")
+        if run.training_job_id
+        else None
+    )
+    result["build_display_name"] = (
+        effective_display_name(run.build.display_name, run.build.public_id, "build")
+        if run.build_id
+        else None
+    )
+    result["deployment_display_name"] = (
+        effective_display_name(run.deployment.display_name, run.deployment.public_id, "deploy")
+        if run.deployment_id
+        else None
+    )
+    result["previous_deployment_display_name"] = (
+        effective_display_name(
+            run.previous_deployment.display_name, run.previous_deployment.public_id, "deploy"
+        )
+        if run.previous_deployment_id
+        else None
+    )
     return result
 
 
@@ -167,7 +201,37 @@ class MaintenanceRunListEndpoint(OwnerEndpoint):
         rows = maintenance_runs(project).order_by("-created_at", "-pk")
         if episode := request.query_params.get("episode_key"):
             rows = rows.filter(decision__window__budget__project=project, decision__window__budget__episode_key=episode)
+        if search := request.query_params.get("search"):
+            rows = filter_by_display_name_or_id(rows, search, "maintenance")
+        ordering = request.query_params.get("ordering")
+        if ordering == "display_name":
+            rows = order_by_display_name(rows, "maintenance", descending=False)
+        elif ordering == "-display_name":
+            rows = order_by_display_name(rows, "maintenance", descending=True)
         return paginate(self, request, project, rows, run_result)
+
+
+class MaintenanceRunMetadataEndpoint(OwnerEndpoint):
+    @transaction.atomic
+    def patch(self, request, project_id, run_id):
+        serializer = DisplayNameMetadataSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        project = ModelProject.objects.select_for_update().filter(
+            public_id=project_id, owner=request.user, is_active=True
+        ).first()
+        enabled()
+        if project is None:
+            raise NotFound()
+        if project.deletion_state != "active":
+            raise Conflict("This project is being deleted and cannot be renamed.")
+        run = get_object_or_404(
+            project.maintenance_runs.select_for_update(of=("self",)),
+            public_id=run_id,
+        )
+        run.display_name = serializer.validated_data["display_name"]
+        run.save(update_fields=["display_name"])
+        loaded = maintenance_runs(project).get(pk=run.pk)
+        return Response(run_result(loaded))
 
 
 class MaintenanceRunDetailEndpoint(OwnerEndpoint):

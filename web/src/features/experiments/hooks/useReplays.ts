@@ -60,3 +60,23 @@ export function useReplayCommand() {
     onSettled: () => client.invalidateQueries({ queryKey: experimentsQueryKeys.replays }),
   });
 }
+
+export function useRenameReplay() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      displayName,
+    }: {
+      id: string;
+      displayName: string | null;
+    }) => replayApi.rename(id, displayName),
+    onSuccess: async (session) => {
+      const queryKey = experimentsQueryKeys.replay(session.id);
+      client.setQueryData<ReplaySession>(queryKey, session);
+      await client.invalidateQueries({
+        queryKey: experimentsQueryKeys.replays,
+      });
+    },
+  });
+}

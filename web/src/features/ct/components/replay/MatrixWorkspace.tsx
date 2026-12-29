@@ -4,6 +4,7 @@ import {
   CtContent,
   CtMetadata,
 } from "@/features/ct/components/CtContent";
+import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
 import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
@@ -23,6 +24,12 @@ import { Input } from "@/shared/components/ui/Input";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { Select } from "@/shared/components/ui/Select";
 import {
+  DISPLAY_NAME_MAX_LENGTH,
+  defaultDisplayName,
+  formatResourceLabel,
+} from "@/shared/lib/resourceName";
+import { toast } from "@/shared/lib/toastStore";
+import {
   comparisonMetrics,
   matrixApi,
   matrixFinished,
@@ -35,7 +42,7 @@ import {
 } from "@/features/ct/api/matrixApi";
 import type { ExecutionMode } from "@/features/ct/api/replayApi";
 import type { ConfigRevision } from "@/features/ct/workspaceTypes";
-import { Plus } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 
 interface VariantDraft {
   key: string;
@@ -104,6 +111,7 @@ export function MatrixWorkspace({
   );
 
   const [creating, setCreating] = useState(false);
+  const [matrixSearch, setMatrixSearch] = useState("");
   const [selectedMatrixId, setSelectedMatrixId] = useState<string>("");
   const [baselineOverride, setBaselineOverride] = useState<string>("");
   const [metric, setMetric] = useState<ComparisonMetric>("mean_observed_error");
@@ -391,6 +399,7 @@ export function MatrixWorkspace({
               <div className="grid gap-4 md:grid-cols-2">
                 <Input
                   controlSize="lg"
+                  maxLength={DISPLAY_NAME_MAX_LENGTH}
                   label={t("r3.matrixTitle")}
                   value={title}
                   onChange={(e) => {
@@ -425,7 +434,7 @@ export function MatrixWorkspace({
                         onCheckedChange={(checked) =>
                           togglePolicy(rev.id, checked)
                         }
-                        label={`v${rev.revision} · ${rev.document.title}`}
+                        label={`v${rev.revision} · ${formatResourceLabel(rev.display_name ?? rev.document.title, rev.id)}`}
                       />
                       <Badge variant="neutral">
                         {t("r3.windowRowsBadge", {
@@ -449,7 +458,7 @@ export function MatrixWorkspace({
                         .filter((r) => selectedPolicyIds.includes(r.id))
                         .map((r) => ({
                           value: r.id,
-                          label: `v${r.revision} · ${r.document.title}`,
+                          label: `v${r.revision} · ${formatResourceLabel(r.display_name ?? r.document.title, r.id)}`,
                         }))}
                     />
                   </div>
@@ -677,25 +686,92 @@ export function MatrixWorkspace({
               />
             ) : (
               <div className="flex flex-col gap-page">
+                <div className="w-full sm:w-72">
+                  <Input
+                    controlSize="md"
+                    icon={<Search className="h-4 w-4" />}
+                    aria-label={t("fields.searchPlaceholder")}
+                    placeholder={t("fields.searchPlaceholder")}
+                    value={matrixSearch}
+                    onChange={(event) => setMatrixSearch(event.target.value)}
+                  />
+                </div>
                 <Card padding="sm">
                   <Table
-                    data={matrices}
+                    data={
+                      matrixSearch.trim()
+                        ? matrices.filter((row) => {
+                            const q = matrixSearch.trim().toLowerCase();
+                            const name =
+                              row.display_name ||
+                              row.title ||
+                              defaultDisplayName("matrix", row.id);
+                            return (
+                              name.toLowerCase().includes(q) ||
+                              row.id.toLowerCase().includes(q)
+                            );
+                          })
+                        : matrices
+                    }
                     getRowId={(row) => row.id}
                     columns={[
                       {
                         header: t("r3.matrixTitle"),
                         cell: ({ row: { original } }) => (
-                          <Button
-                            variant="link"
-                            size="inline"
-                            onClick={() => {
-                              setSelectedMatrixId(original.id);
-                              setBaselineOverride("");
-                              setDetailTab("cells");
-                            }}
-                          >
-                            {original.title}
-                          </Button>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              variant="link"
+                              size="inline"
+                              onClick={() => {
+                                setSelectedMatrixId(original.id);
+                                setBaselineOverride("");
+                                setDetailTab("cells");
+                              }}
+                            >
+                              {original.display_name ||
+                                original.title ||
+                                defaultDisplayName("matrix", original.id)}
+                            </Button>
+                            <EditableResourceName
+                              mode="popover"
+                              name={
+                                original.display_name ||
+                                original.title ||
+                                defaultDisplayName("matrix", original.id)
+                              }
+                              isDefaultName={
+                                original.is_default_name ??
+                                !original.display_name
+                              }
+                              textClassName="sr-only"
+                              onSave={async (nextName) => {
+                                await matrixApi.renameMatrix(
+                                  original.id,
+                                  nextName,
+                                );
+                                await Promise.all([
+                                  client.invalidateQueries({
+                                    queryKey:
+                                      ctQueryKeys.replayMatrices(projectId),
+                                  }),
+                                  client.invalidateQueries({
+                                    queryKey: ctQueryKeys.replayMatrixDetail(
+                                      projectId,
+                                      original.id,
+                                      baselineOverride || undefined,
+                                    ),
+                                  }),
+                                ]);
+                                toast.success(t("fields.matrixNameUpdated"));
+                              }}
+                            />
+                          </div>
+                        ),
+                      },
+                      {
+                        header: t("fields.id"),
+                        cell: ({ row: { original } }) => (
+                          <ResourceId value={original.id} maxLength={8} />
                         ),
                       },
                       {
@@ -728,9 +804,35 @@ export function MatrixWorkspace({
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-col gap-tight">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h4 className="text-style-heading text-color-foreground">
-                            {detail.title}
-                          </h4>
+                          <EditableResourceName
+                            name={
+                              detail.display_name ||
+                              detail.title ||
+                              defaultDisplayName("matrix", detail.id)
+                            }
+                            isDefaultName={
+                              detail.is_default_name ?? !detail.display_name
+                            }
+                            textClassName="text-style-heading text-color-foreground"
+                            onSave={async (nextName) => {
+                              await matrixApi.renameMatrix(detail.id, nextName);
+                              await Promise.all([
+                                client.invalidateQueries({
+                                  queryKey:
+                                    ctQueryKeys.replayMatrices(projectId),
+                                }),
+                                client.invalidateQueries({
+                                  queryKey: ctQueryKeys.replayMatrixDetail(
+                                    projectId,
+                                    detail.id,
+                                    baselineOverride || undefined,
+                                  ),
+                                }),
+                              ]);
+                              toast.success(t("fields.matrixNameUpdated"));
+                            }}
+                          />
+                          <ResourceId value={detail.id} maxLength={8} />
                           <Badge variant={matrixBadgeVariant(detail.state)}>
                             {t(`r3.states.${detail.state}`)}
                           </Badge>
@@ -899,18 +1001,25 @@ export function MatrixWorkspace({
                             header: t("r3.colSession"),
                             cell: ({ row: { original } }) =>
                               original.session_id ? (
-                                <Button
-                                  variant="link"
-                                  size="inline"
-                                  onClick={() =>
-                                    openSession(
-                                      original.session_id!,
-                                      original.state === "completed",
-                                    )
-                                  }
-                                >
-                                  {t("r3.openSession")}
-                                </Button>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <Button
+                                    variant="link"
+                                    size="inline"
+                                    onClick={() =>
+                                      openSession(
+                                        original.session_id!,
+                                        original.state === "completed",
+                                      )
+                                    }
+                                  >
+                                    {original.session_display_name ||
+                                      t("r3.openSession")}
+                                  </Button>
+                                  <ResourceId
+                                    value={original.session_id}
+                                    maxLength={8}
+                                  />
+                                </div>
                               ) : (
                                 <span className="text-color-muted-foreground">
                                   —

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Table } from "@/shared/components/data-display/Table";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
@@ -12,9 +13,13 @@ import { Checkbox } from "@/shared/components/ui/Checkbox";
 import { matrixApi, type CompareRunsResponse } from "@/features/ct/api/matrixApi";
 import {
   replayFinished,
+  type ReplayScenarioItem,
   type ReplaySession,
-  type ScenarioDocument,
 } from "@/features/ct/api/replayApi";
+import {
+  defaultDisplayName,
+  formatResourceLabel,
+} from "@/shared/lib/resourceName";
 
 export function CompareRuns({
   sessions,
@@ -22,7 +27,7 @@ export function CompareRuns({
   openSession,
 }: {
   sessions: ReplaySession[];
-  scenarios?: { id: string; document: ScenarioDocument }[];
+  scenarios?: ReplayScenarioItem[];
   openSession: (sessionId: string, openReport?: boolean) => void;
 }) {
   const { t, number, percent } = useCtFormatters();
@@ -86,9 +91,17 @@ export function CompareRuns({
 
         <div className="grid gap-2 md:grid-cols-2">
           {finished.map((s) => {
-            const scenarioTitle =
-              scenarios.find((item) => item.id === s.scenario_id)?.document
-                .title ?? s.id.slice(0, 8);
+            const matchedScenario = scenarios.find(
+              (item) => item.id === s.scenario_id,
+            );
+            const sessionLabel = formatResourceLabel(
+              s.display_name ||
+                s.scenario_display_name ||
+                matchedScenario?.display_name ||
+                matchedScenario?.document.title ||
+                "",
+              s.id,
+            );
             return (
               <div
                 key={s.id}
@@ -98,7 +111,7 @@ export function CompareRuns({
                   <Checkbox
                     checked={selectedIds.includes(s.id)}
                     onCheckedChange={(checked) => toggle(s.id, checked)}
-                    label={`${scenarioTitle} · #${s.run_number}`}
+                    label={`${sessionLabel} · #${s.run_number}`}
                   />
                   <div className="flex flex-wrap items-center gap-2 pl-6 text-style-caption text-color-muted-foreground">
                     <Badge
@@ -151,6 +164,18 @@ export function CompareRuns({
             getRowId={(row) => row.session_id}
             stickyFirstColumn
             columns={[
+              {
+                header: t("r3.colSession"),
+                cell: ({ row: { original } }) => (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-style-body-strong text-color-foreground">
+                      {original.session_display_name ||
+                        defaultDisplayName("replay", original.session_id)}
+                    </span>
+                    <ResourceId value={original.session_id} maxLength={8} />
+                  </div>
+                ),
+              },
               {
                 header: t("r3.colPolicy"),
                 accessorFn: (row) =>

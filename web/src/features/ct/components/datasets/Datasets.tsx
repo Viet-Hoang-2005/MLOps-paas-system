@@ -14,14 +14,16 @@ import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
+import { Input } from "@/shared/components/ui/Input";
 import { DataViewer } from "@/shared/components/viewers/DataViewer";
+import { defaultDisplayName } from "@/shared/lib/resourceName";
 import { DatasetSnapshotCard } from "./DatasetSnapshotCard";
 import {
   DatasetUploadDialog,
   type DatasetPreviewSource,
 } from "./DatasetUploadDialog";
 import type { DatasetView } from "@/features/ct/workspaceTypes";
-import { Upload, DatabaseBackup } from "lucide-react";
+import { Upload, DatabaseBackup, Search } from "lucide-react";
 
 export function Datasets({
   projectId,
@@ -32,11 +34,24 @@ export function Datasets({
 }) {
   const { t } = useCtFormatters();
   const [open, setOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
   const [previewSource, setPreviewSource] =
     useState<DatasetPreviewSource | null>(null);
   const [selectedSnapshotId, setSelectedSnapshotId] = useState<string | null>(
     null,
   );
+
+  const filteredSnapshots = searchTerm.trim()
+    ? snapshots.filter((item) => {
+        const q = searchTerm.trim().toLowerCase();
+        const name = item.display_name || defaultDisplayName("dataset", item.id);
+        return (
+          name.toLowerCase().includes(q) ||
+          item.file_name.toLowerCase().includes(q) ||
+          item.id.toLowerCase().includes(q)
+        );
+      })
+    : snapshots;
 
   const firstReadySnapshot = snapshots.find((item) => item.state === "ready");
   const activeSnapshot = previewSource
@@ -119,7 +134,7 @@ export function Datasets({
     : snapshotCsvPreview;
   const activeTitle = previewSource
     ? previewSource.title
-    : activeSnapshot?.title ?? "";
+    : (activeSnapshot?.display_name || activeSnapshot?.title || "");
   const activeKey = previewSource
     ? previewSource.mode === "artifact"
       ? previewSource.artifact.id
@@ -172,33 +187,45 @@ export function Datasets({
           }
         />
       ) : (
-        <Card padding="none">
-          <ul className="divide-y divide-border">
-            {snapshots.map((snapshot) => (
-              <DatasetSnapshotCard
-                key={snapshot.id}
-                projectId={projectId}
-                snapshot={snapshot}
-                isPreviewActive={
-                  !previewSource && activeSnapshot?.id === snapshot.id
-                }
-                onPreview={() => {
-                  const alreadyActive =
-                    !previewSource && activeSnapshot?.id === snapshot.id;
-                  if (alreadyActive) {
-                    void snapshotDetail.refetch();
-                    if (snapshotDetail.data?.download_url) {
-                      void snapshotCsvPreview.refetch();
-                    }
-                    return;
+        <Stack gap="inline">
+          <div className="w-full sm:w-72">
+            <Input
+              controlSize="md"
+              icon={<Search className="h-4 w-4" />}
+              aria-label={t("fields.searchPlaceholder")}
+              placeholder={t("fields.searchPlaceholder")}
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+            />
+          </div>
+          <Card padding="none">
+            <ul className="divide-y divide-border">
+              {filteredSnapshots.map((snapshot) => (
+                <DatasetSnapshotCard
+                  key={snapshot.id}
+                  projectId={projectId}
+                  snapshot={snapshot}
+                  isPreviewActive={
+                    !previewSource && activeSnapshot?.id === snapshot.id
                   }
-                  setPreviewSource(null);
-                  setSelectedSnapshotId(snapshot.id);
-                }}
-              />
-            ))}
-          </ul>
-        </Card>
+                  onPreview={() => {
+                    const alreadyActive =
+                      !previewSource && activeSnapshot?.id === snapshot.id;
+                    if (alreadyActive) {
+                      void snapshotDetail.refetch();
+                      if (snapshotDetail.data?.download_url) {
+                        void snapshotCsvPreview.refetch();
+                      }
+                      return;
+                    }
+                    setPreviewSource(null);
+                    setSelectedSnapshotId(snapshot.id);
+                  }}
+                />
+              ))}
+            </ul>
+          </Card>
+        </Stack>
       )}
       {showViewer && (
         <div className="h-125 w-full overflow-hidden">

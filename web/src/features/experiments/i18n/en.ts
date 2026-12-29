@@ -345,6 +345,10 @@ export const experimentsEn = {
     openReplayConsole: "Open Replay Console",
     noProjectSelected: "Select a model project to inspect Replay runs, compare sessions, or run an experiment matrix.",
     sessionId: "Session ID",
+    name: "Name",
+    id: "ID",
+    searchPlaceholder: "Search by name or ID...",
+    sessionNameUpdated: "Replay session name updated.",
     openSession: "Open",
     selfServiceTitle: "Self-Service Continuous Training · {{project}}",
     selfServiceDescription:

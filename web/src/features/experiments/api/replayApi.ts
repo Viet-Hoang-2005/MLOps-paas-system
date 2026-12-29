@@ -53,6 +53,13 @@ export const replayApi = {
     if ("scenario_id" in data) throw new Error();
     return checkSession(data, id, projectId);
   },
+  async rename(id: string, displayName: string | null) {
+    const { data } = await apiClient.patch<ReplaySession>(
+      `${detail(id)}metadata/`,
+      { display_name: displayName },
+    );
+    return checkSession(data, id);
+  },
   async command(this: void, command: Command) {
     const authVersion = getAuthSessionVersion();
     const session = "session" in command ? command.session : undefined;

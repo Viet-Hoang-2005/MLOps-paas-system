@@ -69,6 +69,16 @@ def normalize_display_name(
     return cleaned
 
 
+def coerce_initial_display_name(value: Any) -> str:
+    """Safely derive an initial display_name (<= 128 chars) from a legacy or document title."""
+    if not isinstance(value, str):
+        return ""
+    cleaned = _CONTROL_CHAR_RE.sub(" ", value).strip()
+    if not cleaned:
+        return ""
+    return cleaned[:DISPLAY_NAME_MAX_LENGTH].strip()
+
+
 def default_display_name(public_id: uuid.UUID | str, prefix: str) -> str:
     """Build the deterministic fallback display name ``<prefix>-<8 hex chars>``."""
     raw = public_id.hex if isinstance(public_id, uuid.UUID) else str(public_id).replace("-", "")

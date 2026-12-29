@@ -8,6 +8,11 @@ from django.utils import timezone
 
 from apps.ct.bootstrap import active_champion
 from common.contracts import validator
+from common.display_names import (
+    coerce_initial_display_name,
+    effective_display_name,
+    is_default_display_name,
+)
 
 from .models import ConfigRevision
 
@@ -32,7 +37,14 @@ def current(project):
 
 def draft(project, document, parent=None):
     last = project.config_revisions.aggregate(value=Max("revision"))["value"] or 0
-    return ConfigRevision.objects.create(project=project, revision=last + 1, parent=parent, document=document)
+    initial_name = coerce_initial_display_name(document.get("title") if isinstance(document, dict) else "")
+    return ConfigRevision.objects.create(
+        project=project,
+        revision=last + 1,
+        parent=parent,
+        document=document,
+        display_name=initial_name,
+    )
 
 
 def update(row, expected_version, document):
@@ -81,7 +93,10 @@ def render(row, champion):
         return value.astimezone(UTC).isoformat().replace("+00:00", "Z") if value else None
 
     return {
-        "id": str(row.public_id), "project_id": str(row.project.public_id), "revision": row.revision,
+        "id": str(row.public_id), "project_id": str(row.project.public_id),
+        "display_name": effective_display_name(row.display_name, row.public_id, "config"),
+        "is_default_name": is_default_display_name(row.display_name),
+        "revision": row.revision,
         "version": row.version, "state": row.state, "parent_revision_id": str(row.parent.public_id) if row.parent else None,
         "checksum": row.checksum or None, "baseline": baseline_state(row, champion),
         "immutable": not validator.editable(row.state), "document": row.document,

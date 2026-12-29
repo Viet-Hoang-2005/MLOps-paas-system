@@ -10,7 +10,11 @@ from apps.catalog.preview.api import (
 )
 from apps.catalog.projects.api import ModelProjectDetailEndpoint, ModelProjectListCreateEndpoint, ProjectBuildEndpoint
 from apps.catalog.running.api import RunningAttributesEndpoint, RunningSourceEndpoint
-from apps.experiments.replay_api import ReplayMatrices, ReplayScenarios
+from apps.experiments.replay_api import (
+    ReplayMatrices,
+    ReplayScenarioMetadataEndpoint,
+    ReplayScenarios,
+)
 from apps.observability.runtime.api import ProductionDataEndpoint, RuntimeMetricsEndpoint
 from apps.registry.versions.api import ProjectVersionListEndpoint
 
@@ -20,6 +24,7 @@ urlpatterns = [
          DatasetEndpoint.as_view(action="schema"), name="dataset-schema"),
     path("<uuid:project_id>/datasets/uploads/", DatasetEndpoint.as_view(action="create"), name="dataset-upload"),
     path("<uuid:project_id>/datasets/<uuid:dataset_id>/", DatasetEndpoint.as_view(action="detail"), name="dataset-detail"),
+    path("<uuid:project_id>/datasets/<uuid:dataset_id>/metadata/", DatasetEndpoint.as_view(action="metadata"), name="dataset-metadata"),
     path("<uuid:project_id>/datasets/<uuid:dataset_id>/complete/", DatasetEndpoint.as_view(action="complete"),
          name="dataset-complete"),
     path("<uuid:project_id>/datasets/<uuid:dataset_id>/mapping/", DatasetEndpoint.as_view(action="mapping"),
@@ -31,6 +36,7 @@ urlpatterns = [
     path("<uuid:project_id>/ct/", include("apps.ct.urls")),
     path("<uuid:project_id>/replay/scenarios/", ReplayScenarios.as_view()),
     path("<uuid:project_id>/replay/scenarios/preview/", ReplayScenarios.as_view(), {"preview": True}),
+    path("<uuid:project_id>/replay/scenarios/<uuid:scenario_id>/metadata/", ReplayScenarioMetadataEndpoint.as_view()),
     path("<uuid:project_id>/replay/matrices/", ReplayMatrices.as_view()),
     path("<uuid:project_id>/replay/matrices/preview/", ReplayMatrices.as_view(), {"preview": True}),
     path("", ModelProjectListCreateEndpoint.as_view(), name="model-list"),

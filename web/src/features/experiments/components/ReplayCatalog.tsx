@@ -1,12 +1,19 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Search } from "lucide-react";
 import { routes } from "@/app/router/paths";
-import { useReplayCommand } from "@/features/experiments/hooks/useReplays";
+import {
+  useRenameReplay,
+  useReplayCommand,
+} from "@/features/experiments/hooks/useReplays";
 import type {
   ReplayBundle,
   ReplayCatalog,
   ReplaySession,
 } from "@/features/experiments/types";
+import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Table } from "@/shared/components/data-display/Table";
@@ -15,7 +22,10 @@ import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
+import { Input } from "@/shared/components/ui/Input";
 import { Select } from "@/shared/components/ui/Select";
+import { defaultDisplayName } from "@/shared/lib/resourceName";
+import { toast } from "@/shared/lib/toastStore";
 import { ReplayDetails, ReplayError } from "./ReplayDetails";
 
 const sessionTones = {
@@ -135,6 +145,21 @@ function CreateReplay({ bundles }: { bundles: ReplayBundle[] }) {
 
 export function ReplayCatalogSection({ catalog }: { catalog: ReplayCatalog }) {
   const { t } = useTranslation("experiments");
+  const renameReplay = useRenameReplay();
+  const [searchTerm, setSearchTerm] = useState("");
+  const filteredSessions = searchTerm.trim()
+    ? catalog.sessions.filter((session) => {
+        const q = searchTerm.trim().toLowerCase();
+        const name =
+          session.display_name || defaultDisplayName("replay", session.id);
+        return (
+          name.toLowerCase().includes(q) ||
+          session.id.toLowerCase().includes(q) ||
+          session.project_name.toLowerCase().includes(q)
+        );
+      })
+    : catalog.sessions;
+
   return (
     <Stack gap="group">
       {(catalog.bundles.length > 0 || catalog.sessions.length === 0) && (
@@ -147,13 +172,61 @@ export function ReplayCatalogSection({ catalog }: { catalog: ReplayCatalog }) {
           )}
         </>
       )}
-      <Title title={t("replay.sessions")} />
+      <Title
+        title={t("replay.sessions")}
+        action={
+          catalog.sessions.length > 0 ? (
+            <div className="w-full sm:w-64">
+              <Input
+                controlSize="md"
+                icon={<Search className="h-4 w-4" />}
+                aria-label={t("ui.searchPlaceholder")}
+                placeholder={t("ui.searchPlaceholder")}
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+              />
+            </div>
+          ) : undefined
+        }
+      />
       {catalog.sessions.length ? (
         <Table
-          data={catalog.sessions}
+          data={filteredSessions}
           getRowId={(row) => row.id}
           pageSize={10}
           columns={[
+            {
+              accessorKey: "display_name",
+              header: t("ui.name"),
+              cell: ({ row: { original: session } }) => (
+                <EditableResourceName
+                  mode="popover"
+                  name={
+                    session.display_name ||
+                    defaultDisplayName("replay", session.id)
+                  }
+                  isDefaultName={
+                    session.is_default_name ?? !session.display_name
+                  }
+                  to={routes.replay(session.id)}
+                  isPending={renameReplay.isPending}
+                  onSave={async (nextName) => {
+                    await renameReplay.mutateAsync({
+                      id: session.id,
+                      displayName: nextName,
+                    });
+                    toast.success(t("ui.sessionNameUpdated"));
+                  }}
+                />
+              ),
+            },
+            {
+              accessorKey: "id",
+              header: t("ui.id"),
+              cell: ({ row: { original: session } }) => (
+                <ResourceId value={session.id} maxLength={8} />
+              ),
+            },
             {
               id: "project_model",
               header: t("replay.projectModel"),

@@ -17,6 +17,11 @@ from apps.ct.models import CTCommandReceipt
 from apps.ctconfig.revisions import RevisionError
 from common.api.exceptions import Conflict
 from common.contracts import validator
+from common.display_names import (
+    coerce_initial_display_name,
+    effective_display_name,
+    is_default_display_name,
+)
 from ct_statistics import POOLS
 
 from . import entitlements, replay_report, scenarios
@@ -380,6 +385,7 @@ def create_matrix(user, project, payload, key):
         matrix = ReplayMatrix.objects.create(
             project=project,
             title=plan_spec["title"],
+            display_name=coerce_initial_display_name(plan_spec["title"]),
             description=plan_spec["description"],
             baseline_policy_revision_id=plan_spec["baseline_policy_revision_id"],
             spec=plan_spec["spec"],
@@ -488,7 +494,7 @@ def command_matrix(user, matrix_id, action, expected_version, key):
             should_reconcile = True
 
         matrix.version += 1
-        matrix.save()
+        matrix.save(update_fields=["state", "started_at", "finished_at", "error", "version", "updated_at"])
         if should_reconcile:
             mid = str(matrix.public_id)
             transaction.on_commit(lambda: reconcile_matrix.delay(mid))
@@ -736,6 +742,8 @@ def render_matrix(matrix, *, baseline_policy_id=None, include_cells=True):
 
     data = {
         "id": str(matrix.public_id),
+        "display_name": effective_display_name(matrix.display_name, matrix.public_id, "matrix"),
+        "is_default_name": is_default_display_name(matrix.display_name),
         "project_id": str(matrix.project.public_id),
         "title": matrix.title,
         "description": matrix.description,
@@ -775,7 +783,15 @@ def render_matrix(matrix, *, baseline_policy_id=None, include_cells=True):
             "scenario_title": cell.scenario_title,
             "seed": cell.seed,
             "scenario_id": str(cell.scenario_input.public_id),
+            "scenario_display_name": effective_display_name(
+                cell.scenario_input.display_name, cell.scenario_input.public_id, "scenario"
+            ),
             "session_id": str(cell.session.public_id) if cell.session_id else None,
+            "session_display_name": (
+                effective_display_name(cell.session.display_name, cell.session.public_id, "replay")
+                if cell.session_id
+                else None
+            ),
             "session_state": cell.session.state if cell.session_id else None,
             "state": cell.state,
             "error": cell.error or None,
@@ -813,22 +829,31 @@ def compare_ad_hoc_sessions(sessions_qs, *, baseline_policy_id=None):
         doc = manifest["document"]
         policy_id = doc["bindings"]["policy_revision_id"]
         rev = session.project.config_revisions.filter(public_id=policy_id).first()
-        policy_title = rev.document.get("title", f"v{rev.revision}") if rev else policy_id[:8]
+        policy_title = (
+            effective_display_name(rev.display_name, rev.public_id, "config")
+            if rev
+            else policy_id[:8]
+        )
         policy_num = rev.revision if rev else None
+        scenario_display_name = effective_display_name(
+            session.scenario_input.display_name, session.scenario_input.public_id, "scenario"
+        )
+        session_display_name = effective_display_name(session.display_name, session.public_id, "replay")
         summary = summarize_session(session)
         entry = {
             "policy_revision_id": policy_id,
             "policy_title": policy_title,
             "policy_revision_number": policy_num,
             "scenario_key": validator.checksum(comparison_conditions(doc)),
-            "scenario_title": doc.get("title", session.scenario),
+            "scenario_title": scenario_display_name,
             "seed": session.seed,
             "summary": summary,
         }
         entries.append(entry)
         session_views.append({
             "session_id": str(session.public_id),
-            "scenario_title": doc.get("title", session.scenario),
+            "session_display_name": session_display_name,
+            "scenario_title": scenario_display_name,
             "policy_revision_id": policy_id,
             "policy_title": policy_title,
             "policy_revision_number": policy_num,

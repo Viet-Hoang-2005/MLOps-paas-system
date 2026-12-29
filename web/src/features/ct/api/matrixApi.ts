@@ -187,7 +187,9 @@ export interface MatrixCellView {
   scenario_title: string;
   seed: number;
   scenario_id: string;
+  scenario_display_name?: string;
   session_id: string | null;
+  session_display_name?: string | null;
   session_state: string | null;
   state: MatrixCellState;
   error: string | null;
@@ -235,6 +237,8 @@ export interface MatrixComparison {
 
 export interface MatrixView {
   id: string;
+  display_name?: string;
+  is_default_name?: boolean;
   project_id: string;
   title: string;
   description: string;
@@ -270,6 +274,7 @@ export interface MatrixView {
 export interface CompareRunsResponse extends MatrixComparison {
   sessions: {
     session_id: string;
+    session_display_name?: string;
     scenario_title: string;
     policy_revision_id: string;
     policy_title: string;
@@ -341,6 +346,13 @@ export const matrixApi = {
             "Idempotency-Key": `${matrix.id}-${matrix.version}-${action}`,
           },
         },
+      )
+    ).data,
+  renameMatrix: async (matrixId: string, displayName: string | null) =>
+    (
+      await apiClient.patch<MatrixView>(
+        `${experimentsBase}matrices/${matrixId}/metadata/`,
+        { display_name: displayName },
       )
     ).data,
   exportMatrix: async (

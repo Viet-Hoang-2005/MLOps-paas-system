@@ -96,6 +96,10 @@ def finish_validation(query, project_id, result, storage, labels_file):
     dataset.sets = result.sets
     dataset.state = "failed" if result.errors else "ready"
     dataset.validation_started_at = None
+    update_fields = [
+        "rows", "positive_rows", "errors", "error_summary", "sets",
+        "state", "validation_started_at", "version", "updated_at",
+    ]
     if dataset.state == "ready":
         size = labels_file.tell()
         labels_file.seek(0)
@@ -108,8 +112,9 @@ def finish_validation(query, project_id, result, storage, labels_file):
         )
         dataset.input_schema = result.input_schema
         dataset.snapshot_digest = service.digest_snapshot(dataset, result.sets)
+        update_fields.extend(["labels_sha256", "labels_key", "input_schema", "snapshot_digest"])
     dataset.version += 1
-    dataset.save()
+    dataset.save(update_fields=update_fields)
 
 
 @shared_task

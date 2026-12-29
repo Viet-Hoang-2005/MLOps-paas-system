@@ -12,6 +12,10 @@ import { Card } from "@/shared/components/ui/Card";
 import { Input } from "@/shared/components/ui/Input";
 import { Select } from "@/shared/components/ui/Select";
 import {
+  DISPLAY_NAME_MAX_LENGTH,
+  formatResourceLabel,
+} from "@/shared/lib/resourceName";
+import {
   replayApi,
   type ExecutionMode,
   type ReplayPreview,
@@ -235,6 +239,7 @@ export function ScenarioFormView({
       >
         <Input
           controlSize="lg"
+          maxLength={DISPLAY_NAME_MAX_LENGTH}
           label={t("self.replayConsole.title")}
           value={title}
           onChange={(event) => {
@@ -250,7 +255,7 @@ export function ScenarioFormView({
           disabled={busy}
           options={ready.map((row) => ({
             value: row.id,
-            label: `${row.title} · ${row.id.slice(0, 8)}`,
+            label: formatResourceLabel(row.display_name ?? row.title, row.id),
           }))}
           onChange={(id) => {
             setSnapshot(id);
@@ -266,7 +271,7 @@ export function ScenarioFormView({
           disabled={busy || !snapshot}
           options={compatible.map((row) => ({
             value: row.id,
-            label: `#${number(row.revision)} · ${row.document.title}`,
+            label: `#${number(row.revision)} · ${formatResourceLabel(row.display_name ?? row.document.title, row.id)}`,
           }))}
           onChange={(id) => {
             setRevision(id);

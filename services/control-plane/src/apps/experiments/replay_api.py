@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 
 from django.conf import settings
+from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
@@ -11,12 +12,21 @@ from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.catalog.models import ModelProject
 from apps.ct import candidate
 from apps.ct.api import idempotency_key
 from apps.ctconfig.api import ContractJSONParser, InvalidRequest, dto, render_issues
 from apps.ctconfig.revisions import RevisionError
 from apps.scoring.service import Stop
+from common.api.exceptions import Conflict
 from common.contracts.validator import Issue
+from common.display_names import (
+    DisplayNameMetadataSerializer,
+    effective_display_name,
+    filter_by_display_name_or_id,
+    is_default_display_name,
+    order_by_display_name,
+)
 
 from . import dataset_replay, entitlements, matrix as matrix_service, replay_report, scenarios
 from . import replay_sessions as sessions
@@ -79,13 +89,21 @@ class ReplayEndpoint(APIView):
 
 class ReplayList(ReplayEndpoint):
     def get(self, request):
+        rows = self.rows().order_by("-pk")
+        if search := request.query_params.get("search"):
+            rows = filter_by_display_name_or_id(rows, search, "replay")
+        ordering = request.query_params.get("ordering")
+        if ordering == "display_name":
+            rows = order_by_display_name(rows, "replay", descending=False)
+        elif ordering == "-display_name":
+            rows = order_by_display_name(rows, "replay", descending=True)
         return Response(
             {
                 "bundles": (
                     [item for project in sessions.projects(request.user) for item in sessions.bundles(project)]
                     if request.user.has_perm("experiments.control_replay") else []
                 ),
-                "sessions": [sessions.snapshot(row) for row in self.rows().order_by("-pk")],
+                "sessions": [sessions.snapshot(row) for row in rows],
             }
         )
 
@@ -103,6 +121,32 @@ class ReplayList(ReplayEndpoint):
 class ReplayDetail(ReplayEndpoint):
     def get(self, request, session_id):
         return Response(sessions.snapshot(get_object_or_404(self.rows(), public_id=session_id)))
+
+
+class ReplaySessionMetadataEndpoint(ReplayEndpoint):
+    @transaction.atomic
+    def patch(self, request, session_id):
+        serializer = DisplayNameMetadataSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        session = (
+            ReplaySession.objects.select_related("project", "scenario_input", "policy", "budget")
+            .filter(public_id=session_id, project__owner=request.user, project__is_active=True)
+            .first()
+        )
+        if session is None:
+            raise NotFound()
+        if session.project.deletion_state != "active":
+            raise Conflict("This project is being deleted and cannot be renamed.")
+        if not self.rows().filter(pk=session.pk).exists():
+            raise NotFound()
+        locked = (
+            ReplaySession.objects.select_for_update(of=("self",))
+            .select_related("project", "scenario_input", "policy", "budget")
+            .get(pk=session.pk)
+        )
+        locked.display_name = serializer.validated_data["display_name"]
+        locked.save(update_fields=["display_name"])
+        return Response(sessions.snapshot(locked))
 
 
 class ReplayAction(ReplayEndpoint):
@@ -187,16 +231,66 @@ class ReplayScenarios(ReplayEndpoint):
             return Response({"code": "feature_blocked", "message": "The Replay scenario has blocked features.", "errors": []},
                             status=422)
         scenario = scenarios.save(project, manifest, response["checksum"])
-        return Response({"id": str(scenario.public_id), **response}, status=201)
+        return Response(
+            {
+                "id": str(scenario.public_id),
+                "display_name": effective_display_name(scenario.display_name, scenario.public_id, "scenario"),
+                "is_default_name": is_default_display_name(scenario.display_name),
+                **response,
+            },
+            status=201,
+        )
 
     def get(self, request, project_id, preview=False):
         if preview:
             raise NotFound()
         project = self.project(request, project_id)
+        rows = project.replay_scenarios.order_by("-pk")
+        if search := request.query_params.get("search"):
+            rows = filter_by_display_name_or_id(rows, search, "scenario")
+        ordering = request.query_params.get("ordering")
+        if ordering == "display_name":
+            rows = order_by_display_name(rows, "scenario", descending=False)
+        elif ordering == "-display_name":
+            rows = order_by_display_name(rows, "scenario", descending=True)
         return Response([
-            {"id": str(row.public_id), "document": row.manifest["document"], "checksum": row.checksum}
-            for row in project.replay_scenarios.order_by("-pk")
+            {
+                "id": str(row.public_id),
+                "display_name": effective_display_name(row.display_name, row.public_id, "scenario"),
+                "is_default_name": is_default_display_name(row.display_name),
+                "document": row.manifest["document"],
+                "checksum": row.checksum,
+            }
+            for row in rows
         ])
+
+
+class ReplayScenarioMetadataEndpoint(ReplayEndpoint):
+    @transaction.atomic
+    def patch(self, request, project_id, scenario_id):
+        serializer = DisplayNameMetadataSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        project = (
+            ModelProject.objects.select_for_update()
+            .filter(public_id=project_id, owner=request.user, is_active=True)
+            .first()
+        )
+        if project is None:
+            raise NotFound()
+        if project.deletion_state != "active":
+            raise Conflict("This project is being deleted and cannot be renamed.")
+        if not scenarios.allowed(project):
+            raise NotFound()
+        row = get_object_or_404(project.replay_scenarios.select_for_update(), public_id=scenario_id)
+        row.display_name = serializer.validated_data["display_name"]
+        row.save(update_fields=["display_name"])
+        return Response({
+            "id": str(row.public_id),
+            "display_name": effective_display_name(row.display_name, row.public_id, "scenario"),
+            "is_default_name": is_default_display_name(row.display_name),
+            "document": row.manifest["document"],
+            "checksum": row.checksum,
+        })
 
 
 class ReplayMatrices(ReplayEndpoint):
@@ -213,6 +307,13 @@ class ReplayMatrices(ReplayEndpoint):
             raise NotFound()
         project = self.project(request, project_id)
         rows = project.replay_matrices.select_related("project").prefetch_related("cells").order_by("-pk")
+        if search := request.query_params.get("search"):
+            rows = filter_by_display_name_or_id(rows, search, "matrix")
+        ordering = request.query_params.get("ordering")
+        if ordering == "display_name":
+            rows = order_by_display_name(rows, "matrix", descending=False)
+        elif ordering == "-display_name":
+            rows = order_by_display_name(rows, "matrix", descending=True)
         return Response([matrix_service.render_matrix(row, include_cells=False) for row in rows])
 
     def post(self, request, project_id, preview=False):
@@ -256,6 +357,36 @@ class ReplayMatrixDetail(ReplayEndpoint):
         if download == "json":
             response["Content-Disposition"] = f'attachment; filename="{filename}.json"'
         return response
+
+
+class ReplayMatrixMetadataEndpoint(ReplayEndpoint):
+    @transaction.atomic
+    def patch(self, request, matrix_id):
+        serializer = DisplayNameMetadataSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if not (
+            settings.CT_ENABLED and settings.CT_SELF_SERVICE_ENABLED and settings.SCORING_ENABLED
+            and request.user.has_perms(SELF_SERVICE_PERMISSIONS) and entitlements.permits_replay(request.user)
+        ):
+            raise NotFound()
+        matrix = (
+            ReplayMatrix.objects.select_related("project")
+            .filter(public_id=matrix_id, project__owner=request.user, project__is_active=True)
+            .first()
+        )
+        if matrix is None:
+            raise NotFound()
+        if matrix.project.deletion_state != "active":
+            raise Conflict("This project is being deleted and cannot be renamed.")
+        locked = (
+            ReplayMatrix.objects.select_for_update(of=("self",))
+            .select_related("project")
+            .prefetch_related("cells")
+            .get(pk=matrix.pk)
+        )
+        locked.display_name = serializer.validated_data["display_name"]
+        locked.save(update_fields=["display_name"])
+        return Response(matrix_service.render_matrix(locked, include_cells=False))
 
 
 class ReplayMatrixAction(ReplayEndpoint):

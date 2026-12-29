@@ -45,10 +45,10 @@ Tài liệu này khóa hợp đồng kỹ thuật cho đủ 14 loại tài nguy�
 | CT Policy Revision | `POST /api/projects/{p}/ct/configurations/drafts/`, `GET .../configurations/` | `GET .../configurations/{id}/` | `PATCH /api/projects/{p}/ct/configurations/{id}/metadata/` |
 | CT Dataset | `POST/GET /api/projects/{p}/datasets/` | `GET/DELETE /api/projects/{p}/datasets/{id}/` | `PATCH /api/projects/{p}/datasets/{id}/metadata/` |
 | Baseline | `POST/GET /api/projects/{p}/ct/configurations/{rev}/baseline/` | `GET .../baseline/` | `PATCH /api/projects/{p}/ct/configurations/{rev}/baseline/{id}/metadata/` |
-| CT Maintenance | `GET /api/projects/{p}/ct/runs/` | `GET /api/projects/{p}/ct/runs/{id}/` | `PATCH /api/projects/{p}/ct/runs/{id}/metadata/` |
-| Replay Scenario | `POST/GET /api/projects/{p}/ct/scenarios/` | `GET .../scenarios/{id}/` | `PATCH /api/projects/{p}/ct/scenarios/{id}/metadata/` |
+| CT Maintenance | `GET /api/projects/{p}/ct/maintenance-runs/` | `GET /api/projects/{p}/ct/maintenance-runs/{id}/` | `PATCH /api/projects/{p}/ct/maintenance-runs/{id}/metadata/` |
+| Replay Scenario | `POST/GET /api/projects/{p}/replay/scenarios/` | — | `PATCH /api/projects/{p}/replay/scenarios/{id}/metadata/` |
 | Replay Session | `POST/GET /api/experiments/replays/` | `GET /api/experiments/replays/{id}/` | `PATCH /api/experiments/replays/{id}/metadata/` |
-| Replay Matrix | `POST/GET /api/projects/{p}/ct/matrices/` | `GET /api/experiments/matrices/{id}/` | `PATCH /api/experiments/matrices/{id}/metadata/` |
+| Replay Matrix | `POST/GET /api/projects/{p}/replay/matrices/` | `GET /api/experiments/matrices/{id}/` | `PATCH /api/experiments/matrices/{id}/metadata/` |
 
 ---
 

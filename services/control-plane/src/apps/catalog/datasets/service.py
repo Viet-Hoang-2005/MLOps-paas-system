@@ -12,6 +12,11 @@ from django.utils import timezone
 
 from apps.catalog.models import Dataset, DatasetReference, DatasetStagingCleanup
 from apps.catalog.preview.storage import presign_upload
+from common.display_names import (
+    coerce_initial_display_name,
+    effective_display_name,
+    is_default_display_name,
+)
 from ct_statistics import canonical_json
 from infrastructure.storage import S3Storage
 from infrastructure.storage.paths import dataset_prefix, project_prefix
@@ -101,7 +106,10 @@ def view(dataset, *, include_upload=True, reference_count=None):
             )
             upload = {"method": "PUT", "url": url, "expires_at": dataset.expires_at}
     return {
-        "id": dataset.public_id, "project_id": dataset.project.public_id, "version": dataset.version,
+        "id": dataset.public_id, "project_id": dataset.project.public_id,
+        "display_name": effective_display_name(dataset.display_name, dataset.public_id, "dataset"),
+        "is_default_name": is_default_display_name(dataset.display_name),
+        "version": dataset.version,
         **({"read_only": True} if dataset.provenance.get("type") == "sealed_snapshot" else {}),
         "state": state, "title": dataset.document.get("title", dataset.file_name), "file_name": dataset.file_name,
         "size_bytes": dataset.size_bytes, "sha256": dataset.sha256, "rows": dataset.rows,
@@ -115,7 +123,7 @@ def view(dataset, *, include_upload=True, reference_count=None):
 def fail(dataset, code, hint):
     dataset.state = "failed"
     dataset.error_summary = [{"code": code, "count": 1, "hint": hint}]
-    dataset.save()
+    dataset.save(update_fields=["state", "error_summary", "updated_at"])
     return dataset
 
 
@@ -144,7 +152,7 @@ def freeze(dataset, digest, *, source_uri=None):
     dataset.verified = True
     dataset.state = "validating"
     dataset.version += 1
-    dataset.save()
+    dataset.save(update_fields=["verified", "state", "version", "updated_at"])
     return dataset
 
 
@@ -179,6 +187,7 @@ def save_mapping(dataset, data, labels):
         original = dataset
         dataset = Dataset.objects.create(
             project=original.project, version_id=original.version_id, file_name=original.file_name,
+            display_name=original.display_name,
             size_bytes=original.size_bytes, sha256=original.sha256, verified=True, version=original.version,
         )
         storage.copy(uri(storage, original), prefix(dataset) + "input.csv", checksum=dataset.sha256,
@@ -186,13 +195,22 @@ def save_mapping(dataset, data, labels):
     dataset.document = doc if source["type"] == "artifact" else {
         **doc, "source": {"type": "upload", "upload_session_id": str(dataset.public_id)}
     }
+    update_fields = [
+        "document", "labels", "state", "validation_started_at", "expires_at",
+        "rows", "positive_rows", "errors", "error_summary", "version", "updated_at",
+    ]
+    if not dataset.display_name:
+        initial_name = coerce_initial_display_name(doc.get("title") if isinstance(doc, dict) else "")
+        if initial_name:
+            dataset.display_name = initial_name
+            update_fields.append("display_name")
     dataset.labels = labels
     dataset.state = "validating"
     dataset.validation_started_at = None
     dataset.expires_at = dataset.rows = dataset.positive_rows = None
     dataset.errors = dataset.error_summary = []
     dataset.version += 1
-    dataset.save()
+    dataset.save(update_fields=update_fields)
     from apps.catalog.datasets.tasks import validate_dataset
 
     transaction.on_commit(
