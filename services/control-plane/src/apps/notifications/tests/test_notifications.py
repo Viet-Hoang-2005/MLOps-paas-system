@@ -18,7 +18,8 @@ def test_training_notification_targets_workspace_job_snapshot():
     job_id, workspace_id = uuid.uuid4(), uuid.uuid4()
     job = SimpleNamespace(
         public_id=job_id,
-        workspace=SimpleNamespace(public_id=workspace_id),
+        display_name="BAF-MLP Run 1",
+        workspace=SimpleNamespace(public_id=workspace_id, display_name="BAF Workspace"),
         owner=object(),
         status="completed",
         model_flavor="sklearn",
@@ -29,10 +30,35 @@ def test_training_notification_targets_workspace_job_snapshot():
         notify_training_result(job)
     assert create.call_count == 1
     values = create.call_args.kwargs
+    assert values["title"] == "Training Job: BAF-MLP Run 1 (completed)"
+    assert values["message"] == "Training job 'BAF-MLP Run 1' in workspace 'BAF Workspace' finished with status 'completed'."
     assert values["link"] == f"/dashboard/training/workspaces/{workspace_id}/job/{job_id}"
     assert values["metadata"]["workspace_id"] == str(workspace_id)
+    assert values["metadata"]["workspace_display_name"] == "BAF Workspace"
     assert values["metadata"]["job_id"] == str(job_id)
+    assert values["metadata"]["job_display_name"] == "BAF-MLP Run 1"
     assert values["metadata"]["project_id"] is None
+
+
+def test_build_notification_uses_resource_display_name():
+    from apps.notifications.events import notify_build_result
+
+    build_id, project_id = uuid.uuid4(), uuid.uuid4()
+    build = SimpleNamespace(
+        public_id=build_id,
+        display_name="CPU Fast Build",
+        status="ready",
+        error_message="",
+        project=SimpleNamespace(public_id=project_id, name="BAF-MLP", owner=object()),
+    )
+    with patch("apps.notifications.events.create_notification") as create:
+        notify_build_result(build)
+    assert create.call_count == 1
+    values = create.call_args.kwargs
+    assert values["title"] == "Image Build: CPU Fast Build — BAF-MLP (ready)"
+    assert values["message"] == "Container image build 'CPU Fast Build' for model project 'BAF-MLP' completed and is ready for deployment."
+    assert values["metadata"]["build_id"] == str(build_id)
+    assert values["metadata"]["build_display_name"] == "CPU Fast Build"
 
 
 @pytest.mark.django_db

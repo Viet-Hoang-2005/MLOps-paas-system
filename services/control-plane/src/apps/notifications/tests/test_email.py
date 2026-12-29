@@ -203,12 +203,17 @@ def test_gate_deadline_reports_an_error(case, django_capture_on_commit_callbacks
 ])
 def test_cutover_facts(case, django_capture_on_commit_callbacks, state, reason, previous, candidate):
     run = make_candidate(case, setup(case))
+    run.display_name = "Nightly Cutover"
+    run.save(update_fields=["display_name"])
     with django_capture_on_commit_callbacks(execute=True):
         publication.finish(run, state, reason)
     facts = [[previous, "version 1"], [candidate, "version 2"]]
     notification = Notification.objects.get()
-    assert notification.metadata["email"]["facts"][2:] == facts
+    assert notification.metadata["email"]["facts"][1] == ["Maintenance Run", "Nightly Cutover"]
+    assert notification.metadata["email"]["facts"][3:] == facts
+    assert "Nightly Cutover" in notification.message
     [message] = mail.outbox
+    assert "Maintenance Run: Nightly Cutover" in message.body.splitlines()
     for label, version in facts:
         assert version in notification.message.lower()
         assert f"{label}: {version}" in message.body.splitlines()
@@ -343,20 +348,51 @@ def test_project_email_facts(case, kind):
     not_ct = SimpleNamespace(exists=lambda: False)
     if kind == "training":
         events.notify_training_result(SimpleNamespace(
-            public_id="12345678-abcd-ef01-2345-6789abcdef01", workspace=SimpleNamespace(public_id="w"), owner=case.project.owner,
-            status="completed", model_flavor="sklearn", project_id=None, maintenance_runs=not_ct,
+            public_id="12345678-abcd-ef01-2345-6789abcdef01",
+            display_name="BAF-MLP Fold 1",
+            workspace=SimpleNamespace(public_id="abcdef01-2345-6789-abcd-ef0123456789", display_name="BAF Workspace"),
+            owner=case.project.owner,
+            status="completed",
+            model_flavor="sklearn",
+            project_id=None,
+            maintenance_runs=not_ct,
         ))
-        expected = [["Project", "Not assigned"], ["Status", "completed"], ["Model type", "sklearn"], ["Job", "12345678"]]
+        expected = [
+            ["Project", "Not assigned"],
+            ["Workspace", "BAF Workspace"],
+            ["Training Job", "BAF-MLP Fold 1"],
+            ["Model type", "sklearn"],
+            ["Status", "completed"],
+        ]
     elif kind == "deployment":
         events.notify_deployment_result(SimpleNamespace(
-            public_id="d", version=case.champion, status="succeeded", maintenance_runs=not_ct,
+            public_id="d1234567-abcd-ef01-2345-6789abcdef01",
+            display_name="Prod Canary",
+            version=case.champion,
+            status="succeeded",
+            maintenance_runs=not_ct,
         ))
-        expected = [["Project", "CT"], ["Version", "1"], ["Status", "succeeded"]]
+        expected = [["Project", "CT"], ["Deployment", "Prod Canary"], ["Version", "1"], ["Status", "succeeded"]]
     elif kind == "drift":
         events.notify_drift_result(SimpleNamespace(
-            public_id="r", has_drift=True, drift_score=0.4, monitor=SimpleNamespace(version=case.champion, ct_managed=False),
+            public_id="a1234567-abcd-ef01-2345-6789abcdef01",
+            display_name="",
+            has_drift=True,
+            drift_score=0.4,
+            monitor=SimpleNamespace(
+                public_id="b1234567-abcd-ef01-2345-6789abcdef01",
+                display_name="Daily Monitor",
+                version=case.champion,
+                ct_managed=False,
+            ),
         ))
-        expected = [["Project", "CT"], ["Version", "1"], ["Drift score", "0.4"]]
+        expected = [
+            ["Project", "CT"],
+            ["Monitor", "Daily Monitor"],
+            ["Drift Run", "drift-a1234567"],
+            ["Version", "1"],
+            ["Drift score", "0.4"],
+        ]
     elif kind == "version":
         events.notify_version_deleted(case.champion)
         expected = [["Project", "CT"], ["Version", "1"]]
@@ -366,8 +402,8 @@ def test_project_email_facts(case, kind):
     notification = Notification.objects.get()
     assert notification.metadata["email"]["facts"] == expected
     if kind == "training":
-        assert notification.title == "Training Job: 12345678 (completed)"
-        assert notification.message == "Training job '12345678' finished with status 'completed'."
+        assert notification.title == "Training Job: BAF-MLP Fold 1 (completed)"
+        assert notification.message == "Training job 'BAF-MLP Fold 1' in workspace 'BAF Workspace' finished with status 'completed'."
     send_email(notification)
     [message] = mail.outbox
     html = message.alternatives[0][0]
@@ -390,20 +426,46 @@ def test_training_deployment_drift_and_deletion_emails(case, django_capture_on_c
         return SimpleNamespace(exists=lambda: by_ct)
 
     def job(by_ct):
-        return SimpleNamespace(public_id="job", workspace=SimpleNamespace(public_id="w"), owner=owner, status="failed", model_flavor="sklearn",
-                               project_id=project.pk, project=project, maintenance_runs=owned(by_ct))
+        return SimpleNamespace(
+            public_id="12345678-0000-0000-0000-000000000000",
+            display_name="",
+            workspace=SimpleNamespace(public_id="abcdef01-0000-0000-0000-000000000000", display_name=""),
+            owner=owner,
+            status="failed",
+            model_flavor="sklearn",
+            project_id=project.pk,
+            project=project,
+            maintenance_runs=owned(by_ct),
+        )
 
     def deployment(by_ct):
-        return SimpleNamespace(public_id="d", version=case.champion, status="succeeded", maintenance_runs=owned(by_ct))
+        return SimpleNamespace(
+            public_id="d1234567-0000-0000-0000-000000000000",
+            display_name="",
+            version=case.champion,
+            status="succeeded",
+            maintenance_runs=owned(by_ct),
+        )
 
     def drift(has_drift=True, ct_managed=False):
-        return SimpleNamespace(public_id="r", has_drift=has_drift, drift_score=.4, status="completed",
-                               monitor=SimpleNamespace(version=case.champion, ct_managed=ct_managed))
+        return SimpleNamespace(
+            public_id="a1234567-0000-0000-0000-000000000000",
+            display_name="",
+            has_drift=has_drift,
+            drift_score=.4,
+            status="completed",
+            monitor=SimpleNamespace(
+                public_id="b1234567-0000-0000-0000-000000000000",
+                display_name="",
+                version=case.champion,
+                ct_managed=ct_managed,
+            ),
+        )
 
-    assert subjects(events.notify_training_result, job(False)) == ["Training Job: job (failed)"]
+    assert subjects(events.notify_training_result, job(False)) == ["Training Job: training-12345678 (failed)"]
     assert subjects(events.notify_training_result, job(True)) == []
     assert "email" not in Notification.objects.first().metadata
-    assert subjects(events.notify_deployment_result, deployment(False)) == ["Endpoint Deployment: CT (succeeded)"]
+    assert subjects(events.notify_deployment_result, deployment(False)) == ["Endpoint Deployment: deploy-d1234567 — CT (succeeded)"]
     assert subjects(events.notify_deployment_result, deployment(True)) == []
     assert "email" not in Notification.objects.first().metadata
     assert subjects(events.notify_drift_result, drift(has_drift=False)) == []
@@ -411,12 +473,12 @@ def test_training_deployment_drift_and_deletion_emails(case, django_capture_on_c
     owner.project_emails_enabled = False
     assert subjects(events.notify_drift_result, drift()) == []
     owner.project_emails_enabled = True
-    assert subjects(events.notify_drift_result, drift()) == ["Data Drift Alert: CT"]
+    assert subjects(events.notify_drift_result, drift()) == ["Data Drift Alert: CT (monitor-b1234567)"]
     Notification.objects.filter(type=Notification.Type.DRIFT).delete()
     assert subjects(events.notify_drift_result, drift()) == []
     midnight = (timezone.now() + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
     with patch("django.utils.timezone.now", return_value=midnight):
-        assert subjects(events.notify_drift_result, drift()) == ["Data Drift Alert: CT"]
+        assert subjects(events.notify_drift_result, drift()) == ["Data Drift Alert: CT (monitor-b1234567)"]
 
     unused = project.versions.create(version="9")
     with patch("apps.registry.versions.tasks.cleanup_model_version.apply_async"):
