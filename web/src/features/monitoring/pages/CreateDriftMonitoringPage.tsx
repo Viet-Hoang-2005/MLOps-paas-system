@@ -11,6 +11,7 @@ import { Card } from "@/shared/components/ui/Card";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { DataViewer } from "@/shared/components/viewers/DataViewer";
 import { FileDropzone } from "@/shared/components/files/FileDropzone";
+import { Input } from "@/shared/components/ui/Input";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { PageStack } from "@/shared/components/layout/PageStack";
@@ -21,6 +22,7 @@ import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { useOriginalDownload } from "@/shared/hooks/useOriginalDownload";
 import { formatNumber } from "@/shared/i18n/formatters";
+import { DISPLAY_NAME_MAX_LENGTH } from "@/shared/lib/resourceName";
 import { Database, Download } from "lucide-react";
 import Papa from "papaparse";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
@@ -231,6 +233,15 @@ function CreateDriftMonitorContent({
                   </Badge>
                 ),
               }))}
+          />
+          <Input
+            label={t("createPage.monitorName")}
+            controlSize="md"
+            maxLength={DISPLAY_NAME_MAX_LENGTH}
+            placeholder={t("resourceName.placeholder", { ns: "common" })}
+            value={form.displayName}
+            onChange={(event) => form.setDisplayName(event.target.value)}
+            disabled={form.save.isPending}
           />
           <Stack as="section" gap="group">
             <Title

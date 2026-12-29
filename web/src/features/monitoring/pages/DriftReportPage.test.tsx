@@ -4,16 +4,22 @@ import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test/renderWithProviders";
 import DriftReportPage from "./DriftReportPage";
 
-const { useDriftReportData } = vi.hoisted(() => ({
+const { useDriftReportData, useRenameDriftRun } = vi.hoisted(() => ({
   useDriftReportData: vi.fn(),
+  useRenameDriftRun: vi.fn(),
 }));
 
 vi.mock("@/features/monitoring/hooks/useDriftMonitoring", () => ({
   useDriftReportData,
+  useRenameDriftRun,
 }));
 
 describe("DriftReportPage", () => {
   it("displays top verdict callout with affected feature filter and CT evidence link", async () => {
+    useRenameDriftRun.mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    });
     useDriftReportData.mockReturnValue({
       isLoading: false,
       error: null,

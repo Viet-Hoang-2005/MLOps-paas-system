@@ -18,6 +18,15 @@ export const createTrainingWorkspace = async () =>
   (await apiClient.post<TrainingWorkspace>(url(), {})).data;
 export const getTrainingWorkspace = async (id: string) =>
   (await apiClient.get<TrainingWorkspace>(url(id))).data;
+export const renameTrainingWorkspace = async (
+  id: string,
+  displayName: string | null,
+) =>
+  (
+    await apiClient.patch<TrainingWorkspace>(url(id), {
+      display_name: displayName,
+    })
+  ).data;
 export const updateTrainingWorkspace = async (
   id: string,
   revision: number,

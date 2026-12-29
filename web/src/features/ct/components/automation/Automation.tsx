@@ -17,6 +17,7 @@ import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
+import { formatResourceLabel } from "@/shared/lib/resourceName";
 import { Card } from "@/shared/components/ui/Card";
 import { Select } from "@/shared/components/ui/Select";
 import {
@@ -691,7 +692,7 @@ function Snapshots({
             disabled={disabled}
             options={options.map((job) => ({
               value: job.id,
-              label: `${job.project_name ? `${job.project_name} · ` : ""}${job.id.slice(0, 8)} (${job.model_flavor}) · ${date(job.completed_at)}`,
+              label: `${job.project_name ? `${job.project_name} · ` : ""}${formatResourceLabel(job.display_name ?? "", job.id)} (${job.model_flavor}) · ${date(job.completed_at)}`,
               badge: frozenSnapshotIds.has(job.id) ? (
                 <Badge variant="success" className="shrink-0">
                   {t("p4.recipeFrozenBadge")}

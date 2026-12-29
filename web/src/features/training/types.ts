@@ -57,8 +57,11 @@ export interface TrainingJob {
   execution_deadline_at?: string | null;
   runtime_started_at?: string | null;
   id: ResourceId;
+  display_name?: string;
+  is_default_name?: boolean;
   project_id: ResourceId | null;
   workspace_id: ResourceId;
+  workspace_display_name?: string;
   project_name?: string | null;
   environment: Record<string, string>;
   secrets: { name: string; updated_at: string }[];

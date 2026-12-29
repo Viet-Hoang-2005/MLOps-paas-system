@@ -8,13 +8,18 @@ import {
   useDriftMonitor,
   useDriftMonitoringJobs,
   useProductionDataCount,
+  useRenameDriftMonitor,
+  useRenameDriftRun,
   useRunDriftMonitoringJob,
   type DriftMonitoringResult,
 } from "@/features/monitoring/hooks/useDriftMonitoring";
 import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
+import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card, CardSummary } from "@/shared/components/ui/Card";
+import { Input } from "@/shared/components/ui/Input";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { MetricGrid } from "@/shared/components/layout/MetricGrid";
@@ -27,9 +32,11 @@ import { Table } from "@/shared/components/data-display/Table";
 import { TerminalViewer } from "@/shared/components/viewers/TerminalViewer";
 import { useRuntimeLogStream } from "@/shared/hooks/useRuntimeLogStream";
 import { formatDateTime, formatNumber } from "@/shared/i18n/formatters";
+import { defaultDisplayName } from "@/shared/lib/resourceName";
+import { toast } from "@/shared/lib/toastStore";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Edit, LineChart, Play, Square, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Edit, LineChart, Play, Search, Square, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -82,12 +89,29 @@ export default function DriftMonitoringDetailPage() {
     useRunDriftMonitoringJob();
   const { mutateAsync: cancelRun, isPending: isCancelling } =
     useCancelDriftMonitoringRun(activeJob?.id, projectIdForJob);
+  const renameMonitor = useRenameDriftMonitor(projectIdForJob);
+  const renameRun = useRenameDriftRun(activeJob?.id, projectIdForJob);
 
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [runToDelete, setRunToDelete] = useState<DriftMonitoringResult | null>(
     null,
   );
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const [runSearch, setRunSearch] = useState<string>("");
+
+  const filteredResults = useMemo(() => {
+    const list = results ?? [];
+    const query = runSearch.trim().toLowerCase();
+    if (!query) return list;
+    return list.filter((item) => {
+      const effectiveName =
+        item.display_name || defaultDisplayName("drift", item.id);
+      return (
+        effectiveName.toLowerCase().includes(query) ||
+        item.id.toLowerCase().includes(query)
+      );
+    });
+  }, [results, runSearch]);
 
   const effectiveRunId = activeRunId ?? results?.[0]?.id ?? null;
 
@@ -208,7 +232,9 @@ export default function DriftMonitoringDetailPage() {
         : routes.monitoring,
     },
     {
-      label: activeJob?.name || monitorId?.slice(0, 8) || t("detailTitle"),
+      label: activeJob
+        ? activeJob.display_name || defaultDisplayName("monitor", activeJob.id)
+        : monitorId?.slice(0, 8) || t("detailTitle"),
     },
   ];
 
@@ -255,20 +281,55 @@ export default function DriftMonitoringDetailPage() {
 
   const columns: ColumnDef<DriftMonitoringResult>[] = [
     {
+      accessorKey: "display_name",
+      header: t("fields.name", { ns: "common" }),
+      cell: ({ row }) => {
+        const item = row.original;
+        const canOpen =
+          item.status === "completed" &&
+          Boolean(item.report_html_uri) &&
+          Boolean(projectIdForJob);
+        const name = item.display_name || defaultDisplayName("drift", item.id);
+        return (
+          <EditableResourceName
+            mode="popover"
+            name={name}
+            isDefaultName={item.is_default_name ?? !item.display_name}
+            editable={!activeJob.deletion_requested}
+            to={
+              canOpen
+                ? `/dashboard/projects/${projectIdForJob}/monitoring/report/${item.id}`
+                : undefined
+            }
+            isPending={renameRun.isPending}
+            onSave={async (nextName) => {
+              await renameRun.mutateAsync({
+                runId: item.id,
+                displayName: nextName,
+              });
+              toast.success(t("runNameUpdated"));
+            }}
+          />
+        );
+      },
+    },
+    {
       accessorKey: "id",
       header: t("runId"),
       cell: ({ row }) => (
-        <Button
-          variant="link"
-          size="inline"
-          className="font-mono disabled:no-underline"
-          disabled={
-            row.original.status !== "completed" || !row.original.report_html_uri
-          }
-          onClick={() => handleViewReport(row.original.id)}
-        >
-          {row.original.id}
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <ResourceId value={row.original.id} maxLength={8} />
+          {row.original.status === "completed" &&
+            row.original.report_html_uri && (
+              <Button
+                variant="link"
+                size="inline"
+                onClick={() => handleViewReport(row.original.id)}
+              >
+                {t("viewReport")}
+              </Button>
+            )}
+        </div>
       ),
     },
     {
@@ -353,6 +414,29 @@ export default function DriftMonitoringDetailPage() {
         title={t("detailTitle")}
         description={t("detailDescription")}
         breadcrumbs={breadcrumbs}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <EditableResourceName
+              name={
+                activeJob.display_name ||
+                defaultDisplayName("monitor", activeJob.id)
+              }
+              isDefaultName={
+                activeJob.is_default_name ?? !activeJob.display_name
+              }
+              editable={!activeJob.deletion_requested}
+              isPending={renameMonitor.isPending}
+              onSave={async (nextName) => {
+                await renameMonitor.mutateAsync({
+                  id: activeJob.id,
+                  displayName: nextName,
+                });
+                toast.success(t("monitorNameUpdated"));
+              }}
+            />
+            <ResourceId value={activeJob.id} maxLength={8} />
+          </div>
+        }
         back
         onBack={handleBack}
       />
@@ -445,9 +529,24 @@ export default function DriftMonitoringDetailPage() {
         </Stack>
 
         <Stack gap="group" className="border-t border-border pt-page">
-          <Title title={t("history")} description={t("historyDescription")} />
+          <Title
+            title={t("history")}
+            description={t("historyDescription")}
+            action={
+              <div className="w-full sm:w-64">
+                <Input
+                  controlSize="md"
+                  icon={<Search className="h-4 w-4" />}
+                  aria-label={t("searchPlaceholder")}
+                  placeholder={t("searchPlaceholder")}
+                  value={runSearch}
+                  onChange={(event) => setRunSearch(event.target.value)}
+                />
+              </div>
+            }
+          />
           <Table
-            data={results ?? []}
+            data={filteredResults}
             columns={columns}
             getRowId={(result) => result.id}
             pageSize={5}

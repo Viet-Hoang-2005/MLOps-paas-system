@@ -48,7 +48,9 @@ export const trainingEn = {
     "computeCpu": "CPU",
     "allCompute": "All compute",
     "allJobStatuses": "All job statuses",
-    "duration": "Duration"
+    "duration": "Duration",
+    "name": "Name",
+    "searchPlaceholder": "Search by name or ID..."
   },
   "assignment": {
     "sourceTitle": "Training Run Source",
@@ -118,6 +120,9 @@ export const trainingEn = {
     "readOnlySnapshotTitle": "Read-only Training Job snapshot",
     "readOnlySnapshotDesc": "You are inspecting the immutable input and output snapshot of this training run. Switch back to the editable workspace to modify code or run a new job.",
     "openEditableWorkspace": "Open editable workspace",
+    "workspaceName": "Workspace name",
+    "workspaceNameUpdated": "Workspace name updated.",
+    "jobNameUpdated": "Training job name updated.",
     "executionTimelineTitle": "Execution timeline",
     "executionTimelineDesc": "Lifecycle events recorded by the training orchestrator for this run.",
     "noTimelineEvents": "No lifecycle events recorded yet.",

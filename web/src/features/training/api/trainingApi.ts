@@ -37,6 +37,17 @@ export const getTrainingJob = async (jobId: string): Promise<TrainingJob> =>
     )
   ).data;
 
+export const renameTrainingJob = async (
+  jobId: string,
+  displayName: string | null,
+): Promise<TrainingJob> =>
+  (
+    await apiClient.patch<TrainingJob>(
+      controlPlaneURL(`/training-jobs/${jobId}/metadata/`),
+      { display_name: displayName },
+    )
+  ).data;
+
 export const getTrainingRuntimeCapabilities = async (
   refresh = false,
 ): Promise<TrainingRuntimeCapabilities> =>

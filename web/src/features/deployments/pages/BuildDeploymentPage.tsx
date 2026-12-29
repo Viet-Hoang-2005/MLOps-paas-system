@@ -1,6 +1,9 @@
 import { routes } from "@/app/router/paths";
 import { DeploymentStepLine } from "@/features/deployments/components/DeploymentStepLine";
-import { useBuildStart } from "@/features/deployments/hooks/useBuildActions";
+import {
+  useBuildActions,
+  useBuildStart,
+} from "@/features/deployments/hooks/useBuildActions";
 
 import {
   canRebuild,
@@ -10,6 +13,11 @@ import { isRegisteredBuild } from "@/features/deployments/deploymentEligibility"
 import { useBuildRegistration } from "@/features/deployments/hooks/useBuildRegistration";
 import { useBuild } from "@/features/deployments/hooks/useBuildQueries";
 import { useDeployments } from "@/features/deployments/hooks/useDeploymentQueries";
+import {
+  DISPLAY_NAME_MAX_LENGTH,
+  defaultDisplayName,
+  formatResourceLabel,
+} from "@/shared/lib/resourceName";
 import { useBuildTrainingSources } from "@/features/training/hooks/useBuildTrainingSources";
 import { useTrainingOutput } from "@/features/training/hooks/useTrainingOutput";
 import {
@@ -25,11 +33,14 @@ import type {
   CodeDataForm,
 } from "@/features/projects/previewTypes";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Card } from "@/shared/components/ui/Card";
 import { Divider } from "@/shared/components/ui/Divider";
+import { Input } from "@/shared/components/ui/Input";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { PageStack } from "@/shared/components/layout/PageStack";
 import { Select, type SelectOption } from "@/shared/components/ui/Select";
@@ -38,7 +49,7 @@ import { useRuntimeLogStream } from "@/shared/hooks/useRuntimeLogStream";
 import { toast } from "@/shared/lib/toastStore";
 
 import { Pause, Play, RotateCcw } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
@@ -54,6 +65,7 @@ function BuildDeploymentContent() {
   const projects = useModelProjects();
   const buildId = params.get("buildId");
   const build = useBuild(buildId);
+  const [buildName, setBuildName] = useState("");
   const deployments = useDeployments();
   const buildDeployment = buildId
     ? deployments.data?.find((item) => item.build_id === buildId)
@@ -117,7 +129,11 @@ function BuildDeploymentContent() {
       const project = projects.data?.models.find(
         (p) => p.id === job.project_id,
       );
-      const displayName = project ? `${project.name} · ${job.id}` : job.id;
+      const jobLabel = formatResourceLabel(
+        job.display_name ?? "",
+        job.id,
+      );
+      const displayName = project ? `${project.name} · ${jobLabel}` : jobLabel;
       list.push({
         value: `training:${job.project_id}:${job.id}`,
         label: displayName,
@@ -260,8 +276,10 @@ function BuildDeploymentContent() {
   const { start, cancel } = useBuildStart((result) =>
     setParams({ projectId: result.project_id, buildId: result.id }),
   );
+  const { rename: renameBuildMutation } = useBuildActions(activeProjectId);
 
-  const startBuild = () =>
+  const startBuild = () => {
+    const trimmedName = buildName.trim() || undefined;
     start.mutate(
       buildId
         ? { kind: "rebuild", id: buildId }
@@ -270,13 +288,16 @@ function BuildDeploymentContent() {
               kind: "training",
               id: jobId,
               revision: selectedJob!.output_revision,
+              displayName: trimmedName,
             }
           : {
               kind: "preview",
               id: activeProjectId,
               revision: preview.data!.revision,
+              displayName: trimmedName,
             },
     );
+  };
 
   const awaitingRegistrationRef = useRef(false);
 
@@ -418,9 +439,38 @@ function BuildDeploymentContent() {
               : routes.deployment,
           },
           {
-            label: buildId ? buildId.slice(0, 8) : t("workflow.buildDeployment"),
+            label: build.data
+              ? build.data.display_name || defaultDisplayName("build", build.data.id)
+              : buildId
+                ? buildId.slice(0, 8)
+                : t("workflow.buildDeployment"),
           },
         ]}
+        actions={
+          build.data ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <EditableResourceName
+                name={
+                  build.data.display_name ||
+                  defaultDisplayName("build", build.data.id)
+                }
+                isDefaultName={
+                  build.data.is_default_name ?? !build.data.display_name
+                }
+                editable={build.data.deletion_state === "active"}
+                isPending={renameBuildMutation.isPending}
+                onSave={async (nextName) => {
+                  await renameBuildMutation.mutateAsync({
+                    id: build.data.id,
+                    displayName: nextName,
+                  });
+                  toast.success(t("workflow.buildNameUpdated"));
+                }}
+              />
+              <ResourceId value={build.data.id} maxLength={8} />
+            </div>
+          ) : undefined
+        }
         back
       />
 
@@ -438,6 +488,18 @@ function BuildDeploymentContent() {
         padding="lg"
         className="flex flex-1 flex-col gap-page"
       >
+        {!buildId && (
+          <Input
+            label={t("workflow.buildName")}
+            controlSize="md"
+            maxLength={DISPLAY_NAME_MAX_LENGTH}
+            placeholder={t("resourceName.placeholder", { ns: "common" })}
+            value={buildName}
+            onChange={(event) => setBuildName(event.target.value)}
+            disabled={isBuilding || isRegistering}
+          />
+        )}
+
         <Select
           value={activeModelKey}
           onChange={handleModelChange}

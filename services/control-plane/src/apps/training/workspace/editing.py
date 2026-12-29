@@ -249,9 +249,21 @@ def serialize_entries(entries):
     return result
 
 
+def rename_workspace(workspace, display_name):
+    with transaction.atomic():
+        locked = TrainingWorkspace.objects.select_for_update().get(pk=workspace.pk)
+        if locked.deletion_requested_at is not None:
+            raise Conflict("This workspace is being deleted and cannot be renamed.")
+        locked.display_name = display_name
+        locked.save(update_fields=["display_name"])
+        return locked
+
+
 def update_workspace(workspace, *, revision, changes):
     with transaction.atomic():
         locked = _lock(workspace, revision)
+        if "display_name" in changes:
+            locked.display_name = changes["display_name"]
         if "entry_point" in changes:
             path = changes["entry_point"]
             if not isinstance(path, str):
@@ -283,7 +295,10 @@ def update_workspace(workspace, *, revision, changes):
         for field in config_fields & changes.keys():
             setattr(locked, field, changes[field])
         _bump(locked)
-        locked.save(update_fields=list(config_fields & changes.keys()) + ["updated_at"])
+        save_fields = list(config_fields & changes.keys()) + ["updated_at"]
+        if "display_name" in changes:
+            save_fields.append("display_name")
+        locked.save(update_fields=save_fields)
         return locked
 
 

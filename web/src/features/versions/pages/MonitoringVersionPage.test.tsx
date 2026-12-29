@@ -149,7 +149,7 @@ describe("MonitoringVersionPage", () => {
       screen.getByRole("combobox", { name: "Select drift monitor" }),
     );
     await user.click(
-      screen.getByRole("option", { name: "target_drift (mon-bbbb)" }),
+      screen.getByRole("option", { name: "target_drift · mon-bbbb2222" }),
     );
 
     expect(screen.getByText("Insufficient data")).toBeVisible();

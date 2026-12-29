@@ -4,10 +4,15 @@ from apps.drift.models import DriftMonitor
 from apps.drift.runs.serializers import DriftRunSerializer
 from apps.registry.models import ModelVersion
 from common.api.exceptions import Conflict
+from common.display_names import DisplayNameField, DisplayNameSerializerMixin
 
 
-class DriftMonitorSerializer(serializers.ModelSerializer):
+class DriftMonitorSerializer(DisplayNameSerializerMixin, serializers.ModelSerializer):
+    display_name_prefix = "monitor"
+
     id = serializers.UUIDField(source="public_id", read_only=True)
+    display_name = DisplayNameField(allow_empty_as_default=True)
+    is_default_name = serializers.BooleanField(read_only=True)
     version_id = serializers.UUIDField(source="version.public_id", read_only=True)
     project_id = serializers.UUIDField(source="version.project.public_id", read_only=True)
     deletion_requested = serializers.SerializerMethodField()
@@ -30,6 +35,8 @@ class DriftMonitorSerializer(serializers.ModelSerializer):
             "csv_upload_token",
             "reference_name",
             "name",
+            "display_name",
+            "is_default_name",
             "trigger_threshold",
             "backend",
             "is_active",
@@ -46,6 +53,8 @@ class DriftMonitorSerializer(serializers.ModelSerializer):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if self.instance is not None:
+            self.fields["display_name"] = DisplayNameField(allow_empty_as_default=False)
         request = self.context.get("request")
         if request and request.user.is_authenticated:
             self.fields["version"].queryset = ModelVersion.objects.filter(project__owner=request.user)

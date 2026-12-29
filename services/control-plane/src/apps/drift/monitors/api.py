@@ -12,6 +12,7 @@ from apps.drift.runs.serializers import DriftRunSerializer
 from apps.drift.selectors import monitor_for_user, monitors_for_user
 from common.api.downloads import scoped_download_response
 from common.api.exceptions import Conflict
+from common.display_names import filter_by_display_name_or_id, order_by_display_name
 from infrastructure.storage.paths import project_prefix, version_prefix
 
 
@@ -27,6 +28,14 @@ class DriftMonitorListCreateEndpoint(generics.ListCreateAPIView):
         project_id = self.request.query_params.get("project_id")
         if project_id is not None:
             monitors = monitors.filter(version__project__public_id=serializers.UUIDField().run_validation(project_id))
+        search = self.request.query_params.get("search")
+        if search:
+            monitors = filter_by_display_name_or_id(monitors, search, "monitor")
+        ordering = self.request.query_params.get("ordering")
+        if ordering == "display_name":
+            monitors = order_by_display_name(monitors, "monitor", descending=False)
+        elif ordering == "-display_name":
+            monitors = order_by_display_name(monitors, "monitor", descending=True)
         return monitors.select_related("version", "version__project").prefetch_related(
             Prefetch("runs", queryset=DriftRun.objects.select_related("monitor__version__project"))
         )
@@ -69,6 +78,10 @@ class DriftMonitorDetailEndpoint(generics.RetrieveUpdateDestroyAPIView):
     def perform_update(self, serializer):
         if serializer.instance.deletion_requested or serializer.instance.version.deletion_requested:
             raise Conflict("This drift monitor or model version is being deleted.")
+        if set(serializer.validated_data.keys()) == {"display_name"}:
+            serializer.instance.display_name = serializer.validated_data["display_name"]
+            serializer.instance.save(update_fields=["display_name", "updated_at"])
+            return
         serializer.save()
 
     def destroy(self, request, *args, **kwargs):

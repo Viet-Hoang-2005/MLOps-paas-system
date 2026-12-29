@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Prefetch
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
@@ -11,6 +12,7 @@ from apps.deployment.models import Build
 from apps.observability.lifecycle import events_for_aggregate
 from apps.training.jobs.lifecycle import cancel_job, request_job_deletion
 from apps.training.jobs.logs import training_logs
+from apps.training.jobs.models import TrainingJob
 from apps.training.jobs.selectors import job_for_user, jobs_for_user
 from apps.training.jobs.serializers import (
     TrainingJobBuildRequestSerializer,
@@ -19,6 +21,11 @@ from apps.training.jobs.serializers import (
     TrainingJobSerializer,
 )
 from common.api.exceptions import Conflict, ServiceUnavailable
+from common.display_names import (
+    DisplayNameMetadataSerializer,
+    filter_by_display_name_or_id,
+    order_by_display_name,
+)
 from infrastructure.telemetry.runtime_logs import runtime_log_page
 
 
@@ -31,13 +38,18 @@ class TrainingJobListEndpoint(generics.ListAPIView):
     serializer_class = TrainingJobSerializer
 
     def get_queryset(self):
-        return jobs_for_user(self.request.user).prefetch_related(
+        qs = jobs_for_user(self.request.user).prefetch_related(
             "outputs",
             Prefetch(
                 "builds",
                 queryset=Build.objects.select_related("version").prefetch_related("version__deployments"),
             ),
         )
+        qs = filter_by_display_name_or_id(qs, self.request.query_params.get("search"), "training")
+        ordering = self.request.query_params.get("ordering")
+        if ordering in ("display_name", "-display_name"):
+            qs = order_by_display_name(qs, "training", descending=ordering.startswith("-"))
+        return qs
 
 
 class TrainingJobDetailEndpoint(generics.RetrieveDestroyAPIView):
@@ -46,13 +58,18 @@ class TrainingJobDetailEndpoint(generics.RetrieveDestroyAPIView):
     lookup_url_kwarg = "job_id"
 
     def get_queryset(self):
-        return jobs_for_user(self.request.user).prefetch_related(
+        qs = jobs_for_user(self.request.user).prefetch_related(
             "outputs",
             Prefetch(
                 "builds",
                 queryset=Build.objects.select_related("version").prefetch_related("version__deployments"),
             ),
         )
+        qs = filter_by_display_name_or_id(qs, self.request.query_params.get("search"), "training")
+        ordering = self.request.query_params.get("ordering")
+        if ordering in ("display_name", "-display_name"):
+            qs = order_by_display_name(qs, "training", descending=ordering.startswith("-"))
+        return qs
 
     def get_serializer_context(self):
         return {**super().get_serializer_context(), "include_workspace": True}
@@ -69,6 +86,20 @@ class TrainingJobDetailEndpoint(generics.RetrieveDestroyAPIView):
             },
             status=status.HTTP_202_ACCEPTED,
         )
+
+
+class TrainingJobMetadataEndpoint(APIView):
+    def patch(self, request, job_id):
+        serializer = DisplayNameMetadataSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            job = job_for_user(request.user, job_id)
+            locked = TrainingJob.objects.select_for_update().select_related("workspace", "project").get(pk=job.pk)
+            if locked.deletion_requested_at is not None:
+                raise Conflict("This training job is being deleted and cannot be renamed.")
+            locked.display_name = serializer.validated_data["display_name"]
+            locked.save(update_fields=["display_name"])
+        return Response(TrainingJobSerializer(locked).data)
 
 
 class TrainingJobProjectEndpoint(APIView):
@@ -145,6 +176,7 @@ class TrainingJobBuildEndpoint(APIView):
             job=job,
             output_revision=request_serializer.validated_data["output_revision"],
             backend=settings.BUILD_BACKEND,
+            display_name=request_serializer.validated_data.get("display_name", ""),
         )
         response_status = status.HTTP_201_CREATED if created else status.HTTP_200_OK
         return Response(BuildSerializer(build).data, status=response_status)

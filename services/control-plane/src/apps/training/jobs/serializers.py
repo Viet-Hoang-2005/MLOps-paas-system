@@ -4,6 +4,7 @@ from apps.catalog.models import ModelProject
 from apps.observability.models import LifecycleEvent
 from apps.training.jobs.models import TrainingJob
 from apps.training.outputs.serializers import TrainingOutputSerializer
+from common.display_names import DisplayNameField, DisplayNameSerializerMixin, effective_display_name
 
 
 class TrainingJobEventSerializer(serializers.ModelSerializer):
@@ -16,6 +17,7 @@ class TrainingJobEventSerializer(serializers.ModelSerializer):
 
 class TrainingJobBuildRequestSerializer(serializers.Serializer):
     output_revision = serializers.IntegerField(min_value=1)
+    display_name = DisplayNameField(allow_empty_as_default=True)
 
 
 class NewTrainingProjectSerializer(serializers.Serializer):
@@ -38,13 +40,15 @@ class TrainingJobProjectRequestSerializer(serializers.Serializer):
         return attrs
 
 
-class TrainingJobSerializer(serializers.ModelSerializer):
+class TrainingJobSerializer(DisplayNameSerializerMixin, serializers.ModelSerializer):
+    display_name_prefix = "training"
     id = serializers.UUIDField(source="public_id", read_only=True)
     project_id = serializers.UUIDField(source="project.public_id", read_only=True, allow_null=True)
     entries = serializers.SerializerMethodField()
     secrets = serializers.SerializerMethodField()
     secrets_available = serializers.SerializerMethodField()
     workspace_id = serializers.UUIDField(source="workspace.public_id", read_only=True)
+    workspace_display_name = serializers.SerializerMethodField()
     project_name = serializers.CharField(source="project.name", read_only=True, allow_null=True)
     environment = serializers.JSONField(source="environment_snapshot", read_only=True)
     outputs = serializers.SerializerMethodField()
@@ -63,6 +67,7 @@ class TrainingJobSerializer(serializers.ModelSerializer):
         model = TrainingJob
         fields = (
             "id",
+            "display_name",
             "project_id",
             "input_contract",
             "input_revision",
@@ -72,6 +77,7 @@ class TrainingJobSerializer(serializers.ModelSerializer):
             "secrets",
             "secrets_available",
             "workspace_id",
+            "workspace_display_name",
             "project_name",
             "submitted_at",
             "model_flavor",
@@ -141,6 +147,14 @@ class TrainingJobSerializer(serializers.ModelSerializer):
 
     def get_entries(self, instance):
         return []
+
+    @staticmethod
+    def get_workspace_display_name(instance):
+        return effective_display_name(
+            instance.workspace.display_name,
+            instance.workspace.public_id,
+            "workspace",
+        )
 
     @staticmethod
     def get_secrets(instance):

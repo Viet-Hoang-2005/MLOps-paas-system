@@ -23,6 +23,9 @@ export interface ModelVersion {
   project_id: ResourceId;
   version: string;
   source_job_id: ResourceId | null;
+  source_job_display_name?: string | null;
+  build_id?: ResourceId | null;
+  build_display_name?: string | null;
   requirements_snapshot: string;
   flavor: ModelFlavor | "";
   stage: RegistryStage;

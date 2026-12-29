@@ -1,9 +1,11 @@
 from rest_framework import serializers
 
 from apps.training.jobs.models import TrainingJob
+from common.display_names import DisplayNameField
 
 
 class TrainingDraftSettingsSerializer(serializers.Serializer):
+    display_name = DisplayNameField(allow_empty_as_default=True)
     revision = serializers.IntegerField(min_value=1, required=False)
     entry_point = serializers.CharField(max_length=512, allow_blank=True, required=False)
     environment = serializers.DictField(
@@ -18,6 +20,11 @@ class TrainingDraftSettingsSerializer(serializers.Serializer):
     accelerator_model = serializers.ChoiceField(choices=["", "t4", "a10g"], required=False)
     local_gpu_id = serializers.CharField(max_length=80, allow_blank=True, required=False)
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.context.get("update"):
+            self.fields["display_name"] = DisplayNameField(allow_empty_as_default=False)
+
     def validate(self, attrs):
         unknown = set(self.initial_data) - set(self.fields)
         if unknown:
@@ -28,3 +35,4 @@ class TrainingDraftSettingsSerializer(serializers.Serializer):
 class TrainingSubmissionSerializer(serializers.Serializer):
     revision = serializers.IntegerField(min_value=1)
     run_key = serializers.UUIDField()
+    display_name = DisplayNameField(allow_empty_as_default=True)

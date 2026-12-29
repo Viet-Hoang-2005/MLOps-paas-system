@@ -1,5 +1,6 @@
 from django.conf import settings
 
+from common.display_names import effective_display_name, is_default_display_name
 from infrastructure.storage.paths import drift_run_prefix
 
 REPORT_ARTIFACT_FIELDS = {
@@ -166,9 +167,17 @@ def get_drift_report_data(run):
     except Exception:
         pass
 
+    run_display_name = getattr(run, "display_name", "") or ""
+    monitor_display_name = getattr(run.monitor, "display_name", "") or ""
+
     return {
         "run_id": str(run.public_id),
+        "display_name": effective_display_name(run_display_name, run.public_id, "drift"),
+        "is_default_name": is_default_display_name(run_display_name),
         "monitor_id": str(run.monitor.public_id),
+        "monitor_display_name": effective_display_name(
+            monitor_display_name, run.monitor.public_id, "monitor"
+        ),
         "project_id": project_id,
         "project_name": project_name,
         "version": version_str,

@@ -7,6 +7,7 @@ import { useTrainingOutputActions } from "@/features/training/hooks/useTrainingO
 import { useTrainingInput } from "@/features/training/hooks/useTrainingInput";
 import { useTrainingJobMetrics } from "@/features/training/hooks/useTrainingJobMetrics";
 import { useTrainingWorkspace } from "@/features/training/hooks/useTrainingWorkspace";
+import { useRenameTrainingWorkspace } from "@/features/training/hooks/useRenameTraining";
 import {
   useWorkspaceJob,
   isActiveTrainingJob,
@@ -25,7 +26,14 @@ import { useTranslation } from "react-i18next";
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { Button } from "@/shared/components/ui/Button";
 import { Badge } from "@/shared/components/ui/Badge";
+import { Card } from "@/shared/components/ui/Card";
+import { Input } from "@/shared/components/ui/Input";
 import { Callout } from "@/shared/components/feedback/Callout";
+import {
+  DISPLAY_NAME_MAX_LENGTH,
+  shortenResourceId,
+  validateDisplayNameInput,
+} from "@/shared/lib/resourceName";
 
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
@@ -100,6 +108,12 @@ function TrainingTrainingWorkspace() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { t, i18n } = useTranslation("training");
+  const { t: tCommon } = useTranslation("common");
+  const renameWorkspace = useRenameTrainingWorkspace();
+  const [workspaceNameDraft, setWorkspaceNameDraft] = useState<string | null>(
+    null,
+  );
+  const [workspaceNameError, setWorkspaceNameError] = useState("");
   const {
     workspaceQuery,
     refresh,
@@ -131,6 +145,46 @@ function TrainingTrainingWorkspace() {
   const jobQuery = useWorkspaceJob(workspaceId, jobId, true);
   const draft = workspaceQuery.data;
   const selectedJob = jobQuery.data;
+  const savedWorkspaceName = draft
+    ? draft.display_name || `workspace-${shortenResourceId(draft.id)}`
+    : "";
+  const workspaceNameValue = workspaceNameDraft ?? savedWorkspaceName;
+  const workspaceNameDirty =
+    workspaceNameDraft !== null && workspaceNameDraft !== savedWorkspaceName;
+
+  async function saveWorkspaceName() {
+    if (!draft || renameWorkspace.isPending) return;
+    const code = validateDisplayNameInput(workspaceNameValue);
+    if (code === "empty") {
+      setWorkspaceNameError(tCommon("resourceName.emptyError"));
+      return;
+    }
+    if (code === "tooLong") {
+      setWorkspaceNameError(
+        tCommon("resourceName.maxLengthError", {
+          max: DISPLAY_NAME_MAX_LENGTH,
+        }),
+      );
+      return;
+    }
+    if (code === "controlChars") {
+      setWorkspaceNameError(tCommon("resourceName.controlCharError"));
+      return;
+    }
+    setWorkspaceNameError("");
+    try {
+      await renameWorkspace.mutateAsync({
+        id: draft.id,
+        displayName: workspaceNameValue.trim(),
+      });
+      setWorkspaceNameDraft(null);
+      toast.success(t("studio.workspaceNameUpdated"));
+    } catch (error) {
+      setWorkspaceNameError(
+        getApiErrorMessage(error, tCommon("resourceName.saveFailed")),
+      );
+    }
+  }
   useEffect(() => {
     if (params.get("focus") === "terminal" && draft) {
       document
@@ -730,6 +784,59 @@ function TrainingTrainingWorkspace() {
             }
           />
         </div>
+      )}
+      {!jobId && draft && (
+        <Card padding="md" className="flex flex-col gap-tight">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="min-w-0 flex-1">
+              <Input
+                controlSize="md"
+                label={t("studio.workspaceName")}
+                placeholder={tCommon("resourceName.placeholder")}
+                maxLength={DISPLAY_NAME_MAX_LENGTH + 16}
+                disabled={renameWorkspace.isPending || draft.status === "deleting"}
+                value={workspaceNameValue}
+                error={workspaceNameError || undefined}
+                onChange={(event) => {
+                  setWorkspaceNameDraft(event.target.value);
+                  if (workspaceNameError) setWorkspaceNameError("");
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && workspaceNameDirty) {
+                    event.preventDefault();
+                    void saveWorkspaceName();
+                  } else if (event.key === "Escape") {
+                    setWorkspaceNameDraft(null);
+                    setWorkspaceNameError("");
+                  }
+                }}
+              />
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                type="button"
+                size="md"
+                variant="secondary"
+                disabled={!workspaceNameDirty || renameWorkspace.isPending}
+                onClick={() => {
+                  setWorkspaceNameDraft(null);
+                  setWorkspaceNameError("");
+                }}
+              >
+                {tCommon("actions.cancel")}
+              </Button>
+              <Button
+                type="button"
+                size="md"
+                loading={renameWorkspace.isPending}
+                disabled={!workspaceNameDirty || renameWorkspace.isPending}
+                onClick={() => void saveWorkspaceName()}
+              >
+                {tCommon("actions.save")}
+              </Button>
+            </div>
+          </div>
+        </Card>
       )}
       <WorkspaceRuntimeControls
         locked={locked}

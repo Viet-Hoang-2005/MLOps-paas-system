@@ -48,7 +48,9 @@ export const trainingVi = {
     "computeCpu": "CPU",
     "allCompute": "Tất cả tài nguyên",
     "allJobStatuses": "Tất cả trạng thái tác vụ",
-    "duration": "Thời lượng"
+    "duration": "Thời lượng",
+    "name": "Tên",
+    "searchPlaceholder": "Tìm theo tên hoặc ID..."
   },
   "assignment": {
     "sourceTitle": "Nguồn lần chạy huấn luyện",
@@ -118,6 +120,9 @@ export const trainingVi = {
     "readOnlySnapshotTitle": "Bản chụp Training Job chỉ đọc",
     "readOnlySnapshotDesc": "Bạn đang xem bản chụp đầu vào và đầu ra bất biến của lần chạy huấn luyện này. Quay về Workspace chỉnh sửa để sửa mã nguồn hoặc chạy tác vụ mới.",
     "openEditableWorkspace": "Mở Workspace chỉnh sửa",
+    "workspaceName": "Tên không gian huấn luyện",
+    "workspaceNameUpdated": "Đã cập nhật tên không gian huấn luyện.",
+    "jobNameUpdated": "Đã cập nhật tên tác vụ huấn luyện.",
     "executionTimelineTitle": "Tiến trình thực thi",
     "executionTimelineDesc": "Các sự kiện vòng đời thực tế được hệ thống điều phối huấn luyện ghi nhận cho lần chạy này.",
     "noTimelineEvents": "Chưa có sự kiện vòng đời nào được ghi nhận.",

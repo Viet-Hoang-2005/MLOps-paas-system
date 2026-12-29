@@ -4,6 +4,7 @@ from apps.observability.lifecycle import events_for_aggregate
 from apps.observability.models import LifecycleEvent
 from apps.registry.models import ModelArtifact, ModelMetric, ModelVersion, RegistryAlias
 from apps.training.jobs.models import TrainingJob
+from common.display_names import effective_display_name
 
 
 class ModelArtifactSerializer(serializers.ModelSerializer):
@@ -18,6 +19,9 @@ class ModelVersionSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(source="public_id", read_only=True)
     project_id = serializers.UUIDField(source="project.public_id", read_only=True)
     source_job_id = serializers.SerializerMethodField()
+    source_job_display_name = serializers.SerializerMethodField()
+    build_id = serializers.SerializerMethodField()
+    build_display_name = serializers.SerializerMethodField()
     source_job = serializers.SlugRelatedField(
         slug_field="public_id", queryset=TrainingJob.objects.none(), required=False, allow_null=True, write_only=True
     )
@@ -35,6 +39,9 @@ class ModelVersionSerializer(serializers.ModelSerializer):
             "version",
             "source_job",
             "source_job_id",
+            "source_job_display_name",
+            "build_id",
+            "build_display_name",
             "source_artifact",
             "requirements_snapshot",
             "flavor",
@@ -87,6 +94,38 @@ class ModelVersionSerializer(serializers.ModelSerializer):
     @staticmethod
     def get_source_job_id(instance):
         return instance.source_job_reference or (instance.source_job.public_id if instance.source_job_id else None)
+
+    @staticmethod
+    def get_source_job_display_name(instance):
+        if instance.source_job_id and instance.source_job:
+            return effective_display_name(
+                instance.source_job.display_name,
+                instance.source_job.public_id,
+                "training",
+            )
+        return None
+
+    @staticmethod
+    def _latest_build(instance):
+        prefetched = getattr(instance, "_prefetched_objects_cache", {})
+        if "builds" in prefetched:
+            builds = list(prefetched["builds"])
+            return builds[0] if builds else None
+        return instance.builds.order_by("-created_at").first()
+
+    @classmethod
+    def get_build_id(cls, instance):
+        build = cls._latest_build(instance)
+        return str(build.public_id) if build else None
+
+    @classmethod
+    def get_build_display_name(cls, instance):
+        build = cls._latest_build(instance)
+        return (
+            effective_display_name(build.display_name, build.public_id, "build")
+            if build
+            else None
+        )
 
     def get_events(self, instance):
         events_map = self.context.get("events_by_version_id")

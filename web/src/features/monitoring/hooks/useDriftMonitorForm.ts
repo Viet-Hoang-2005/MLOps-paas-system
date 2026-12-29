@@ -42,6 +42,7 @@ export function useDriftMonitorForm(
     endpoint.version_id === versionId,
   );
   const [threshold, setThreshold] = useState<number | null>(null);
+  const [displayNameDraft, setDisplayNameDraft] = useState<string | null>(null);
   const [upload, setUpload] = useState<{
     file: File;
     versionId: string;
@@ -114,6 +115,11 @@ export function useDriftMonitorForm(
   );
   const triggerThreshold =
     threshold ?? existing.data?.trigger_threshold ?? 1000;
+  const displayName =
+    displayNameDraft ??
+    (monitorId && existing.data && !existing.data.is_default_name
+      ? (existing.data.display_name ?? "")
+      : "");
   const allowedThresholds = [
     ...new Set([...THRESHOLD_VALUES, triggerThreshold]),
   ].sort((a, b) => a - b);
@@ -136,11 +142,19 @@ export function useDriftMonitorForm(
   const save = useMutation({
     mutationFn: () => {
       if (!canSave) throw new Error(t("createPage.referenceRequired"));
+      const trimmedName = displayName.trim();
       const payload = {
         project_id: projectId,
         version_id: versionId!,
         trigger_threshold: triggerThreshold,
         reference_file: reference,
+        ...(monitorId
+          ? displayNameDraft !== null
+            ? { display_name: trimmedName || null }
+            : {}
+          : trimmedName
+            ? { display_name: trimmedName }
+            : {}),
       };
       return monitorId
         ? updateDriftMonitoringJob({ ...payload, id: monitorId })
@@ -173,6 +187,8 @@ export function useDriftMonitorForm(
     existing,
     deleting,
     production,
+    displayName,
+    setDisplayName: setDisplayNameDraft,
     triggerThreshold,
     allowedThresholds,
     reference,
@@ -188,7 +204,7 @@ export function useDriftMonitorForm(
     dirty:
       !deleting &&
       existing.data !== null &&
-      (threshold !== null || upload !== null),
+      (threshold !== null || upload !== null || displayNameDraft !== null),
     setThreshold,
     setReference: (file: File | null) => {
       setFileError("");

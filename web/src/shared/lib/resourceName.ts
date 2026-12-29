@@ -17,6 +17,11 @@ export function shortenResourceId(value: string, maxLength?: number): string {
   return value;
 }
 
+export function defaultDisplayName(prefix: string, id: string): string {
+  const compact = id.replace(/-/g, "").slice(0, 8).toLowerCase();
+  return `${prefix}-${compact}`;
+}
+
 export function formatResourceLabel(name: string, id: string): string {
   const shortId = shortenResourceId(id);
   const trimmed = name.trim();

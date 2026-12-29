@@ -223,10 +223,10 @@ Chi tiết khóa hợp đồng 14 tài nguyên xem tại [display-name-inventory
 
 Nguồn chính gồm [Workspace](../../services/control-plane/src/apps/training/workspace/models.py), [Job](../../services/control-plane/src/apps/training/jobs/models.py) và [TrainingModelPage](../../web/src/features/training/pages/TrainingModelPage.tsx).
 
-- [ ] Thêm migration, API và tên Workspace trong DTO Job. Kiểm thử tìm kiếm, phân trang và quyền tenant.
-- [ ] Cập nhật Workspace Table, Editor, Job Table, Run Training Dialog, Job Detail, History và Assign Training Job.
-- [ ] Cập nhật Select của CT Automation, cache và điều hướng qua UUID.
-- [ ] Kiểm tra đổi tên khi Editor autosave và Job đang chạy. Giữ revision, input revision, snapshot, Secrets, Output, quota, reservation và liên kết MLflow.
+- [x] Thêm migration, API và tên Workspace trong DTO Job. Kiểm thử tìm kiếm, phân trang và quyền tenant.
+- [x] Cập nhật Workspace Table, Editor, Job Table, Run Training Dialog, Job Detail, History và Assign Training Job.
+- [x] Cập nhật Select của CT Automation, cache và điều hướng qua UUID.
+- [x] Kiểm tra đổi tên khi Editor autosave và Job đang chạy. Giữ revision, input revision, snapshot, Secrets, Output, quota, reservation và liên kết MLflow.
 
 **Đạt khi** hai Job trùng tên có thể được chọn chính xác qua ID, đổi tên khi chạy và tiếp tục sử dụng Output. Đổi tên Workspace từ tab khác không gây xung đột lưu file.
 
@@ -234,10 +234,10 @@ Nguồn chính gồm [Workspace](../../services/control-plane/src/apps/training/
 
 Nguồn chính là [deployment/models.py](../../services/control-plane/src/apps/deployment/models.py) và các feature `deployments`, `versions`, `overview`.
 
-- [ ] Thêm migration và API cho Build, Deployment. Bao phủ tạo thủ công, Re-build, Re-deploy và CT tự tạo.
-- [ ] Cập nhật Build History, Console, Register Model, Deployment History, Run Deployment và trang chi tiết.
-- [ ] Hiển thị tên Deployment đang phục vụ trên Overview và tên Build, Training Job nguồn trên Version Detail khi có liên kết.
-- [ ] Đối chiếu image URI, runtime name, callback, Champion, số lần restart và endpoint trước, sau đổi tên.
+- [x] Thêm migration và API cho Build, Deployment. Bao phủ tạo thủ công, Re-build, Re-deploy và CT tự tạo.
+- [x] Cập nhật Build History, Console, Register Model, Deployment History, Run Deployment và trang chi tiết.
+- [x] Hiển thị tên Deployment đang phục vụ trên Overview và tên Build, Training Job nguồn trên Version Detail khi có liên kết.
+- [x] Đối chiếu image URI, runtime name, callback, Champion, số lần restart và endpoint trước, sau đổi tên.
 
 **Đạt khi** đổi tên Build đang chạy hoặc Deployment đang phục vụ không tạo workflow mới và predict tiếp tục hoạt động.
 
@@ -245,9 +245,9 @@ Nguồn chính là [deployment/models.py](../../services/control-plane/src/apps/
 
 Nguồn chính gồm [drift/models.py](../../services/control-plane/src/apps/drift/models.py) và [DriftMonitoringPage](../../web/src/features/monitoring/pages/DriftMonitoringPage.tsx).
 
-- [ ] Thêm migration và API cho Monitor, Run. Giữ `DriftMonitor.name` dành cho loại Monitor và constraint hiện hữu.
-- [ ] Cập nhật Create Monitor, Monitor Table, Detail, Run Drift, Run History và Report. Giữ cột Monitor type riêng.
-- [ ] Kiểm tra Run do scheduler tạo, lịch chạy tiếp theo, Reference Data và cleanup.
+- [x] Thêm migration và API cho Monitor, Run. Giữ `DriftMonitor.name` dành cho loại Monitor và constraint hiện hữu.
+- [x] Cập nhật Create Monitor, Monitor Table, Detail, Run Drift, Run History và Report. Giữ cột Monitor type riêng.
+- [x] Kiểm tra Run do scheduler tạo, lịch chạy tiếp theo, Reference Data và cleanup.
 
 **Đạt khi** đổi tên Monitor không thay đổi loại, lịch chạy hoặc dữ liệu tham chiếu. Run thủ công và định kỳ đều có tên.
 

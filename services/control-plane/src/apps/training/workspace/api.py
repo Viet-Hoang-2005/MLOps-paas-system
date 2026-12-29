@@ -14,9 +14,16 @@ from apps.training.workspace.entries import _workspace
 from apps.training.workspace.lifecycle import request_workspace_deletion
 from apps.training.workspace.models import TrainingWorkspace
 from apps.training.workspace.serializers import TrainingDraftSettingsSerializer, TrainingSubmissionSerializer
+from common.display_names import (
+    DisplayNameMetadataSerializer,
+    DisplayNameSerializerMixin,
+    filter_by_display_name_or_id,
+    order_by_display_name,
+)
 
 
-class WorkspaceSerializer(serializers.ModelSerializer):
+class WorkspaceSerializer(DisplayNameSerializerMixin, serializers.ModelSerializer):
+    display_name_prefix = "workspace"
     id = serializers.UUIDField(source="public_id", read_only=True)
     status = serializers.CharField(read_only=True)
     entries = serializers.SerializerMethodField()
@@ -30,6 +37,7 @@ class WorkspaceSerializer(serializers.ModelSerializer):
         model = TrainingWorkspace
         fields = (
             "id",
+            "display_name",
             "revision",
             "status",
             "entry_point",
@@ -98,6 +106,10 @@ class WorkspaceList(APIView):
         elif project:
             project = serializers.UUIDField().run_validation(project)
             rows = rows.filter(jobs__project__public_id=project)
+        rows = filter_by_display_name_or_id(rows, request.query_params.get("search"), "workspace")
+        ordering = request.query_params.get("ordering")
+        if ordering in ("display_name", "-display_name"):
+            rows = order_by_display_name(rows, "workspace", descending=ordering.startswith("-"))
         return Response({"workspaces": WorkspaceSerializer(rows.distinct(), many=True).data})
 
     def post(self, request):
@@ -112,7 +124,15 @@ class WorkspaceDetail(APIView):
         return Response(WorkspaceSerializer(_workspace(request.user, workspace_id), context={"detail": True}).data)
 
     def patch(self, request, workspace_id):
-        data = TrainingDraftSettingsSerializer(data=request.data)
+        if isinstance(request.data, dict) and set(request.data.keys()) == {"display_name"}:
+            meta = DisplayNameMetadataSerializer(data=request.data)
+            meta.is_valid(raise_exception=True)
+            row = workspaces.rename_workspace(
+                _workspace(request.user, workspace_id),
+                meta.validated_data["display_name"],
+            )
+            return Response(WorkspaceSerializer(row, context={"detail": True}).data)
+        data = TrainingDraftSettingsSerializer(data=request.data, context={"update": True})
         data.is_valid(raise_exception=True)
         values = dict(data.validated_data)
         row = workspaces.update_workspace(
@@ -141,6 +161,10 @@ class WorkspaceJobs(APIView):
         workspace = _workspace(request.user, workspace_id)
         page = serializers.IntegerField(min_value=1).run_validation(request.query_params.get("page", 1))
         rows = workspace.jobs.filter(owner=request.user).select_related("workspace", "project").order_by("-created_at")
+        rows = filter_by_display_name_or_id(rows, request.query_params.get("search"), "training")
+        ordering = request.query_params.get("ordering")
+        if ordering in ("display_name", "-display_name"):
+            rows = order_by_display_name(rows, "training", descending=ordering.startswith("-"))
         return Response(
             {
                 "training_jobs": TrainingJobSerializer(rows[(page - 1) * 20 : page * 20], many=True).data,

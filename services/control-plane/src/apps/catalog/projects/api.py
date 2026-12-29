@@ -96,13 +96,29 @@ class ModelProjectDetailEndpoint(generics.RetrieveUpdateDestroyAPIView):
 
 class ProjectBuildEndpoint(APIView):
     def get(self, request, project_id):
+        from common.display_names import filter_by_display_name_or_id, order_by_display_name
+
         project = project_for_user(request.user, project_id)
-        return Response(BuildSerializer(project.builds.all(), many=True).data)
+        rows = project.builds.select_related("project", "version", "source_job").all()
+        rows = filter_by_display_name_or_id(rows, request.query_params.get("search"), "build")
+        ordering = request.query_params.get("ordering")
+        if ordering in ("display_name", "-display_name"):
+            rows = order_by_display_name(rows, "build", descending=ordering.startswith("-"))
+        return Response(BuildSerializer(rows, many=True).data)
 
     def post(self, request, project_id):
-        project = project_for_user(request.user, project_id)
         from rest_framework import serializers
+        from common.display_names import normalize_display_name
 
+        project = project_for_user(request.user, project_id)
         revision = serializers.IntegerField(min_value=1).run_validation(request.data.get("revision"))
-        build = request_preview_build(project=project, revision=revision, backend=settings.BUILD_BACKEND)
+        display_name = normalize_display_name(
+            request.data.get("display_name"), allow_empty_as_default=True
+        )
+        build = request_preview_build(
+            project=project,
+            revision=revision,
+            backend=settings.BUILD_BACKEND,
+            display_name=display_name,
+        )
         return Response(BuildSerializer(build).data, status=status.HTTP_201_CREATED)

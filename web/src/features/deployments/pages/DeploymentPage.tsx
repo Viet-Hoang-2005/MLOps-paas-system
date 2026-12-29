@@ -15,7 +15,10 @@ import {
   matchesBuildStatus,
   registrationStatuses,
 } from "@/features/deployments/buildHistoryStatus";
-import { useBuildActions } from "@/features/deployments/hooks/useBuildActions";
+import {
+  useBuildActions,
+  useRenameDeployment,
+} from "@/features/deployments/hooks/useBuildActions";
 import { useBuildHistory } from "@/features/deployments/hooks/useBuildQueries";
 import { useDeleteDeployment } from "@/features/deployments/hooks/useDeleteDeployment";
 import { useDeployments } from "@/features/deployments/hooks/useDeploymentQueries";
@@ -24,6 +27,7 @@ import { ProjectPageSelect } from "@/features/projects/components/ProjectPageSel
 import { useModelProject } from "@/features/projects/hooks/useModelProject";
 import type { Build, Deployment } from "@/features/deployments/types";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
 import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Table } from "@/shared/components/data-display/Table";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
@@ -36,9 +40,15 @@ import { Stack } from "@/shared/components/layout/Stack";
 import { PageTabs } from "@/shared/components/layout/PageTabs";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
+import { Input } from "@/shared/components/ui/Input";
 import { Select, type SelectOption } from "@/shared/components/ui/Select";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { formatDateTime, formatDuration } from "@/shared/i18n/formatters";
+import {
+  defaultDisplayName,
+  formatResourceLabel,
+} from "@/shared/lib/resourceName";
+import { toast } from "@/shared/lib/toastStore";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   Box,
@@ -46,6 +56,7 @@ import {
   Play,
   Plus,
   RotateCcw,
+  Search,
   Square,
   Terminal,
   Trash2,
@@ -75,12 +86,16 @@ export default function DeploymentPage() {
   const navigate = useNavigate();
 
   const [buildStatusFilter, setBuildStatusFilter] = useState<string>("all");
+  const [buildSearch, setBuildSearch] = useState<string>("");
   const [deployStatusFilter, setDeployStatusFilter] = useState<string>("all");
+  const [deploySearch, setDeploySearch] = useState<string>("");
 
   const builds = useBuildHistory(modelId);
   const deployments = useDeployments();
   const project = useModelProject(modelId);
-  const { rebuild, remove } = useBuildActions(modelId);
+  const { rebuild, remove, rename: renameBuildMutation } =
+    useBuildActions(modelId);
+  const renameDeploymentMutation = useRenameDeployment(modelId);
 
   const activeEndpoint =
     project.data?.active_endpoint?.deployment_status === "succeeded"
@@ -149,20 +164,34 @@ export default function DeploymentPage() {
 
   const deploymentColumns: ColumnDef<Deployment>[] = [
     {
+      accessorKey: "display_name",
+      header: t("workflow.name"),
+      cell: ({ row }) => {
+        const item = row.original;
+        const name = item.display_name || defaultDisplayName("deploy", item.id);
+        return (
+          <EditableResourceName
+            mode="popover"
+            name={name}
+            isDefaultName={item.is_default_name ?? !item.display_name}
+            to={runDeploymentPath(modelId, item.build_id, item.id)}
+            isPending={renameDeploymentMutation.isPending}
+            onSave={async (nextName) => {
+              await renameDeploymentMutation.mutateAsync({
+                id: item.id,
+                displayName: nextName,
+              });
+              toast.success(t("workflow.deploymentNameUpdated"));
+            }}
+          />
+        );
+      },
+    },
+    {
       accessorKey: "id",
       header: t("workflow.deploymentId"),
       cell: ({ row }) => (
-        <Button
-          variant="link"
-          size="inline"
-          onClick={() =>
-            navigate(
-              runDeploymentPath(modelId, row.original.build_id, row.original.id),
-            )
-          }
-        >
-          {row.original.id}
-        </Button>
+        <ResourceId value={row.original.id} maxLength={8} />
       ),
     },
     {
@@ -180,7 +209,21 @@ export default function DeploymentPage() {
     {
       accessorKey: "build_id",
       header: t("workflow.buildId"),
-      cell: ({ row }) => <ResourceId value={row.original.build_id} maxLength={8} />,
+      cell: ({ row }) => {
+        const build = buildById.get(row.original.build_id);
+        const buildLabel =
+          build?.display_name || row.original.build_display_name;
+        return (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {buildLabel && (
+              <span className="max-w-36 truncate text-style-body text-color-foreground">
+                {buildLabel}
+              </span>
+            )}
+            <ResourceId value={row.original.build_id} maxLength={8} />
+          </div>
+        );
+      },
     },
     {
       accessorKey: "status",
@@ -295,23 +338,39 @@ export default function DeploymentPage() {
 
   const buildColumns: ColumnDef<Build>[] = [
     {
+      accessorKey: "display_name",
+      header: t("workflow.name"),
+      cell: ({ row }) => {
+        const build = row.original;
+        const name =
+          build.display_name || defaultDisplayName("build", build.id);
+        return (
+          <EditableResourceName
+            mode="popover"
+            name={name}
+            isDefaultName={build.is_default_name ?? !build.display_name}
+            editable={build.deletion_state === "active"}
+            to={buildDeploymentPath({
+              projectId: build.project_id,
+              buildId: build.id,
+            })}
+            isPending={renameBuildMutation.isPending}
+            onSave={async (nextName) => {
+              await renameBuildMutation.mutateAsync({
+                id: build.id,
+                displayName: nextName,
+              });
+              toast.success(t("workflow.buildNameUpdated"));
+            }}
+          />
+        );
+      },
+    },
+    {
       accessorKey: "id",
       header: t("workflow.buildId"),
       cell: ({ row }) => (
-        <Button
-          variant="link"
-          size="inline"
-          onClick={() =>
-            navigate(
-              buildDeploymentPath({
-                projectId: row.original.project_id,
-                buildId: row.original.id,
-              }),
-            )
-          }
-        >
-          {row.original.id}
-        </Button>
+        <ResourceId value={row.original.id} maxLength={8} />
       ),
     },
     {
@@ -441,22 +500,36 @@ export default function DeploymentPage() {
     [t],
   );
 
-  const filteredBuilds = useMemo(
-    () =>
-      projectBuilds.filter((build) =>
-        matchesBuildStatus(build, buildStatusFilter),
-      ),
-    [projectBuilds, buildStatusFilter],
-  );
+  const filteredBuilds = useMemo(() => {
+    const query = buildSearch.trim().toLowerCase();
+    return projectBuilds.filter((build) => {
+      if (!matchesBuildStatus(build, buildStatusFilter)) return false;
+      if (!query) return true;
+      return (
+        build.id.toLowerCase().includes(query) ||
+        (build.display_name ?? "").toLowerCase().includes(query)
+      );
+    });
+  }, [projectBuilds, buildStatusFilter, buildSearch]);
 
-  const filteredDeployments = useMemo(
-    () =>
-      projectDeployments.filter(
-        (item) =>
-          deployStatusFilter === "all" || item.status === deployStatusFilter,
-      ),
-    [projectDeployments, deployStatusFilter],
-  );
+  const filteredDeployments = useMemo(() => {
+    const query = deploySearch.trim().toLowerCase();
+    return projectDeployments.filter((item) => {
+      if (deployStatusFilter !== "all" && item.status !== deployStatusFilter) {
+        return false;
+      }
+      if (!query) return true;
+      const build = buildById.get(item.build_id);
+      return (
+        item.id.toLowerCase().includes(query) ||
+        (item.display_name ?? "").toLowerCase().includes(query) ||
+        item.build_id.toLowerCase().includes(query) ||
+        (build?.display_name ?? item.build_display_name ?? "")
+          .toLowerCase()
+          .includes(query)
+      );
+    });
+  }, [projectDeployments, deployStatusFilter, deploySearch, buildById]);
 
   const deploymentActions = (
     <Inline wrap>
@@ -516,10 +589,25 @@ export default function DeploymentPage() {
       {tab === "deployments" && (
         <Stack>
           <FilterBar
-            hasActiveFilters={deployStatusFilter !== "all"}
-            onReset={() => setDeployStatusFilter("all")}
+            hasActiveFilters={
+              deployStatusFilter !== "all" || Boolean(deploySearch.trim())
+            }
+            onReset={() => {
+              setDeployStatusFilter("all");
+              setDeploySearch("");
+            }}
             actions={deploymentActions}
           >
+            <div className="w-full sm:w-64">
+              <Input
+                controlSize="md"
+                icon={<Search className="h-4 w-4" />}
+                aria-label={t("workflow.searchPlaceholder")}
+                placeholder={t("workflow.searchPlaceholder")}
+                value={deploySearch}
+                onChange={(event) => setDeploySearch(event.target.value)}
+              />
+            </div>
             <div className="w-full sm:w-60">
               <Select
                 size="md"
@@ -556,10 +644,25 @@ export default function DeploymentPage() {
       {tab === "builds" && (
         <Stack>
           <FilterBar
-            hasActiveFilters={buildStatusFilter !== "all"}
-            onReset={() => setBuildStatusFilter("all")}
+            hasActiveFilters={
+              buildStatusFilter !== "all" || Boolean(buildSearch.trim())
+            }
+            onReset={() => {
+              setBuildStatusFilter("all");
+              setBuildSearch("");
+            }}
             actions={deploymentActions}
           >
+            <div className="w-full sm:w-64">
+              <Input
+                controlSize="md"
+                icon={<Search className="h-4 w-4" />}
+                aria-label={t("workflow.searchPlaceholder")}
+                placeholder={t("workflow.searchPlaceholder")}
+                value={buildSearch}
+                onChange={(event) => setBuildSearch(event.target.value)}
+              />
+            </div>
             <div className="w-full sm:w-60">
               <Select
                 size="md"
@@ -604,7 +707,12 @@ export default function DeploymentPage() {
                 action.kind === "delete"
                   ? "workflow.deleteBuildDescription"
                   : "workflow.rebuildDescription",
-                { id: action.build.id },
+                {
+                  id: formatResourceLabel(
+                    action.build.display_name ?? "",
+                    action.build.id,
+                  ),
+                },
               )
             : ""
         }
@@ -627,7 +735,10 @@ export default function DeploymentPage() {
         description={
           deletingDeployment
             ? t("workflow.deleteDeploymentDescription", {
-                id: deletingDeployment.id,
+                id: formatResourceLabel(
+                  deletingDeployment.display_name ?? "",
+                  deletingDeployment.id,
+                ),
               })
             : ""
         }

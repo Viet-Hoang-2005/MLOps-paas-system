@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.db import transaction
 from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -7,6 +8,9 @@ from apps.deployment.builds.selectors import build_for_user, builds_for_user
 from apps.deployment.builds.serializers import BuildSerializer
 from apps.deployment.builds.submission import request_build_deletion, request_cancel, request_rebuild
 from apps.deployment.execution.logs import build_logs
+from apps.deployment.models import Build
+from common.api.exceptions import Conflict
+from common.display_names import DisplayNameMetadataSerializer
 from infrastructure.telemetry.runtime_logs import runtime_log_page
 
 
@@ -21,6 +25,20 @@ class BuildDetailEndpoint(generics.RetrieveDestroyAPIView):
     def destroy(self, request, *args, **kwargs):
         build = request_build_deletion(self.get_object())
         return Response(BuildSerializer(build).data, status=status.HTTP_202_ACCEPTED)
+
+
+class BuildMetadataEndpoint(APIView):
+    def patch(self, request, build_id):
+        serializer = DisplayNameMetadataSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            build = build_for_user(request.user, build_id)
+            locked = Build.objects.select_for_update().select_related("project", "version", "source_job").get(pk=build.pk)
+            if locked.deletion_state != "active" or locked.project.deletion_state != "active":
+                raise Conflict("This build is being deleted and cannot be renamed.")
+            locked.display_name = serializer.validated_data["display_name"]
+            locked.save(update_fields=["display_name"])
+        return Response(BuildSerializer(locked).data)
 
 
 class BuildRebuildEndpoint(APIView):

@@ -65,6 +65,9 @@ export const createDriftMonitoringJob = async (
   data.append("version", payload.version_id);
   data.append("name", "default");
   data.append("trigger_threshold", String(payload.trigger_threshold));
+  if (payload.display_name && payload.display_name.trim()) {
+    data.append("display_name", payload.display_name.trim());
+  }
   if (payload.reference_file)
     data.append("csv_upload_token", await stageCsvUpload("drift-monitor", payload.version_id, payload.reference_file));
   return (
@@ -78,11 +81,40 @@ export const createDriftMonitoringJob = async (
 
 export const updateDriftMonitoringJob = async (
   payload: DriftMonitorInput & { id: string },
+): Promise<DriftMonitoringJob> => {
+  const body: Record<string, unknown> = {
+    trigger_threshold: payload.trigger_threshold,
+  };
+  if (payload.display_name !== undefined) {
+    body.display_name = payload.display_name;
+  }
+  return (
+    await apiClient.patch<DriftMonitoringJob>(
+      controlPlaneURL(`/drift-monitors/${payload.id}/`),
+      body,
+    )
+  ).data;
+};
+
+export const renameDriftMonitor = async (
+  id: string,
+  displayName: string | null,
 ): Promise<DriftMonitoringJob> =>
   (
     await apiClient.patch<DriftMonitoringJob>(
-      controlPlaneURL(`/drift-monitors/${payload.id}/`),
-      { trigger_threshold: payload.trigger_threshold },
+      controlPlaneURL(`/drift-monitors/${id}/`),
+      { display_name: displayName },
+    )
+  ).data;
+
+export const renameDriftRun = async (
+  runId: string,
+  displayName: string | null,
+): Promise<DriftMonitoringResult> =>
+  (
+    await apiClient.patch<DriftMonitoringResult>(
+      controlPlaneURL(`/drift-runs/${runId}/metadata/`),
+      { display_name: displayName },
     )
   ).data;
 

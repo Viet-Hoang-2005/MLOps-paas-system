@@ -11,6 +11,7 @@ const {
   useDeployments,
   useModelProject,
   useBuildActions,
+  useRenameDeployment,
   useStopDeployment,
   useDeleteDeployment,
 } = vi.hoisted(() => ({
@@ -18,6 +19,7 @@ const {
   useDeployments: vi.fn(),
   useModelProject: vi.fn(),
   useBuildActions: vi.fn(),
+  useRenameDeployment: vi.fn(),
   useStopDeployment: vi.fn(),
   useDeleteDeployment: vi.fn(),
 }));
@@ -36,6 +38,7 @@ vi.mock("@/features/projects/components/ProjectPageSelect", () => ({
 }));
 vi.mock("@/features/deployments/hooks/useBuildActions", () => ({
   useBuildActions,
+  useRenameDeployment,
 }));
 vi.mock("@/features/deployments/hooks/useStopDeployment", () => ({
   useStopDeployment,
@@ -145,6 +148,18 @@ beforeEach(() => {
       error: null,
       reset: vi.fn(),
     },
+    rename: {
+      mutateAsync: vi.fn(),
+      isPending: false,
+      error: null,
+      reset: vi.fn(),
+    },
+  });
+  useRenameDeployment.mockReturnValue({
+    mutateAsync: vi.fn(),
+    isPending: false,
+    error: null,
+    reset: vi.fn(),
   });
   useStopDeployment.mockReturnValue({
     stopping: false,
@@ -178,15 +193,15 @@ describe("DeploymentPage", () => {
     );
 
     expect(screen.queryByText("Active deployment")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "dep-1" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "dep-2" })).toBeVisible();
+    expect(screen.getByText("dep-1")).toBeVisible();
+    expect(screen.getByText("dep-2")).toBeVisible();
     expect(screen.getByRole("button", { name: "Stop" })).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Delete deployment dep-1" }),
     ).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Builds" }));
-    expect(screen.getByRole("button", { name: "build-1" })).toBeVisible();
+    expect(screen.getByText("build-1")).toBeVisible();
     expect(screen.queryByText("Deployment status")).not.toBeInTheDocument();
   });
 });

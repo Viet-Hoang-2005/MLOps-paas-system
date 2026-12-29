@@ -8,7 +8,10 @@ import type {
 } from "@/shared/types/model";
 import type { ModelBuildInputAssetKind } from "@/features/projects/previewTypes";
 export interface Build {
+  display_name?: string;
+  is_default_name?: boolean;
   source_job_id?: ResourceId | null;
+  source_job_display_name?: string | null;
   created_at: string;
   preview_revision: number | null;
   registration_status: BuildRegistrationStatus;
@@ -33,6 +36,9 @@ export interface Build {
 }
 
 export interface Deployment {
+  display_name?: string;
+  is_default_name?: boolean;
+  build_display_name?: string | null;
   deployed_at?: string | null;
   stopped_at?: string | null;
   id: ResourceId;

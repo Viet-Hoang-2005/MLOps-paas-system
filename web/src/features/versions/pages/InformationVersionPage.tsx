@@ -2,6 +2,7 @@ import { useTrainingJob } from "@/features/training/hooks/useTrainingJob";
 
 import type { Build } from "@/features/deployments/types";
 import type { ModelVersion } from "@/features/versions/types";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Badge } from "@/shared/components/ui/Badge";
 import { CardSummary } from "@/shared/components/ui/Card";
 import { Table } from "@/shared/components/data-display/Table";
@@ -10,6 +11,7 @@ import { MetricGrid } from "@/shared/components/layout/MetricGrid";
 import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { formatBytes, formatDateTime } from "@/shared/i18n/formatters";
+import { formatResourceLabel } from "@/shared/lib/resourceName";
 import { Button } from "@/shared/components/ui/Button";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -66,7 +68,11 @@ export function InformationVersionPage({
     version.artifacts.find((a) => a.kind === "model")?.name ||
     "—";
 
-  const buildId = build?.id || "—";
+  const resolvedBuildId = build?.id || version.build_id || "";
+  const buildDisplayName =
+    build?.display_name || version.build_display_name || "";
+  const sourceJobDisplayName =
+    version.source_job_display_name || sourceJob.data?.display_name || "";
 
   const artifactColumns = useMemo<ColumnDef<ArtifactItem>[]>(
     () => [
@@ -178,7 +184,9 @@ export function InformationVersionPage({
                 <Link
                   to={`/dashboard/training/workspaces/${sourceJob.data.workspace_id}/job/${sourceJob.data.id}`}
                 >
-                  {t("workspace.trainingJob")}
+                  {sourceJobDisplayName
+                    ? `${t("workspace.trainingJob")}: ${formatResourceLabel(sourceJobDisplayName, sourceJob.data.id)}`
+                    : t("workspace.trainingJob")}
                 </Link>
               </Button>
             ) : null
@@ -200,12 +208,21 @@ export function InformationVersionPage({
           <CardSummary
             label={t("workspace.buildId")}
             value={
-              <span
-                className="block truncate font-mono text-style-body text-color-foreground"
-                title={buildId}
-              >
-                {buildId}
-              </span>
+              resolvedBuildId ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  {buildDisplayName && (
+                    <span
+                      className="truncate text-style-body-strong text-color-foreground"
+                      title={buildDisplayName}
+                    >
+                      {buildDisplayName}
+                    </span>
+                  )}
+                  <ResourceId value={resolvedBuildId} maxLength={8} />
+                </div>
+              ) : (
+                "—"
+              )
             }
             className="text-style-body-strong text-color-foreground"
             icon={<Hash className="h-5 w-5" />}

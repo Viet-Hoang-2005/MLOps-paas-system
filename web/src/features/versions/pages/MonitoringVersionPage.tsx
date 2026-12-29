@@ -11,11 +11,16 @@ import { CardSummary } from "@/shared/components/ui/Card";
 import { Select } from "@/shared/components/ui/Select";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Table } from "@/shared/components/data-display/Table";
 import { MetricGrid } from "@/shared/components/layout/MetricGrid";
 import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { formatDateTime, formatNumber } from "@/shared/i18n/formatters";
+import {
+  defaultDisplayName,
+  formatResourceLabel,
+} from "@/shared/lib/resourceName";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   Activity,
@@ -72,21 +77,32 @@ export function MonitoringVersionPage({
 
   const columns: ColumnDef<DriftMonitoringResult>[] = [
     {
+      accessorKey: "display_name",
+      header: tCommon("fields.name"),
+      cell: ({ row }) => {
+        const name =
+          row.original.display_name ||
+          defaultDisplayName("drift", row.original.id);
+        return (
+          <Button
+            variant="link"
+            size="inline"
+            className="font-medium disabled:no-underline"
+            disabled={
+              row.original.status !== "completed" ||
+              !row.original.report_html_uri
+            }
+            onClick={() => handleViewReport(row.original.id)}
+          >
+            {name}
+          </Button>
+        );
+      },
+    },
+    {
       accessorKey: "id",
       header: t("workspace.runId", "Run ID"),
-      cell: ({ row }) => (
-        <Button
-          variant="link"
-          size="inline"
-          className="font-mono font-medium disabled:no-underline"
-          disabled={
-            row.original.status !== "completed" || !row.original.report_html_uri
-          }
-          onClick={() => handleViewReport(row.original.id)}
-        >
-          {row.original.id}
-        </Button>
-      ),
+      cell: ({ row }) => <ResourceId value={row.original.id} maxLength={8} />,
     },
     {
       accessorKey: "created_at",
@@ -233,7 +249,10 @@ export function MonitoringVersionPage({
                   onChange={setSelectedMonitorId}
                   options={versionJobs.map((job) => ({
                     value: job.id,
-                    label: `${job.name} (${job.id.slice(0, 8)})`,
+                    label: formatResourceLabel(
+                      job.display_name || job.name,
+                      job.id,
+                    ),
                   }))}
                 />
               </div>

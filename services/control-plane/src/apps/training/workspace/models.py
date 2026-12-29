@@ -9,6 +9,7 @@ from apps.training.resources.models import LocalTrainingReservation, TrainingQuo
 class TrainingWorkspace(models.Model):
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="training_workspaces")
+    display_name = models.CharField(max_length=128, blank=True, default="")
     revision = models.PositiveIntegerField(default=1)
     entry_point = models.CharField(max_length=512, blank=True, default="")
     environment = models.JSONField(default=dict, blank=True)

@@ -21,6 +21,7 @@ export type ModelDeletionState =
 export interface ActiveModelEndpoint {
   id: ResourceId;
   deployment_id: ResourceId;
+  deployment_display_name?: string;
   version_id: ResourceId;
   version_number: string;
   url: string;
