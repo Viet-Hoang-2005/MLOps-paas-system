@@ -161,6 +161,7 @@ export function InputFileDialog({
         {!lockedRequirements && (
           <FileDropzone
             accept={extensions[kind]}
+            required={kind === "data" && !existing}
             title={file?.name ?? t("workspace.fileDialog.upload")}
             subtitle={
               kind === "data" && !existing

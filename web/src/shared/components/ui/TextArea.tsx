@@ -27,6 +27,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
       helperText,
       icon,
       minHeight = "min-h-24",
+      required,
       className,
       onChange,
       ...props
@@ -41,7 +42,11 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="text-style-body-strong text-color-foreground"
+            className={cn(
+              "text-style-body-strong text-color-foreground",
+              required &&
+                "after:ml-1 after:text-color-danger after:content-['*']",
+            )}
           >
             {label}
           </label>
@@ -58,6 +63,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
           <textarea
             ref={ref}
             id={inputId}
+            required={required}
             aria-invalid={Boolean(error) || undefined}
             aria-describedby={error || helperText ? messageId : undefined}
             onChange={(event) => onChange?.(event.target.value)}

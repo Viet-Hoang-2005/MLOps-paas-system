@@ -164,13 +164,17 @@ export default function TrainingModelPage() {
         accessorKey: "created_at",
         header: tCommon("fields.createdAt"),
         cell: ({ row }) =>
-          formatDateTime(row.original.created_at, i18n.language),
+          <span className="text-style-body text-muted-foreground">
+            {formatDateTime(row.original.created_at, i18n.language)}
+          </span>,
       },
       {
         accessorKey: "updated_at",
         header: t("workspaceHistory.updatedAt"),
         cell: ({ row }) =>
-          formatDateTime(row.original.updated_at, i18n.language),
+          <span className="text-style-body text-muted-foreground">
+            {formatDateTime(row.original.updated_at, i18n.language)}
+          </span>,
       },
       {
         id: "actions",
@@ -351,7 +355,7 @@ export default function TrainingModelPage() {
         accessorKey: "runtime_seconds",
         header: t("workspaceHistory.duration"),
         cell: ({ row }) => (
-          <span className="font-mono text-color-muted-foreground">
+          <span className="text-style-body text-color-muted-foreground">
             {formatDuration(row.original.runtime_seconds)}
           </span>
         ),
@@ -360,7 +364,7 @@ export default function TrainingModelPage() {
         accessorKey: "created_at",
         header: t("workspaceHistory.trainingAt"),
         cell: ({ row }) => (
-          <span className="text-color-muted-foreground">
+          <span className="text-style-body text-color-muted-foreground">
             {formatDateTime(row.original.created_at, i18n.language)}
           </span>
         ),

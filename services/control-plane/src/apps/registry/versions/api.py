@@ -26,19 +26,32 @@ class ProjectVersionListEndpoint(generics.ListAPIView):
     def list(self, request, *args, **kwargs):
         from collections import defaultdict
 
+        from apps.ct.models import MaintenanceRun
         from apps.observability.models import LifecycleEvent
 
         queryset = self.filter_queryset(self.get_queryset())
         page = self.paginate_queryset(queryset)
         items = list(page if page is not None else queryset)
         events_by_version_id = defaultdict(list)
+        ct_runs_by_candidate_pk = {}
         if items:
             version_ids = [item.public_id for item in items]
+            version_pks = [item.pk for item in items]
             for ev in LifecycleEvent.objects.filter(
                 aggregate_type="model_version", aggregate_id__in=version_ids
             ).order_by("-created_at"):
                 events_by_version_id[ev.aggregate_id].append(ev)
-        context = {**self.get_serializer_context(), "events_by_version_id": events_by_version_id}
+            for run in (
+                MaintenanceRun.objects.filter(candidate_id__in=version_pks)
+                .select_related("expected_champion", "evaluation_gate")
+                .order_by("-created_at")
+            ):
+                ct_runs_by_candidate_pk.setdefault(run.candidate_id, run)
+        context = {
+            **self.get_serializer_context(),
+            "events_by_version_id": events_by_version_id,
+            "ct_runs_by_candidate_pk": ct_runs_by_candidate_pk,
+        }
         serializer = self.get_serializer(items, many=True, context=context)
         if page is not None:
             return self.get_paginated_response(serializer.data)

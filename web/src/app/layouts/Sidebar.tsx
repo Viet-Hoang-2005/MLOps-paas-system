@@ -53,7 +53,7 @@ const projectSectionItems = [
   { key: "driftMonitoring", section: "monitoring", icon: LineChart },
   { key: "continuousTraining", section: "ct", icon: RefreshCw },
   { key: "modelVersions", section: "versions", icon: GitBranch },
-  { key: "projectEditings", section: "settings", icon: Settings2 },
+  { key: "projectEditings", section: "editing", icon: Settings2 },
 ] as const;
 
 const accountItems: SidebarNavItem[] = [
@@ -73,7 +73,7 @@ const accountItems: SidebarNavItem[] = [
     key: "setting",
     to: routes.profile,
     icon: Settings,
-    match: "/dashboard/settings",
+    match: routes.profile,
   },
 ];
 
@@ -182,11 +182,6 @@ export default function Sidebar({
       );
     }
     if (item.section) {
-      if (item.section === "settings") {
-        return /^\/dashboard\/projects\/[^/]+\/settings(?:\/|$)/.test(
-          location.pathname,
-        );
-      }
       const regex = new RegExp(
         `^/dashboard/(?:projects/[^/]+/)?${item.section}(?:/|$)`,
       );

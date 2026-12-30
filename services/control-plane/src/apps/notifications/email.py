@@ -24,47 +24,45 @@ LEVEL_COLORS = {
 BADGES = {
     "approval": "APPROVAL NEEDED",
     "labels": "LABELS NEEDED",
-    "version_deleted": "VERSION DELETED",
-    "deleted": "PROJECT DELETED",
+    "version_deleted": "DELETED",
+    "deleted": "DELETED",
     "critical": "CRITICAL ALERT",
 }
-GATE_BADGES = (
-    ("Gate PASS:", "GATE PASSED"),
-    ("Gate FAIL:", "GATE FAILED"),
-    ("Gate HOLD:", "GATE HOLD"),
-    ("Gate ERROR:", "GATE ERROR"),
-)
-RUN_BADGES = (
-    ("Champion updated:", "CHAMPION UPDATED"),
-    ("Rolled back:", "ROLLBACK COMPLETED"),
-    ("Action needed:", "ROLLBACK FAILED"),
-    ("Continuous training failed:", "CT RUN FAILED"),
-    ("Continuous training expired:", "CT RUN EXPIRED"),
-)
+STATUS_BADGES = {
+    "created": "CREATED",
+    "metadata_updated": "METADATA UPDATED",
+    "preview_updated": "PREVIEW UPDATED",
+    "deleted": "DELETED",
+    "ready": "READY",
+    "completed": "COMPLETED",
+    "succeeded": "SUCCEEDED",
+    "failed": "FAILED",
+    "cancelled": "CANCELLED",
+    "expired": "EXPIRED",
+    "healthy": "HEALTHY",
+    "drift_detected": "DRIFT DETECTED",
+    "gate_pass": "GATE PASS",
+    "gate_fail": "GATE FAIL",
+    "gate_hold": "GATE HOLD",
+    "gate_error": "GATE ERROR",
+    "approval_needed": "APPROVAL NEEDED",
+    "labels_needed": "LABELS NEEDED",
+    "applied": "APPLIED",
+    "rolled_back": "ROLLED BACK",
+    "rollback_failed": "ACTION NEEDED",
+}
 
 
 def _badge(notification):
     metadata = notification.metadata or {}
     event = metadata.get("event_key", "").partition(":")[0]
     kind = event or metadata.get("action") or metadata.get("severity")
-    status = str(metadata.get("status") or "").strip().upper()
+    status = str(metadata.get("status") or "").strip().lower()
 
-    if notification.type == notification.Type.TRAINING and status:
-        return f"TRAINING {status}"
-    if notification.type == notification.Type.DEPLOYMENT and status:
-        return f"DEPLOYMENT {status}"
+    if status:
+        return STATUS_BADGES.get(status, status.replace("_", " ").upper())
     if notification.type == notification.Type.DRIFT and metadata.get("has_drift"):
-        return "DATA DRIFT DETECTED"
-    if event == "gate":
-        for prefix, label in GATE_BADGES:
-            if notification.title.startswith(prefix):
-                return label
-        return "GATE RESULT"
-    if event == "run":
-        for prefix, label in RUN_BADGES:
-            if notification.title.startswith(prefix):
-                return label
-        return "CONTINUOUS TRAINING"
+        return "DRIFT DETECTED"
     return BADGES.get(kind, notification.get_type_display().upper())
 
 

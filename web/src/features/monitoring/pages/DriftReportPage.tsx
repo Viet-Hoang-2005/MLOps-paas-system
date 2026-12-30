@@ -3,6 +3,8 @@ import {
   useDriftReportData,
   useRenameDriftRun,
 } from "@/features/monitoring/hooks/useDriftMonitoring";
+import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
+import { useDocumentTitle } from "@/shared/hooks/useDocumentTitle";
 import { DriftDistributionModal } from "@/features/monitoring/components/DriftDistributionModal";
 import type { DriftColumnReport } from "@/features/monitoring/types";
 import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
@@ -37,6 +39,7 @@ import { Link, useParams } from "react-router-dom";
 export default function DriftReportPage() {
   const { modelId, runId } = useParams<{ modelId: string; runId: string }>();
   const { t, i18n } = useTranslation("monitoring");
+  const { selectedModel } = useModelSelection();
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -46,6 +49,15 @@ export default function DriftReportPage() {
 
   const { data, isLoading, error } = useDriftReportData(runId);
   const renameRun = useRenameDriftRun(data?.monitor_id, modelId);
+
+  useDocumentTitle(
+    data && runId
+      ? [
+          data.display_name || defaultDisplayName("drift", runId),
+          selectedModel?.name ?? t("pageTitles.driftReport", { ns: "common" }),
+        ]
+      : null,
+  );
 
   const handleDownloadFile = async (
     fileUrl: string | null | undefined,

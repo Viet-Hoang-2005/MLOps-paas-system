@@ -36,26 +36,28 @@ def email_enabled(settings):
 
 
 @pytest.mark.parametrize(("kind", "metadata", "title", "level", "badge", "color"), [
-    ("alert", {"event_key": "approval:1"}, "Approval needed: CT", "warning", "APPROVAL NEEDED", "#b45309"),
-    ("alert", {"event_key": "labels:1:verify"}, "Labels needed: CT", "warning", "LABELS NEEDED", "#b45309"),
-    ("alert", {"event_key": "run:1"}, "Champion updated: CT", "success", "CHAMPION UPDATED", "#15803d"),
-    ("alert", {"event_key": "run:2"}, "Rolled back: CT", "error", "ROLLBACK COMPLETED", "#b91c1c"),
-    ("alert", {"event_key": "run:3"}, "Action needed: CT could not roll back", "error", "ROLLBACK FAILED", "#b91c1c"),
-    ("alert", {"event_key": "run:4"}, "Continuous training failed: CT", "error", "CT RUN FAILED", "#b91c1c"),
-    ("alert", {"event_key": "run:5"}, "Continuous training expired: CT", "error", "CT RUN EXPIRED", "#b91c1c"),
-    ("alert", {"event_key": "run:6"}, "Other", "info", "CONTINUOUS TRAINING", "#1d4ed8"),
+    ("alert", {"event_key": "approval:1", "status": "approval_needed"}, "Continuous Training: CT", "warning", "APPROVAL NEEDED", "#b45309"),
+    ("alert", {"event_key": "labels:1:verify", "status": "labels_needed"}, "Continuous Training: CT", "warning", "LABELS NEEDED", "#b45309"),
+    ("alert", {"event_key": "run:1", "status": "applied"}, "Continuous Training: CT", "success", "APPLIED", "#15803d"),
+    ("alert", {"event_key": "run:2", "status": "rolled_back"}, "Continuous Training: CT", "error", "ROLLED BACK", "#b91c1c"),
+    ("alert", {"event_key": "run:3", "status": "rollback_failed"}, "Continuous Training: CT", "error", "ACTION NEEDED", "#b91c1c"),
+    ("alert", {"event_key": "run:4", "status": "failed"}, "Continuous Training: CT", "error", "FAILED", "#b91c1c"),
+    ("alert", {"event_key": "run:5", "status": "expired"}, "Continuous Training: CT", "error", "EXPIRED", "#b91c1c"),
+    ("alert", {"event_key": "run:6"}, "Other", "info", "ALERT", "#1d4ed8"),
     ("alert", {"severity": "critical"}, "errors", "error", "CRITICAL ALERT", "#b91c1c"),
-    ("training", {"status": "completed"}, "Training", "success", "TRAINING COMPLETED", "#15803d"),
-    ("training", {"status": "cancelled"}, "Training", "warning", "TRAINING CANCELLED", "#b45309"),
-    ("training", {"status": "failed"}, "Training", "error", "TRAINING FAILED", "#b91c1c"),
+    ("training", {"status": "completed"}, "Training", "success", "COMPLETED", "#15803d"),
+    ("training", {"status": "cancelled"}, "Training", "warning", "CANCELLED", "#b45309"),
+    ("training", {"status": "failed"}, "Training", "error", "FAILED", "#b91c1c"),
     ("training", {}, "Training", "success", "TRAINING", "#15803d"),
-    ("deployment", {"status": "succeeded"}, "Deploy", "success", "DEPLOYMENT SUCCEEDED", "#15803d"),
-    ("deployment", {"status": "failed"}, "Deploy", "error", "DEPLOYMENT FAILED", "#b91c1c"),
+    ("deployment", {"status": "succeeded"}, "Deploy", "success", "SUCCEEDED", "#15803d"),
+    ("deployment", {"status": "failed"}, "Deploy", "error", "FAILED", "#b91c1c"),
     ("deployment", {}, "Deploy", "success", "DEPLOYMENT", "#15803d"),
-    ("drift", {"has_drift": True}, "Drift", "warning", "DATA DRIFT DETECTED", "#b45309"),
+    ("drift", {"status": "drift_detected", "has_drift": True}, "Drift", "warning", "DRIFT DETECTED", "#b45309"),
+    ("drift", {"status": "healthy", "has_drift": False}, "Drift", "success", "HEALTHY", "#15803d"),
+    ("drift", {"has_drift": True}, "Drift", "warning", "DRIFT DETECTED", "#b45309"),
     ("drift", {}, "Drift", "warning", "DATA DRIFT", "#b45309"),
-    ("project", {"action": "version_deleted"}, "Version", "warning", "VERSION DELETED", "#b45309"),
-    ("project", {"action": "deleted"}, "Project", "warning", "PROJECT DELETED", "#b45309"),
+    ("project", {"action": "version_deleted", "status": "deleted"}, "Version", "warning", "DELETED", "#b45309"),
+    ("project", {"action": "deleted", "status": "deleted"}, "Project", "warning", "DELETED", "#b45309"),
     ("system", {}, "System", "info", "SYSTEM", "#1d4ed8"),
 ])
 def test_project_card(case, kind, metadata, title, level, badge, color):
@@ -128,7 +130,11 @@ def test_gate_verdict_reaches_web_and_email_once(case, scored, status, django_ca
     run = gated_run(case)
     observe(case, run, scored, django_capture_on_commit_callbacks)
     notification = Notification.objects.get(user=case.project.owner)
-    assert notification.title == f"Gate {status}: CT, Candidate v2 vs Champion v1"
+    run_name = f"maintenance-{str(run.public_id)[:8]}"
+    assert notification.title == (
+        f"Continuous Training: CT · Evaluation Gate · job · {run_name} ({status.capitalize()})"
+    )
+    assert notification.metadata["status"] == f"gate_{status.lower()}"
     assert notification.metadata["ct_run_id"] == str(run.public_id)
 
     # A failed Gate also ends the run; that must not become a second message.
@@ -146,7 +152,7 @@ def test_gate_verdict_reaches_web_and_email_once(case, scored, status, django_ca
         assert not checks and scored["reason"] in message.body
     html = message.alternatives[0][0]
     color = {"PASS": "#15803d", "FAIL": "#b45309", "HOLD": "#b45309", "ERROR": "#b91c1c"}[status]
-    badge = {"PASS": "GATE PASSED", "FAIL": "GATE FAILED", "HOLD": "GATE HOLD", "ERROR": "GATE ERROR"}[status]
+    badge = {"PASS": "GATE PASS", "FAIL": "GATE FAIL", "HOLD": "GATE HOLD", "ERROR": "GATE ERROR"}[status]
     assert badge in html and f"color:{color};" in html
     assert ("1px dashed" in html) == bool(checks)
     assert html.index(">Project</td>") < html.index("Open in MLOps PaaS")
@@ -185,7 +191,8 @@ def test_gate_table_agrees_with_the_verdict_at_the_limits(offset):
 def test_manual_mode_asks_for_approval(case, django_capture_on_commit_callbacks):
     run = gated_run(case, "manual_approval")
     observe(case, run, result(.52), django_capture_on_commit_callbacks)
-    assert [message.subject.split(":")[0] for message in mail.outbox] == ["[MLOps PaaS] Gate PASS", "[MLOps PaaS] Approval needed"]
+    assert [m.endswith("(Pass)") for m in [message.subject for message in mail.outbox]] == [True, False]
+    assert [m.endswith("(Approval needed)") for m in [message.subject for message in mail.outbox]] == [False, True]
 
 
 def test_gate_deadline_reports_an_error(case, django_capture_on_commit_callbacks):
@@ -193,7 +200,7 @@ def test_gate_deadline_reports_an_error(case, django_capture_on_commit_callbacks
     run.step_attempts.filter(step="gate").update(started_at=timezone.now() - timedelta(hours=2))
     observe(case, run, None, django_capture_on_commit_callbacks)
     [message] = mail.outbox
-    assert "Gate ERROR" in message.subject and "gate_deadline_exceeded" in message.body
+    assert "(Error)" in message.subject and "gate_deadline_exceeded" in message.body
 
 
 @pytest.mark.parametrize(("state", "reason", "previous", "candidate"), [
@@ -221,10 +228,14 @@ def test_cutover_facts(case, django_capture_on_commit_callbacks, state, reason, 
 
 def test_champion_change_and_rollback_are_reported(case, django_capture_on_commit_callbacks):
     run = make_candidate(case, setup(case))
+    run_name = f"maintenance-{str(run.public_id)[:8]}"
     for state, reason, expected in (
-        ("applied", "", "Champion updated"), ("rolled_back", "candidate_health_timeout", "Rolled back"),
-        ("failed", "rollback_target_unavailable", "Action needed"), ("failed", "ValueError", "Continuous training failed"),
-        ("superseded", "expected_champion_changed", None), ("held", "candidate_rejected", None),
+        ("applied", "", f"Continuous Training: CT · Champion v2 · job · {run_name} (Applied)"),
+        ("rolled_back", "candidate_health_timeout", f"Continuous Training: CT · Champion v1 · job · {run_name} (Rolled back)"),
+        ("failed", "rollback_target_unavailable", f"Continuous Training: CT · Rollback · job · {run_name} (Action needed)"),
+        ("failed", "ValueError", f"Continuous Training: CT · Run · job · {run_name} (Failed)"),
+        ("superseded", "expected_champion_changed", None),
+        ("held", "candidate_rejected", None),
         ("rolled_back", "manual_rollback", None),
     ):
         Notification.objects.all().delete()
@@ -233,8 +244,7 @@ def test_champion_change_and_rollback_are_reported(case, django_capture_on_commi
             publication.finish(run, state, reason)
             publication.finish(run, state, reason)
         assert Notification.objects.count() == int(bool(expected))
-        assert [message.subject for message in mail.outbox] == ([f"[MLOps PaaS] {expected}: CT"] if expected and "Action" not in expected
-                                                               else ["[MLOps PaaS] Action needed: CT could not roll back"] if expected else [])
+        assert [message.subject for message in mail.outbox] == ([f"[MLOps PaaS] {expected}"] if expected else [])
 
 
 @pytest.mark.parametrize(("mode", "cancelled"), [("live", False), ("replay", False), ("live", True)])
@@ -257,7 +267,7 @@ def test_only_live_label_requests_ask_the_owner(case, mode, cancelled, django_ca
         if cancelled:
             case.window.label_requests.update(status="cancelled")
     assert case.window.label_requests.count() == 1
-    assert [message.subject for message in mail.outbox] == (["[MLOps PaaS] Labels needed: CT"] if mode == "live" and not cancelled else [])
+    assert [message.subject for message in mail.outbox] == (["[MLOps PaaS] Continuous Training: CT · Labels (Needed)"] if mode == "live" and not cancelled else [])
     if cancelled:
         assert EventOutbox.objects.get(delivery_kind="email").published_at
 
@@ -402,7 +412,7 @@ def test_project_email_facts(case, kind):
     notification = Notification.objects.get()
     assert notification.metadata["email"]["facts"] == expected
     if kind == "training":
-        assert notification.title == "Training Job: BAF-MLP Fold 1 (completed)"
+        assert notification.title == "Training Job: BAF-MLP Fold 1 (Completed)"
         assert notification.message == "Training job 'BAF-MLP Fold 1' in workspace 'BAF Workspace' finished with status 'completed'."
     send_email(notification)
     [message] = mail.outbox
@@ -462,10 +472,10 @@ def test_training_deployment_drift_and_deletion_emails(case, django_capture_on_c
             ),
         )
 
-    assert subjects(events.notify_training_result, job(False)) == ["Training Job: training-12345678 (failed)"]
+    assert subjects(events.notify_training_result, job(False)) == ["Training Job: training-12345678 (Failed)"]
     assert subjects(events.notify_training_result, job(True)) == []
     assert "email" not in Notification.objects.first().metadata
-    assert subjects(events.notify_deployment_result, deployment(False)) == ["Endpoint Deployment: deploy-d1234567 — CT (succeeded)"]
+    assert subjects(events.notify_deployment_result, deployment(False)) == ["Endpoint Deployment: CT · deploy-d1234567 (Succeeded)"]
     assert subjects(events.notify_deployment_result, deployment(True)) == []
     assert "email" not in Notification.objects.first().metadata
     assert subjects(events.notify_drift_result, drift(has_drift=False)) == []
@@ -473,20 +483,20 @@ def test_training_deployment_drift_and_deletion_emails(case, django_capture_on_c
     owner.project_emails_enabled = False
     assert subjects(events.notify_drift_result, drift()) == []
     owner.project_emails_enabled = True
-    assert subjects(events.notify_drift_result, drift()) == ["Data Drift Alert: CT (monitor-b1234567)"]
+    assert subjects(events.notify_drift_result, drift()) == ["Drift Monitoring: CT · monitor-b1234567 · job · drift-a1234567 (Drift detected)"]
     Notification.objects.filter(type=Notification.Type.DRIFT).delete()
     assert subjects(events.notify_drift_result, drift()) == []
     midnight = (timezone.now() + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
     with patch("django.utils.timezone.now", return_value=midnight):
-        assert subjects(events.notify_drift_result, drift()) == ["Data Drift Alert: CT (monitor-b1234567)"]
+        assert subjects(events.notify_drift_result, drift()) == ["Drift Monitoring: CT · monitor-b1234567 · job · drift-a1234567 (Drift detected)"]
 
     unused = project.versions.create(version="9")
     with patch("apps.registry.versions.tasks.cleanup_model_version.apply_async"):
-        assert subjects(request_model_version_deletion, unused) == ["Model Version Deleted: CT v9"]
+        assert subjects(request_model_version_deletion, unused) == ["Model Version: CT · v9 (Deleted)"]
         assert subjects(request_model_version_deletion, unused) == []
-    assert subjects(events.notify_project_deleted, project) == ["Model Project Deleted: CT"]
+    assert subjects(events.notify_project_deleted, project) == ["Model Project: CT (Deleted)"]
     # Project cleanup removes notifications by project_id; a retry of this email must still find its content.
-    assert Notification.objects.filter(title="Model Project Deleted: CT").exclude(metadata__has_key="project_id").exists()
+    assert Notification.objects.filter(title="Model Project: CT (Deleted)").exclude(metadata__has_key="project_id").exists()
 
 
 def test_critical_project_alert_is_emailed_but_platform_alert_is_not(case, client, settings, django_capture_on_commit_callbacks):
@@ -572,7 +582,7 @@ def test_inactive_project_only_gets_deletion_receipt(case):
     case.project.save(update_fields=["is_active"])
     events.notify_project_deleted(case.project)
     send_notification_emails()
-    assert [m.subject for m in mail.outbox] == ["[MLOps PaaS] Model Project Deleted: CT"]
+    assert [m.subject for m in mail.outbox] == ["[MLOps PaaS] Model Project: CT (Deleted)"]
     assert EventOutbox.objects.filter(delivery_kind="email", published_at__isnull=False).count() == 2
 
 

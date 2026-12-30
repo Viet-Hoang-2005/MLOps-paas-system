@@ -126,7 +126,7 @@ export default function ModelProjectPage() {
   }, [allProjects, searchQuery, statusFilter, frameworkFilter]);
 
   return (
-    <PageStack>
+    <PageStack fillHeight>
       <PageHeader
         title={t("workflow.projects")}
         description={t("pageDescription")}

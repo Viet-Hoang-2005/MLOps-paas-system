@@ -18,6 +18,19 @@ export interface VersionArtifact {
   created_at: string;
 }
 
+export interface VersionCtLineage {
+  run_id: ResourceId;
+  run_display_name: string;
+  parent_version_id: ResourceId;
+  parent_version: string;
+  run_state: string;
+  gate_status: "pending" | "running" | "pass" | "fail" | "hold" | "error" | null;
+  gate_metric_name: string | null;
+  gate_candidate_value: number | null;
+  gate_champion_value: number | null;
+  gate_reason: string;
+}
+
 export interface ModelVersion {
   id: ResourceId;
   project_id: ResourceId;
@@ -43,6 +56,7 @@ export interface ModelVersion {
       uploaded_at: string | null;
     }
   >;
+  ct_lineage?: VersionCtLineage | null;
   artifacts: VersionArtifact[];
   metrics: VersionMetric[];
   events: VersionEvent[];

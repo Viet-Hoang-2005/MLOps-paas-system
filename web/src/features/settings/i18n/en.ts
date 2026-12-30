@@ -92,6 +92,14 @@ export const settingsEn = {
     "used": "Used",
     "reserved": "Reserved",
     "limit": "Limit",
-    "unlimited": "Unlimited"
+    "unlimited": "Unlimited",
+    "resourceLabels": {
+      "cpu_small": "CPU Small",
+      "cpu_medium": "CPU Medium",
+      "cpu_large": "CPU Large",
+      "gpu_local": "GPU Local",
+      "t4": "GPU NVIDIA T4",
+      "a10g": "GPU NVIDIA A10G"
+    }
   }
 } as const;

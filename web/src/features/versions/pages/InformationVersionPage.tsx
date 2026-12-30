@@ -18,10 +18,12 @@ import {
   Activity,
   Calendar,
   Container,
+  GitBranch,
   GitCommit,
   Hash,
   Layers,
   Lock,
+  ShieldCheck,
 } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -133,6 +135,11 @@ export function InformationVersionPage({
     [t],
   );
 
+  const ctLineage = version.ct_lineage ?? null;
+  const ctRunHref = ctLineage
+    ? `/dashboard/projects/${encodeURIComponent(version.project_id)}/ct?tab=runs&id=${encodeURIComponent(ctLineage.run_id)}`
+    : null;
+
   return (
     <div className="flex flex-col gap-relaxed">
       {/* 4 CardSummary */}
@@ -170,6 +177,83 @@ export function InformationVersionPage({
           icon={<Calendar className="h-5 w-5" />}
         />
       </MetricGrid>
+
+      {ctLineage && (
+        <Stack as="section" gap="group">
+          <Title
+            title={t("lineage.sectionTitle")}
+            description={t("lineage.sectionDesc")}
+            action={
+              ctRunHref ? (
+                <Button asChild variant="secondary" size="md">
+                  <Link to={ctRunHref}>
+                    {`${t("lineage.openCtRun")}: ${ctLineage.run_display_name}`}
+                  </Link>
+                </Button>
+              ) : null
+            }
+          />
+          <div className="grid grid-cols-1 gap-group sm:grid-cols-3">
+            <CardSummary
+              label={t("lineage.originLabel")}
+              value={
+                ctLineage.run_state === "applied"
+                  ? t("lineage.promotedFrom", {
+                      parent: ctLineage.parent_version,
+                    })
+                  : t("lineage.candidateFrom", {
+                      parent: ctLineage.parent_version,
+                    })
+              }
+              icon={<GitBranch className="h-5 w-5" />}
+            />
+            <CardSummary
+              label={t("lineage.gateLabel")}
+              value={
+                ctLineage.gate_status
+                  ? t(`lineage.gate.${ctLineage.gate_status}`, {
+                      defaultValue: ctLineage.gate_status,
+                    })
+                  : t("lineage.gate.pending")
+              }
+              description={
+                ctLineage.gate_metric_name &&
+                ctLineage.gate_candidate_value != null &&
+                ctLineage.gate_champion_value != null
+                  ? `${ctLineage.gate_metric_name}: ${ctLineage.gate_candidate_value.toFixed(4)} vs ${ctLineage.gate_champion_value.toFixed(4)}`
+                  : undefined
+              }
+              icon={<ShieldCheck className="h-5 w-5" />}
+              tone={
+                ctLineage.gate_status === "pass"
+                  ? "success"
+                  : ctLineage.gate_status === "fail" ||
+                      ctLineage.gate_status === "hold"
+                    ? "warning"
+                    : ctLineage.gate_status === "error"
+                      ? "error"
+                      : "default"
+              }
+            />
+            <CardSummary
+              label={t("lineage.outcomeLabel")}
+              value={t(`lineage.runStates.${ctLineage.run_state}`, {
+                defaultValue: ctLineage.run_state.replace(/_/g, " "),
+              })}
+              icon={<Activity className="h-5 w-5" />}
+              tone={
+                ctLineage.run_state === "applied"
+                  ? "success"
+                  : ctLineage.run_state === "failed" ||
+                      ctLineage.run_state === "rolled_back" ||
+                      ctLineage.run_state === "expired"
+                    ? "error"
+                    : "info"
+              }
+            />
+          </div>
+        </Stack>
+      )}
 
       {/* Build & Register Details */}
       <Stack as="section" gap="group">

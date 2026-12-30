@@ -60,11 +60,11 @@ describe("ProjectEditingPage", () => {
     const { user } = renderWithProviders(
       <Routes>
         <Route
-          path="/dashboard/projects/:modelId/settings"
+          path="/dashboard/projects/:modelId/editing"
           element={<ProjectEditingPage />}
         />
       </Routes>,
-      { initialEntries: ["/dashboard/projects/p1/settings"] },
+      { initialEntries: ["/dashboard/projects/p1/editing"] },
     );
 
     const nameInput = screen.getByDisplayValue("Diabetes-logreg");
@@ -98,11 +98,11 @@ it("asks for confirmation before making an existing prediction endpoint public",
   const { user } = renderWithProviders(
     <Routes>
       <Route
-        path="/dashboard/projects/:modelId/settings"
+        path="/dashboard/projects/:modelId/editing"
         element={<ProjectEditingPage />}
       />
     </Routes>,
-    { initialEntries: ["/dashboard/projects/p1/settings"] },
+    { initialEntries: ["/dashboard/projects/p1/editing"] },
   );
 
   await user.click(screen.getByRole("radio", { name: /Public API/ }));

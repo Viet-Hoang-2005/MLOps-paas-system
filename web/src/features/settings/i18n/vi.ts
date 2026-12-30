@@ -92,6 +92,14 @@ export const settingsVi = {
     "used": "Đã dùng",
     "reserved": "Đang giữ chỗ",
     "limit": "Giới hạn",
-    "unlimited": "Không giới hạn"
+    "unlimited": "Không giới hạn",
+    "resourceLabels": {
+      "cpu_small": "CPU Small",
+      "cpu_medium": "CPU Medium",
+      "cpu_large": "CPU Large",
+      "gpu_local": "GPU Local",
+      "t4": "GPU T4",
+      "a10g": "GPU A10G"
+    }
   }
 } as const;

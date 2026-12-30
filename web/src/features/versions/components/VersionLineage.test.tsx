@@ -77,4 +77,42 @@ describe("VersionLineage Component", () => {
       screen.getByRole("button", { name: /deleting/i }),
     ).toBeInTheDocument();
   });
+
+  it("renders 2-lane CT candidate branch and selects candidate version on click", async () => {
+    const handleSelect = vi.fn();
+    const candidate = {
+      ...v2,
+      ct_lineage: {
+        run_id: "run-1",
+        run_display_name: "Nightly CT",
+        parent_version_id: v1.id,
+        parent_version: "1",
+        run_state: "awaiting_update",
+        gate_status: "pass",
+        gate_metric_name: "balanced_accuracy",
+        gate_candidate_value: 0.84,
+        gate_champion_value: 0.79,
+        gate_reason: "",
+      },
+    } as ModelVersion;
+
+    renderWithProviders(
+      <VersionLineage
+        versions={[v1, candidate]}
+        selectedId={v1.id}
+        runningId={v1.id}
+        onSelect={handleSelect}
+      />,
+      { language: "en" },
+    );
+
+    expect(screen.getByText("CT")).toBeInTheDocument();
+    expect(screen.getByText("Main")).toBeInTheDocument();
+
+    const candidateButton = screen.getByRole("button", {
+      name: /v2.*ct candidate/i,
+    });
+    await userEvent.click(candidateButton);
+    expect(handleSelect).toHaveBeenCalledWith(candidate.id);
+  });
 });

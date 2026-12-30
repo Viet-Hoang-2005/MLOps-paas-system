@@ -88,7 +88,7 @@ const readOnlyFieldClass =
 
 type AvatarModalState = "closed" | "options";
 
-export default function ProfileSettingPage() {
+export default function SettingPage() {
   const { t, i18n } = useTranslation("settings");
   const { t: tCommon } = useTranslation("common");
   const { mode, setMode } = useTheme();
@@ -412,7 +412,6 @@ export default function ProfileSettingPage() {
                     icon={
                       <Tags className="h-4 w-4 text-color-muted-foreground" />
                     }
-                    className="h-14"
                     value={formValues.pronouns}
                     disabled={loading}
                     onChange={(value) =>
@@ -547,7 +546,7 @@ export default function ProfileSettingPage() {
       )}
 
       {activeTab === "preferences" && (
-        <Card as="section" padding="lg" gap="group">
+        <Card as="section" padding="lg" gap="section">
           <Title
             title={t("profilePage.preferencesTitle")}
             description={t("profilePage.preferencesDesc")}
@@ -643,8 +642,10 @@ export default function ProfileSettingPage() {
                     padding="md"
                     className="flex flex-col gap-inline"
                   >
-                    <p className="text-style-body-strong text-color-foreground">
-                      {res.resource}
+                    <p className="text-style-heading text-color-foreground">
+                      {t(`profilePage.resourceLabels.${res.resource}`, {
+                        defaultValue: res.resource,
+                      })}
                     </p>
                     <div className="grid grid-cols-3 gap-2 text-style-caption">
                       <InfoItem

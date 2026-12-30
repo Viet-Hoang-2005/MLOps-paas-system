@@ -30,6 +30,7 @@ class ModelVersionSerializer(serializers.ModelSerializer):
     metrics = serializers.SerializerMethodField()
     events = serializers.SerializerMethodField()
     supplemental_summaries = serializers.SerializerMethodField()
+    ct_lineage = serializers.SerializerMethodField()
 
     class Meta:
         model = ModelVersion
@@ -53,6 +54,7 @@ class ModelVersionSerializer(serializers.ModelSerializer):
             "params_summary",
             "insights_summary",
             "supplemental_summaries",
+            "ct_lineage",
             "artifacts",
             "metrics",
             "events",
@@ -134,6 +136,35 @@ class ModelVersionSerializer(serializers.ModelSerializer):
         return RegistryEventSerializer(
             events_for_aggregate(aggregate_type="model_version", aggregate_id=instance.public_id), many=True
         ).data
+
+    def get_ct_lineage(self, instance):
+        runs_map = self.context.get("ct_runs_by_candidate_pk")
+        if runs_map is not None:
+            run = runs_map.get(instance.pk)
+        else:
+            run = (
+                instance.candidate_maintenance_runs.select_related("expected_champion", "evaluation_gate")
+                .order_by("-created_at")
+                .first()
+            )
+        if run is None:
+            return None
+        try:
+            gate = run.evaluation_gate
+        except Exception:
+            gate = None
+        return {
+            "run_id": str(run.public_id),
+            "run_display_name": effective_display_name(run.display_name, run.public_id, "maintenance"),
+            "parent_version_id": str(run.expected_champion.public_id),
+            "parent_version": run.expected_champion.version,
+            "run_state": run.state,
+            "gate_status": gate.status if gate else None,
+            "gate_metric_name": (gate.metric_name or None) if gate else None,
+            "gate_candidate_value": gate.candidate_value if gate else None,
+            "gate_champion_value": gate.champion_value if gate else None,
+            "gate_reason": gate.reason if gate else "",
+        }
 
 
 class RegistryAliasSerializer(serializers.ModelSerializer):

@@ -18,6 +18,7 @@ export interface FileDropzoneProps {
   onRemove?: () => void;
   hasFile?: boolean;
   removeTitle?: string;
+  required?: boolean;
   disabled?: boolean;
   className?: string;
 }
@@ -31,6 +32,7 @@ export function FileDropzone({
   onRemove,
   hasFile,
   removeTitle = "Remove file",
+  required = false,
   disabled = false,
   className,
 }: FileDropzoneProps) {
@@ -74,6 +76,7 @@ export function FileDropzone({
     <div
       role="button"
       tabIndex={disabled ? -1 : 0}
+      aria-required={required || undefined}
       className={cn(
         "relative flex min-h-40 flex-col items-center justify-center rounded-surface border border-dashed border-border bg-muted px-4 text-center transition-colors",
         disabled
@@ -111,7 +114,12 @@ export function FileDropzone({
       )}
 
       <UploadCloud className="mb-3 h-6 w-6 text-color-muted-foreground" />
-      <span className="max-w-full truncate text-style-body-strong text-color-foreground">
+      <span
+        className={cn(
+          "max-w-full truncate text-style-body-strong text-color-foreground",
+          required && "after:ml-1 after:text-color-danger after:content-['*']",
+        )}
+      >
         {title}
       </span>
       <span className="mt-1 text-style-caption text-color-muted-foreground">

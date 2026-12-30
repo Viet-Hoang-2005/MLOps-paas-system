@@ -22,6 +22,7 @@ import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { PageStack } from "@/shared/components/layout/PageStack";
 import { TerminalViewer } from "@/shared/components/viewers/TerminalViewer";
 import { useRuntimeLogStream } from "@/shared/hooks/useRuntimeLogStream";
+import { useDocumentTitle } from "@/shared/hooks/useDocumentTitle";
 import {
   DISPLAY_NAME_MAX_LENGTH,
   defaultDisplayName,
@@ -56,6 +57,15 @@ function RunDeploymentContent({
   const run = useRunDeployment(projectId, buildId, params.get("deploymentId"));
   const renameDeploymentMutation = useRenameDeployment(projectId);
   const [deploymentName, setDeploymentName] = useState("");
+  const deploymentTitle =
+    run.selected?.display_name ||
+    (run.selected?.id ? defaultDisplayName("deploy", run.selected.id) : null) ||
+    t("pageTitles.runDeployment", { ns: "common" });
+  useDocumentTitle(
+    run.project.data?.name || run.selected
+      ? [deploymentTitle, run.project.data?.name]
+      : null,
+  );
   const breadcrumbs = [
     {
       label: t("navigation.deployment", { ns: "common" }),

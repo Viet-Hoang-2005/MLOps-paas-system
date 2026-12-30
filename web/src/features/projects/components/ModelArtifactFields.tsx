@@ -234,6 +234,7 @@ export function ModelArtifactFields({
     <FileDropzone
       accept=".json"
       disabled={readOnly}
+      required={requireSchema}
       title={
         form.input_schema_file?.name ||
         existingAssets?.input_schema ||
@@ -311,6 +312,7 @@ export function ModelArtifactFields({
         <FileDropzone
           accept={extensions.join(",")}
           disabled={readOnly}
+          required
           title={
             form.source_artifact?.name ||
             existingArtifactName ||

@@ -334,6 +334,7 @@ export function LabelingInbox({ projectId }: { projectId: string }) {
             </p>
             <FileDropzone
               accept=".csv,text/csv"
+              required
               title={file?.name ?? t("inbox.uploadCsv")}
               subtitle={t("self.chooseFile")}
               hint={t("inbox.csvColumnsHint")}

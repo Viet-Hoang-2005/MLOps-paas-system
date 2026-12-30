@@ -62,7 +62,7 @@ export const deploymentsVi = {
     "preview": "Bản xem trước",
     "previewBadge": "Bản xem trước",
     "queued": "Đã vào hàng đợi",
-    "ready": "Chỉ tạo image thành công",
+    "ready": "Tạo image thành công",
     "rebuild": "Build lại",
     "rebuildDescription": "Tạo lượt build mới từ bản nháp hiện tại hoặc training job gốc của {{id}}? Build cũ và phiên bản đã đăng ký vẫn được giữ nguyên.",
     "rebuildLabel": "Build lại {{id}}",

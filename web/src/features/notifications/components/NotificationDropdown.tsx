@@ -54,7 +54,7 @@ export const NotificationDropdown: React.FC = () => {
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-100 p-0 outline-hidden sm:w-110 animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2">
+      <DropdownMenuContent className="w-100 p-0 outline-hidden sm:w-110 animate-fade-in">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <div className="flex items-center gap-2">
             <span className="text-style-overline uppercase text-color-muted-foreground">

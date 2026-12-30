@@ -310,6 +310,7 @@ export function DatasetUploadDialog({
   const chooser = (separate: boolean, selection?: Selection) => (
     <FileDropzone
       accept=".csv,text/csv"
+      required={!separate}
       title={selection?.file.name ?? t(separate ? "self.labels" : "self.data")}
       subtitle={t("self.chooseFile")}
       hint={t(separate ? "self.sharedId" : "self.fileHint")}

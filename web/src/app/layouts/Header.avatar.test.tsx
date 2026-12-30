@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "test/renderWithProviders";
 import Header from "./Header";
-import ProfileSettingPage from "@/features/settings/pages/ProfileSettingPage";
+import SettingPage from "@/features/settings/pages/SettingPage";
 import * as api from "@/features/settings/api/profileApi";
 import type { UserProfile } from "@/features/settings/types";
 
@@ -79,7 +79,7 @@ describe("single account avatar in Settings and Header", () => {
       const { user, container, i18n } = renderWithProviders(
         <>
           <Header onOpenNavigation={vi.fn()} />
-          <ProfileSettingPage />
+          <SettingPage />
         </>,
         { language },
       );
@@ -140,7 +140,7 @@ describe("single account avatar in Settings and Header", () => {
   );
 
   it("keeps the current image and crop when upload fails", async () => {
-    const { user, container } = renderWithProviders(<ProfileSettingPage />);
+    const { user, container } = renderWithProviders(<SettingPage />);
     await screen.findByRole("button", { name: "Update avatar" });
     vi.mocked(api.updateProfileAvatar).mockRejectedValue(
       new Error("Storage unavailable"),
@@ -158,7 +158,7 @@ describe("single account avatar in Settings and Header", () => {
   });
 
   it("keeps the current image when removal fails", async () => {
-    const { user, container } = renderWithProviders(<ProfileSettingPage />);
+    const { user, container } = renderWithProviders(<SettingPage />);
     await user.click(
       await screen.findByRole("button", { name: "Update avatar" }),
     );

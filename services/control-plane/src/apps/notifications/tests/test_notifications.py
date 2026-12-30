@@ -30,13 +30,14 @@ def test_training_notification_targets_workspace_job_snapshot():
         notify_training_result(job)
     assert create.call_count == 1
     values = create.call_args.kwargs
-    assert values["title"] == "Training Job: BAF-MLP Run 1 (completed)"
+    assert values["title"] == "Training Job: BAF-MLP Run 1 (Completed)"
     assert values["message"] == "Training job 'BAF-MLP Run 1' in workspace 'BAF Workspace' finished with status 'completed'."
     assert values["link"] == f"/dashboard/training/workspaces/{workspace_id}/job/{job_id}"
     assert values["metadata"]["workspace_id"] == str(workspace_id)
     assert values["metadata"]["workspace_display_name"] == "BAF Workspace"
     assert values["metadata"]["job_id"] == str(job_id)
     assert values["metadata"]["job_display_name"] == "BAF-MLP Run 1"
+    assert values["metadata"]["status"] == "completed"
     assert values["metadata"]["project_id"] is None
 
 
@@ -55,10 +56,11 @@ def test_build_notification_uses_resource_display_name():
         notify_build_result(build)
     assert create.call_count == 1
     values = create.call_args.kwargs
-    assert values["title"] == "Image Build: CPU Fast Build — BAF-MLP (ready)"
+    assert values["title"] == "Image Build: BAF-MLP · CPU Fast Build (Ready)"
     assert values["message"] == "Container image build 'CPU Fast Build' for model project 'BAF-MLP' completed and is ready for deployment."
     assert values["metadata"]["build_id"] == str(build_id)
     assert values["metadata"]["build_display_name"] == "CPU Fast Build"
+    assert values["metadata"]["status"] == "ready"
 
 
 @pytest.mark.django_db
@@ -232,10 +234,10 @@ def test_project_lifecycle_notifications():
     assert list_resp.data["count"] == 4
 
     titles = [item["title"] for item in list_resp.data["results"]]
-    assert any("Model Project Created" in t for t in titles)
-    assert any("Project Metadata Updated" in t for t in titles)
-    assert any("Model Preview Updated" in t for t in titles)
-    assert any("Model Project Deleted" in t for t in titles)
+    assert "Model Project: Test Fraud Model (Created)" in titles
+    assert "Model Project: Test Fraud Model (Metadata updated)" in titles
+    assert "Model Project: Test Fraud Model (Preview updated)" in titles
+    assert "Model Project: Test Fraud Model (Deleted)" in titles
 
 
 @pytest.mark.django_db

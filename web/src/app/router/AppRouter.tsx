@@ -94,8 +94,8 @@ const CreateDriftMonitoringPage = lazy(
 const DriftReportPage = lazy(
   () => import("@/features/monitoring/pages/DriftReportPage"),
 );
-const ProfileSettingPage = lazy(
-  () => import("@/features/settings/pages/ProfileSettingPage"),
+const SettingPage = lazy(
+  () => import("@/features/settings/pages/SettingPage"),
 );
 const ApiTokensPage = lazy(
   () => import("@/features/api-keys/pages/ApiKeyPage"),
@@ -111,10 +111,26 @@ const router = createBrowserRouter(
   createRoutesFromElements(
     <>
       <Route element={<AuthLayout />}>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/signup" element={<SignUpPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/oauth/github/callback" element={<GitHubCallbackPage />} />
+        <Route
+          path="/login"
+          element={<LoginPage />}
+          handle={{ titleKey: "pageTitles.login" }}
+        />
+        <Route
+          path="/signup"
+          element={<SignUpPage />}
+          handle={{ titleKey: "pageTitles.signup" }}
+        />
+        <Route
+          path="/forgot-password"
+          element={<ForgotPasswordPage />}
+          handle={{ titleKey: "pageTitles.forgotPassword" }}
+        />
+        <Route
+          path="/oauth/github/callback"
+          element={<GitHubCallbackPage />}
+          handle={{ titleKey: "pageTitles.oauthCallback" }}
+        />
       </Route>
       <Route path="/" element={<Navigate to="/dashboard/projects" replace />} />
       <Route
@@ -130,45 +146,90 @@ const router = createBrowserRouter(
         }
       >
         <Route index element={<Navigate to="projects" replace />} />
-        <Route path="projects" element={<ModelProjectPage />} />
-        <Route path="projects/new" element={<NewModelProjectPage />} />
+        <Route
+          path="projects"
+          element={<ModelProjectPage />}
+          handle={{ titleKey: "pageTitles.projects" }}
+        />
+        <Route
+          path="projects/new"
+          element={<NewModelProjectPage />}
+          handle={{ titleKey: "pageTitles.newProject" }}
+        />
         <Route path="projects/:modelId" element={<ProjectRouteBoundary />}>
           <Route
             path="edit"
-            element={<Navigate to="../settings?tab=preview" replace />}
+            element={<Navigate to="../editing?tab=preview" replace />}
           />
-          <Route path="settings" element={<ProjectEditingPage />} />
-          <Route path="overview" element={<ProjectOverviewPage />} />
-          <Route path="deployment" element={<DeploymentPage />} />
+          <Route
+            path="editing"
+            element={<ProjectEditingPage />}
+            handle={{ titleKey: "pageTitles.projectEditing" }}
+          />
+          <Route
+            path="overview"
+            element={<ProjectOverviewPage />}
+            handle={{ titleKey: "pageTitles.overview" }}
+          />
+          <Route
+            path="deployment"
+            element={<DeploymentPage />}
+            handle={{ titleKey: "pageTitles.deployments" }}
+          />
           <Route
             path="deployments"
             element={<Navigate to="deployment" replace />}
           />
-          <Route path="monitoring" element={<DriftMonitoringPage />} />
+          <Route
+            path="monitoring"
+            element={<DriftMonitoringPage />}
+            handle={{ titleKey: "pageTitles.monitoring" }}
+          />
           <Route
             path="monitoring/:monitorId"
             element={<DriftMonitoringDetailPage />}
+            handle={{ titleKey: "pageTitles.monitorDetail" }}
           />
           <Route
             path="monitoring/report/:runId"
             element={<DriftReportPage />}
+            handle={{ titleKey: "pageTitles.driftReport" }}
           />
-          <Route path="training" element={<TrainingModelPage />} />
-          <Route path="versions" element={<VersionPage />} />
-          <Route path="ct" element={<ContinuousTrainingPage />} />
-          <Route path="ct/configure" element={<CtConfigurePage />} />
+          <Route
+            path="training"
+            element={<TrainingModelPage />}
+            handle={{ titleKey: "pageTitles.training" }}
+          />
+          <Route
+            path="versions"
+            element={<VersionPage />}
+            handle={{ titleKey: "pageTitles.versions" }}
+          />
+          <Route
+            path="ct"
+            element={<ContinuousTrainingPage />}
+            handle={{ titleKey: "pageTitles.ct" }}
+          />
+          <Route
+            path="ct/configure"
+            element={<CtConfigurePage />}
+            handle={{ titleKey: "pageTitles.ctConfigure" }}
+          />
           <Route
             path="ct/replay/:sessionId/report"
             element={<CtReplayReportPage />}
+            handle={{ titleKey: "pageTitles.ctReplayReport" }}
           />
         </Route>
         <Route
           path="overview"
           element={<ProjectScopeRedirect section="overview" />}
+          handle={{ titleKey: "pageTitles.overview" }}
         />
         <Route
           path="deployment"
           element={<ProjectScopeRedirect section="deployment" />}
+          handle={{ titleKey: "pageTitles.deployments" }}
         />
         <Route
           path="deployments"
@@ -177,60 +238,123 @@ const router = createBrowserRouter(
         <Route
           path="monitoring"
           element={<ProjectScopeRedirect section="monitoring" />}
+          handle={{ titleKey: "pageTitles.monitoring" }}
         />
-        <Route path="training" element={<TrainingModelPage />} />
+        <Route
+          path="training"
+          element={<TrainingModelPage />}
+          handle={{ titleKey: "pageTitles.training" }}
+        />
         <Route
           path="versions"
           element={<ProjectScopeRedirect section="versions" />}
+          handle={{ titleKey: "pageTitles.versions" }}
         />
-        <Route path="ct" element={<ProjectScopeRedirect section="ct" />} />
         <Route
-          path="settings"
-          element={<ProjectScopeRedirect section="settings" />}
+          path="ct"
+          element={<ProjectScopeRedirect section="ct" />}
+          handle={{ titleKey: "pageTitles.ct" }}
         />
-        <Route path="experiments" element={<ExperimentsPage />} />
+        <Route
+          path="editing"
+          element={<ProjectScopeRedirect section="editing" />}
+          handle={{ titleKey: "pageTitles.projectEditing" }}
+        />
+        <Route
+          path="experiments"
+          element={<ExperimentsPage />}
+          handle={{ titleKey: "pageTitles.experiments" }}
+        />
         <Route
           path="experiments/resilience/:runId"
           element={<ResilienceRunPage />}
+          handle={{ titleKey: "pageTitles.resilienceRun" }}
         />
-        <Route path="experiments/replays/:replayId" element={<ReplayPage />} />
+        <Route
+          path="experiments/replays/:replayId"
+          element={<ReplayPage />}
+          handle={{ titleKey: "pageTitles.replay" }}
+        />
         <Route
           path="experiments/benchmarks/:benchmarkId"
           element={<BenchmarkPage />}
+          handle={{ titleKey: "pageTitles.benchmark" }}
         />
-        <Route path="deployment/build/new" element={<BuildDeploymentPage />} />
+        <Route
+          path="deployment/build/new"
+          element={<BuildDeploymentPage />}
+          handle={{ titleKey: "pageTitles.buildImage" }}
+        />
         <Route
           path="deployment/run/:projectId/:buildId"
           element={<RunDeploymentPage />}
+          handle={{ titleKey: "pageTitles.runDeployment" }}
         />
-        <Route path="monitoring/new" element={<CreateDriftMonitoringPage />} />
+        <Route
+          path="monitoring/new"
+          element={<CreateDriftMonitoringPage />}
+          handle={{ titleKey: "pageTitles.newMonitor" }}
+        />
         <Route
           path="monitoring/:monitorId/edit"
           element={<CreateDriftMonitoringPage />}
+          handle={{ titleKey: "pageTitles.editMonitor" }}
         />
         <Route
           path="monitoring/:monitorId"
           element={<DriftMonitoringDetailPage />}
+          handle={{ titleKey: "pageTitles.monitorDetail" }}
         />
         <Route
           path="training/workspaces/:workspaceId"
           element={<TrainingWorkspacePage />}
+          handle={{ titleKey: "pageTitles.trainingWorkspace" }}
         />
         <Route
           path="training/workspaces/:workspaceId/job/:jobId"
           element={<TrainingWorkspacePage />}
+          handle={{ titleKey: "pageTitles.trainingWorkspace" }}
         />
         <Route
           path="training/workspaces/:workspaceId/job/:jobId/project"
           element={<TrainingJobAssignProjectPage />}
+          handle={{ titleKey: "pageTitles.assignProject" }}
         />
-        <Route path="notifications" element={<NotificationsPage />} />
-        <Route path="settings/profile" element={<ProfileSettingPage />} />
-        <Route path="api-keys" element={<ApiTokensPage />} />
-        <Route path="api-keys/new" element={<ApiKeyPage />} />
-        <Route path="api-keys/:keyId" element={<ApiKeyPage />} />
-        <Route path="admin" element={<AdminPage />} />
-        <Route path="*" element={<NotFoundPage />} />
+        <Route
+          path="notifications"
+          element={<NotificationsPage />}
+          handle={{ titleKey: "pageTitles.notifications" }}
+        />
+        <Route
+          path="settings"
+          element={<SettingPage />}
+          handle={{ titleKey: "pageTitles.settings" }}
+        />
+        <Route
+          path="api-keys"
+          element={<ApiTokensPage />}
+          handle={{ titleKey: "pageTitles.apiKeys" }}
+        />
+        <Route
+          path="api-keys/new"
+          element={<ApiKeyPage />}
+          handle={{ titleKey: "pageTitles.newApiKey" }}
+        />
+        <Route
+          path="api-keys/:keyId"
+          element={<ApiKeyPage />}
+          handle={{ titleKey: "pageTitles.apiKeyDetail" }}
+        />
+        <Route
+          path="admin"
+          element={<AdminPage />}
+          handle={{ titleKey: "pageTitles.admin" }}
+        />
+        <Route
+          path="*"
+          element={<NotFoundPage />}
+          handle={{ titleKey: "pageTitles.notFound" }}
+        />
       </Route>
       <Route path="*" element={<Navigate to="/login" replace />} />
     </>,

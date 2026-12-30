@@ -9,7 +9,7 @@ export const overviewVi = {
     "pending": "Đang chờ",
     "queued": "Đã vào hàng đợi",
     "building": "Đang tạo image",
-    "ready": "Chỉ tạo image thành công",
+    "ready": "Tạo image thành công",
     "failed": "Thất bại",
     "cancelled": "Đã hủy",
     "registering": "Đang đăng ký",

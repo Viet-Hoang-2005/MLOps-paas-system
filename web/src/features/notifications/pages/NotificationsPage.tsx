@@ -1,6 +1,7 @@
 import { Loading } from "@/shared/components/feedback/Loading";
 import { FilterBar } from "@/shared/components/layout/FilterBar";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { PageStack } from "@/shared/components/layout/PageStack";
 import { Pagination } from "@/shared/components/data-display/Pagination";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Button } from "@/shared/components/ui/Button";
@@ -182,7 +183,7 @@ export default function NotificationsPage() {
     selectedType !== "all";
 
   return (
-    <section className="flex flex-1 flex-col gap-6">
+    <PageStack fillHeight>
       <PageHeader
         title={t("title")}
         description={t("pageDescription")}
@@ -252,7 +253,7 @@ export default function NotificationsPage() {
       </div>
 
       {/* Notifications List */}
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-1 flex-col gap-3">
         {isLoading ? (
           <Loading size="lg" text={t("status.loading")} className="py-20" />
         ) : notifications.length === 0 ? (
@@ -288,6 +289,6 @@ export default function NotificationsPage() {
           />
         )}
       </div>
-    </section>
+    </PageStack>
   );
 }

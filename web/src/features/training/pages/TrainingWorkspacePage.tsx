@@ -43,6 +43,7 @@ import { type SelectOption } from "@/shared/components/ui/Select";
 import { getJobStatusVariant } from "@/features/training/lib/status";
 import { type TerminalActionItem } from "@/shared/components/viewers/TerminalViewer";
 import { useRuntimeLogStream } from "@/shared/hooks/useRuntimeLogStream";
+import { useDocumentTitle } from "@/shared/hooks/useDocumentTitle";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { formatNumber } from "@/shared/i18n/formatters";
 import { computeElapsed } from "@/shared/lib/formatDuration";
@@ -148,6 +149,11 @@ function TrainingTrainingWorkspace() {
   const savedWorkspaceName = draft
     ? draft.display_name || `workspace-${shortenResourceId(draft.id)}`
     : "";
+  useDocumentTitle(
+    savedWorkspaceName
+      ? [savedWorkspaceName, tCommon("pageTitles.training")]
+      : null,
+  );
   const workspaceNameValue = workspaceNameDraft ?? savedWorkspaceName;
   const workspaceNameDirty =
     workspaceNameDraft !== null && workspaceNameDraft !== savedWorkspaceName;

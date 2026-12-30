@@ -497,7 +497,7 @@ flowchart TD
 
 ### 12 — Settings
 
-Quản lý tài khoản cá nhân và xem quyền sử dụng nền tảng. [Mã nguồn liên quan](../../web/src/features/settings/pages/ProfileSettingPage.tsx).
+Quản lý tài khoản cá nhân và xem quyền sử dụng nền tảng. [Mã nguồn liên quan](../../web/src/features/settings/pages/SettingPage.tsx).
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐

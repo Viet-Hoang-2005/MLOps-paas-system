@@ -160,6 +160,7 @@ export default function ApiKeyPage() {
             <Input
               id="input-api-key-name"
               label={t("keyName")}
+              required
               placeholder={t("namePlaceholder")}
               value={apiKeyName}
               onChange={(event) => setApiKeyName(event.target.value)}

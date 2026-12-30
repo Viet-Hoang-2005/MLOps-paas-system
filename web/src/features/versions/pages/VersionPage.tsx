@@ -8,6 +8,7 @@ import {
 } from "@/features/versions/versionState";
 
 import { VersionLineage } from "@/features/versions/components/VersionLineage";
+import { hasCandidateBranch } from "@/features/versions/versionLineageLayout";
 import { InformationVersionPage } from "@/features/versions/pages/InformationVersionPage";
 import { MonitoringVersionPage } from "@/features/versions/pages/MonitoringVersionPage";
 import { AttributesVersionPage } from "@/features/versions/pages/AttributesVersionPage";
@@ -438,7 +439,11 @@ function VersionWorkspace({ projectId }: { projectId: string }) {
           (state.versions.data?.length ?? 0) > 0 && (
             <Card
               as="aside"
-              className="custom-scrollbar flex w-full shrink-0 flex-col items-center self-stretch overflow-x-auto overscroll-contain px-2 py-5 shadow-control lg:w-20 lg:overflow-y-auto"
+              className={`custom-scrollbar flex w-full shrink-0 flex-col items-center self-stretch overflow-x-auto overscroll-contain px-2 py-5 shadow-control lg:overflow-y-auto ${
+                hasCandidateBranch(state.versions.data ?? [])
+                  ? "lg:w-32"
+                  : "lg:w-20"
+              }`}
             >
               <VersionLineage
                 versions={state.versions.data!}

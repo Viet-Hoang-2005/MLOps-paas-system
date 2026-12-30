@@ -52,6 +52,60 @@ const LEVEL_VARIANTS: Record<
   error: "danger",
 };
 
+const KNOWN_STATUS_KEYS = new Set([
+  "created",
+  "metadata_updated",
+  "preview_updated",
+  "deleted",
+  "ready",
+  "completed",
+  "succeeded",
+  "failed",
+  "cancelled",
+  "expired",
+  "healthy",
+  "drift_detected",
+  "gate_pass",
+  "gate_fail",
+  "gate_hold",
+  "gate_error",
+  "approval_needed",
+  "labels_needed",
+  "applied",
+  "rolled_back",
+  "rollback_failed",
+]);
+
+function getNotificationStatusLabel(
+  notification: NotificationItemType,
+  t: (key: string, defaultValue?: string) => string,
+): string {
+  const rawStatus =
+    typeof notification.metadata?.status === "string"
+      ? notification.metadata.status.trim().toLowerCase()
+      : "";
+  if (rawStatus) {
+    if (KNOWN_STATUS_KEYS.has(rawStatus)) {
+      return t(`badges.${rawStatus}`);
+    }
+    return rawStatus.replace(/_/g, " ");
+  }
+  if (notification.type === "drift" && notification.metadata?.has_drift) {
+    return t("badges.drift_detected");
+  }
+  const action =
+    typeof notification.metadata?.action === "string"
+      ? notification.metadata.action.trim().toLowerCase()
+      : "";
+  if (action === "version_deleted" || action === "deleted") {
+    return t("badges.deleted");
+  }
+  if (action && KNOWN_STATUS_KEYS.has(action)) {
+    return t(`badges.${action}`);
+  }
+  return t(`types.${notification.type}`, notification.type);
+}
+
 export const NotificationItemComponent: React.FC<NotificationItemProps> = ({
   notification,
   onMarkRead,
@@ -160,9 +214,9 @@ export const NotificationItemComponent: React.FC<NotificationItemProps> = ({
           <div className="flex items-center gap-2">
             <Badge
               variant={LEVEL_VARIANTS[notification.level]}
-              className="capitalize py-0 px-2"
+              className="py-0 px-2"
             >
-              {t(`types.${notification.level}`, notification.level)}
+              {getNotificationStatusLabel(notification, t)}
             </Badge>
           </div>
 

@@ -31,6 +31,7 @@ import { Title } from "@/shared/components/layout/Title";
 import { Table } from "@/shared/components/data-display/Table";
 import { TerminalViewer } from "@/shared/components/viewers/TerminalViewer";
 import { useRuntimeLogStream } from "@/shared/hooks/useRuntimeLogStream";
+import { useDocumentTitle } from "@/shared/hooks/useDocumentTitle";
 import { formatDateTime, formatNumber } from "@/shared/i18n/formatters";
 import { defaultDisplayName } from "@/shared/lib/resourceName";
 import { toast } from "@/shared/lib/toastStore";
@@ -73,6 +74,15 @@ export default function DriftMonitoringDetailPage() {
       ? undefined
       : singleJob ?? jobs?.find((job) => job.id === monitorId);
   const projectIdForJob = activeJob?.project_id ?? effectiveModelId;
+
+  useDocumentTitle(
+    activeJob
+      ? [
+          activeJob.display_name || defaultDisplayName("monitor", activeJob.id),
+          selectedModel?.name ?? t("navigation.driftMonitoring", { ns: "common" }),
+        ]
+      : null,
+  );
 
   const results = activeJob?.deletion_requested ? undefined : activeJob?.runs;
 
@@ -190,14 +200,6 @@ export default function DriftMonitoringDetailPage() {
       });
     } catch {
       // Error handled by mutation toast
-    }
-  };
-
-  const handleViewReport = (runId: string) => {
-    if (projectIdForJob) {
-      navigate(
-        `/dashboard/projects/${projectIdForJob}/monitoring/report/${runId}`,
-      );
     }
   };
 

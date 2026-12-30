@@ -32,6 +32,7 @@ export function ModelMetadataFields({
       <Input
         id="metadata-name"
         label={t("uploadFlow.metadata.name")}
+        required
         value={form.name}
         onChange={(event) => setField("name", event.target.value)}
         placeholder={t("uploadFlow.metadata.namePlaceholder")}

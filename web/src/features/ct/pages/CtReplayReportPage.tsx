@@ -8,7 +8,9 @@ import { CtContent } from "@/features/ct/components/CtContent";
 import { ReplayReport } from "@/features/ct/components/replay/ReplayReport";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ctQueryKeys } from "@/features/ct/queryKeys";
+import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import { useDocumentTitle } from "@/shared/hooks/useDocumentTitle";
 import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
@@ -37,6 +39,7 @@ function CtReplayReportContent({
   sessionId: string;
 }) {
   const { t } = useCtFormatters();
+  const { selectedModel } = useModelSelection();
   const client = useQueryClient();
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
@@ -50,6 +53,16 @@ function CtReplayReportContent({
     queryFn: ({ signal }) => automationApi.report(sessionId, signal),
     retry: false,
   });
+
+  useDocumentTitle(
+    query.data
+      ? [
+          query.data.details.session_display_name ||
+            defaultDisplayName("replay", sessionId),
+          selectedModel?.name,
+        ]
+      : null,
+  );
 
   async function download(format: "json" | "csv") {
     setExporting(true);

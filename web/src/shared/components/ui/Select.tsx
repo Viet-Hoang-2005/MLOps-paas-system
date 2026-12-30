@@ -25,6 +25,7 @@ export interface SelectProps {
   className?: string;
   wrapperClassName?: string;
   disabled?: boolean;
+  required?: boolean;
   "aria-label"?: string;
 }
 
@@ -50,6 +51,7 @@ export function Select({
   className,
   wrapperClassName,
   disabled = false,
+  required = false,
   "aria-label": ariaLabel,
 }: SelectProps) {
   const generatedId = useId();
@@ -65,6 +67,7 @@ export function Select({
           type="button"
           role="combobox"
           aria-expanded={open}
+          aria-required={required || undefined}
           disabled={disabled}
           aria-label={
             ariaLabel || (typeof label === "string" ? label : undefined)
@@ -82,7 +85,7 @@ export function Select({
           )}
         >
           <div className="flex min-w-0 flex-1 items-center justify-between gap-group">
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 items-center gap-3">
               {icon && (
                 <span
                   className="pointer-events-none shrink-0 text-color-muted-foreground"
@@ -131,7 +134,7 @@ export function Select({
                 )}
               >
                 <div className="flex min-w-0 flex-1 items-center justify-between gap-group">
-                  <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-3">
                     <span className="block truncate text-style-body-strong text-color-foreground">
                       {option.label}
                     </span>
@@ -165,7 +168,10 @@ export function Select({
       {label && (
         <label
           htmlFor={selectId}
-          className="text-style-body-strong text-color-foreground"
+          className={cn(
+            "text-style-body-strong text-color-foreground",
+            required && "after:ml-1 after:text-color-danger after:content-['*']",
+          )}
         >
           {label}
         </label>

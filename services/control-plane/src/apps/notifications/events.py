@@ -21,6 +21,10 @@ def _resource_name(resource, prefix: str) -> str:
     return effective_display_name(display_name, public_id, prefix)
 
 
+def _status_label(status: str) -> str:
+    return str(status or "").replace("_", " ").strip().capitalize()
+
+
 def _owned_by_ct(resource):
     """CT reports its own runs, so their training jobs and staging deployments stay on the web."""
     return resource.maintenance_runs.exists()
@@ -41,7 +45,7 @@ def notify_training_result(job):
         )
         job_name = _resource_name(job, "training")
         workspace_name = _resource_name(job.workspace, "workspace")
-        title = f"Training Job: {job_name} ({job.status})"[:255]
+        title = f"Training Job: {job_name} ({_status_label(job.status)})"[:255]
         message = f"Training job '{job_name}' in workspace '{workspace_name}' finished with status '{job.status}'."
         create_notification(
             user=owner,
@@ -80,7 +84,7 @@ def notify_build_result(build):
         is_success = build.status == "ready"
         level = Notification.Level.SUCCESS if is_success else Notification.Level.ERROR
         build_name = _resource_name(build, "build")
-        title = f"Image Build: {build_name} — {build.project.name} ({build.status})"[:255]
+        title = f"Image Build: {build.project.name} · {build_name} ({_status_label(build.status)})"[:255]
         message = (
             f"Container image build '{build_name}' for model project '{build.project.name}' completed and is ready for deployment."
             if is_success
@@ -115,7 +119,7 @@ def notify_deployment_result(deployment):
         project = deployment.version.project
         deploy_name = _resource_name(deployment, "deploy")
         build_public_id = getattr(getattr(deployment, "build", None), "public_id", None)
-        title = f"Endpoint Deployment: {deploy_name} — {project.name} ({deployment.status})"[:255]
+        title = f"Endpoint Deployment: {project.name} · {deploy_name} ({_status_label(deployment.status)})"[:255]
         message = (
             f"Deployment '{deploy_name}' for model '{project.name}' (version {deployment.version.version}) is now online and serving traffic."
             if is_success
@@ -159,10 +163,12 @@ def notify_drift_result(run):
         monitor_name = _resource_name(monitor, "monitor")
         run_name = _resource_name(run, "drift")
         if run.has_drift:
+            drift_status = "drift_detected"
+            status_label = "Drift detected"
             title = (
-                f"Data Drift Alert: {project.name} ({monitor_name})"
+                f"Drift Monitoring: {project.name} · {monitor_name} · job · {run_name} ({status_label})"
                 if monitor_name
-                else f"Data Drift Alert: {project.name}"
+                else f"Drift Monitoring: {project.name} · job · {run_name} ({status_label})"
             )[:255]
             message = (
                 f"Drift run '{run_name}' on monitor '{monitor_name}' detected data drift for model '{project.name}' (drift score: {run.drift_score}). Consider reviewing drift metrics and retraining."
@@ -171,17 +177,19 @@ def notify_drift_result(run):
             )
             level = Notification.Level.WARNING
         elif run.status == "completed":
+            drift_status = "healthy"
+            status_label = "Healthy"
             title = (
-                f"Data Drift Check: {project.name} ({monitor_name} — Normal)"
+                f"Drift Monitoring: {project.name} · {monitor_name} · job · {run_name} ({status_label})"
                 if monitor_name
-                else f"Data Drift Check: {project.name} (Normal)"
+                else f"Drift Monitoring: {project.name} · job · {run_name} ({status_label})"
             )[:255]
             message = (
                 f"Drift run '{run_name}' on monitor '{monitor_name}' for model '{project.name}' completed with no significant drift detected."
                 if monitor_name
                 else f"Drift run '{run_name}' for model '{project.name}' completed with no significant drift detected."
             )
-            level = Notification.Level.INFO
+            level = Notification.Level.SUCCESS
         else:
             return
         create_notification(
@@ -196,6 +204,7 @@ def notify_drift_result(run):
                 "run_display_name": run_name,
                 **({"monitor_id": str(monitor_public_id)} if monitor_public_id else {}),
                 **({"monitor_display_name": monitor_name} if monitor_name else {}),
+                "status": drift_status,
                 "has_drift": run.has_drift,
                 "score": run.drift_score,
                 "project_id": str(project.public_id),
@@ -223,10 +232,10 @@ def notify_project_created(project):
             user=owner,
             type=Notification.Type.PROJECT,
             level=Notification.Level.SUCCESS,
-            title=f"Model Project Created: {project.name}",
+            title=f"Model Project: {project.name} (Created)"[:255],
             message=f"Model project '{project.name}' has been created successfully.",
             link="/dashboard/projects",
-            metadata={"project_id": str(project.public_id), "action": "created"},
+            metadata={"project_id": str(project.public_id), "action": "created", "status": "created"},
         )
     except Exception as exc:
         logger.warning("Failed to dispatch project created notification: %s", exc)
@@ -242,10 +251,10 @@ def notify_project_metadata_updated(project):
             user=owner,
             type=Notification.Type.PROJECT,
             level=Notification.Level.INFO,
-            title=f"Project Metadata Updated: {project.name}",
+            title=f"Model Project: {project.name} (Metadata updated)"[:255],
             message=f"Metadata for model project '{project.name}' (Name, Description, Access mode) has been updated.",
             link="/dashboard/projects",
-            metadata={"project_id": str(project.public_id), "action": "metadata_updated"},
+            metadata={"project_id": str(project.public_id), "action": "metadata_updated", "status": "metadata_updated"},
         )
     except Exception as exc:
         logger.warning("Failed to dispatch project metadata updated notification: %s", exc)
@@ -261,10 +270,10 @@ def notify_project_preview_updated(project):
             user=owner,
             type=Notification.Type.PROJECT,
             level=Notification.Level.INFO,
-            title=f"Model Preview Updated: {project.name}",
+            title=f"Model Project: {project.name} (Preview updated)"[:255],
             message=f"Model preview configuration for '{project.name}' has been updated.",
             link="/dashboard/projects",
-            metadata={"project_id": str(project.public_id), "action": "preview_updated"},
+            metadata={"project_id": str(project.public_id), "action": "preview_updated", "status": "preview_updated"},
         )
     except Exception as exc:
         logger.warning("Failed to dispatch project preview updated notification: %s", exc)
@@ -280,11 +289,11 @@ def notify_project_deleted(project):
             user=owner,
             type=Notification.Type.PROJECT,
             level=Notification.Level.WARNING,
-            title=f"Model Project Deleted: {project.name}",
+            title=f"Model Project: {project.name} (Deleted)"[:255],
             message=f"Model project '{project.name}' has been deleted and its resources are queued for cleanup.",
             link="/dashboard/projects",
             # Not "project_id": cleanup removes the notifications of the Project, and this one must outlive it.
-            metadata={"deleted_project_id": str(project.public_id), "action": "deleted"},
+            metadata={"deleted_project_id": str(project.public_id), "action": "deleted", "status": "deleted"},
             email=True,
             email_facts={
                 "Project": project.name,
@@ -317,16 +326,16 @@ def notify_version_deleted(version):
         user=project.owner,
         type=Notification.Type.PROJECT,
         level=Notification.Level.WARNING,
-        title=f"Model Version Deleted: {project.name} v{version.version}"[:255],
+        title=f"Model Version: {project.name} · v{version.version} (Deleted)"[:255],
         message=f"Version {version.version} of '{project.name}' has been deleted and its resources are queued for cleanup.",
         link=f"/dashboard/projects/{project.public_id}/versions",
-        metadata={"project_id": str(project.public_id), "action": "version_deleted"},
+        metadata={"project_id": str(project.public_id), "action": "version_deleted", "status": "deleted"},
         email=True,
         email_facts={"Project": project.name, "Version": version.version},
     )
 
 
-def _create_ct(project, event_key, *, level, title, message, tab, facts=(), checks=(), run=None):
+def _create_ct(project, event_key, *, level, status, title, message, tab, facts=(), checks=(), run=None):
     query = {"tab": tab, **({"id": str(run.public_id)} if run else {})}
     run_meta = (
         {"ct_run_id": str(run.public_id), "ct_run_display_name": _resource_name(run, "maintenance")}
@@ -343,6 +352,7 @@ def _create_ct(project, event_key, *, level, title, message, tab, facts=(), chec
         metadata={
             "project_id": str(project.public_id),
             "event_key": event_key,
+            "status": status,
             "email": {"facts": [["Project", project.name], *facts], "checks": list(checks)},
             **run_meta,
         },
@@ -413,9 +423,10 @@ def notify_ct_gate_result(run):
     run_name = _resource_name(run, "maintenance")
     _create_ct(
         run.project, f"gate:{run.public_id}", run=run, tab="runs", level=level,
+        status=f"gate_{review.status}",
         title=(
-            f"Gate {review.status.upper()}: {run.project.name}, "
-            f"Candidate v{review.candidate.version} vs Champion v{review.champion.version}"
+            f"Continuous Training: {run.project.name} · Evaluation Gate · job · {run_name} "
+            f"({_status_label(review.status)})"
         ),
         message=f"Run '{run_name}': {message}", facts=_run_facts(run),
         checks=_gate_checks(review, run.decision.policy.config.get("gate_limits", {})),
@@ -428,7 +439,11 @@ def notify_ct_approval_needed(run):
     deadline = [["Approve before", f"{run.deadline_at:%Y-%m-%d %H:%M} UTC"]] if run.deadline_at else []
     _create_ct(
         run.project, f"approval:{run.public_id}", run=run, tab="runs", level=Notification.Level.WARNING,
-        title=f"Approval needed: {run.project.name}, Candidate v{run.candidate.version}",
+        status="approval_needed",
+        title=(
+            f"Continuous Training: {run.project.name} · Candidate v{run.candidate.version} "
+            f"· job · {run_name} (Approval needed)"
+        ),
         message=f"Run '{run_name}': The Candidate is ready. Approve it to replace the Champion, or reject it to keep the Champion.",
         facts=[*_run_facts(run), *deadline],
     )
@@ -443,21 +458,30 @@ def notify_ct_run_finished(run):
     run_name = _resource_name(run, "maintenance")
     if run.state == "applied":
         labels = ("Previous Champion", "Champion")
-        level, title = Notification.Level.SUCCESS, f"Champion updated: {name}"
+        level, status = Notification.Level.SUCCESS, "applied"
+        title = (
+            f"Continuous Training: {name} · Champion v{run.candidate.version} "
+            f"· job · {run_name} (Applied)"
+        )
         message = (
             f"Run '{run_name}': Version {run.candidate.version} stayed healthy after the switch "
             f"and replaced version {run.expected_champion.version} as Champion."
         )
     elif run.state == "rolled_back" and run.error_message != "manual_rollback":
         labels = ("Restored Champion", "Failed Candidate")
-        level, title = Notification.Level.ERROR, f"Rolled back: {name}"
+        level, status = Notification.Level.ERROR, "rolled_back"
+        title = (
+            f"Continuous Training: {name} · Champion v{run.expected_champion.version} "
+            f"· job · {run_name} (Rolled back)"
+        )
         message = (
             f"Run '{run_name}': Version {run.candidate.version} was unhealthy after the switch ({run.error_message}). "
             f"Version {run.expected_champion.version} is serving again as Champion."
         )
     elif run.error_message == "rollback_target_unavailable":
         labels = ("Unavailable Champion", "Unhealthy Candidate")
-        level, title = Notification.Level.ERROR, f"Action needed: {name} could not roll back"
+        level, status = Notification.Level.ERROR, "rollback_failed"
+        title = f"Continuous Training: {name} · Rollback · job · {run_name} (Action needed)"
         message = (
             f"Run '{run_name}': Version {run.candidate.version} is unhealthy and the previous Champion "
             f"(version {run.expected_champion.version}) is unavailable. Check the deployment now."
@@ -466,12 +490,13 @@ def notify_ct_run_finished(run):
         labels = ("Champion", "Candidate")
         if EvaluationGate.objects.filter(run_id=run.pk, status__in=("fail", "hold", "error")).exists():
             return
-        level, title = Notification.Level.ERROR, f"Continuous training {run.state}: {name}"
+        level, status = Notification.Level.ERROR, run.state
+        title = f"Continuous Training: {name} · Run · job · {run_name} ({_status_label(run.state)})"
         message = f"Run '{run_name}' ended before the Champion could change ({run.error_message}). The Champion keeps serving."
     else:
         return
     _create_ct(
-        run.project, f"run:{run.public_id}", run=run, tab="runs", level=level, title=title, message=message,
+        run.project, f"run:{run.public_id}", run=run, tab="runs", level=level, status=status, title=title, message=message,
         facts=_run_facts(run, labels),
     )
 
@@ -481,7 +506,8 @@ def notify_ct_labels_needed(window, key, purpose, count, deadline):
     project = window.project
     _create_ct(
         project, f"labels:{window.public_id}:{key}", tab="labels", level=Notification.Level.WARNING,
-        title=f"Labels needed: {project.name}",
+        status="labels_needed",
+        title=f"Continuous Training: {project.name} · Labels (Needed)",
         message="Continuous training is waiting for labels. Without them it holds and the Champion keeps serving.",
         facts=[["Purpose", purpose], ["Samples", str(count)], ["Label before", f"{deadline:%Y-%m-%d %H:%M} UTC"]],
     )

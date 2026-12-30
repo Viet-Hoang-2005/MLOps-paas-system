@@ -1,8 +1,16 @@
 import { useState } from "react";
-import { Outlet } from "react-router-dom";
+import { Outlet, useParams } from "react-router-dom";
 import Header from "./Header";
 import Sidebar from "./Sidebar";
+import { RouteTitleSync } from "@/app/router/RouteTitleSync";
 import { ModelSelectionProvider } from "@/features/projects/components/ModelSelectionProvider";
+import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
+
+function DashboardTitleSync() {
+  const { modelId } = useParams();
+  const { selectedModel } = useModelSelection();
+  return <RouteTitleSync modelName={modelId ? selectedModel?.name : null} />;
+}
 
 export default function DashboardLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -10,6 +18,7 @@ export default function DashboardLayout() {
 
   return (
     <ModelSelectionProvider>
+      <DashboardTitleSync />
       <div className="flex h-screen flex-col bg-background text-color-foreground">
         <Header onOpenNavigation={() => setMobileSidebarOpen(true)} />
         <div className="flex min-h-0 flex-1">

@@ -15,7 +15,7 @@ export type ProjectScopeSection =
   | "monitoring"
   | "versions"
   | "ct"
-  | "settings";
+  | "editing";
 
 const SECTION_TITLE_KEYS: Record<ProjectScopeSection, string> = {
   overview: "navigation.home",
@@ -23,7 +23,7 @@ const SECTION_TITLE_KEYS: Record<ProjectScopeSection, string> = {
   monitoring: "navigation.driftMonitoring",
   versions: "navigation.modelVersions",
   ct: "navigation.continuousTraining",
-  settings: "navigation.projectEditings",
+  editing: "navigation.projectEditings",
 };
 
 function buildSectionPath(
@@ -41,7 +41,7 @@ function buildSectionPath(
       return routes.projectVersions(modelId);
     case "ct":
       return routes.projectCt(modelId);
-    case "settings":
+    case "editing":
       return routes.projectEditings(modelId);
   }
 }

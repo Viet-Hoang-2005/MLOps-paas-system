@@ -312,6 +312,7 @@ function AssignmentProjectSection({ form }: SectionProps) {
       />
       <Select
         label={t("studio.project")}
+        required
         value={projectId}
         disabled={busy || Boolean(job.project_id)}
         onChange={setProjectId}
@@ -327,6 +328,7 @@ function AssignmentProjectSection({ form }: SectionProps) {
           <Input
             id="target-project-name"
             label={t("fields.name", { ns: "common" })}
+            required
             value={name}
             disabled={busy}
             placeholder={t("createFlow.metadata.namePlaceholder")}

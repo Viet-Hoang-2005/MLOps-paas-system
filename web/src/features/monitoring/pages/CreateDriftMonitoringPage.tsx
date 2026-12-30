@@ -231,6 +231,7 @@ function CreateDriftMonitorContent({
             />
             <Select
               label={t("createPage.modelProjectLabel")}
+              required
               value={form.projectId}
               disabled={Boolean(monitorId) || form.save.isPending}
               onChange={onSelectProject}
@@ -263,6 +264,7 @@ function CreateDriftMonitorContent({
             !form.hasReference ? (
               <FileDropzone
                 accept=".csv"
+                required
                 title={referenceName || t("createPage.referenceData")}
                 subtitle={t("createPage.referenceUploadHint")}
                 disabled={

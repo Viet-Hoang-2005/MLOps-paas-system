@@ -27,8 +27,8 @@ export const routes = {
     `/dashboard/projects/${encodeURIComponent(id)}/edit`,
   projectEditings: (id: string, tab?: "general" | "preview" | "access" | "danger") =>
     tab
-      ? `/dashboard/projects/${encodeURIComponent(id)}/settings?${new URLSearchParams({ tab })}`
-      : `/dashboard/projects/${encodeURIComponent(id)}/settings`,
+      ? `/dashboard/projects/${encodeURIComponent(id)}/editing?${new URLSearchParams({ tab })}`
+      : `/dashboard/projects/${encodeURIComponent(id)}/editing`,
   projectDeployment: (id: string) =>
     `/dashboard/projects/${encodeURIComponent(id)}/deployment`,
   projectMonitoring: (id: string) =>
@@ -60,7 +60,7 @@ export const routes = {
   benchmark: (id: string) =>
     `/dashboard/experiments/benchmarks/${encodeURIComponent(id)}`,
   notifications: "/dashboard/notifications",
-  profile: "/dashboard/settings/profile",
+  profile: "/dashboard/settings",
   apiKeys: "/dashboard/api-keys",
   apiKeyDetail: (keyId: string) =>
     `/dashboard/api-keys/${encodeURIComponent(keyId)}`,

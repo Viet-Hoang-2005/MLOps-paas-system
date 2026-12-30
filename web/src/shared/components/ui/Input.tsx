@@ -33,7 +33,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     helperText,
     icon,
     rightElement,
-    size="lg",
+    size = "lg",
+    required,
     className,
     id,
     ...props
@@ -48,7 +49,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       {label && (
         <label
           htmlFor={inputId}
-          className="text-style-body-strong text-color-foreground"
+          className={cn(
+            "text-style-body-strong text-color-foreground",
+            required && "after:ml-1 after:text-color-danger after:content-['*']",
+          )}
         >
           {label}
         </label>
@@ -65,6 +69,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         <input
           ref={ref}
           id={inputId}
+          required={required}
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={error || helperText ? messageId : undefined}
           className={cn(

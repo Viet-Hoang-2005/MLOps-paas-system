@@ -498,6 +498,7 @@ function BuildDeploymentContent() {
 
         <Select
           value={activeModelKey}
+          required
           onChange={handleModelChange}
           placeholder={t("workflow.selectModels")}
           options={modelOptions}

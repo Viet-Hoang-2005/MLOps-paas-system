@@ -250,7 +250,7 @@ export default function Header({
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onSelect={() => navigate("/dashboard/settings/profile")}
+              onSelect={() => navigate("/dashboard/settings")}
               className="h-10 px-2"
             >
               <Settings className="h-4 w-4 text-color-muted-foreground" />
