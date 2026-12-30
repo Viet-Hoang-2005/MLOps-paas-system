@@ -332,10 +332,19 @@ services:
 
   # 5. Training Runner (Image Builder)
   evaluation-gate:
-    profiles: ["ct"]
-    image: ${CT_EVALUATION_GATE_IMAGE:-mlops-paas-evaluation-gate:local}
     build:
       context: ./services/evaluation-gate
+      dockerfile: Dockerfile
+    image: ${CT_EVALUATION_GATE_IMAGE:-mlops-paas-evaluation-gate:local}
+    restart: "no"
+    entrypoint:
+      - python
+      - -c
+      - >-
+        import json;
+        print(json.dumps({"service": "evaluation-gate", "event": "image.ready", "message": "Runtime image ready for dynamic execution"}), flush=True)
+    networks:
+      - mlops_paas_network
 
   training-runner:
     build:
