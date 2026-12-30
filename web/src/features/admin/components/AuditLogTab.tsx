@@ -8,6 +8,7 @@ import { Table } from "@/shared/components/data-display/Table";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Select } from "@/shared/components/ui/Select";
+import { formatDateTime } from "@/shared/i18n/formatters";
 
 const actionOptions = [
   "plan.create",
@@ -94,7 +95,7 @@ export function AuditLogTab() {
               {
                 header: t("audit.timestamp"),
                 accessorFn: (row) =>
-                  new Date(row.created_at).toLocaleString(i18n.language),
+                  formatDateTime(row.created_at, i18n.language),
               },
               { header: t("audit.actor"), accessorKey: "actor_email" },
               {

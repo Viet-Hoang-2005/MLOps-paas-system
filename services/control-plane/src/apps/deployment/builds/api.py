@@ -33,7 +33,7 @@ class BuildMetadataEndpoint(APIView):
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
             build = build_for_user(request.user, build_id)
-            locked = Build.objects.select_for_update().select_related("project", "version", "source_job").get(pk=build.pk)
+            locked = Build.objects.select_for_update(of=("self",)).select_related("project", "version", "source_job").get(pk=build.pk)
             if locked.deletion_state != "active" or locked.project.deletion_state != "active":
                 raise Conflict("This build is being deleted and cannot be renamed.")
             locked.display_name = serializer.validated_data["display_name"]

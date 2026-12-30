@@ -244,17 +244,18 @@
   --chart-5: var(--primitive-amber-600);
   --chart-6: var(--primitive-rose-600);
 
-  /* Technical consoles & code syntax (intentionally dark across themes) */
-  --terminal-background: var(--primitive-slate-900);
-  --terminal-header: var(--primitive-slate-800);
-  --terminal-border: var(--primitive-slate-700);
-  --terminal-foreground: var(--primitive-slate-200);
-  --terminal-muted: var(--primitive-slate-400);
-  --terminal-info: var(--primitive-blue-400);
-  --terminal-success: var(--primitive-green-400);
-  --terminal-warning: var(--primitive-amber-400);
-  --terminal-danger: var(--primitive-red-400);
+  /* Technical consoles (theme-aware) */
+  --terminal-background: var(--primitive-slate-50);
+  --terminal-header: var(--primitive-slate-200);
+  --terminal-border: var(--primitive-slate-300);
+  --terminal-foreground: var(--primitive-slate-900);
+  --terminal-muted: var(--primitive-slate-500);
+  --terminal-info: var(--primitive-blue-700);
+  --terminal-success: var(--primitive-green-700);
+  --terminal-warning: var(--primitive-amber-700);
+  --terminal-danger: var(--primitive-red-700);
 
+  /* Code syntax (intentionally dark across themes) */
   --syntax-keyword: var(--primitive-syntax-keyword);
   --syntax-type: var(--primitive-syntax-type);
   --syntax-variable: var(--primitive-syntax-variable);
@@ -358,6 +359,17 @@
   --chart-4: var(--primitive-green-400);
   --chart-5: var(--primitive-amber-400);
   --chart-6: var(--primitive-rose-400);
+
+  /* Technical consoles */
+  --terminal-background: var(--primitive-slate-900);
+  --terminal-header: var(--primitive-slate-800);
+  --terminal-border: var(--primitive-slate-700);
+  --terminal-foreground: var(--primitive-slate-200);
+  --terminal-muted: var(--primitive-slate-400);
+  --terminal-info: var(--primitive-blue-400);
+  --terminal-success: var(--primitive-green-400);
+  --terminal-warning: var(--primitive-amber-400);
+  --terminal-danger: var(--primitive-red-400);
 
   /* Auth & elevation */
   --auth-card-background: rgb(15 23 42 / 92%);

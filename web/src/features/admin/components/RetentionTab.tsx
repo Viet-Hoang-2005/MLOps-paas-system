@@ -11,6 +11,7 @@ import { Loading } from "@/shared/components/feedback/Loading";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { Input } from "@/shared/components/ui/Input";
+import { formatDateTime } from "@/shared/i18n/formatters";
 
 export function RetentionTab() {
   const { t, i18n } = useTranslation("admin");
@@ -145,9 +146,7 @@ export function RetentionTab() {
           title={t("retention.lastCleanup")}
           description={
             query.data?.last_cleanup_at
-              ? new Date(query.data.last_cleanup_at).toLocaleString(
-                  i18n.language,
-                )
+              ? formatDateTime(query.data.last_cleanup_at, i18n.language)
               : t("retention.never")
           }
         />

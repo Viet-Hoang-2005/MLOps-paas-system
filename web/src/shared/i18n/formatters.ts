@@ -1,5 +1,17 @@
 import { languageLocale } from "./language";
 
+function formatStandardDateTime(date: Date): string {
+  const rawHours = date.getHours();
+  const period = rawHours >= 12 ? "PM" : "AM";
+  const hours = rawHours % 12 || 12;
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  const seconds = String(date.getSeconds()).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const year = date.getFullYear();
+  return `${hours}:${minutes}:${seconds} ${period}, ${day}/${month}/${year}`;
+}
+
 export function formatDateTime(
   value: string | number | Date,
   language: string,
@@ -7,10 +19,10 @@ export function formatDateTime(
 ) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat(
-    languageLocale(language),
-    options ?? { dateStyle: "short", timeStyle: "medium" },
-  ).format(date);
+  if (!options) {
+    return formatStandardDateTime(date);
+  }
+  return new Intl.DateTimeFormat(languageLocale(language), options).format(date);
 }
 
 export function formatRelativeTime(

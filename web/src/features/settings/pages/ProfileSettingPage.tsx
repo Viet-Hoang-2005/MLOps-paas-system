@@ -553,7 +553,7 @@ export default function ProfileSettingPage() {
             description={t("profilePage.preferencesDesc")}
           />
           <div className="grid grid-cols-1 gap-page sm:grid-cols-2">
-            <div className="flex flex-col gap-inline">
+            <div className="flex flex-col items-start gap-inline">
               <p className="text-style-body-strong text-color-foreground">
                 {tCommon("theme.appearance")}
               </p>
@@ -567,7 +567,7 @@ export default function ProfileSettingPage() {
                 ]}
               />
             </div>
-            <div className="flex flex-col gap-inline">
+            <div className="flex flex-col items-start gap-inline">
               <p className="text-style-body-strong text-color-foreground">
                 {tCommon("language.label")}
               </p>

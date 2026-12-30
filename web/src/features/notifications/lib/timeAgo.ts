@@ -1,3 +1,5 @@
+import { formatDateTime } from "@/shared/i18n/formatters";
+
 export function formatTimeAgo(
   isoString: string,
   locale: string = "vi",
@@ -30,12 +32,7 @@ export function formatTimeAgo(
     if (absSeconds < 2592000) {
       return rtf.format(Math.round(diffSeconds / 86400), "day");
     }
-    return date.toLocaleDateString(locale === "vi" ? "vi-VN" : "en-US", {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    return formatDateTime(date, locale);
   } catch {
     return isoString;
   }

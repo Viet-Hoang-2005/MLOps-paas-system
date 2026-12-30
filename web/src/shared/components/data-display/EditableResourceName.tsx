@@ -200,7 +200,7 @@ export function EditableResourceName({
               void commit(null);
             }}
           >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
         )}
       </div>

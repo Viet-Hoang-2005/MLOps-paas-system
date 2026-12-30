@@ -94,7 +94,7 @@ class TrainingJobMetadataEndpoint(APIView):
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
             job = job_for_user(request.user, job_id)
-            locked = TrainingJob.objects.select_for_update().select_related("workspace", "project").get(pk=job.pk)
+            locked = TrainingJob.objects.select_for_update(of=("self",)).select_related("workspace", "project").get(pk=job.pk)
             if locked.deletion_requested_at is not None:
                 raise Conflict("This training job is being deleted and cannot be renamed.")
             locked.display_name = serializer.validated_data["display_name"]

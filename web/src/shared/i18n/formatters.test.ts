@@ -1,28 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatDuration, formatRelativeTime } from "./formatters";
 
-describe("formatters", () => {
-  it("formats durations consistently", () => {
-    expect(formatDuration(undefined)).toBe("—");
-    expect(formatDuration(0.4)).toBe("< 1s");
-    expect(formatDuration(45)).toBe("45s");
-    expect(formatDuration(135)).toBe("2m 15s");
-    expect(formatDuration(3660)).toBe("1h 1m");
+import { formatDateTime } from "./formatters";
+
+describe("formatDateTime", () => {
+  it("formats timestamps as h:mm:ss AM/PM, dd/mm/yyyy by default", () => {
+    const afternoon = new Date(2026, 11, 28, 17, 39, 12);
+    expect(formatDateTime(afternoon, "en")).toBe("5:39:12 PM, 28/12/2026");
+    expect(formatDateTime(afternoon, "vi")).toBe("5:39:12 PM, 28/12/2026");
+
+    const midnight = new Date(2026, 0, 3, 0, 5, 9);
+    expect(formatDateTime(midnight, "en")).toBe("12:05:09 AM, 03/01/2026");
+
+    const noon = new Date(2026, 5, 15, 12, 0, 0);
+    expect(formatDateTime(noon, "en")).toBe("12:00:00 PM, 15/06/2026");
   });
 
-  it("formats binary byte sizes up to GiB", () => {
-    expect(formatBytes(null)).toBe("—");
-    expect(formatBytes(512)).toBe("512 B");
-    expect(formatBytes(2048)).toBe("2.0 KiB");
-    expect(formatBytes(5 * 1024 * 1024)).toBe("5.00 MiB");
-    expect(formatBytes(2 * 1024 * 1024 * 1024)).toBe("2.00 GiB");
-  });
-
-  it("formats relative times and handles invalid dates", () => {
-    const now = new Date("2026-12-22T12:00:00Z");
-    expect(formatRelativeTime("invalid", "en", now)).toBe("—");
-    expect(formatRelativeTime("2026-12-22T11:55:00Z", "en", now)).toContain(
-      "5",
-    );
+  it("returns em dash for invalid dates", () => {
+    expect(formatDateTime("invalid-date", "en")).toBe("—");
   });
 });

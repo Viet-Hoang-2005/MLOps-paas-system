@@ -487,7 +487,7 @@ function BuildDeploymentContent() {
         {!buildId && (
           <Input
             label={t("workflow.buildName")}
-            size="md"
+            size="lg"
             maxLength={DISPLAY_NAME_MAX_LENGTH}
             placeholder={t("resourceName.placeholder", { ns: "common" })}
             value={buildName}

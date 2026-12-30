@@ -359,7 +359,7 @@ export function TerminalViewer({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-surface border border-terminal-border bg-terminal shadow-overlay",
+        "overflow-hidden rounded-surface border border-terminal-border bg-terminal",
         className,
       )}
     >
