@@ -30,7 +30,10 @@ import {
 import { routes } from "@/app/router/paths";
 import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
 import { ResourceId } from "@/shared/components/data-display/ResourceId";
-import { defaultDisplayName } from "@/shared/lib/resourceName";
+import {
+  defaultDisplayName,
+  formatResourceLabel,
+} from "@/shared/lib/resourceName";
 import { toast } from "@/shared/lib/toastStore";
 import { Table } from "@/shared/components/data-display/Table";
 import { Loading } from "@/shared/components/feedback/Loading";
@@ -390,7 +393,7 @@ export default function ExperimentsPage() {
             placeholder={t("ui.selectProjectPlaceholder")}
             options={models.map((item) => ({
               value: item.id,
-              label: item.name,
+              label: formatResourceLabel(item.name, item.id),
             }))}
           />
         </div>

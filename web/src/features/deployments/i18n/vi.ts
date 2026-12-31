@@ -11,7 +11,7 @@ export const deploymentsVi = {
     "buildDeploymentDescription": "Đóng gói phiên bản mô hình đã chọn thành container image và cấu hình môi trường chạy.",
     "buildFailed": "Đóng gói Image thất bại",
     "buildFailedHint": "Quá trình đóng gói Image thất bại. Vui lòng kiểm tra nhật ký bên trên để biết chi tiết.",
-    "buildId": "ID tác vụ đóng gói",
+    "buildId": "ID đóng gói",
     "buildName": "Tên tác vụ đóng gói (tùy chọn)",
     "buildNameUpdated": "Đã cập nhật tên tác vụ đóng gói.",
     "deploymentName": "Tên bản triển khai (tùy chọn)",

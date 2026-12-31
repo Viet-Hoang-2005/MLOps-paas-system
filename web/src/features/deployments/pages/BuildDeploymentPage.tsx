@@ -106,7 +106,7 @@ function BuildDeploymentContent() {
     (projects.data?.models ?? []).forEach((project) => {
       list.push({
         value: `preview:${project.id}`,
-        label: project.name,
+        label: formatResourceLabel(project.name, project.id),
         badge: (
           <Badge variant="info" className="shrink-0">
             {t("workflow.previewBadge")}

@@ -1231,7 +1231,7 @@ export const ctVi = {
       overview: "Tổng quan",
       operations: "Vận hành",
       configuration: "Cấu hình",
-      replay: "Phát lại (Replay)",
+      replay: "Phát lại",
       history: "Lịch sử",
       danger: "Vùng nguy hiểm",
     },

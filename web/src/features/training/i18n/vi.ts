@@ -14,7 +14,7 @@ export const trainingVi = {
   "workspaceHistory": {
     "open": "Tác vụ huấn luyện ({{count}})",
     "title": "Tác vụ huấn luyện",
-    "jobId": "ID tác vụ huấn luyện",
+    "jobId": "Chọn tác vụ huấn luyện",
     "project": "Dự án mô hình",
     "clearProjectFilter": "Bỏ lọc dự án",
     "status": "Trạng thái huấn luyện",

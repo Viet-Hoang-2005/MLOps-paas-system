@@ -19,6 +19,7 @@ import { Checkbox } from "@/shared/components/ui/Checkbox";
 import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
 import { Input } from "@/shared/components/ui/Input";
 import { Select } from "@/shared/components/ui/Select";
+import { formatResourceLabel } from "@/shared/lib/resourceName";
 
 const activeStates = new Set(["queued", "running", "stopping"]);
 
@@ -206,7 +207,7 @@ export function ResilienceOperatorPanel({
                     onChange={setProjectId}
                     options={data.target_projects.map((p) => ({
                       value: p.id,
-                      label: p.name,
+                      label: formatResourceLabel(p.name, p.id),
                     }))}
                   />
                   <Select

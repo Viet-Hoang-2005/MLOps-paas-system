@@ -24,7 +24,10 @@ import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { Input } from "@/shared/components/ui/Input";
 import { Select } from "@/shared/components/ui/Select";
-import { defaultDisplayName } from "@/shared/lib/resourceName";
+import {
+  defaultDisplayName,
+  formatResourceLabel,
+} from "@/shared/lib/resourceName";
 import { toast } from "@/shared/lib/toastStore";
 import { ReplayDetails, ReplayError } from "./ReplayDetails";
 
@@ -76,7 +79,10 @@ function CreateReplay({ bundles }: { bundles: ReplayBundle[] }) {
           disabled={command.isPending}
           value={project}
           onChange={(value) => change("project", value)}
-          options={Array.from(projects, ([value, label]) => ({ value, label }))}
+          options={Array.from(projects, ([value, label]) => ({
+            value,
+            label: formatResourceLabel(label, value),
+          }))}
         />
         <Select
           size="lg"
@@ -88,7 +94,7 @@ function CreateReplay({ bundles }: { bundles: ReplayBundle[] }) {
           onChange={(value) => change("bundle", value)}
           options={choices.map((b) => ({
             value: b.id,
-            label: describe(b) + " · " + b.id,
+            label: formatResourceLabel(describe(b), b.id),
           }))}
         />
         <Select

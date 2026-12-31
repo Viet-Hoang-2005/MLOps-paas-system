@@ -943,7 +943,7 @@ export function MatrixWorkspace({
                                   return {
                                     value: pid,
                                     label: sample
-                                      ? `v${sample.policy_revision_number} · ${sample.policy_title}`
+                                      ? `v${sample.policy_revision_number} · ${formatResourceLabel(sample.policy_title, pid)}`
                                       : pid.slice(0, 8),
                                   };
                                 },

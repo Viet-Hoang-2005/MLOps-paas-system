@@ -27,7 +27,10 @@ import { Input } from "@/shared/components/ui/Input";
 import { Select } from "@/shared/components/ui/Select";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { formatDateTime, formatDuration } from "@/shared/i18n/formatters";
-import { shortenResourceId } from "@/shared/lib/resourceName";
+import {
+  formatResourceLabel,
+  shortenResourceId,
+} from "@/shared/lib/resourceName";
 import { toast } from "@/shared/lib/toastStore";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -444,7 +447,7 @@ export default function TrainingModelPage() {
                   { value: "unassigned", label: t("studio.unassigned") },
                   ...(projects.data?.models ?? []).map((item) => ({
                     value: item.id,
-                    label: item.name,
+                    label: formatResourceLabel(item.name, item.id),
                   })),
                 ]}
               />

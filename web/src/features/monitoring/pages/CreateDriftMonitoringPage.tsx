@@ -23,7 +23,10 @@ import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { useOriginalDownload } from "@/shared/hooks/useOriginalDownload";
 import { formatNumber } from "@/shared/i18n/formatters";
-import { DISPLAY_NAME_MAX_LENGTH } from "@/shared/lib/resourceName";
+import {
+  DISPLAY_NAME_MAX_LENGTH,
+  formatResourceLabel,
+} from "@/shared/lib/resourceName";
 import { Database, Download } from "lucide-react";
 import Papa from "papaparse";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
@@ -243,7 +246,7 @@ function CreateDriftMonitorContent({
                 )
                 .map((item) => ({
                   value: item.id,
-                  label: item.name,
+                  label: formatResourceLabel(item.name, item.id),
                   badge: (
                     <Badge variant="success" className="shrink-0">
                       {t("createPage.runningBadge")}

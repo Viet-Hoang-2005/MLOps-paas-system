@@ -20,6 +20,10 @@ import { Card } from "@/shared/components/ui/Card";
 
 import { getJobStatusVariant } from "@/features/training/lib/status";
 import type { TrainingJob } from "@/features/training/types";
+import {
+  defaultDisplayName,
+  formatResourceLabel,
+} from "@/shared/lib/resourceName";
 
 import { Button } from "@/shared/components/ui/Button";
 
@@ -228,7 +232,10 @@ function AssignmentJobSection({ form }: SectionProps) {
         disabled={busy || jobsQuery.isLoading || jobsQuery.isError}
         options={(jobsQuery.data ?? [job]).map((item) => ({
           value: item.id,
-          label: item.id,
+          label: formatResourceLabel(
+            item.display_name || defaultDisplayName("training", item.id),
+            item.id,
+          ),
           hint: (
             <Badge variant={getJobStatusVariant(item.status)}>
               {t(`detail.statuses.${item.status}`)}
@@ -320,7 +327,10 @@ function AssignmentProjectSection({ form }: SectionProps) {
           { value: "new", label: t("studio.newProject") },
           ...(projects?.models
             .filter((item) => item.is_active)
-            .map((item) => ({ value: item.id, label: item.name })) ?? []),
+            .map((item) => ({
+              value: item.id,
+              label: formatResourceLabel(item.name, item.id),
+            })) ?? []),
         ]}
       />
       {projectId === "new" ? (

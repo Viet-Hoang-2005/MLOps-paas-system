@@ -23,6 +23,7 @@ import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import {
   defaultDisplayName,
   formatResourceLabel,
+  shortenResourceId,
 } from "@/shared/lib/resourceName";
 import { toast } from "@/shared/lib/toastStore";
 import { Input } from "@/shared/components/ui/Input";
@@ -335,7 +336,7 @@ export function Revisions({
           if (value && !list.some((item) => item.id === String(value))) {
             mapped.unshift({
               value: String(value),
-              label: String(value).slice(0, 12),
+              label: shortenResourceId(String(value)),
             });
           }
           return mapped;
