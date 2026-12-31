@@ -1,11 +1,45 @@
 """Presigned object transfer, archive extraction, and dependency installation."""
 
 import os
+import re
+import tempfile
 import zipfile
 from pathlib import Path
 from urllib.parse import urlparse
 
 ALLOWED_PIP_ENV_VARS = frozenset({"PATH", "HOME", "LANG", "LC_ALL", "TZ", "TMPDIR", "TEMP", "TMP", "PYTHONPATH"})
+PYTORCH_CPU_INDEX_URL = "https://download.pytorch.org/whl/cpu"
+PYTORCH_CPU_PIP_OPTIONS = ("--index-url", PYTORCH_CPU_INDEX_URL, "--only-binary=:all:", "--no-deps")
+_TORCH_CPU_PIN = re.compile(
+    r"^torch(?:\[[^\]]+\])?\s*==\s*([0-9][A-Za-z0-9._-]*\+cpu)\s*(?:;.*)?$",
+    re.IGNORECASE,
+)
+
+
+def extract_pytorch_cpu_pins(requirements_path: Path) -> list[str]:
+    """Return exact ``torch==<version>+cpu`` pins declared in requirements.txt."""
+    if not requirements_path.exists():
+        return []
+    pins = []
+    pending = ""
+    for raw_line in requirements_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.rstrip()
+        if line.endswith("\\"):
+            pending += line[:-1] + " "
+            continue
+        logical = (pending + line).split("#", 1)[0].strip()
+        pending = ""
+        if not logical:
+            continue
+        match = _TORCH_CPU_PIN.match(logical)
+        if match:
+            pins.append(f"torch=={match.group(1)}")
+    if pending:
+        logical = pending.split("#", 1)[0].strip()
+        match = _TORCH_CPU_PIN.match(logical)
+        if match:
+            pins.append(f"torch=={match.group(1)}")
+    return pins
 
 
 def get_isolated_pip_env(base_env: dict | None = None) -> dict[str, str]:
@@ -145,6 +179,33 @@ def install_requirements(
     from .pip_stream import install
 
     clean_env["TERM"] = "xterm"
+    pytorch_cpu_pins = extract_pytorch_cpu_pins(requirements_path)
+    if pytorch_cpu_pins:
+        log(f"Installing PyTorch CPU wheels from {PYTORCH_CPU_INDEX_URL}")
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cpu_requirements_path = Path(tmp_dir) / "pytorch-cpu-requirements.txt"
+            cpu_requirements_path.write_text("\n".join(pytorch_cpu_pins) + "\n", encoding="utf-8")
+            cpu_code = install(
+                [
+                    python_executable,
+                    "-u",
+                    "-m",
+                    "pip",
+                    "install",
+                    "--progress-bar",
+                    "on",
+                    *PYTORCH_CPU_PIP_OPTIONS,
+                    "-r",
+                    str(cpu_requirements_path),
+                ],
+                subprocess_module=subprocess_module,
+                cwd=str(source_dir),
+                env=clean_env,
+                detail=detail,
+                progress=progress or (lambda line, **kwargs: detail(line)),
+            )
+            if cpu_code != 0:
+                raise RuntimeError(f"pip install PyTorch CPU requirements failed with exit code {cpu_code}")
     code = install(
         [python_executable, "-u", "-m", "pip", "install", "--progress-bar", "on", "-r", str(requirements_path)],
         subprocess_module=subprocess_module, cwd=str(source_dir), env=clean_env,

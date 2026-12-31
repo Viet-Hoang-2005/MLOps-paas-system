@@ -10,27 +10,27 @@ export const notificationsEn = {
     "viewAll": "View all notifications"
   },
   "readStatus": {
-    "all": "All status",
+    "all": "All statuses",
     "unread": "Unread",
     "read": "Read"
   },
   "filters": {
     "all": "All types",
-    "project": "Model",
+    "project": "Model Project",
     "training": "Training",
-    "build": "Packaging",
+    "build": "Build",
     "deployment": "Deployment",
     "drift": "Data Drift",
     "alert": "Alerts"
   },
   "types": {
     "training": "Training",
-    "build": "Packaging",
+    "build": "Build",
     "deployment": "Deployment",
     "drift": "Data Drift",
     "alert": "Alert",
     "system": "System",
-    "project": "Model"
+    "project": "Model Project"
   },
   "badges": {
     "created": "Created",

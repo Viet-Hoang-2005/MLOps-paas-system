@@ -1,11 +1,11 @@
 export const apiKeysVi = {
-  "pageDescription": "Tạo, giới hạn phạm vi và quản lý API key để xác thực các yêu cầu dự đoán.",
+  "pageDescription": "Tạo, giới hạn phạm vi và quản lý khóa API để xác thực các yêu cầu dự đoán.",
   "dialog": {
     "label": "Khóa API",
     "copy": "Sao chép khóa API",
     "done": "Xong"
   },
-  "copied": "Đã sao chép khóa API vào clipboard.",
+  "copied": "Đã sao chép khóa API vào khay nhớ tạm.",
   "copyFailed": "Không thể tự động sao chép khóa API.",
   "use": "Sử dụng",
   "allowModel": "Cho phép truy cập {{name}}",
@@ -24,7 +24,7 @@ export const apiKeysVi = {
   "modelStatus": "Trạng thái mô hình",
   "python": "Cách sử dụng (Python)",
   "pythonDescription": "Đoạn mã Python mẫu để xác thực các yêu cầu dự đoán với khóa API này.",
-  "codeCopied": "Đã sao chép mã nguồn vào clipboard.",
+  "codeCopied": "Đã sao chép mã nguồn vào khay nhớ tạm.",
   "copyCode": "Sao chép mã nguồn",
   "save": "Lưu thay đổi",
   "createdTitle": "Đã tạo khóa API",

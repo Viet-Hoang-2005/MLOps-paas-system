@@ -1,6 +1,6 @@
 export const notificationsVi = {
   "title": "Thông báo",
-  "pageDescription": "Theo dõi cảnh báo, cập nhật job, phát hiện drift và sự kiện Continuous Training trên các dự án.",
+  "pageDescription": "Theo dõi cảnh báo, cập nhật tác vụ, phát hiện lệch dữ liệu và sự kiện Huấn luyện liên tục (CT) trên các dự án.",
   "searchPlaceholder": "Tìm kiếm thông báo...",
   "actions": {
     "markAllAsRead": "Đánh dấu tất cả đã đọc",
@@ -16,21 +16,21 @@ export const notificationsVi = {
   },
   "filters": {
     "all": "Tất cả",
-    "project": "Mô hình",
+    "project": "Dự án mô hình",
     "training": "Huấn luyện",
-    "build": "Đóng gói",
+    "build": "Đóng gói Image",
     "deployment": "Triển khai",
-    "drift": "Data Drift",
+    "drift": "Lệch dữ liệu",
     "alert": "Cảnh báo"
   },
   "types": {
     "training": "Huấn luyện",
-    "build": "Đóng gói",
+    "build": "Đóng gói Image",
     "deployment": "Triển khai",
-    "drift": "Data Drift",
+    "drift": "Lệch dữ liệu",
     "alert": "Cảnh báo",
     "system": "Hệ thống",
-    "project": "Mô hình"
+    "project": "Dự án mô hình"
   },
   "badges": {
     "created": "Đã tạo",
@@ -43,8 +43,8 @@ export const notificationsVi = {
     "failed": "Thất bại",
     "cancelled": "Đã hủy",
     "expired": "Hết hạn",
-    "healthy": "Ổn định",
-    "drift_detected": "Phát hiện sai lệch",
+    "healthy": "Không lệch dữ liệu",
+    "drift_detected": "Phát hiện lệch dữ liệu",
     "gate_pass": "Đạt cổng đánh giá",
     "gate_fail": "Không đạt cổng",
     "gate_hold": "Tạm dừng cổng",

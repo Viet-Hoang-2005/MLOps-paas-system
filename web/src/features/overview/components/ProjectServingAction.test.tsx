@@ -119,7 +119,7 @@ describe("ProjectServingAction and DeploymentOverview empty state", () => {
       </>,
     );
 
-    const links = screen.getAllByRole("link", { name: "Build image" });
+    const links = screen.getAllByRole("link", { name: "Build Image" });
     expect(links).toHaveLength(2);
     expect(links[0]).toHaveAttribute(
       "href",

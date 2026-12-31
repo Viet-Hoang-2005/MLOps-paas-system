@@ -130,10 +130,10 @@ describe("ProjectOverviewPage", () => {
     );
 
     await user.click(
-      screen.getByRole("button", { name: "Edit Project info" }),
+      screen.getByRole("button", { name: "Edit project info" }),
     );
     expect(
-      screen.getByRole("dialog", { name: "Edit Project info" }),
+      screen.getByRole("dialog", { name: "Edit project info" }),
     ).toBeVisible();
   });
 });

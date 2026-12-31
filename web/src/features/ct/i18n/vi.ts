@@ -14,7 +14,7 @@ export const ctVi = {
     snapshotTitle: "Mô hình HGB cho Bank Marketing",
     prepareTrial: "Chuẩn bị chạy thử ứng viên",
     baselineNeeded:
-      "Tính đường cơ sở cho bản sửa đổi này trước khi tạo lượt chạy thử.",
+      "Tính đường cơ sở cho phiên bản chính sách này trước khi tạo lượt chạy thử.",
     noRevision:
       "Xuất bản chính sách có bộ dữ liệu sẵn sàng và mô hình chính để cấu hình tự động hóa.",
     noSnapshots:
@@ -95,10 +95,10 @@ export const ctVi = {
     titlePlaceholder: "VD: Diabetes Logreg policy",
     algorithmPlaceholder: "VD: logistic_regression",
     dryRun: "Chạy thử công thức",
-    dryRunStarted: "Đã khởi chạy Training Job kiểm thử công thức.",
+    dryRunStarted: "Đã khởi chạy tác vụ huấn luyện kiểm thử công thức.",
     dryRunStartedDescription:
-      "Mở snapshot của Training Job để xem đầy đủ các file Input đã đóng gói, Training logs và Output artifacts.",
-    openDryRun: "Mở Training Job",
+      "Mở bản chụp của tác vụ huấn luyện để xem đầy đủ các tệp đầu vào đã đóng gói, nhật ký huấn luyện và các tệp đầu ra.",
+    openDryRun: "Mở tác vụ huấn luyện",
     transformerPlaceholder: "preprocessor.skops",
     noTransformer: "Không sử dụng (tùy chọn)",
     observed: "Giá trị quan sát",
@@ -135,13 +135,13 @@ export const ctVi = {
       noLabelArrivals: "Không có nhãn đến trong kịch bản",
       back: "Quay lại tiến độ Replay",
       exportFailed: "Không tải được báo cáo. Hãy thử lại.",
-      trainingJobs: "Lượt huấn luyện",
+      trainingJobs: "Tác vụ huấn luyện",
       vcpu: "Tài nguyên tính toán (giây vCPU)",
       labelsUsed_other: "Đã dùng {{count}} nhãn",
       meanDelay: "Độ trễ nhãn trung bình (giây)",
-      title: "Báo cáo Replay",
+      title: "Báo cáo phát lại (Replay)",
       description:
-        "Xem ước lượng chất lượng, độ phủ nhãn, trôi dạt, chỉ số phục hồi và thông tin tái lập của phiên Replay này.",
+        "Xem ước lượng chất lượng, độ phủ nhãn, lệch dữ liệu, chỉ số phục hồi và thông tin tái lập của phiên phát lại (Replay) này.",
       show: "Xem báo cáo",
       scoreSource: "Nguồn điểm dự đoán",
       labelSource: "Nguồn nhãn",
@@ -213,7 +213,7 @@ export const ctVi = {
     window: "Cửa sổ {{number}}",
     latestWindow: "Cửa sổ bằng chứng mới nhất",
     latestRequest: "Yêu cầu gán nhãn mới nhất",
-    latestRun: "Lần bảo trì mới nhất",
+    latestRun: "Lượt bảo trì mới nhất",
     invalidWindowTitle: "Cửa sổ bằng chứng {{number}} không hợp lệ",
     invalidWindowDescription:
       "Cửa sổ này không vượt qua bước xác thực để đánh giá chất lượng. Mở chi tiết để xem nguyên nhân.",
@@ -645,19 +645,19 @@ export const ctVi = {
   liveCt: {
     confirmPublicAutomatic:
       "Dự án có endpoint dự đoán công khai. Chuyển đổi tự động có thể thay mô hình chính đang phục vụ các ứng dụng bên ngoài.",
-    title: "Continuous Training trực tiếp (Live)",
+    title: "Huấn luyện liên tục (CT) trực tiếp",
     active: "Đang hoạt động",
     inactive: "Chưa kích hoạt",
     activate: "Kích hoạt CT Live",
     deactivate: "Tạm dừng CT Live",
     confirmActivate:
-      "Kích hoạt Continuous Training trực tiếp bằng phiên bản chính sách #{{revision}}?",
+      "Kích hoạt Huấn luyện liên tục (CT) trực tiếp bằng phiên bản chính sách #{{revision}}?",
     confirmDeactivate:
-      "Tạm dừng Continuous Training trực tiếp? Hệ thống sẽ ngừng mở cửa sổ bằng chứng mới cho đến khi kích hoạt lại.",
+      "Tạm dừng Huấn luyện liên tục (CT) trực tiếp? Hệ thống sẽ ngừng mở cửa sổ bằng chứng mới cho đến khi kích hoạt lại.",
     baselineStale:
       "Champion đã thay đổi sau khi tính đường cơ sở. Hãy tính lại đường cơ sở trước khi kích hoạt lại.",
     championChanged:
-      "Continuous Training trực tiếp đã tự động tạm dừng vì Champion thay đổi. Hãy tính lại đường cơ sở và kích hoạt lại.",
+      "Huấn luyện liên tục (CT) trực tiếp đã tự động tạm dừng vì Mô hình chính (Champion) thay đổi. Hãy tính lại đường cơ sở và kích hoạt lại.",
     confirmApprove:
       "Duyệt và triển khai ứng viên Live ({{champion}}) ra traffic production?",
     confirmReject:
@@ -692,17 +692,17 @@ export const ctVi = {
     },
   },
   setup: {
-    title: "Thiết lập Continuous Training",
+    title: "Thiết lập Huấn luyện liên tục (CT)",
     description:
       "Kiểm tra phiên bản đang phục vụ đã có đủ lược đồ đầu vào, ánh xạ nhãn nhị phân, hiệu chuẩn xác suất và ngưỡng quyết định.",
     version: "Phiên bản mô hình",
     activeChampion: "Champion đang phục vụ",
-    readyTitle: "Phiên bản {{version}} đã sẵn sàng cho Continuous Training",
+    readyTitle: "Phiên bản {{version}} đã sẵn sàng cho Huấn luyện liên tục (CT)",
     readyDescription:
       "Mọi artifact phục vụ bắt buộc đều hợp lệ. Bạn có thể chuyển sang tab Dữ liệu và Phiên bản chính sách.",
     notReadyTitle: "Cần bổ sung artifact hoặc triển khai Champion",
     notReadyDescription:
-      "Hãy hoàn tất các mục còn thiếu bên dưới trước khi xuất bản chính sách Continuous Training.",
+      "Hãy hoàn tất các mục còn thiếu bên dưới trước khi xuất bản chính sách Huấn luyện liên tục (CT).",
     optional: "tùy chọn",
     columns: {
       check: "Điều kiện",
@@ -822,7 +822,7 @@ export const ctVi = {
     runNameUpdated: "Đã cập nhật tên lượt bảo trì.",
     scenarioNameUpdated: "Đã cập nhật tên kịch bản Replay.",
     sessionNameUpdated: "Đã cập nhật tên phiên Replay.",
-    matrixNameUpdated: "Đã cập nhật tên ma trận thí nghiệm.",
+    matrixNameUpdated: "Đã cập nhật tên ma trận thực nghiệm.",
     status: "Trạng thái",
     reason: "Lý do",
     actions: "Thao tác",
@@ -836,12 +836,12 @@ export const ctVi = {
     ordinal: "Cửa sổ",
     range: "Khoảng thời gian",
     estimator: "Sai số ước tính",
-    drift: "Trôi dạt dữ liệu",
-    driftScore: "Điểm trôi dạt",
-    driftRunId: "ID lần chạy drift",
-    viewDriftReport: "Xem báo cáo drift",
-    driftDetected: "Đã phát hiện trôi dạt",
-    noDrift: "Không phát hiện trôi dạt",
+    drift: "Lệch dữ liệu",
+    driftScore: "Điểm lệch dữ liệu",
+    driftRunId: "Mã lượt kiểm tra lệch dữ liệu",
+    viewDriftReport: "Xem báo cáo lệch dữ liệu",
+    driftDetected: "Đã phát hiện lệch dữ liệu",
+    noDrift: "Không phát hiện lệch dữ liệu",
     cbpe: "CBPE {{value}}",
     atc: "ATC {{value}}",
     starts: "Bắt đầu",
@@ -889,7 +889,7 @@ export const ctVi = {
     missing: "Chưa ghi nhận",
     triggers: "Tín hiệu xác minh",
     audit: "Kiểm tra định kỳ",
-    drift: "Trôi dạt",
+    drift: "Lệch dữ liệu",
     cbpe: "Cảnh báo CBPE",
     sample: "Mẫu đã xác minh",
     positive: "Nhãn dương",
@@ -912,7 +912,7 @@ export const ctVi = {
       "Artifact của ứng viên đã thay đổi sau khi tính baseline.",
     gate_passed_candidate_only:
       "Ứng viên đã qua Gate. Champion hiện tại tiếp tục phục vụ.",
-    revision_changed: "Revision chính sách đang áp dụng đã thay đổi.",
+    revision_changed: "Phiên bản chính sách đang áp dụng đã thay đổi.",
     candidate_rejected: "Chủ dự án đã từ chối ứng viên.",
     gate_passed: "Ứng viên đã vượt qua cổng đánh giá.",
     insufficient_classes: "Chưa đủ mẫu của một lớp để xác minh thay đổi",
@@ -1012,16 +1012,16 @@ export const ctVi = {
     emptyDescription:
       "Lượt bảo trì xuất hiện khi hệ thống huấn luyện liên tục lên lịch cập nhật mô hình.",
     job: "Tác vụ huấn luyện",
-    build: "Bản dựng",
+    build: "Tác vụ đóng gói",
     deployment: "Lượt triển khai",
     previous: "Lượt triển khai trước",
     pipeline: "Các bước thực hiện",
     references: "Bản ghi liên quan",
-    gateChecksum: "Mã kiểm tra của bước kiểm định",
+    gateChecksum: "Mã kiểm tra của cổng đánh giá (Evaluation Gate)",
     step: "Bước",
     attempt: "Lần thử",
     noSteps: "Chưa có bước nào bắt đầu.",
-    gate: "Bước kiểm định",
+    gate: "Cổng đánh giá (Evaluation Gate)",
     noGate: "Lượt bảo trì này chưa có kết quả kiểm định.",
     metric: "Chỉ số",
     margin: "Mức cải thiện yêu cầu",
@@ -1039,14 +1039,14 @@ export const ctVi = {
   },
   stage: {
     training: "Huấn luyện",
-    build: "Dựng mô hình",
+    build: "Đóng gói Image",
     gate: "Kiểm định",
     cutover: "Chuyển đổi",
   },
   step: {
     snapshot: "Chuẩn bị bản chụp dữ liệu",
     training: "Huấn luyện",
-    build: "Dựng mô hình",
+    build: "Đóng gói Image",
     staging: "Triển khai thử ứng viên",
     baseline: "Chấm điểm đường cơ sở của ứng viên",
     gate: "Đánh giá ứng viên",
@@ -1199,7 +1199,7 @@ export const ctVi = {
   history: {
     title: "Lịch sử",
     description:
-      "Xem lại các lần bảo trì, phiên Replay và phiên bản chính sách đã ghi nhận cho dự án này.",
+      "Xem lại các lượt bảo trì, phiên phát lại (Replay) và phiên bản chính sách đã ghi nhận cho dự án này.",
     replaySessions: "Phiên Replay",
     policyRevisions: "Phiên bản chính sách",
     sessionId: "ID phiên",
@@ -1214,7 +1214,7 @@ export const ctVi = {
       "Chưa có phiên bản chính sách nào được ghi nhận cho dự án này.",
   },
   ui: {
-    configureTitle: "Cấu hình Continuous Training",
+    configureTitle: "Cấu hình Huấn luyện liên tục (CT)",
     configureDescription:
       "Kiểm tra điều kiện mô hình, tải bộ dữ liệu, đóng băng công thức huấn luyện và phát hành chính sách B4.",
     configureAction: "Cấu hình CT",
@@ -1231,7 +1231,7 @@ export const ctVi = {
       overview: "Tổng quan",
       operations: "Vận hành",
       configuration: "Cấu hình",
-      replay: "Phòng thí nghiệm Replay",
+      replay: "Phát lại (Replay)",
       history: "Lịch sử",
       danger: "Vùng nguy hiểm",
     },
@@ -1242,7 +1242,7 @@ export const ctVi = {
       replay: "Mô phỏng Replay",
       live: "Huấn luyện liên tục trực tiếp (Live CT)",
       replayHint:
-        "Mô phỏng phản hồi trên tập dữ liệu lịch sử. Bước Tự động hóa/Recipe là tùy chọn với chế độ record_only.",
+        "Mô phỏng phản hồi trên tập dữ liệu lịch sử. Bước Tự động hóa / Công thức huấn luyện là tùy chọn với chế độ record_only.",
       liveHint:
         "Giám sát dự đoán và phản hồi thực tế. Hoàn tất bước Tự động hóa để bật Live CT.",
     },
@@ -1275,7 +1275,7 @@ export const ctVi = {
     basicSettings: "Cấu hình cơ bản",
     advancedSettings: "Tham số chính sách nâng cao",
     advancedSettingsHint:
-      "Lấy mẫu kiểm định, ngưỡng suy giảm, hạn mức nhãn, quy tắc huấn luyện lại/cổng kiểm định và giới hạn chạy.",
+      "Lấy mẫu kiểm định, ngưỡng suy giảm, hạn mức nhãn, quy tắc huấn luyện lại / cổng đánh giá (Evaluation Gate) và giới hạn chạy.",
     advancedFiles: "Ánh xạ tên tệp nâng cao",
     advancedFilesHint:
       "Chỉ chỉnh sửa nếu script huấn luyện dùng tên tệp đầu vào/đầu ra khác với mặc định.",
@@ -1313,7 +1313,7 @@ export const ctVi = {
       "Đã bỏ qua các giá trị seed không hợp lệ: {{tokens}}. Nhập các số nguyên không âm cách nhau bằng dấu phẩy.",
     gateVerdict: "Kết quả",
     gatePass: "Đạt",
-    gateFail: "Chưa đạt",
+    gateFail: "Không đạt",
     matrixViews: {
       cells: "Các lượt chạy",
       summary: "Tổng hợp (mean ± SD)",
@@ -1331,7 +1331,7 @@ export const ctVi = {
   danger: {
     title: "Xóa cấu hình và lịch sử Huấn luyện liên tục (CT)",
     description:
-      "Xóa vĩnh viễn toàn bộ bản sửa đổi chính sách CT, baseline, recipe huấn luyện, cửa sổ bằng chứng, yêu cầu gán nhãn, phiên bảo trì và lịch sử Replay của dự án này. Các phiên bản mô hình, triển khai, nhật ký dự đoán và tập dữ liệu đã tải lên vẫn được giữ nguyên và được mở khóa để xóa lẻ.",
+      "Xóa vĩnh viễn toàn bộ phiên bản chính sách CT, đường cơ sở (baseline), công thức huấn luyện, cửa sổ bằng chứng, yêu cầu gán nhãn, lượt bảo trì và lịch sử phát lại (Replay) của dự án này. Các phiên bản mô hình, bản triển khai, nhật ký dự đoán và tập dữ liệu đã tải lên vẫn được giữ nguyên và được mở khóa để xóa lẻ.",
     action: "Xóa dữ liệu CT",
     confirmTitle: "Xóa toàn bộ dữ liệu Huấn luyện liên tục?",
     confirmDescription:

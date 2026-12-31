@@ -16,7 +16,7 @@ export const projectsEn = {
   "calibrationContractSection": "Calibration & Label Contract (optional)",
   "evaluationDescription": "Displayed in Model Overview and Versions to track metrics, parameters, and feature importance.",
   "evaluationSection": "Evaluation & Explainability (optional)",
-  "flavor": "Flavor",
+  "flavor": "Framework",
   "inputContractDescription": "Used for raw-input preprocessing and schema validation during inference and drift monitoring.",
   "inputContractSection": "Input & Preprocessing (optional)",
   "messages": {
@@ -29,7 +29,7 @@ export const projectsEn = {
       "allowedFiles": "Allowed {{flavor}} files: {{extensions}} (max {{maxSize}})",
       "artifactDescription": "Choose a raw model file or a self-contained MLflow model package ZIP.",
       "artifactFormat": "Artifact upload format",
-      "artifactRemovedExceedsLimit": "Removed previously selected model artifact because it exceeds the limit of {{max}} for the selected flavor.",
+      "artifactRemovedExceedsLimit": "Removed previously selected model artifact because it exceeds the limit of {{max}} for the selected framework.",
       "artifactTitle": "Model artifact",
       "artifactTooLarge": "Model artifact file exceeds the maximum allowed size of {{max}}.",
       "attachments": {
@@ -60,7 +60,7 @@ export const projectsEn = {
       "choosePackage": "Choose model package ZIP",
       "chooseRaw": "Choose raw model artifact",
       "flavorDescription": "Select the framework used to load the uploaded model.",
-      "flavorTitle": "Framework flavor",
+      "flavorTitle": "Framework",
       "flavors": {
         "pytorch": "PyTorch or MLflow artifacts.",
         "sklearn": "Pickle or joblib estimators.",
@@ -87,7 +87,7 @@ export const projectsEn = {
     "metadata": {
       "description": "Describe the model and decide whether the prediction API is public or private.",
       "descriptionPlaceholder": "What does this model classify or detect?",
-      "name": "Model Name",
+      "name": "Model name",
       "namePlaceholder": "e.g. CICIDS Classifier",
       "referenceData": "Choose reference data",
       "referenceDataFormatError": "Reference data must be a .csv file.",
@@ -108,8 +108,8 @@ export const projectsEn = {
     "delete_failed": "Cleanup failed — retry deletion",
     "deleting": "Deleting…",
     "editHint": "Changes are saved to Preview only. Your Running version is not changed.",
-    "editProjectInfo": "Edit Project info",
-    "editProjectPreview": "Edit Project preview",
+    "editProjectInfo": "Edit project info",
+    "editProjectPreview": "Edit project preview",
     "failed": "Failed",
     "leaveHint": "Leave and discard unsaved changes?",
     "modelStatus": "Model status",
@@ -164,7 +164,7 @@ export const projectsEn = {
       "createdTitle": "Project created successfully",
       "createdDesc": "Your model artifacts are ready for packaging. Build an image whenever you are ready to deploy.",
       "goToOverview": "Go to overview",
-      "buildImage": "Build image"
+      "buildImage": "Build Image"
     },
     "settings": {
       "title": "Project Editing",

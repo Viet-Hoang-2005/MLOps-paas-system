@@ -5,19 +5,19 @@ export const projectsVi = {
       "Ứng dụng bên ngoài có thể gọi predict mà không cần xác thực. Nếu đang bật chuyển đổi tự động, mô hình chính phục vụ các ứng dụng đó có thể thay đổi.",
   },
   "pageDescription": "Quản lý các dự án mô hình, framework, trạng thái phục vụ và tạo dự án mới.",
-  "editingDescription": "Chỉnh sửa thông tin dự án, chế độ truy cập, bản nháp preview hoặc xóa dự án.",
+  "editingDescription": "Chỉnh sửa thông tin dự án, chế độ truy cập, bản xem trước hoặc xóa dự án.",
   "access": {
     "privateDescription": "Yêu cầu JWT hoặc khóa API dự án hợp lệ.",
     "privateTitle": "API riêng tư",
     "publicDescription": "Cho phép dự đoán mà không cần xác thực.",
     "publicTitle": "API công khai"
   },
-  "calibrationContractDescription": "Cần thiết cho Continuous Training, Replay và chuẩn hóa xác suất nhị phân.",
+  "calibrationContractDescription": "Cần thiết cho Huấn luyện liên tục (CT), Phát lại (Replay) và chuẩn hóa xác suất nhị phân.",
   "calibrationContractSection": "Hiệu chuẩn & Ánh xạ nhãn (không bắt buộc)",
   "evaluationDescription": "Hiển thị trên trang Tổng quan và Phiên bản mô hình để theo dõi chỉ số, siêu tham số và độ quan trọng đặc trưng.",
   "evaluationSection": "Đánh giá & Giải thích mô hình (không bắt buộc)",
   "flavor": "Framework",
-  "inputContractDescription": "Dùng cho tiền xử lý đầu vào và kiểm tra schema khi inference và theo dõi drift.",
+  "inputContractDescription": "Dùng cho tiền xử lý đầu vào và kiểm tra lược đồ khi suy luận và giám sát lệch dữ liệu.",
   "inputContractSection": "Đầu vào & Tiền xử lý (không bắt buộc)",
   "messages": {
     "createSuccess": "Tạo dự án mô hình thành công.",
@@ -60,7 +60,7 @@ export const projectsVi = {
       "choosePackage": "Chọn gói ZIP mô hình",
       "chooseRaw": "Chọn artifact mô hình thô",
       "flavorDescription": "Chọn framework dùng để nạp mô hình đã tải lên.",
-      "flavorTitle": "Framework mô hình",
+      "flavorTitle": "Framework",
       "flavors": {
         "pytorch": "Artifact PyTorch hoặc MLflow.",
         "sklearn": "Bộ ước lượng Pickle hoặc joblib.",
@@ -75,7 +75,7 @@ export const projectsVi = {
       "packageLayout": "Cấu trúc gói {{flavor}} yêu cầu",
       "packageLayoutHint": "ZIP có thể chứa tệp bổ sung nhưng bắt buộc có MLmodel.",
       "raw": "Mô hình thô",
-      "requirementsDescription": "Dán danh sách thư viện hoặc nhập requirements.txt để tạo image bất biến.",
+      "requirementsDescription": "Dán danh sách thư viện hoặc nhập requirements.txt để đóng gói image bất biến.",
       "requirementsFile": "Tải lên requirements.txt",
       "requirementsTitle": "Thư viện yêu cầu (không bắt buộc)",
       "transformer": "Chọn transformer (.skops)",
@@ -98,7 +98,7 @@ export const projectsVi = {
       "sourceHint": "Không bắt buộc: .py (tối đa 5 MB)",
       "sourcesDescription": "Giữ mã nguồn và dữ liệu tham chiếu cùng dự án để huấn luyện lại và giám sát.",
       "sourcesTitle": "Mã nguồn và dữ liệu (không bắt buộc)",
-      "title": "Siêu dữ liệu mô hình"
+      "title": "Thông tin dự án mô hình"
     }
   },
   "workflow": {
@@ -107,7 +107,7 @@ export const projectsVi = {
     "deleteHint": "Xóa vĩnh viễn dự án, runtime, tác vụ, phiên bản, báo cáo và artifact? Việc dọn dẹp chạy bất đồng bộ và không thể hoàn tác.",
     "delete_failed": "Dọn dẹp thất bại — hãy thử xóa lại",
     "deleting": "Đang xóa…",
-    "editHint": "Thay đổi chỉ lưu vào Bản nháp, không ảnh hưởng phiên bản Đang chạy.",
+    "editHint": "Thay đổi chỉ lưu vào Bản xem trước, không ảnh hưởng phiên bản Đang chạy.",
     "editProjectInfo": "Chỉnh sửa thông tin dự án",
     "editProjectPreview": "Chỉnh sửa bản xem trước dự án",
     "failed": "Thất bại",
@@ -162,9 +162,9 @@ export const projectsVi = {
       "noOptionalFiles": "Chưa chọn tệp tùy chọn nào.",
       "createProject": "Tạo dự án",
       "createdTitle": "Tạo dự án thành công",
-      "createdDesc": "Các tệp artifact của mô hình đã sẵn sàng để đóng gói. Bạn có thể tạo image bất cứ lúc nào để triển khai.",
+      "createdDesc": "Các tệp artifact của mô hình đã sẵn sàng để đóng gói. Bạn có thể đóng gói Image bất cứ lúc nào để triển khai.",
       "goToOverview": "Đi tới Tổng quan",
-      "buildImage": "Tạo image"
+      "buildImage": "Đóng gói Image"
     },
     "settings": {
       "title": "Cài đặt dự án",
@@ -176,10 +176,10 @@ export const projectsVi = {
       "generalDesc": "Cập nhật tên hiển thị và mô tả cho dự án mô hình.",
       "accessTitle": "Chế độ truy cập API",
       "accessDesc": "Kiểm soát việc điểm cuối dự đoán có yêu cầu xác thực hay không.",
-      "previewNoticeTitle": "Chỉnh sửa bản xem trước không ảnh hưởng Champion đang chạy",
-      "previewNoticeDesc": "Thay đổi ở bản xem trước sẽ không tác động đến mô hình đang phục vụ. Hãy build và triển khai phiên bản mới để áp dụng.",
+      "previewNoticeTitle": "Chỉnh sửa bản xem trước không ảnh hưởng Mô hình chính (Champion) đang chạy",
+      "previewNoticeDesc": "Thay đổi ở bản xem trước sẽ không tác động đến mô hình đang phục vụ. Hãy đóng gói Image và triển khai phiên bản mới để áp dụng.",
       "dangerTitle": "Xóa dự án mô hình này",
-      "dangerDesc": "Xóa vĩnh viễn dự án, các bản triển khai, phiên bản, báo cáo drift và artifact liên quan. Quá trình dọn dẹp chạy bất đồng bộ và không thể hoàn tác.",
+      "dangerDesc": "Xóa vĩnh viễn dự án, các bản triển khai, phiên bản, báo cáo lệch dữ liệu và artifact liên quan. Quá trình dọn dẹp chạy bất đồng bộ và không thể hoàn tác.",
       "retryDelete": "Thử dọn dẹp lại",
       "saveChanges": "Lưu thay đổi",
       "saveAccess": "Lưu chế độ truy cập"

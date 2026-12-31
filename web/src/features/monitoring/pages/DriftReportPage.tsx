@@ -3,7 +3,7 @@ import {
   useDriftReportData,
   useRenameDriftRun,
 } from "@/features/monitoring/hooks/useDriftMonitoring";
-import { useModelSelection } from "@/features/projects/hooks/useModelSelection";
+import { ModelSelectionContext } from "@/features/projects/hooks/useModelSelection";
 import { useDocumentTitle } from "@/shared/hooks/useDocumentTitle";
 import { DriftDistributionModal } from "@/features/monitoring/components/DriftDistributionModal";
 import type { DriftColumnReport } from "@/features/monitoring/types";
@@ -32,14 +32,14 @@ import {
   Eye,
   Gauge,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 
 export default function DriftReportPage() {
   const { modelId, runId } = useParams<{ modelId: string; runId: string }>();
   const { t, i18n } = useTranslation("monitoring");
-  const { selectedModel } = useModelSelection();
+  const selectedModel = useContext(ModelSelectionContext)?.selectedModel ?? null;
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");

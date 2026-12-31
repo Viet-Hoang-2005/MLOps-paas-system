@@ -69,8 +69,8 @@ export const adminVi = {
   retention: {
     title: "Chính sách lưu trữ & dọn dẹp dữ liệu",
     description:
-      "Cấu hình thời gian lưu giữ các phiên Replay, Ma trận đã hoàn tất, file tải dở và nhật ký quản trị. Phiên đang chạy và snapshot còn tham chiếu sẽ không bao giờ bị xóa.",
-    replayDays: "Phiên Replay đã kết thúc (ngày)",
+      "Cấu hình thời gian lưu giữ các phiên phát lại (Replay), Ma trận đã hoàn thành, tệp tải dở và nhật ký quản trị. Phiên đang chạy và bản chụp còn tham chiếu sẽ không bao giờ bị xóa.",
+    replayDays: "Phiên phát lại (Replay) đã kết thúc (ngày)",
     matrixDays: "Ma trận thực nghiệm đã kết thúc (ngày)",
     uploadHours: "Tải lên dữ liệu bỏ dở (giờ)",
     auditDays: "Lịch sử thao tác quản trị (ngày)",
@@ -80,14 +80,14 @@ export const adminVi = {
     execute: "Thực thi dọn dẹp ngay",
     confirmTitle: "Xác nhận dọn dẹp dữ liệu hết hạn",
     confirmDescription:
-      "Xóa vĩnh viễn các phiên Replay, Ma trận đã kết thúc, file tải dở và nhật ký cũ vượt quá thời hạn lưu trữ hiện tại?",
+      "Xóa vĩnh viễn các phiên phát lại (Replay), Ma trận đã kết thúc, tệp tải dở và nhật ký cũ vượt quá thời hạn lưu trữ hiện tại?",
     lastCleanup: "Lần dọn dẹp gần nhất",
     never: "Chưa từng chạy",
     dryRunResult: "Kết quả xem trước (chưa xóa dữ liệu)",
     cleanupResult: "Đã hoàn tất dọn dẹp dữ liệu",
-    countReplaySessions: "Phiên Replay hết hạn",
+    countReplaySessions: "Phiên phát lại (Replay) hết hạn",
     countMatrices: "Ma trận hết hạn",
-    countUploads: "File tải dở hết hạn",
+    countUploads: "Tệp tải dở hết hạn",
     countAuditLogs: "Nhật ký quản trị hết hạn",
   },
   audit: {

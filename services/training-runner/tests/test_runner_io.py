@@ -149,6 +149,43 @@ def test_install_requirements_noop_success_and_failure(monkeypatch, tmp_path, ru
         runner.install_requirements(requirements)
 
 
+def test_install_requirements_uses_pytorch_cpu_index_for_cpu_pins(monkeypatch, tmp_path, runner_workspace):
+    commands = []
+
+    def fake_popen(cmd, **kwargs):
+        commands.append(cmd)
+        return Mock(stdout=BytesIO(b"ok\n"), wait=Mock(return_value=0))
+
+    monkeypatch.setattr("src.pip_stream.open_terminal", lambda: (None, None))
+    monkeypatch.setattr(runner.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(runner, "runtime_log", Mock())
+
+    requirements = tmp_path / "requirements.txt"
+    requirements.write_text("torch==2.2.2+cpu # cpu build\nnumpy==1.26.4\n", encoding="utf-8")
+    runner.install_requirements(requirements)
+
+    assert len(commands) == 2
+    assert "--index-url" in commands[0]
+    assert "https://download.pytorch.org/whl/cpu" in commands[0]
+    assert "--only-binary=:all:" in commands[0]
+    assert "--no-deps" in commands[0]
+    assert commands[0][-1].endswith("pytorch-cpu-requirements.txt")
+    assert commands[1][-1] == str(requirements)
+
+
+def test_extract_pytorch_cpu_pins(tmp_path):
+    req = tmp_path / "requirements.txt"
+    req.write_text(
+        "# comment\n"
+        "torch==2.2.2+cpu # inline comment\n"
+        "torch==2.2.2\n"
+        "torch==2.2.2+cu121\n"
+        "scikit-learn==1.4.2\n",
+        encoding="utf-8",
+    )
+    assert io_module.extract_pytorch_cpu_pins(req) == ["torch==2.2.2+cpu"]
+
+
 def test_install_requirements_rejects_unsafe_dependencies(tmp_path):
     req_file = tmp_path / "req.txt"
     req_file.write_text("-e .\n")

@@ -43,7 +43,7 @@ export const ctEn = {
     snapshot: "Training Workspace snapshot",
     setup: "Recipe files",
     setupDescription:
-      "Name this recipe, specify its algorithm and framework flavor, and choose how scores are calibrated.",
+      "Name this recipe, specify its algorithm and framework, and choose how scores are calibrated.",
     inputs: "Training input roles",
     outputs: "Required outputs",
     resources: "Training resources",
@@ -71,7 +71,7 @@ export const ctEn = {
     readiness: "Readiness",
     rollback: "Rollback",
     algorithm: "Algorithm",
-    flavor: "Framework flavor",
+    flavor: "Framework",
     scoreSource: "Calibration score source",
     scoreSources: {
       decision_function: "Decision function (Platt)",
@@ -489,7 +489,7 @@ export const ctEn = {
       labels: "Label quotas",
       compute: "Compute and time limits",
       retrain: "Retraining requirements",
-      gate: "Evaluation gate",
+      gate: "Evaluation Gate",
       cutover: "Traffic switch",
     },
     params: {
@@ -988,7 +988,7 @@ export const ctEn = {
     cancel: "Cancel request",
     cancelDescription:
       "Cancel this request and release its remaining reserved samples?",
-    cancelled: "Label request canceled.",
+    cancelled: "Label request cancelled.",
     cancelFailed: "Could not cancel the label request.",
     tokenTitle: "Evaluator token",
     issueToken: "Issue evaluator token",
@@ -1027,7 +1027,7 @@ export const ctEn = {
     step: "Step",
     attempt: "Attempt",
     noSteps: "No steps have started.",
-    gate: "Evaluation gate",
+    gate: "Evaluation Gate",
     noGate: "This run has no evaluation result.",
     metric: "Metric",
     margin: "Required improvement",
@@ -1041,7 +1041,7 @@ export const ctEn = {
   purpose: {
     verify: "Verification",
     train: "Training",
-    gate: "Evaluation gate",
+    gate: "Evaluation Gate",
   },
   stage: {
     training: "Training",
@@ -1070,7 +1070,7 @@ export const ctEn = {
     pending: "Pending",
     fulfilled: "Fulfilled",
     rejected: "Rejected",
-    cancelled: "Canceled",
+    cancelled: "Cancelled",
     expired: "Expired",
     reserved: "Reserved",
     revealed: "Label submitted",

@@ -84,12 +84,12 @@ export const trainingEn = {
   "studio": {
     "sampledCsv": "CSV preview from the first 1 MiB. Download the file to view all rows.",
     "preparingInput": "Preparing Input",
-    "preparingInputHint": "Downloading, checking and packaging Input. Training will start after preparation completes",
+    "preparingInputHint": "Downloading, checking and packaging Input. Training will start after preparation completes.",
     "artifactSelection": {
       "transformer": "Transformer (optional, requires a raw input schema)",
       "calibration": "Calibration (optional, requires binary label mapping)",
-      "source_codeInput": "Select script Python from Input",
-      "reference_dataInput": "Select data CSV from Input",
+      "source_codeInput": "Select Python script from Input",
+      "reference_dataInput": "Select CSV data from Input",
       "source_codeUpload": "Upload new Source code",
       "reference_dataUpload": "Upload new Reference data",
       "model": "Raw Model Artifact",
@@ -245,7 +245,7 @@ export const trainingEn = {
       "createAction": "Create"
     }
   },
-  "title": "Training Model",
+  "title": "Model Training",
   "quotaUnlimited": "Unlimited",
   "quotaConcurrencyError": "Another training job is still running or being cleaned up.",
   "quotaExceededError": "Insufficient {{resource}} quota: {{required}} needed, {{remaining}} available. Resets {{reset}}.",
@@ -259,7 +259,7 @@ export const trainingEn = {
     "placeholder": "Filter by training status",
     "all": "All training statuses",
     "pending": "Pending",
-    "success": "Success",
+    "success": "Succeeded",
     "failed": "Failed"
   },
   "runtime": {

@@ -12,6 +12,7 @@ import { CodeBlock } from "@/shared/components/viewers/CodeBlock";
 import { Divider } from "@/shared/components/ui/Divider";
 import { Input } from "@/shared/components/ui/Input";
 import { ModelStatusBadge } from "@/shared/components/ui/ModelStatusBadge";
+import { routes } from "@/app/router/paths";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { PageStack } from "@/shared/components/layout/PageStack";
 import { Stack } from "@/shared/components/layout/Stack";
@@ -147,6 +148,10 @@ export default function ApiKeyPage() {
       <PageHeader
         title={keyId ? t("editTitle") : t("createTitle")}
         description={t("formDescription")}
+        breadcrumbs={[
+          { label: t("navigation.apiKeys", { ns: "common" }), to: routes.apiKeys },
+          { label: keyId ? t("editTitle") : t("createTitle") },
+        ]}
         back
       />
 
