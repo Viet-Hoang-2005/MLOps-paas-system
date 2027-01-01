@@ -254,4 +254,34 @@ describe("apiClient Interceptors & Token Handling", () => {
       expect(authSession.getAccessToken()).toBe("new-access");
     },
   );
+
+  it("does not double-prefix relative baseURL when url already includes it", async () => {
+    let capturedConfig: InternalAxiosRequestConfig | undefined;
+    const send = (config: InternalAxiosRequestConfig) => {
+      capturedConfig = config;
+      return Promise.resolve({
+        data: {},
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+      } as AxiosResponse);
+    };
+
+    await apiClient.get("/api/notifications/", {
+      baseURL: "/api",
+      adapter: send,
+    });
+    expect(capturedConfig?.baseURL).toBe("");
+    expect(capturedConfig?.url).toBe("/api/notifications/");
+    expect(axios.getUri(capturedConfig)).toBe("/api/notifications/");
+    expect(apiClient.getUri(capturedConfig)).toBe("/api/notifications/");
+
+    await apiClient.get("/notifications/", {
+      baseURL: "/api",
+      adapter: send,
+    });
+    expect(capturedConfig?.baseURL).toBe("/api");
+    expect(apiClient.getUri(capturedConfig)).toBe("/api/notifications/");
+  });
 });

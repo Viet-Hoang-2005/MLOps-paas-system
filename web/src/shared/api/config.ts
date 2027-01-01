@@ -10,7 +10,7 @@ export const apiBaseURL = normalizeApiBaseURL(
   env.VITE_API_BASE_URL || "http://localhost:8000/api",
 );
 
-const controlPlaneApiBaseURL = normalizeApiBaseURL(
+export const controlPlaneApiBaseURL = normalizeApiBaseURL(
   env.VITE_CONTROL_PLANE_API_BASE_URL || apiBaseURL,
 );
 
