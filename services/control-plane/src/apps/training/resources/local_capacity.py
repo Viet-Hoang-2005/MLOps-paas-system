@@ -16,8 +16,8 @@ from apps.training.jobs.models import TrainingJob
 from apps.training.resources.models import LocalTrainingPool, LocalTrainingReservation
 from common.api.exceptions import Conflict, ServiceUnavailable
 from infrastructure.execution.docker_client import DockerClient
+from infrastructure.execution.job_containers import local_image
 
-IMAGE = "mlops-paas-training-runner:local"
 CACHE_KEY = "training:local-resources:capacity:v1"
 LOCK_KEY = "training:local-resources:dispatch:v1"
 MIB = 1024 * 1024
@@ -228,9 +228,10 @@ def _memory_available(client, expected_memory_mb):
             ):
                 with suppress(Exception):
                     stale.remove(force=True)
-        client.images.get(IMAGE)
+        image = local_image("mlops-paas-training-runner")
+        client.images.get(image)
         container = client.containers.create(
-            IMAGE,
+            image,
             name=name,
             entrypoint="cat",
             command=["/proc/meminfo"],

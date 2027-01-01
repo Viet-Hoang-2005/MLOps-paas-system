@@ -202,11 +202,13 @@ class DockerTrainingBackend:
                 "security_opt": ["no-new-privileges:true"],
             }
 
+        from .job_containers import local_image, start
+
         container = start(
             self.docker,
             job,
             "training",
-            image="mlops-paas-training-runner:local",
+            image=local_image("mlops-paas-training-runner"),
             name=f"training-{job.public_id}",
             environment=environment,
             network=settings.DOCKER_NETWORK_NAME,

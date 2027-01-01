@@ -4,9 +4,7 @@ import docker.errors
 
 from common.api.exceptions import Conflict
 
-from .job_containers import labels_for
-
-IMAGE = "mlops-paas-training-runner:local"
+from .job_containers import labels_for, local_image
 
 
 def names(job):
@@ -51,7 +49,8 @@ def prepare(client, job, environment, network):
         raise Conflict(state["error"])
     if state["status"] == "preparing":
         return False
-    client.images.get(IMAGE)  # No implicit pull for trusted helper images.
+    image = local_image("mlops-paas-training-runner")
+    client.images.get(image)  # No implicit pull for trusted helper images.
     labels = {**labels_for(job, "training"), "mlops_role": "input"}
     try:
         _owned(client.volumes.get(volume_name), job)
@@ -59,7 +58,7 @@ def prepare(client, job, environment, network):
         client.volumes.create(name=volume_name, labels=labels)
     try:
         client.containers.run(
-            IMAGE,
+            image,
             name=helper_name,
             command=["python", "-m", "src.prepare"],
             detach=True,

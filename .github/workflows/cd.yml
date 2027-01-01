@@ -112,7 +112,7 @@ jobs:
           targets = [configs[k] for k, v in changed.items() if v]
           gitops_components = {
               "frontend", "control_plane", "consumer", "packager", "evidently", "evaluation_gate",
-              "model_server", "training_runner",
+              "model_server", "machine_learning_serving", "deep_learning_serving", "training_runner",
           }
           gitops_promotion = any(changed[key] for key in gitops_components)
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
@@ -299,7 +299,8 @@ jobs:
           import glob, json, os
           gitops_ids = {
               "frontend", "control_plane", "consumer", "packager",
-              "evidently", "evaluation_gate", "model_server", "training_runner",
+              "evidently", "evaluation_gate", "model_server",
+              "machine_learning_serving", "deep_learning_serving", "training_runner",
           }
           statuses = {}
           replay_digest = ""
@@ -368,6 +369,16 @@ jobs:
             yq e -i '(.spec.templates[] | select(.name == "prepare-package" or .name == "notify-success") | .container.image) = "'$REG'/mlops-paas-model-packager:'$SHA'"' k8s/argo/workflows/build/workflow.yaml
           fi
 
+          if [ "${{ steps.results.outputs.machine_learning_serving }}" == "success" ]; then
+            export ML_SERVING_BASE_IMAGE="$REG/machine-learning-serving:$SHA"
+            yq e -i '(.spec.templates[] | select(.name == "prepare-package") | .container.env[] | select(.name == "ML_SERVING_BASE_IMAGE") | .value) = strenv(ML_SERVING_BASE_IMAGE)' k8s/argo/workflows/build/workflow.yaml
+          fi
+
+          if [ "${{ steps.results.outputs.deep_learning_serving }}" == "success" ]; then
+            export DL_SERVING_BASE_IMAGE="$REG/deep-learning-serving:$SHA"
+            yq e -i '(.spec.templates[] | select(.name == "prepare-package") | .container.env[] | select(.name == "DL_SERVING_BASE_IMAGE") | .value) = strenv(DL_SERVING_BASE_IMAGE)' k8s/argo/workflows/build/workflow.yaml
+          fi
+
           if [ "${{ steps.results.outputs.evaluation_gate }}" == "success" ]; then
             yq e -i '(.spec.templates[] | select(.name == "evaluate") | .container.image) = "'$REG'/mlops-paas-evaluation-gate:'$SHA'"' k8s/argo/workflows/evaluation-gate/workflow.yaml
           fi
@@ -413,8 +424,8 @@ jobs:
               ("Evidently Drift", "mlops-paas-evidently", "ST_EVIDENTLY", "GitOps promotion"),
               ("Evaluation Gate", "mlops-paas-evaluation-gate", "ST_EVALUATION_GATE", "GitOps promotion"),
               ("Model Server", "mlops-paas-model-server", "ST_MODEL_SERVER", "GitOps promotion"),
-              ("Machine Learning Serving Base", "machine-learning-serving", "ST_MACHINE_LEARNING_SERVING", "Registry base image"),
-              ("Deep Learning Serving Base", "deep-learning-serving", "ST_DEEP_LEARNING_SERVING", "Registry base image"),
+              ("Machine Learning Serving Base", "machine-learning-serving", "ST_MACHINE_LEARNING_SERVING", "GitOps promotion"),
+              ("Deep Learning Serving Base", "deep-learning-serving", "ST_DEEP_LEARNING_SERVING", "GitOps promotion"),
               ("Training Runner", "mlops-paas-training-runner", "ST_TRAINING_RUNNER", "GitOps promotion"),
           ]
 

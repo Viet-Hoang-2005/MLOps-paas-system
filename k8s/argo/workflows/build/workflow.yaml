@@ -202,6 +202,8 @@ spec:
           - name: HARBOR_REGISTRY_URL
             valueFrom:
               configMapKeyRef: {name: mlops-paas-execution-config, key: HARBOR_REGISTRY_URL}
+          - {name: ML_SERVING_BASE_IMAGE, value: "registry.mlops-nids-nt114.id.vn/mlops-paas/machine-learning-serving:latest"}
+          - {name: DL_SERVING_BASE_IMAGE, value: "registry.mlops-nids-nt114.id.vn/mlops-paas/deep-learning-serving:latest"}
           - {name: BUILD_ENGINE, value: kaniko}
           - {name: BUILD_WORKSPACE_DIR, value: /workspace}
           - {name: TASK_TYPE, value: "{{inputs.parameters.task_type}}"}

@@ -505,3 +505,45 @@ def test_main_dispatch_and_failure(monkeypatch, tmp_path):
         cli.main()
     assert webhook.call_args.args[1]["status"] == "error"
     assert webhook.call_args.args[1]["build_id"] == "m"
+
+
+def test_serving_base_image_resolution():
+    assert cli.serving_base_image("machine-learning-serving", environment={}) == (
+        "mlops-paas-machine-learning-serving:local"
+    )
+    assert cli.serving_base_image(
+        "deep-learning-serving",
+        environment={"LOCAL_IMAGE_PREFIX": "tnvhoang/", "LOCAL_IMAGE_TAG": "v2"},
+    ) == "tnvhoang/mlops-paas-deep-learning-serving:v2"
+    assert cli.serving_base_image(
+        "machine-learning-serving",
+        harbor_url="registry.example.com",
+        environment={},
+    ) == "registry.example.com/mlops-paas/machine-learning-serving:latest"
+    assert cli.serving_base_image(
+        "machine-learning-serving",
+        harbor_url="registry.example.com",
+        environment={"ML_SERVING_BASE_IMAGE": "registry.example.com/mlops-paas/machine-learning-serving:abc123"},
+    ) == "registry.example.com/mlops-paas/machine-learning-serving:abc123"
+    assert cli.serving_base_image(
+        "deep-learning-serving",
+        environment={"DL_SERVING_BASE_IMAGE": "registry.example.com/mlops-paas/deep-learning-serving:def456"},
+    ) == "registry.example.com/mlops-paas/deep-learning-serving:def456"
+
+
+def test_resolve_build_platform():
+    from src.image_build import resolve_build_platform
+
+    client = SimpleNamespace(
+        images=SimpleNamespace(get=lambda _: SimpleNamespace(attrs={"Os": "linux", "Architecture": "amd64"}))
+    )
+    assert resolve_build_platform(client, "tnvhoang/mlops-paas-machine-learning-serving:local", environment={}) == (
+        "linux/amd64"
+    )
+    assert resolve_build_platform(
+        client,
+        "tnvhoang/mlops-paas-machine-learning-serving:local",
+        environment={"DOCKER_DEFAULT_PLATFORM": "linux/arm64"},
+    ) == "linux/arm64"
+    missing_client = SimpleNamespace(images=SimpleNamespace(get=Mock(side_effect=RuntimeError("not local"))))
+    assert resolve_build_platform(missing_client, "registry/base:tag", environment={}) is None

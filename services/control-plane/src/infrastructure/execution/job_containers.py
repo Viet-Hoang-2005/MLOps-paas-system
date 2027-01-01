@@ -1,6 +1,7 @@
 """Recoverable training/drift runtimes, with ownership checked before I/O."""
 
 import docker.errors
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
@@ -8,6 +9,12 @@ from common.api.exceptions import Conflict
 from common.telemetry.logging_utils import sanitize
 
 from .docker_runtime import create_or_attach_container, get_owned_container, remove_owned_container
+
+
+def local_image(name: str) -> str:
+    prefix = str(getattr(settings, "LOCAL_IMAGE_PREFIX", "")).strip()
+    tag = str(getattr(settings, "LOCAL_IMAGE_TAG", "local")).strip() or "local"
+    return f"{prefix}{name}:{tag}"
 
 
 def project_for(resource, kind):

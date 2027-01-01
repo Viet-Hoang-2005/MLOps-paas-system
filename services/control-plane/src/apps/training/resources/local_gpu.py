@@ -11,13 +11,14 @@ from datetime import datetime, timezone
 import docker
 import docker.errors
 import requests
+from django.conf import settings
 from django.core.cache import cache
 from rest_framework.exceptions import ValidationError
 
 from common.api.exceptions import ServiceUnavailable
 from infrastructure.execution.docker_client import DockerClient
+from infrastructure.execution.job_containers import local_image
 
-IMAGE = "mlops-paas-training-runner:local"
 CACHE_KEY = "training:local-gpu:inventory:v1"
 LOCK_KEY = "training:local-gpu:probe-lock:v1"
 GPU_UUID = re.compile(r"^GPU-[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")
@@ -78,14 +79,15 @@ def _probe(device_id=None, client=None, *, metrics=False):
     try:
         client = client or DockerClient(timeout=3).client
         _reap_stale(client)
-        client.images.get(IMAGE)
+        image = local_image("mlops-paas-training-runner")
+        client.images.get(image)
         request = (
             docker.types.DeviceRequest(device_ids=[device_id], capabilities=[["gpu"]])
             if device_id
             else docker.types.DeviceRequest(count=-1, capabilities=[["gpu"]])
         )
         container = client.containers.create(
-            IMAGE,
+            image,
             name=name,
             entrypoint="nvidia-smi",
             command=METRICS_QUERY if metrics else QUERY,

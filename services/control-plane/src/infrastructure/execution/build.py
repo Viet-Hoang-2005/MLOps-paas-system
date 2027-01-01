@@ -153,13 +153,17 @@ class DockerBuildBackend:
             "HARBOR_USER_PROJECT": settings.HARBOR_USER_PROJECT,
             "HARBOR_USERNAME": settings.HARBOR_USERNAME,
             "HARBOR_PASSWORD": settings.HARBOR_PASSWORD,
+            "LOCAL_IMAGE_PREFIX": settings.LOCAL_IMAGE_PREFIX,
+            "LOCAL_IMAGE_TAG": settings.LOCAL_IMAGE_TAG,
             "REDIS_URL": settings.REDIS_URL,
         }
+        from .job_containers import local_image
+
         container = start_container(
             self.docker,
             build,
             "build",
-            image="mlops-paas-model-packager",
+            image=local_image("mlops-paas-model-packager"),
             name=f"build-{build.public_id}",
             environment=environment,
             network=settings.DOCKER_NETWORK_NAME,

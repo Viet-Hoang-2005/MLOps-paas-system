@@ -20,7 +20,8 @@ RESILIENCE_OPERATOR_WEB_ENABLED = env_bool(
     "RESILIENCE_OPERATOR_WEB_ENABLED",
     env_bool("RQ2_OPERATOR_WEB_ENABLED", False),
 )
-CT_EVALUATION_GATE_IMAGE = env("CT_EVALUATION_GATE_IMAGE", "mlops-paas-evaluation-gate:local")
+LOCAL_IMAGE_PREFIX = str(env("LOCAL_IMAGE_PREFIX", "")).strip()
+LOCAL_IMAGE_TAG = str(env("LOCAL_IMAGE_TAG", "local")).strip() or "local"
 MODEL_SERVER_INTERNAL_URL = str(env("MODEL_SERVER_INTERNAL_URL", "http://model-server:5000")).rstrip("/")
 SCORING_ENABLED = env_bool("SCORING_ENABLED", False)
 SCORING_SERVICE_TOKEN = env("SCORING_SERVICE_TOKEN", "")

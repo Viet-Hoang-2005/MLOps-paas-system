@@ -10,12 +10,18 @@ services:
     image: ${DOCKERHUB_USER:-tnvhoang}/mlops-paas-control-plane:${DOCKERHUB_TAG:-local}
     platform: ${DOCKERHUB_PLATFORM:-linux/amd64}
     pull_policy: missing
+    environment:
+      LOCAL_IMAGE_PREFIX: ${DOCKERHUB_USER:-tnvhoang}/
+      LOCAL_IMAGE_TAG: ${DOCKERHUB_TAG:-local}
 
   celery-worker:
     build: !reset null
     image: ${DOCKERHUB_USER:-tnvhoang}/mlops-paas-control-plane:${DOCKERHUB_TAG:-local}
     platform: ${DOCKERHUB_PLATFORM:-linux/amd64}
     pull_policy: missing
+    environment:
+      LOCAL_IMAGE_PREFIX: ${DOCKERHUB_USER:-tnvhoang}/
+      LOCAL_IMAGE_TAG: ${DOCKERHUB_TAG:-local}
 
   celery-beat:
     build: !reset null

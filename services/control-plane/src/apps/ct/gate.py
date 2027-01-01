@@ -90,11 +90,13 @@ def inspect_or_dispatch(run, attempt, storage, client=None):
     except NotFound:
         if attempt.workload_uid:
             raise ValueError("The recorded Gate container is missing.")
+        from infrastructure.execution.job_containers import local_image
+
         spec = specification(run, attempt, storage)
         container = create_or_attach_container(
             docker, name, expected_labels, "",
             error_cls=ValueError, ownership_msg="Gate ownership mismatch.", identity_msg="Gate runtime identity mismatch.",
-            missing_msg="Gate runtime missing.", name=name, image=settings.CT_EVALUATION_GATE_IMAGE,
+            missing_msg="Gate runtime missing.", name=name, image=local_image("mlops-paas-evaluation-gate"),
             environment={"CT_GATE_SPEC": canonical_json(spec).decode()}, network=settings.DOCKER_NETWORK_NAME,
             read_only=True, cap_drop=["ALL"], security_opt=["no-new-privileges:true"],
         )

@@ -133,11 +133,13 @@ class DockerDriftBackend:
             report_json_uri=drift_run.report_json_uri,
             summary_uri=drift_run.summary_uri,
         )
+        from .job_containers import local_image, start
+
         container = start(
             self.docker,
             drift_run,
             "drift",
-            image="mlops-paas-evidently",
+            image=local_image("mlops-paas-evidently"),
             name=f"drift-{drift_run.public_id}",
             environment=environment,
             network=settings.DOCKER_NETWORK_NAME,

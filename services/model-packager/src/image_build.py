@@ -1,5 +1,6 @@
 """Docker build-context generation and image publication."""
 
+import os
 import re
 from pathlib import Path
 
@@ -147,9 +148,25 @@ def render_dockerfile(
     return "\n".join(lines) + "\n"
 
 
-def serving_base_image(serving_image, harbor_url=""):
+_SERVING_BASE_IMAGE_ENV = {
+    "machine-learning-serving": "ML_SERVING_BASE_IMAGE",
+    "deep-learning-serving": "DL_SERVING_BASE_IMAGE",
+}
+
+
+def serving_base_image(serving_image, harbor_url="", environment=None):
+    env = os.environ if environment is None else environment
+    env_key = _SERVING_BASE_IMAGE_ENV.get(serving_image)
+    if env_key:
+        override = str(env.get(env_key, "")).strip()
+        if override:
+            return override
     harbor_url = (harbor_url or "").strip().rstrip("/")
-    return f"{harbor_url}/mlops-paas/{serving_image}:latest" if harbor_url else f"mlops-paas-{serving_image}:latest"
+    if harbor_url:
+        return f"{harbor_url}/mlops-paas/{serving_image}:latest"
+    prefix = str(env.get("LOCAL_IMAGE_PREFIX", "")).strip()
+    tag = str(env.get("LOCAL_IMAGE_TAG", "local")).strip() or "local"
+    return f"{prefix}mlops-paas-{serving_image}:{tag}"
 
 
 def write_build_context(workspace, base_image, requirements_text, detail):
@@ -179,6 +196,22 @@ def write_build_context(workspace, base_image, requirements_text, detail):
     return kept
 
 
+def resolve_build_platform(docker_client, base_image, environment=None):
+    env = os.environ if environment is None else environment
+    explicit = str(env.get("DOCKER_DEFAULT_PLATFORM", "")).strip()
+    if explicit:
+        return explicit
+    try:
+        attrs = docker_client.images.get(base_image).attrs or {}
+        os_name = str(attrs.get("Os") or "").strip()
+        arch = str(attrs.get("Architecture") or "").strip()
+        if os_name and arch:
+            return f"{os_name}/{arch}"
+    except Exception:
+        pass
+    return None
+
+
 def build_image(
     *,
     workspace,
@@ -199,10 +232,17 @@ def build_image(
         detail(f"Logging into Harbor registry at {harbor_url}...")
         docker_client.login(username=harbor_user, password=harbor_pass, registry=harbor_url)
 
-    write_build_context(workspace, serving_base_image(serving_image, harbor_url), requirements_text, detail)
+    base_image = serving_base_image(serving_image, harbor_url, environment=environment)
+    write_build_context(workspace, base_image, requirements_text, detail)
     image_tag = image_reference(build_id)
-    detail(f"Building {image_label}Docker image {image_tag} from workspace {workspace}...")
-    for line in docker_client.api.build(path=str(workspace), tag=image_tag, rm=True, decode=True):
+    build_kwargs = {"path": str(workspace), "tag": image_tag, "rm": True, "decode": True}
+    build_platform = resolve_build_platform(docker_client, base_image, environment=environment)
+    if build_platform:
+        build_kwargs["platform"] = build_platform
+        detail(f"Building {image_label}Docker image {image_tag} ({build_platform}) from workspace {workspace}...")
+    else:
+        detail(f"Building {image_label}Docker image {image_tag} from workspace {workspace}...")
+    for line in docker_client.api.build(**build_kwargs):
         if "stream" in line:
             detail(line["stream"].strip())
         elif "errorDetail" in line:
