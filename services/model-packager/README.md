@@ -66,7 +66,7 @@ Trong nền tảng MLOps PaaS, Model Packager là thành phần thực thi của
 | **`src/tasks.py`** | Điều phối các luồng công việc chính dựa trên biến `TASK_TYPE`: `BUILD` (đóng gói và build ảnh), `TEST_ZIP` (kiểm tra tính hợp lệ của file nén), và `NOTIFY_BUILD` (gửi callback kết quả build qua `src/notify.py`). |
 | **`src/core.py`** | Nhân xử lý cốt lõi: nạp mô hình thô, chuyển đổi sang MLflow format, phân tích `requirements.txt`, và tạo cấu trúc cây thư mục xem trước (`build_preview_tree`). |
 | **`src/image_build.py`** | Quản lý logic build ảnh: tạo ngữ cảnh Docker build, cấu hình base image phù hợp, và tương tác với Docker Daemon API. |
-| **`src/io.py`** | Tầng giao tiếp I/O an toàn: tải và đẩy file qua Presigned S3 URLs, giải nén TAR/ZIP an toàn (chống tấn công Directory Traversal), và gửi Webhook với header `X-Control-Plane-Secret` khi có cấu hình secret. |
+| **`src/io.py`** | Tầng giao tiếp I/O an toàn: tải và đẩy file qua Presigned S3 URLs, giải nén TAR/ZIP an toàn (chống tấn công Directory Traversal), và gửi Webhook với header `Authorization: Bearer <secret>` khi có cấu hình secret. |
 | **`src/config.py`** | Định nghĩa cấu hình môi trường, quy chuẩn đặt tên image và registry tag. |
 | **`src/logging_utils.py`** | Quản lý stream log tới Redis (`build_logs:{build_id}`) và ghi nhật ký có cấu trúc ra stdout. |
 
@@ -194,7 +194,7 @@ python -m src.main
 | `BUILD_ENGINE` | Không | Động cơ build: `docker` (local) hoặc `kaniko` (Workflow production). Packager cũng chấp nhận `buildkit` để tương thích với cấu hình build từ xa. |
 | `SOURCE_DOWNLOAD_URL` | Có | Presigned GET URL tải artifact mô hình từ S3. |
 | `CONTROL_PLANE_WEBHOOK_URL` | Có | URL nội bộ của Control Plane tiếp nhận callback trạng thái. |
-| `CONTROL_PLANE_WEBHOOK_SECRET` | Có | Chuỗi bí mật gửi qua header `X-Control-Plane-Secret` khi có cấu hình. |
+| `CONTROL_PLANE_WEBHOOK_SECRET` | Có | Chuỗi bí mật gửi qua header `Authorization: Bearer <secret>` khi có cấu hình. |
 | `REDIS_URL` | Không | Kết nối Redis để stream trực tiếp logs (`build_logs:{build_id}`). |
 | `HARBOR_REGISTRY_URL` | K8s | Địa chỉ Harbor Registry dùng để xác định đường dẫn base image trong build production. |
 

@@ -32,7 +32,7 @@ def main():
         if digest.exists():
             payload["image_digest"] = digest.read_text(encoding="utf-8").strip()
         secret = os.environ.get("CONTROL_PLANE_WEBHOOK_SECRET", "").strip()
-        headers = {"X-Control-Plane-Secret": secret} if secret else {}
+        headers = {"Authorization": f"Bearer {secret}"} if secret else {}
         log.detail(f"Sending post-build notification for build {build_id}...")
         io.post_webhook(os.environ.get("CONTROL_PLANE_WEBHOOK_URL", ""), payload, requests, headers)
         log.protocol("NOTIFY_EOF_SUCCESS")

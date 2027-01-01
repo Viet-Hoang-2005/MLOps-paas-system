@@ -12,7 +12,7 @@ def test_retry_uses_identical_payload_and_idempotency_key(monkeypatch):
         side_effect=[RuntimeError("connection"), SimpleNamespace(status_code=503), SimpleNamespace(status_code=200)]
     )
     payload = {"build_id": "fixture-build", "status": "success", "image_digest": "sha256:fixture"}
-    post_webhook("http://callback", payload, SimpleNamespace(post=post), {"X-Control-Plane-Secret": "fixture-secret"})
+    post_webhook("http://callback", payload, SimpleNamespace(post=post), {"Authorization": "Bearer fixture-secret"})
     assert post.call_count == 3
     assert sleep.call_count == 2
     sent = [call.kwargs["json"] for call in post.call_args_list]
@@ -31,7 +31,7 @@ def test_permanent_error_does_not_retry_or_leak_payload(monkeypatch, code):
             "http://callback/private-url",
             {"build_id": "fixture-build", "private": "private-payload"},
             SimpleNamespace(post=post),
-            {"X-Control-Plane-Secret": "private-header"},
+            {"Authorization": "Bearer private-header"},
         )
     assert post.call_count == 1
     assert str(error.value) == "Build result callback could not be delivered."

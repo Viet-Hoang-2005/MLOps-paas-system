@@ -9,7 +9,7 @@ The Consumer (`services/consumer/`) is a high-throughput background worker execu
 3. **Schema Ownership & Zero DDL:** Consumer never executes DDL (`CREATE TABLE`). It expects Control Plane migrations to create `control_plane.production_predictionrecord` and `control_plane.observability_eventoutbox`.
 4. **Flexible Storage:** Parses UTC timestamps, flattens/validates payload, and persists nested features as `JSONB` with prediction results as `TEXT`.
 5. **Transactional Outbox for Automatic Drift:** In the exact same database transaction as the production record insert, inserts a deterministic signal into `control_plane.observability_eventoutbox`.
-6. **Non-Blocking Dispatcher Thread:** A dedicated background thread (`automatic-drift-outbox`) leases pending outbox signals (`lease_seconds=60`) and dispatches HTTP POST requests to `CONTROL_PLANE_AUTOMATIC_DRIFT_WEBHOOK_URL` with exponential backoff. Network or Control Plane latency never blocks the main Kafka polling loop.
+6. **Non-Blocking Dispatcher Thread:** A dedicated background thread (`automatic-drift-outbox`) leases pending outbox signals (`lease_seconds=60`) and dispatches HTTP POST requests to `${CONTROL_PLANE_INTERNAL_URL}/internal/webhooks/automatic-drift/` with exponential backoff. Network or Control Plane latency never blocks the main Kafka polling loop.
 7. **At-Least-Once Delivery & Idempotent Replay:**
    - Synchronously commits Kafka offsets (`consumer.commit(asynchronous=False)`) ONLY AFTER the PostgreSQL transaction succeeds.
    - Prediction inserts use `ON CONFLICT (public_id) DO NOTHING`, and outbox inserts use `ON CONFLICT (idempotency_key) DO NOTHING`.

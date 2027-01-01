@@ -1,0 +1,84 @@
+# Override for docker-compose.yml to pull prebuilt images from Docker Hub instead of building locally.
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.dockerhub.yml up -d
+# Optional env vars:
+#   DOCKERHUB_USER=tnvhoang DOCKERHUB_TAG=local DOCKERHUB_PLATFORM=linux/amd64
+
+services:
+  control-plane:
+    build: !reset null
+    image: ${DOCKERHUB_USER:-tnvhoang}/mlops-paas-control-plane:${DOCKERHUB_TAG:-local}
+    platform: ${DOCKERHUB_PLATFORM:-linux/amd64}
+    pull_policy: missing
+
+  celery-worker:
+    build: !reset null
+    image: ${DOCKERHUB_USER:-tnvhoang}/mlops-paas-control-plane:${DOCKERHUB_TAG:-local}
+    platform: ${DOCKERHUB_PLATFORM:-linux/amd64}
+    pull_policy: missing
+
+  celery-beat:
+    build: !reset null
+    image: ${DOCKERHUB_USER:-tnvhoang}/mlops-paas-control-plane:${DOCKERHUB_TAG:-local}
+    platform: ${DOCKERHUB_PLATFORM:-linux/amd64}
+    pull_policy: missing
+
+  model-server:
+    build: !reset null
+    image: ${DOCKERHUB_USER:-tnvhoang}/mlops-paas-model-server:${DOCKERHUB_TAG:-local}
+    platform: ${DOCKERHUB_PLATFORM:-linux/amd64}
+    pull_policy: missing
+
+  machine-learning-serving:
+    build: !reset null
+    image: ${DOCKERHUB_USER:-tnvhoang}/mlops-paas-machine-learning-serving:${DOCKERHUB_TAG:-local}
+    platform: ${DOCKERHUB_PLATFORM:-linux/amd64}
+    pull_policy: missing
+
+  deep-learning-serving:
+    build: !reset null
+    image: ${DOCKERHUB_USER:-tnvhoang}/mlops-paas-deep-learning-serving:${DOCKERHUB_TAG:-local}
+    platform: ${DOCKERHUB_PLATFORM:-linux/amd64}
+    pull_policy: missing
+
+  model-packager:
+    build: !reset null
+    image: ${DOCKERHUB_USER:-tnvhoang}/mlops-paas-model-packager:${DOCKERHUB_TAG:-local}
+    platform: ${DOCKERHUB_PLATFORM:-linux/amd64}
+    pull_policy: missing
+
+  evidently:
+    build: !reset null
+    image: ${DOCKERHUB_USER:-tnvhoang}/mlops-paas-evidently:${DOCKERHUB_TAG:-local}
+    platform: ${DOCKERHUB_PLATFORM:-linux/amd64}
+    pull_policy: missing
+
+  evaluation-gate:
+    build: !reset null
+    image: ${DOCKERHUB_USER:-tnvhoang}/mlops-paas-evaluation-gate:${DOCKERHUB_TAG:-local}
+    platform: ${DOCKERHUB_PLATFORM:-linux/amd64}
+    pull_policy: missing
+
+  training-runner:
+    build: !reset null
+    image: ${DOCKERHUB_USER:-tnvhoang}/mlops-paas-training-runner:${DOCKERHUB_TAG:-local}
+    platform: ${DOCKERHUB_PLATFORM:-linux/amd64}
+    pull_policy: missing
+
+  consumer:
+    build: !reset null
+    image: ${DOCKERHUB_USER:-tnvhoang}/mlops-paas-consumer:${DOCKERHUB_TAG:-local}
+    platform: ${DOCKERHUB_PLATFORM:-linux/amd64}
+    pull_policy: missing
+
+  minio-init:
+    build: !reset null
+    image: ${DOCKERHUB_USER:-tnvhoang}/mlops-paas-control-plane:${DOCKERHUB_TAG:-local}
+    platform: ${DOCKERHUB_PLATFORM:-linux/amd64}
+    pull_policy: missing
+
+  replay-evaluator:
+    build: !reset null
+    image: ${DOCKERHUB_USER:-tnvhoang}/mlops-paas-control-plane:${DOCKERHUB_TAG:-local}
+    platform: ${DOCKERHUB_PLATFORM:-linux/amd64}
+    pull_policy: missing

@@ -19,7 +19,7 @@ from src.database import (  # noqa: E402  # Initialize log summaries before data
 )
 
 CONTROL_PLANE_INTERNAL_URL = os.environ.get("CONTROL_PLANE_INTERNAL_URL", "").strip().rstrip("/")
-CONTROL_PLANE_AUTOMATIC_DRIFT_WEBHOOK_URL = os.environ.get("CONTROL_PLANE_AUTOMATIC_DRIFT_WEBHOOK_URL", "").strip() or (
+AUTOMATIC_DRIFT_WEBHOOK_URL = (
     f"{CONTROL_PLANE_INTERNAL_URL}/internal/webhooks/automatic-drift/" if CONTROL_PLANE_INTERNAL_URL else ""
 )
 WEBHOOK_SECRET = os.environ.get("CONTROL_PLANE_WEBHOOK_SECRET", "")
@@ -46,14 +46,14 @@ def retry_delay(attempts: int) -> int:
 
 def deliver(signal: dict) -> tuple[bool, str]:
     """Send one idempotent signal without exposing response payloads in logs."""
-    if not CONTROL_PLANE_AUTOMATIC_DRIFT_WEBHOOK_URL:
-        return False, "CONTROL_PLANE_AUTOMATIC_DRIFT_WEBHOOK_URL is not configured"
+    if not AUTOMATIC_DRIFT_WEBHOOK_URL:
+        return False, "CONTROL_PLANE_INTERNAL_URL is not configured"
     if not WEBHOOK_SECRET:
         return False, "CONTROL_PLANE_WEBHOOK_SECRET is not configured"
 
     try:
         response = requests.post(
-            CONTROL_PLANE_AUTOMATIC_DRIFT_WEBHOOK_URL,
+            AUTOMATIC_DRIFT_WEBHOOK_URL,
             headers={
                 "Authorization": f"Bearer {WEBHOOK_SECRET}",
                 "Content-Type": "application/json",

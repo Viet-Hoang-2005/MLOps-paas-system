@@ -90,11 +90,11 @@ def test_safe_extract_tar_rejects_links(tmp_path):
 def test_webhook_headers_and_post(monkeypatch):
     monkeypatch.setattr("src.io.time.sleep", Mock())
     monkeypatch.setenv("CONTROL_PLANE_WEBHOOK_SECRET", "secret")
-    assert cli.webhook_headers() == {"X-Control-Plane-Secret": "secret"}
+    assert cli.webhook_headers() == {"Authorization": "Bearer secret"}
     post = Mock(return_value=SimpleNamespace(status_code=200, text=""))
     monkeypatch.setattr(cli.requests, "post", post)
     cli.post_webhook("http://callback", {"status": "success"})
-    assert post.call_args.kwargs["headers"]["X-Control-Plane-Secret"] == "secret"
+    assert post.call_args.kwargs["headers"]["Authorization"] == "Bearer secret"
     assert post.call_args.kwargs["headers"]["Idempotency-Key"].startswith("build-")
     post.return_value = SimpleNamespace(status_code=500, text="bad")
     with pytest.raises(RuntimeError, match="could not be delivered"):

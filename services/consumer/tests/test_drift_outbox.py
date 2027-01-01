@@ -9,7 +9,7 @@ from src import drift_outbox as dispatcher
 def test_deliver_posts_internal_idempotent_signal(monkeypatch):
     monkeypatch.setattr(
         dispatcher,
-        "CONTROL_PLANE_AUTOMATIC_DRIFT_WEBHOOK_URL",
+        "AUTOMATIC_DRIFT_WEBHOOK_URL",
         "http://control-plane/internal/webhooks/automatic-drift/",
     )
     monkeypatch.setattr(dispatcher, "WEBHOOK_SECRET", "secret")
@@ -30,10 +30,10 @@ def test_deliver_posts_internal_idempotent_signal(monkeypatch):
 
 
 def test_deliver_rejects_missing_configuration(monkeypatch):
-    monkeypatch.setattr(dispatcher, "CONTROL_PLANE_AUTOMATIC_DRIFT_WEBHOOK_URL", "")
+    monkeypatch.setattr(dispatcher, "AUTOMATIC_DRIFT_WEBHOOK_URL", "")
     assert dispatcher.deliver({"model_version_id": "version-1", "idempotency_key": "signal-1"}) == (
         False,
-        "CONTROL_PLANE_AUTOMATIC_DRIFT_WEBHOOK_URL is not configured",
+        "CONTROL_PLANE_INTERNAL_URL is not configured",
     )
 
 

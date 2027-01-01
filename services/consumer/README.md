@@ -103,7 +103,7 @@ Mã nguồn của Consumer được tổ chức phân tách rõ ràng theo từn
 1. **Khởi động luồng nền:** Khi Consumer chạy, một thread độc lập mang tên `automatic-drift-outbox` được kích hoạt.
 2. **Khóa và lấy tín hiệu (Lease Claim):** Định kỳ mỗi `AUTOMATIC_DRIFT_OUTBOX_POLL_SECONDS` (mặc định 5s), thread gọi DB để claim tối đa 50 tín hiệu pending và gắn thời gian khóa `lease_seconds = 60s` (tránh việc nhiều replica cùng gửi một tín hiệu).
 3. **Gửi Webhook sang Control Plane:**
-   - Gửi HTTP `POST` tới `CONTROL_PLANE_AUTOMATIC_DRIFT_WEBHOOK_URL`.
+   - Gửi HTTP `POST` tới `${CONTROL_PLANE_INTERNAL_URL}/internal/webhooks/automatic-drift/`.
    - Header chứa `Authorization: Bearer <CONTROL_PLANE_WEBHOOK_SECRET>` và `Idempotency-Key`.
 4. **Xử lý phản hồi:**
    - **Thành công (Mã 2xx):** Đánh dấu trạng thái outbox là `published` và xóa khỏi hàng đợi chờ.
@@ -183,7 +183,7 @@ export DB_HOST_RO=localhost
 export DB_PORT=5432
 export DB_NAME=mlops_paas_db
 export DB_SCHEMA=control_plane
-export CONTROL_PLANE_AUTOMATIC_DRIFT_WEBHOOK_URL=http://localhost:8000/internal/webhooks/automatic-drift/
+export CONTROL_PLANE_INTERNAL_URL=http://localhost:8000
 export CONTROL_PLANE_WEBHOOK_SECRET=local-webhook-secret
 ```
 
@@ -204,7 +204,7 @@ python -m src.main
 | `KAFKA_BATCH_SIZE` | `500` | Số lượng bản ghi tối đa trong một đợt ghi (micro-batch) của mỗi partition. |
 | `KAFKA_DB_RETRY_INITIAL_SECONDS` | `5` | Thời gian backoff ban đầu khi gặp lỗi ghi DB hoặc lỗi commit offset. |
 | `KAFKA_DB_RETRY_MAX_SECONDS` | `60` | Thời gian backoff tối đa cho mỗi partition bị lỗi. |
-| `CONTROL_PLANE_AUTOMATIC_DRIFT_WEBHOOK_URL` | `""` | Địa chỉ Webhook nội bộ của Control Plane tiếp nhận tín hiệu drift. |
+| `CONTROL_PLANE_INTERNAL_URL` | `""` | Địa chỉ nội bộ của Control Plane (Consumer tự ghép `/internal/webhooks/automatic-drift/`). |
 | `CONTROL_PLANE_WEBHOOK_SECRET` | `""` | Khóa bí mật Bearer Token để xác thực với Control Plane. |
 | `AUTOMATIC_DRIFT_OUTBOX_POLL_SECONDS` | `5` | Chu kỳ quét bảng outbox của thread dispatcher (giây). |
 | `AUTOMATIC_DRIFT_OUTBOX_BATCH_SIZE` | `50` | Số lượng tín hiệu tối đa được claim trong mỗi lần quét outbox. |

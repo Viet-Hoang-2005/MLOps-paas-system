@@ -389,7 +389,7 @@ spec:
           - -H
           - "Content-Type: application/json"
           - -H
-          - "X-Control-Plane-Secret: $(CONTROL_PLANE_WEBHOOK_SECRET)"
+          - "Authorization: Bearer $(CONTROL_PLANE_WEBHOOK_SECRET)"
           - --data
           - '{"status":"{{workflow.status}}","error_message":"Argo workflow {{workflow.name}} finished with {{workflow.status}}"}'
         env:

@@ -15,7 +15,6 @@ from apps.mlflow.artifacts.api import MLflowArtifactsMultipartFallbackView, MLfl
 from apps.notifications.alerts import AlertWebhookEndpoint
 from apps.observability.execution.callbacks import ArgoRuntimeStopEndpoint, ExecutionObservationEndpoint
 from apps.training.jobs.callbacks import (
-    TrainingCancellationWebhookEndpoint,
     TrainingInputDownloadURLEndpoint,
     TrainingJobWebhookEndpoint,
     TrainingOutputUploadURLEndpoint,
@@ -55,10 +54,6 @@ urlpatterns = [
     path("internal/webhooks/builds/<uuid:build_id>/", BuildWebhookEndpoint.as_view()),
     path("internal/webhooks/deployments/<uuid:deployment_id>/", DeploymentWebhookEndpoint.as_view()),
     path("internal/webhooks/training-jobs/<uuid:job_id>/", TrainingJobWebhookEndpoint.as_view()),
-    path(
-        "internal/webhooks/training-jobs/<uuid:job_id>/cancellation/",
-        TrainingCancellationWebhookEndpoint.as_view(),
-    ),
     path("internal/training-jobs/<uuid:job_id>/output-upload-url/", TrainingOutputUploadURLEndpoint.as_view()),
     path("internal/training-jobs/<uuid:job_id>/input-download-urls/", TrainingInputDownloadURLEndpoint.as_view()),
     path("internal/training-jobs/<uuid:job_id>/runtime-config/", TrainingRuntimeConfigEndpoint.as_view()),

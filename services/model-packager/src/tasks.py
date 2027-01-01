@@ -98,7 +98,7 @@ def safe_extract_zip(archive_path: Path, destination: Path) -> None:
 
 def webhook_headers() -> dict[str, str]:
     secret = os.environ.get("CONTROL_PLANE_WEBHOOK_SECRET", "").strip()
-    return {"X-Control-Plane-Secret": secret} if secret else {}
+    return {"Authorization": f"Bearer {secret}"} if secret else {}
 
 
 def post_webhook(webhook_url: str, payload: dict) -> None:

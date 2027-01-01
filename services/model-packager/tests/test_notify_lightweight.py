@@ -22,7 +22,7 @@ def test_callback_preserves_payload_auth_and_idempotency(monkeypatch, tmp_path):
     notify.main()
     sent = post.call_args.kwargs
     assert sent["json"] == {"build_id": "example", "value": None, "image_uri": "registry/image:tag", "image_digest": "sha256:example"}
-    assert sent["headers"]["X-Control-Plane-Secret"] == "secret"
+    assert sent["headers"]["Authorization"] == "Bearer secret"
     assert sent["headers"]["Idempotency-Key"].startswith("build-example-")
     assert sent["allow_redirects"] is False
 
