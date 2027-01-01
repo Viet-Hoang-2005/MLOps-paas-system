@@ -9,7 +9,7 @@ import {
   setAuthSession,
 } from "@/shared/api/authSession";
 import axios, { type InternalAxiosRequestConfig } from "axios";
-import { apiBaseURL } from "./config";
+import { apiBaseURL, controlPlaneApiBaseURL } from "./config";
 import { isInvalidRefreshSession, SessionChangedError } from "./authErrors";
 
 export type RetryableRequestConfig = InternalAxiosRequestConfig & {
@@ -33,6 +33,15 @@ let pendingRefresh: { version: number; promise: Promise<string> } | null = null;
 
 const buildURL = (baseURL: string, path: string) =>
   `${baseURL.replace(/\/+$/, "")}${path}`;
+const hasAbsoluteOrPrefixedURL = (
+  url: string,
+  prefixes: (string | undefined)[],
+) =>
+  /^https?:\/\//i.test(url) ||
+  prefixes.some((raw) => {
+    const prefix = raw?.replace(/\/+$/, "");
+    return Boolean(prefix && (url === prefix || url.startsWith(`${prefix}/`)));
+  });
 const isPublicAuthRequest = (url = "") =>
   publicAuthPaths.some((path) => url.includes(path));
 
@@ -106,6 +115,16 @@ export const apiClient = axios.create({
 apiClient.interceptors.request.use(
   (config) => {
     attachSessionToken(config);
+    if (
+      config.url &&
+      hasAbsoluteOrPrefixedURL(config.url, [
+        config.baseURL,
+        apiBaseURL,
+        controlPlaneApiBaseURL,
+      ])
+    ) {
+      config.baseURL = "";
+    }
     if (!config.headers["X-Requested-With"]) {
       config.headers["X-Requested-With"] = "XMLHttpRequest";
     }
