@@ -17,7 +17,7 @@ from rest_framework.exceptions import ValidationError
 from common.api.exceptions import ServiceUnavailable
 from infrastructure.execution.docker_client import DockerClient
 
-IMAGE = "mlops-paas-training-runner:latest"
+IMAGE = "mlops-paas-training-runner:local"
 CACHE_KEY = "training:local-gpu:inventory:v1"
 LOCK_KEY = "training:local-gpu:probe-lock:v1"
 GPU_UUID = re.compile(r"^GPU-[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")

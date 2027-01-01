@@ -6,7 +6,7 @@ from common.api.exceptions import Conflict
 
 from .job_containers import labels_for
 
-IMAGE = "mlops-paas-training-runner:latest"
+IMAGE = "mlops-paas-training-runner:local"
 
 
 def names(job):

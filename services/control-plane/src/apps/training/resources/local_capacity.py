@@ -17,7 +17,7 @@ from apps.training.resources.models import LocalTrainingPool, LocalTrainingReser
 from common.api.exceptions import Conflict, ServiceUnavailable
 from infrastructure.execution.docker_client import DockerClient
 
-IMAGE = "mlops-paas-training-runner:latest"
+IMAGE = "mlops-paas-training-runner:local"
 CACHE_KEY = "training:local-resources:capacity:v1"
 LOCK_KEY = "training:local-resources:dispatch:v1"
 MIB = 1024 * 1024

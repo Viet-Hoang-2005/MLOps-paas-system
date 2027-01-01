@@ -44,7 +44,7 @@ services:
     build:
       context: ./services/control-plane
       dockerfile: Dockerfile
-    image: mlops-paas-control-plane
+    image: mlops-paas-control-plane:local
     restart: unless-stopped
     ports:
       - "8000:8000"
@@ -112,7 +112,7 @@ services:
     build:
       context: ./services/control-plane
       dockerfile: Dockerfile
-    image: mlops-paas-control-plane
+    image: mlops-paas-control-plane:local
     restart: unless-stopped
     environment:
       <<: [*control-plane-execution, *logging, *postgres-client, *s3-client]
@@ -168,7 +168,7 @@ services:
     build:
       context: ./services/control-plane
       dockerfile: Dockerfile
-    image: mlops-paas-control-plane
+    image: mlops-paas-control-plane:local
     restart: unless-stopped
     environment:
       <<: [*control-plane-execution, *logging, *postgres-client]
@@ -202,7 +202,7 @@ services:
     build:
       context: ./services/model-server
       dockerfile: Dockerfile
-    image: mlops-paas-model-server
+    image: mlops-paas-model-server:local
     restart: unless-stopped
     ports:
       - "5001:5000"
@@ -237,7 +237,7 @@ services:
     build:
       context: ./services/machine-learning-serving
       dockerfile: Dockerfile
-    image: mlops-paas-machine-learning-serving:latest
+    image: mlops-paas-machine-learning-serving:local
     environment:
       <<: *logging
     restart: "no"
@@ -255,7 +255,7 @@ services:
     build:
       context: ./services/deep-learning-serving
       dockerfile: Dockerfile
-    image: mlops-paas-deep-learning-serving:latest
+    image: mlops-paas-deep-learning-serving:local
     environment:
       <<: *log-format
     restart: "no"
@@ -297,7 +297,7 @@ services:
     build:
       context: ./services/model-packager
       dockerfile: Dockerfile
-    image: mlops-paas-model-packager
+    image: mlops-paas-model-packager:local
     restart: "no"
     command:
       - python
@@ -316,7 +316,7 @@ services:
     build:
       context: ./services/evidently
       dockerfile: Dockerfile
-    image: mlops-paas-evidently
+    image: mlops-paas-evidently:local
     restart: "no"
     command:
       - python
@@ -350,7 +350,7 @@ services:
     build:
       context: ./services/training-runner
       dockerfile: Dockerfile
-    image: mlops-paas-training-runner:latest
+    image: mlops-paas-training-runner:local
     restart: "no"
     command:
       - python
@@ -470,7 +470,7 @@ services:
     build:
       context: ./services/consumer
       dockerfile: Dockerfile
-    image: mlops-paas-consumer
+    image: mlops-paas-consumer:local
     restart: unless-stopped
     environment:
       <<: [*logging, *postgres-client, *kafka]
@@ -563,7 +563,7 @@ services:
     build:
       context: ./services/control-plane
       dockerfile: Dockerfile
-    image: mlops-paas-control-plane
+    image: mlops-paas-control-plane:local
     restart: "no"
     environment:
       <<: *s3-client
@@ -583,7 +583,7 @@ services:
     build:
       context: ./services/control-plane
       dockerfile: Dockerfile
-    image: mlops-paas-control-plane
+    image: mlops-paas-control-plane:local
     restart: unless-stopped
     working_dir: /replay
     user: "65532:65532"

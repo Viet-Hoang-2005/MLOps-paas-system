@@ -206,7 +206,7 @@ class DockerTrainingBackend:
             self.docker,
             job,
             "training",
-            image="mlops-paas-training-runner:latest",
+            image="mlops-paas-training-runner:local",
             name=f"training-{job.public_id}",
             environment=environment,
             network=settings.DOCKER_NETWORK_NAME,

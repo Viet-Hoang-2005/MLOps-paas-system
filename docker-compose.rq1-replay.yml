@@ -21,7 +21,7 @@ services:
     networks:
       - rq1-feedback
   rq1-evaluator:
-    image: mlops-paas-control-plane
+    image: mlops-paas-control-plane:local
     working_dir: /rq1
     user: "65532:65532"
     read_only: true
