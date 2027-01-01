@@ -11,6 +11,7 @@ export {
 
 export interface ResourceIdProps {
   value: string | null | undefined;
+  display?: string;
   maxLength?: number;
   copyable?: boolean;
   variant?: "inline" | "badge";
@@ -21,6 +22,7 @@ export interface ResourceIdProps {
 
 export function ResourceId({
   value,
+  display: displayProp,
   maxLength,
   copyable = true,
   variant = "inline",
@@ -31,7 +33,7 @@ export function ResourceId({
   const { t } = useTranslation("common");
   if (!value) return <span>—</span>;
 
-  const display = shortenResourceId(value, maxLength);
+  const display = displayProp ?? shortenResourceId(value, maxLength);
   const isBadge = variant === "badge";
   const textStyle = "text-style-body";
   const content = to ? (

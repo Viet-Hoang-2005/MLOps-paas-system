@@ -106,6 +106,11 @@ function RunDeploymentContent({
     ? t("workflow.stoppingDeployment")
     : t(attemptStatus.label);
   const attemptTone = stopping ? "warning" : attemptStatus.tone;
+  const deploying =
+    run.deploy.isPending ||
+    Boolean(
+      run.selected && ["pending", "deploying"].includes(run.selected.status),
+    );
   const error = run.error || run.deploy.error;
   const isDeploySuccess = Boolean(
     !stopping && (run.running || run.selected?.status === "succeeded"),
@@ -284,7 +289,7 @@ function RunDeploymentContent({
         )}
 
       <div className="flex flex-col gap-section">
-        {!viewingActiveAttempt && !stopping && (
+        {!viewingActiveAttempt && !stopping && !deploying && (
           <Input
             label={t("workflow.deploymentName")}
             size="md"
@@ -292,7 +297,7 @@ function RunDeploymentContent({
             placeholder={t("resourceName.placeholder", { ns: "common" })}
             value={deploymentName}
             onChange={(event) => setDeploymentName(event.target.value)}
-            disabled={!run.canDeploy || run.deploy.isPending}
+            disabled={!run.canDeploy}
           />
         )}
 
@@ -323,12 +328,7 @@ function RunDeploymentContent({
                     label: t("workflow.deploy"),
                     icon: <Play className="h-4 w-4" />,
                     type: "primary",
-                    loading:
-                      run.deploy.isPending ||
-                      Boolean(
-                        run.selected &&
-                        ["pending", "deploying"].includes(run.selected.status),
-                      ),
+                    loading: deploying,
                     disabled: !run.canDeploy || run.deploy.isPending,
                     onClick: () =>
                       run.deploy.mutate(deploymentName.trim() || undefined, {

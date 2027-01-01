@@ -56,7 +56,13 @@ export function LiveCtBanner({
               <Badge variant="info">{live.revision_display_name}</Badge>
             )}
             {live.active && live.episode_key && (
-              <ResourceId value={live.episode_key} />
+              <ResourceId
+                value={live.episode_key}
+                display={live.episode_key.replace(
+                  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
+                  (uuid) => uuid.slice(0, 8),
+                )}
+              />
             )}
           </div>
           <div className="flex flex-wrap gap-2">

@@ -28,7 +28,6 @@ import { Select } from "@/shared/components/ui/Select";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { formatDateTime, formatDuration } from "@/shared/i18n/formatters";
 import {
-  formatResourceLabel,
   shortenResourceId,
 } from "@/shared/lib/resourceName";
 import { toast } from "@/shared/lib/toastStore";
@@ -447,7 +446,7 @@ export default function TrainingModelPage() {
                   { value: "unassigned", label: t("studio.unassigned") },
                   ...(projects.data?.models ?? []).map((item) => ({
                     value: item.id,
-                    label: formatResourceLabel(item.name, item.id),
+                    label: item.name,
                   })),
                 ]}
               />
