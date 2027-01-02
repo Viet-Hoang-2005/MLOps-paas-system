@@ -3,7 +3,6 @@
 import io
 import json
 import uuid
-from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
 from django.conf import settings
@@ -28,14 +27,6 @@ from infrastructure.storage.paths import project_prefix
 PURPOSES = {"retrain": "initial_train", "validation": "validation", "calibration": "calibration", "reference": "reference"}
 PROFILE_RESOURCES = {"small": (1, 2048), "medium": (2, 4096), "large": (4, 8192)}
 MAX_MEDIUM_VCPU = MAX_POOL_VCPU // 2
-BUILTIN_FILES = Path(__file__).with_name("bank_marketing_hgb")
-
-
-def builtin_document():
-    path = validator.SCHEMA_DIR.parents[1] / "examples/v1/valid/recipe.bank-marketing-hgb.json"
-    document = json.loads(path.read_bytes())
-    document["workspace"]["snapshot_id"] = None
-    return document
 
 
 def capabilities():
@@ -89,14 +80,8 @@ def available(project, document, snapshot):
     return result
 
 
-def freeze(project, document=None):
-    if document is None:
-        document = builtin_document()
-        files = {name: (BUILTIN_FILES / name).read_bytes() for name in (
-            "train.py", "feature_schema.json", "config.json", "requirements.txt",
-        )}
-    else:
-        files = workspace_files(project, document)
+def freeze(project, document):
+    files = workspace_files(project, document)
     storage = S3Storage()
     prefix = f"{project_prefix(project.owner.tenant_id, project.public_id)}/ct/recipes"
     refs = {name: store(storage, prefix, name, raw) for name, raw in files.items()}
@@ -212,31 +197,31 @@ def validate_recipe(project, document, dataset_id=None):
     from apps.ctconfig import snapshots
     from apps.ctconfig.revisions import RevisionError
 
-    if document is None or document == {}:
-        document = builtin_document()
-        files = {name: (BUILTIN_FILES / name).read_bytes() for name in (
-            "train.py", "feature_schema.json", "config.json", "requirements.txt",
-        )}
-        warnings = []
-    else:
-        result = validator.validate(document, kind="training.recipe")
-        if result.errors:
-            return {
-                "valid": False,
-                "errors": [asdict(item) for item in result.errors[:100]],
-                "warnings": [asdict(item) for item in result.warnings[:100]],
-                "required_vcpu_seconds": None,
-            }
-        warnings = [asdict(item) for item in result.warnings[:100]]
-        try:
-            files = workspace_files(project, document)
-        except RevisionError as exc:
-            return {
-                "valid": False,
-                "errors": [{"code": exc.code, "path": "", "message": exc.message}],
-                "warnings": warnings,
-                "required_vcpu_seconds": required_seconds(document),
-            }
+    if not isinstance(document, dict) or not document:
+        return {
+            "valid": False,
+            "errors": [{"code": "validation_failed", "path": "", "message": "Provide a training recipe document."}],
+            "warnings": [],
+            "required_vcpu_seconds": None,
+        }
+    result = validator.validate(document, kind="training.recipe")
+    if result.errors:
+        return {
+            "valid": False,
+            "errors": [asdict(item) for item in result.errors[:100]],
+            "warnings": [asdict(item) for item in result.warnings[:100]],
+            "required_vcpu_seconds": None,
+        }
+    warnings = [asdict(item) for item in result.warnings[:100]]
+    try:
+        files = workspace_files(project, document)
+    except RevisionError as exc:
+        return {
+            "valid": False,
+            "errors": [{"code": exc.code, "path": "", "message": exc.message}],
+            "warnings": warnings,
+            "required_vcpu_seconds": required_seconds(document),
+        }
     if dataset_id:
         snapshot = snapshots.get_snapshot(project, dataset_id)
         schema = json.loads(files[document["workspace"]["feature_schema_file"]].decode())
@@ -264,13 +249,9 @@ def dry_run(project, document, dataset_id, actor):
     from apps.ctconfig.revisions import RevisionError
     from apps.training.resources.local_capacity import require_capacity
 
-    if document is None or document == {}:
-        document = builtin_document()
-        files = {name: (BUILTIN_FILES / name).read_bytes() for name in (
-            "train.py", "feature_schema.json", "config.json", "requirements.txt",
-        )}
-    else:
-        files = workspace_files(project, document)
+    if not isinstance(document, dict) or not document:
+        raise RevisionError("validation_failed", "Provide a training recipe document.", 400)
+    files = workspace_files(project, document)
     snapshot = snapshots.get_snapshot(project, dataset_id)
     if not all(snapshot.split_counts.get(purpose) for purpose in PURPOSES.values()):
         raise RevisionError("feature_blocked", "The selected dataset snapshot is missing required training splits.", 422)

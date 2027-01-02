@@ -18,8 +18,8 @@ const replay = (id: string) => controlPlaneURL(`/experiments/replays/${id}/`);
 export const automationApi = {
   recipes: async (id: string, signal: AbortSignal) =>
     (await apiClient.get<RecipeCatalog>(recipes(id), { signal })).data,
-  freeze: async (id: string, recipe?: RecipeDocument) =>
-    (await apiClient.post<FrozenRecipe>(recipes(id), recipe ?? {})).data,
+  freeze: async (id: string, recipe: RecipeDocument) =>
+    (await apiClient.post<FrozenRecipe>(recipes(id), recipe)).data,
   deleteRecipe: async (id: string, recipeId: string) => {
     await apiClient.delete(`${recipes(id)}${recipeId}/`);
   },
@@ -35,24 +35,24 @@ export const automationApi = {
     ).data,
   validateRecipe: async (
     id: string,
-    document?: RecipeDocument,
+    document: RecipeDocument,
     datasetId?: string | null,
   ) =>
     (
       await apiClient.post<RecipeValidationResponse>(`${recipes(id)}validate/`, {
-        document: document ?? {},
+        document,
         ...(datasetId ? { dataset_id: datasetId } : {}),
       })
     ).data,
   dryRunRecipe: async (
     id: string,
     datasetId: string,
-    document?: RecipeDocument,
+    document: RecipeDocument,
   ) =>
     (
       await apiClient.post<RecipeDryRunResponse>(`${recipes(id)}dry-run/`, {
         dataset_id: datasetId,
-        ...(document ? { document } : {}),
+        document,
       })
     ).data,
   candidate: async (id: string, signal: AbortSignal) =>

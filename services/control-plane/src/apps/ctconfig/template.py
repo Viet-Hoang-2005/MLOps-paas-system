@@ -8,7 +8,7 @@ B4 = {
     "document": {
         "kind": "ct.policy",
         "schema_version": SCHEMA_VERSION,
-        "title": "B4 policy",
+        "title": "",
         "template": "b4",
         "mode": "replay",
         "seed": 1701,

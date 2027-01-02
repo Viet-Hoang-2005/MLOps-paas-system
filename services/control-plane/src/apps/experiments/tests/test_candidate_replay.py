@@ -39,12 +39,28 @@ def test_only_owner_can_approve_a_session_run(world, django_user_model, settings
 
 @pytest.fixture
 def candidate_world(world, settings, monkeypatch):  # noqa: F811
+    import hashlib
+    import io
+    import json
+    from zipfile import ZipFile
+
     from apps.ct import recipes
     from apps.ct.tests.test_core import ObjectStore
+    from apps.training.jobs.models import TrainingJob
+    from apps.training.jobs.storage_scope import expected_training_uris
+    from apps.training.outputs.models import TrainingOutput
+    from apps.training.workspace.models import TrainingWorkspace
+    from common.contracts import validator
     from common.contracts.validator import checksum
 
+    class _RecipeStore(ObjectStore):
+        bucket = "artifacts"
+
+        def read(self, uri, max_bytes=None):
+            return self.objects[uri]
+
     settings.CT_CANDIDATE_ENABLED = True
-    storage = ObjectStore()
+    storage = _RecipeStore()
     monkeypatch.setattr(recipes, "S3Storage", lambda: storage)
     world.storage = storage
     url = f"/api/projects/{world.project.public_id}/ct/configurations/recipes/"
@@ -52,10 +68,60 @@ def candidate_world(world, settings, monkeypatch):  # noqa: F811
     assert listing["candidate_enabled"] is True and listing["recipes"] == []
     assert set(listing["capabilities"]["supported_flavors"]) == {"sklearn", "pytorch"}
     assert listing["capabilities"]["cpu_profiles"] == ["small", "medium", "large"]
-    result = world.client.post(url, {}, format="json")
+
+    recipe_doc = json.loads((validator.SCHEMA_DIR.parents[1] / "examples/v1/valid/recipe.bank-marketing-hgb.json").read_bytes())
+    requirements_text = "scikit-learn==1.6.1\n"
+    workspace = TrainingWorkspace.objects.create(
+        owner=world.project.owner,
+        entry_point="train.py",
+        model_flavor="sklearn",
+    )
+    job = TrainingJob.objects.create(
+        workspace=workspace,
+        owner=world.project.owner,
+        project=None,
+        backend="docker",
+        storage_layout="tenant",
+        status="completed",
+        model_flavor="sklearn",
+        entry_point="train.py",
+        input_revision=workspace.revision,
+        vcpu=2,
+        memory_mb=4096,
+        max_runtime_seconds=900,
+        requirements_text=requirements_text,
+    )
+    uris = expected_training_uris(job, storage.bucket)
+    buf = io.BytesIO()
+    with ZipFile(buf, "w") as archive:
+        archive.writestr("train.py", "print('train')\n")
+        archive.writestr("config.json", json.dumps({"max_iter": 10}))
+        archive.writestr("requirements.txt", requirements_text)
+        archive.writestr("feature_schema.json", json.dumps({"feature_order": ["x"]}))
+    storage.objects[uris["code"]] = buf.getvalue()
+    job.code_snapshot_uri = uris["code"]
+    job.output_uri = uris["output"]
+    job.save(update_fields=["code_snapshot_uri", "output_uri"])
+    for role, filename in recipe_doc["outputs"].items():
+        group = "model" if role == "model" else "metadata"
+        rel = f"Model/{filename}" if group == "model" else f"Metadata/{filename}"
+        uri = f"{uris['output'].rstrip('/')}/{rel}"
+        raw = b"{}" if filename.endswith(".json") else b"binary-model"
+        storage.objects[uri] = raw
+        TrainingOutput.objects.create(
+            job=job,
+            relative_path=rel,
+            s3_uri=uri,
+            checksum=hashlib.sha256(raw).hexdigest(),
+            size_bytes=len(raw),
+            metadata={"contract": 2, "group": group},
+        )
+    recipe_doc["workspace"]["snapshot_id"] = str(job.public_id)
+
+    result = world.client.post(url, recipe_doc, format="json")
     assert result.status_code == 201, result.json()
     world.recipe = result.json()
-    assert world.client.post(url, {}, format="json").json() == world.recipe
+    assert world.client.post(url, recipe_doc, format="json").json() == world.recipe
     for purpose in ("initial_train", "validation", "calibration", "reference", "historical_holdout"):
         world.dataset.sets[purpose] = {"rows": 6, "sha256": "2" * 64}
     world.dataset.save(update_fields=["sets"])
@@ -287,15 +353,17 @@ def test_retrain_queues_one_job_and_hides_gate_rows(candidate_world, monkeypatch
     assert "scikit-learn==" in requirements
 
 
-def test_frozen_hgb_files_match_m0():
-    from pathlib import Path
-
-    from apps.ct.recipes import BUILTIN_FILES
-
-    original = next(folder / "models/bank-marketing-hgb/training" for folder in Path(__file__).resolve().parents
-                    if (folder / "models/bank-marketing-hgb/training").is_dir())
-    for name in ("train.py", "config.json", "requirements.txt", "feature_schema.json"):
-        assert (BUILTIN_FILES / name).read_text(encoding="utf-8") == (original / name).read_text(encoding="utf-8")
+def test_empty_recipe_payload_is_rejected(candidate_world):
+    url = f"/api/projects/{candidate_world.project.public_id}/ct/configurations/recipes/"
+    assert candidate_world.client.post(url, {}, format="json").status_code == 400
+    val = candidate_world.client.post(f"{url}validate/", {"document": {}}, format="json")
+    assert val.status_code == 200 and val.json()["valid"] is False
+    dry = candidate_world.client.post(
+        f"{url}dry-run/",
+        {"dataset_id": str(candidate_world.dataset.public_id), "document": {}},
+        format="json",
+    )
+    assert dry.status_code == 400
 
 
 def test_candidate_without_a_run_returns_json_null(candidate_world):

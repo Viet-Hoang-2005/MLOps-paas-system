@@ -26,6 +26,7 @@ export interface SelectProps {
   wrapperClassName?: string;
   disabled?: boolean;
   required?: boolean;
+  footer?: ReactNode;
   "aria-label"?: string;
 }
 
@@ -52,6 +53,7 @@ export function Select({
   wrapperClassName,
   disabled = false,
   required = false,
+  footer,
   "aria-label": ariaLabel,
 }: SelectProps) {
   const generatedId = useId();
@@ -73,14 +75,13 @@ export function Select({
             ariaLabel || (typeof label === "string" ? label : undefined)
           }
           className={cn(
-            "flex w-full items-center justify-between gap-3 rounded-surface border bg-surface text-left text-style-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20",
+            "group flex w-full items-center justify-between gap-3 rounded-surface border bg-surface text-left text-style-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20",
             size ? selectSizeClasses[size] : "h-12 px-4",
             open ? "border-ring" : "border-input hover:border-input-hover",
             !selectedOption
               ? "text-color-muted-foreground"
               : "text-color-foreground",
-            disabled &&
-              "cursor-not-allowed opacity-60 hover:border-input pointer-events-none",
+            "disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-disabled disabled:text-color-foreground-disabled disabled:hover:border-border",
             className,
           )}
         >
@@ -88,7 +89,7 @@ export function Select({
             <div className="flex min-w-0 items-center gap-3">
               {icon && (
                 <span
-                  className="pointer-events-none shrink-0 text-color-muted-foreground"
+                  className="pointer-events-none shrink-0 text-color-muted-foreground group-disabled:text-color-foreground-disabled"
                   aria-hidden="true"
                 >
                   {icon}
@@ -100,12 +101,12 @@ export function Select({
               {selectedOption?.badge}
             </div>
             {selectedOption?.hint && (
-              <span className="shrink-0 text-style-body text-color-muted-foreground font-normal">
+              <span className="shrink-0 text-style-body text-color-muted-foreground font-normal group-disabled:text-color-foreground-disabled">
                 {selectedOption.hint}
               </span>
             )}
           </div>
-          <ChevronDown className="h-4 w-4 shrink-0 text-color-muted-foreground" />
+          <ChevronDown className="h-4 w-4 shrink-0 text-color-muted-foreground group-disabled:text-color-foreground-disabled" />
         </button>
       </Popover.Trigger>
       <Popover.Portal>
@@ -154,6 +155,14 @@ export function Select({
               </button>
             ))}
           </div>
+          {footer && (
+            <div
+              className="mt-1 border-t border-border pt-1"
+              onClick={() => setOpen(false)}
+            >
+              {footer}
+            </div>
+          )}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

@@ -162,7 +162,7 @@ describe("Continuous Training page", () => {
     expect(
       screen.getByRole("columnheader", { name: "Usage" }),
     ).toBeVisible();
-    expect(screen.getByText("Pilot project")).toBeVisible();
+    expect(screen.getByText("Live Continuous Training")).toBeVisible();
     expect(
       screen.getByRole("heading", { name: "Quality timeline" }),
     ).toBeVisible();
@@ -187,7 +187,7 @@ describe("Continuous Training page", () => {
     await user.click(link);
     expect(await screen.findByText("window-checksum")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Back" }));
-    expect(await screen.findByText("Pilot project")).toBeVisible();
+    expect(await screen.findByText("Live Continuous Training")).toBeVisible();
     expect(ctApi.overview).toHaveBeenLastCalledWith(
       "project",
       "run A",

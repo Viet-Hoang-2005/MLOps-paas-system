@@ -530,7 +530,7 @@ it("opens Live automation with Replay disabled by the service plan", async () =>
 
   open("automation");
   expect(
-    await screen.findByRole("combobox", { name: "Published policy revision" }),
+    await screen.findByRole("heading", { name: "Automation" }),
   ).toBeVisible();
   expect(screen.queryByRole("button", { name: "Replay" })).toBeNull();
 });

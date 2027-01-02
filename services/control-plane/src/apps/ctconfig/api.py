@@ -182,12 +182,12 @@ class RecipeEndpoint(ConfigEndpoint):
         project = self.project(request, project_id, lock=True)
         if not recipes.enabled(project):
             raise NotFound()
-        if request.data != {}:
-            result = validator.validate(request.data, kind="training.recipe")
-            if result.errors:
-                raise InvalidRequest(result.errors)
-        document = request.data if request.data != {} else None
-        return Response(self.render(recipes.freeze(project, document)), status=201)
+        if not isinstance(request.data, dict) or not request.data:
+            raise RevisionError("validation_failed", "Provide a training recipe document.", 400)
+        result = validator.validate(request.data, kind="training.recipe")
+        if result.errors:
+            raise InvalidRequest(result.errors)
+        return Response(self.render(recipes.freeze(project, request.data)), status=201)
 
     @staticmethod
     def render(recipe):
@@ -256,10 +256,11 @@ class RecipeDryRunEndpoint(ConfigEndpoint):
         except ValueError as exc:
             raise RevisionError("validation_failed", "Use a valid dataset ID.", 400) from exc
         document = request.data.get("document")
-        if document is not None and document != {}:
-            result = validator.validate(document, kind="training.recipe")
-            if result.errors:
-                raise InvalidRequest(result.errors)
+        if not isinstance(document, dict) or not document:
+            raise RevisionError("validation_failed", "Provide a training recipe document.", 400)
+        result = validator.validate(document, kind="training.recipe")
+        if result.errors:
+            raise InvalidRequest(result.errors)
         return Response(recipes.dry_run(project, document, dataset_id, request.user), status=201)
 
 

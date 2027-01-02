@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { routes } from "@/app/router/paths";
+import { ModelSelectionContext } from "@/features/projects/hooks/useModelSelection";
 import {
   CheckCircle2,
   Database,
@@ -17,8 +18,9 @@ import {
 } from "@/shared/components/feedback/StepLine";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
-import { Picker } from "@/shared/components/ui/Picker";
+import { Select } from "@/shared/components/ui/Select";
 import { Title } from "@/shared/components/layout/Title";
+import { formatResourceLabel } from "@/shared/lib/resourceName";
 import { CtSetup } from "./CtSetup";
 import { Datasets } from "@/features/ct/components/datasets/Datasets";
 import { Revisions } from "@/features/ct/components/revisions/Revisions";
@@ -47,15 +49,10 @@ export default function CtWorkspace({
 }) {
   const { t } = useCtFormatters();
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const [, setParams] = useSearchParams();
   const [setupVersionId, setSetupVersionId] = useState("");
-  const goalMode: "live" | "replay" =
-    params.get("mode") === "live" ? "live" : "replay";
-  const setGoalMode = (mode: "live" | "replay") => {
-    const next = new URLSearchParams(params);
-    next.set("mode", mode);
-    setParams(next, { replace: true });
-  };
+  const [automationReady, setAutomationReady] = useState(false);
+  const modelSelection = useContext(ModelSelectionContext);
   const canViewSetup = Boolean(access.revisions || access.datasets);
   const setupReadiness = useQuery({
     queryKey: ctQueryKeys.setup(projectId, setupVersionId || undefined),
@@ -161,7 +158,8 @@ export default function CtWorkspace({
       return (
         hasInputSchema &&
         (hasReadyDataset || hasPublishedPolicy) &&
-        (hasAutomation || hasPublishedPolicy)
+        (hasAutomation || hasPublishedPolicy) &&
+        (tab !== "automation" || automationReady)
       );
     if (step.id === "automation")
       return (
@@ -179,13 +177,13 @@ export default function CtWorkspace({
       ? workflowSteps[activeStepIndex + 1]
       : undefined;
   const canGoNext = Boolean(
-    nextStep && canNavigateToStep(nextStep, activeStepIndex + 1),
+    nextStep &&
+      canNavigateToStep(nextStep, activeStepIndex + 1) &&
+      (tab !== "automation" || automationReady),
   );
 
   function goToStep(stepId: string) {
-    const next = new URLSearchParams({ tab: stepId });
-    if (goalMode === "live") next.set("mode", "live");
-    setParams(next);
+    setParams(new URLSearchParams({ tab: stepId }));
   }
 
   const stepLineNode = (
@@ -197,31 +195,6 @@ export default function CtWorkspace({
         canClickStep={(step, index) => canNavigateToStep(step, index)}
         onStepClick={(step) => goToStep(step.id)}
         className="@container min-w-0"
-      />
-    </Card>
-  );
-
-  const goalModeNode = (
-    <Card as="section" padding="md" gap="group">
-      <Title
-        title={t("ui.goalModes.title")}
-        description={t("ui.goalModes.description")}
-      />
-      <Picker
-        value={goalMode}
-        onChange={setGoalMode}
-        options={[
-          {
-            value: "replay",
-            title: t("ui.goalModes.replay"),
-            description: t("ui.goalModes.replayHint"),
-          },
-          {
-            value: "live",
-            title: t("ui.goalModes.live"),
-            description: t("ui.goalModes.liveHint"),
-          },
-        ]}
       />
     </Card>
   );
@@ -274,15 +247,53 @@ export default function CtWorkspace({
   );
 
   if (tab === "setup") {
+    const projectOptions = (modelSelection?.models ?? []).map((model) => ({
+      value: model.id,
+      label: formatResourceLabel(model.name, model.id),
+    }));
+    if (
+      modelSelection &&
+      projectId &&
+      !projectOptions.some((option) => option.value === projectId)
+    ) {
+      projectOptions.unshift({
+        value: projectId,
+        label: projectId,
+      });
+    }
     return (
       <section className="flex flex-1 min-h-0 flex-col min-w-0 gap-section">
         {stepLineNode}
-        {goalModeNode}
-        <CtSetup
-          projectId={projectId}
-          versionId={setupVersionId}
-          onVersionChange={setSetupVersionId}
-        />
+        {modelSelection && (
+          <Card as="section" padding="md" gap="group" className="min-w-0">
+            <Title
+              title={t("setup.projectTitle")}
+              description={t("setup.projectDescription")}
+            />
+            <Select
+              size="lg"
+              aria-label={t("setup.projectLabel")}
+              required
+              value={projectId}
+              placeholder={t("setup.projectPlaceholder")}
+              disabled={modelSelection.loading || projectOptions.length === 0}
+              options={projectOptions}
+              onChange={(nextProjectId) => {
+                if (!nextProjectId || nextProjectId === projectId) return;
+                setSetupVersionId("");
+                modelSelection.selectModel(nextProjectId);
+                navigate(`${routes.projectCtConfigure(nextProjectId)}?tab=setup`);
+              }}
+            />
+          </Card>
+        )}
+        {projectId && (
+          <CtSetup
+            projectId={projectId}
+            versionId={setupVersionId}
+            onVersionChange={setSetupVersionId}
+          />
+        )}
         {stepFooterNode}
       </section>
     );
@@ -303,10 +314,7 @@ export default function CtWorkspace({
                   <Automation
                     projectId={projectId}
                     snapshots={snapshots}
-                    revisions={rows}
-                    canReplay={access.replay}
-                    canLive={access.live_ct}
-                    canAutoCutover={access.automatic_cutover}
+                    onReadyChange={setAutomationReady}
                   />
                 ) : (
                   <Replay
@@ -331,7 +339,6 @@ export default function CtWorkspace({
               canComputeBaseline={access.baseline}
               canLive={access.live_ct}
               canAutoCutover={access.automatic_cutover}
-              defaultMode={goalMode}
             />
           )}
         </CtContent>

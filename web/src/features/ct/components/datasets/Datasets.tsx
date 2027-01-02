@@ -14,7 +14,7 @@ import { Stack } from "@/shared/components/layout/Stack";
 import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
-import { Input } from "@/shared/components/ui/Input";
+import { Search } from "@/shared/components/ui/Search";
 import { DataViewer } from "@/shared/components/viewers/DataViewer";
 import { defaultDisplayName } from "@/shared/lib/resourceName";
 import { DatasetSnapshotCard } from "./DatasetSnapshotCard";
@@ -23,7 +23,7 @@ import {
   type DatasetPreviewSource,
 } from "./DatasetUploadDialog";
 import type { DatasetView } from "@/features/ct/workspaceTypes";
-import { Upload, DatabaseBackup, Search } from "lucide-react";
+import { Upload, DatabaseBackup, SearchX } from "lucide-react";
 
 export function Datasets({
   projectId,
@@ -187,47 +187,95 @@ export function Datasets({
           }
         />
       ) : (
-        <Stack gap="inline">
-          <div className="w-full sm:w-72">
-            <Input
-              size="md"
-              icon={<Search className="h-4 w-4" />}
-              aria-label={t("fields.searchPlaceholder")}
-              placeholder={t("fields.searchPlaceholder")}
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
+        <Stack gap="group" className="flex-1">
+          <Search
+            wrapperClassName="w-full sm:w-82"
+            aria-label={t("fields.searchPlaceholder")}
+            placeholder={t("fields.searchPlaceholder")}
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            onClear={() => setSearchTerm("")}
+          />
+          {filteredSnapshots.length === 0 ? (
+            <Placeholder
+              className="flex-1"
+              icon={<SearchX className="size-6" />}
+              title={t("fields.noMatchesTitle")}
+              description={t("fields.noMatchesDescription", {
+                query: searchTerm.trim(),
+              })}
+              action={
+                <Button variant="secondary" onClick={() => setSearchTerm("")}>
+                  {t("fields.clearSearch")}
+                </Button>
+              }
             />
-          </div>
+          ) : (
           <Card padding="none">
             <ul className="divide-y divide-border">
-              {filteredSnapshots.map((snapshot) => (
-                <DatasetSnapshotCard
-                  key={snapshot.id}
-                  projectId={projectId}
-                  snapshot={snapshot}
-                  isPreviewActive={
-                    !previewSource && activeSnapshot?.id === snapshot.id
-                  }
-                  onPreview={() => {
-                    const alreadyActive =
-                      !previewSource && activeSnapshot?.id === snapshot.id;
-                    if (alreadyActive) {
-                      void snapshotDetail.refetch();
-                      if (snapshotDetail.data?.download_url) {
-                        void snapshotCsvPreview.refetch();
+              {filteredSnapshots.map((snapshot) => {
+                const isActive =
+                  !previewSource && activeSnapshot?.id === snapshot.id;
+                return (
+                  <DatasetSnapshotCard
+                    key={snapshot.id}
+                    projectId={projectId}
+                    snapshot={snapshot}
+                    isPreviewActive={isActive}
+                    onPreview={() => {
+                      if (isActive) {
+                        void snapshotDetail.refetch();
+                        if (snapshotDetail.data?.download_url) {
+                          void snapshotCsvPreview.refetch();
+                        }
+                        return;
                       }
-                      return;
-                    }
-                    setPreviewSource(null);
-                    setSelectedSnapshotId(snapshot.id);
-                  }}
-                />
-              ))}
+                      setPreviewSource(null);
+                      setSelectedSnapshotId(snapshot.id);
+                    }}
+                  >
+                    {isActive && showViewer && (
+                      <div className="h-125 w-full overflow-hidden">
+                        {missingArtifactUrl ? (
+                          <Placeholder
+                            variant="error"
+                            className="h-full justify-center"
+                            description={t("self.error")}
+                          />
+                        ) : hasViewerError ? (
+                          <Placeholder
+                            variant="error"
+                            className="h-full justify-center"
+                            description={getApiErrorMessage(
+                              viewerError,
+                              t("self.error"),
+                            )}
+                            onRetry={() => {
+                              if (snapshotDetail.isError)
+                                void snapshotDetail.refetch();
+                              else void snapshotCsvPreview.refetch();
+                            }}
+                          />
+                        ) : (
+                          <DataViewer
+                            key={activeKey}
+                            title={activeTitle}
+                            initialCsvText={activePreview.data ?? ""}
+                            loading={viewerLoading}
+                            readOnly
+                          />
+                        )}
+                      </div>
+                    )}
+                  </DatasetSnapshotCard>
+                );
+              })}
             </ul>
           </Card>
+          )}
         </Stack>
       )}
-      {showViewer && (
+      {previewSource && showViewer && (
         <div className="h-125 w-full overflow-hidden">
           {missingArtifactUrl ? (
             <Placeholder
@@ -240,11 +288,7 @@ export function Datasets({
               variant="error"
               className="h-full justify-center"
               description={getApiErrorMessage(viewerError, t("self.error"))}
-              onRetry={() => {
-                if (previewSource) void activePreview.refetch();
-                else if (snapshotDetail.isError) void snapshotDetail.refetch();
-                else void snapshotCsvPreview.refetch();
-              }}
+              onRetry={() => void activePreview.refetch()}
             />
           ) : (
             <DataViewer

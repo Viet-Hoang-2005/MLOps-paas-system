@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, RefreshCw, Trash2 } from "lucide-react";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
@@ -20,11 +20,13 @@ export function DatasetSnapshotCard({
   snapshot,
   isPreviewActive = false,
   onPreview,
+  children,
 }: {
   projectId: string;
   snapshot: DatasetView;
   isPreviewActive?: boolean;
   onPreview?: () => void;
+  children?: ReactNode;
 }) {
   const { t, number } = useCtFormatters();
   const client = useQueryClient();
@@ -92,7 +94,7 @@ export function DatasetSnapshotCard({
                 snapshot.is_default_name ?? !snapshot.display_name
               }
               editable={!snapshot.read_only && snapshot.state !== "deleting"}
-              textClassName="wrap-anywhere text-style-heading text-color-foreground"
+              textClassName="wrap-anywhere text-style-section-title text-color-foreground"
               onSave={async (nextName) => {
                 await ctWorkspaceApi.renameDataset(
                   projectId,
@@ -127,23 +129,18 @@ export function DatasetSnapshotCard({
               )}
             </Badge>
           </div>
-          <p className="wrap-anywhere text-style-caption text-color-muted-foreground">
+          <p className="wrap-anywhere text-style-body text-color-muted-foreground">
             {snapshot.file_name}
             {snapshot.rows != null
               ? ` · ${t("self.rows", { value: number(snapshot.rows) })} · ${t("self.positive", { value: number(snapshot.positive_rows) })}`
               : ""}
           </p>
-          {snapshot.referenced_by > 0 && (
-            <p className="text-style-caption text-color-muted-foreground">
-              {t("self.referenced", { value: number(snapshot.referenced_by) })}
-            </p>
-          )}
         </div>
         <div className="flex flex-wrap gap-2">
           {snapshot.state === "failed" && (
             <>
               <Button
-                size="sm"
+                size="md"
                 variant="secondary"
                 loading={retrying}
                 disabled={retrying}
@@ -152,7 +149,7 @@ export function DatasetSnapshotCard({
                 {t("self.retryValidation")}
               </Button>
               <Button
-                size="sm"
+                size="md"
                 variant="secondary"
                 aria-expanded={showErrors}
                 onClick={() => setShowErrors(!showErrors)}
@@ -163,7 +160,7 @@ export function DatasetSnapshotCard({
           )}
           {snapshot.state === "ready" && onPreview && (
             <Button
-              size="sm"
+              size="md"
               variant={"info-outline"}
               aria-pressed={isPreviewActive}
               icon={
@@ -179,7 +176,7 @@ export function DatasetSnapshotCard({
             </Button>
           )}
           <Button
-            size="sm"
+            size="md"
             variant="danger-outline"
             icon={<Trash2 className="h-4 w-4" />}
             disabled={cannotDelete}
@@ -190,6 +187,13 @@ export function DatasetSnapshotCard({
         </div>
       </div>
       {error && <Callout role="alert" variant="danger" title={error} />}
+      {snapshot.referenced_by > 0 && (
+        <Callout
+          variant="info"
+          title={t("self.referenced", { value: number(snapshot.referenced_by) })}
+          description={t("self.referencedDescription")}
+        />
+      )}
       {snapshot.error_summary.map((issue) => (
         <p key={issue.code} className="text-style-body text-color-danger">
           {number(issue.count)} ·{" "}
@@ -219,6 +223,7 @@ export function DatasetSnapshotCard({
           )}
         </div>
       )}
+      {children}
       <ConfirmDialog
         open={confirmOpen}
         title={t("ui.confirmDeleteSnapshotTitle")}

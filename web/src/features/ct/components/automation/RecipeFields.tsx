@@ -1,6 +1,5 @@
 import { useTranslation } from "react-i18next";
 import { Title } from "@/shared/components/layout/Title";
-import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
 import { Divider } from "@/shared/components/ui/Divider";
 import { Input } from "@/shared/components/ui/Input";
 import { Select, type SelectOption } from "@/shared/components/ui/Select";
@@ -140,13 +139,9 @@ export function RecipeFields({
       ? ["raw_logit"]
       : ["decision_function", "predict_proba_logit"];
   const accelType = recipe.resources.accelerator_type ?? "none";
-  const hasFileMappingError = errors.some((issue) =>
-    /\/(workspace|inputs|outputs)\//.test(issue.path),
-  );
 
   return (
     <div className="flex flex-col gap-page">
-      <Divider />
       <div className={group}>
         <Title
           className="col-span-full"
@@ -154,10 +149,9 @@ export function RecipeFields({
           description={t("p4.setupDescription")}
         />
         <Input
-          required
           size="lg"
           maxLength={80}
-          label={t("self.params.title.name")}
+          label={`${t("p4.recipeTitle")} (${t("setup.optional")})`}
           placeholder={t("p4.titlePlaceholder")}
           value={recipe.title}
           error={fieldError("/title")}
@@ -330,13 +324,14 @@ export function RecipeFields({
         )}
       </div>
 
-      <CollapsibleSection
-        title={t("ui.advancedFiles")}
-        defaultOpen={hasFileMappingError}
-        contentClassName="flex flex-col gap-page"
-      >
-        <div className={group}>
-          {workspaceFiles.map((key) => {
+      <Divider />
+      <div className={group}>
+        <Title
+          className="col-span-full"
+          title={t("ui.advancedFiles")}
+          description={t("p4.workspaceFilesDescription")}
+        />
+        {workspaceFiles.map((key) => {
             const options = workspaceFileOptions(
               snapshotInputEntries,
               key,
@@ -387,9 +382,11 @@ export function RecipeFields({
         </div>
         <Divider />
         <div className={group}>
-          <h4 className="col-span-full text-style-heading text-color-foreground">
-            {t("p4.inputs")}
-          </h4>
+          <Title
+            className="col-span-full"
+            title={t("p4.inputs")}
+            description={t("p4.inputsDescription")}
+          />
           {recipe.inputs.map((input, index) => (
             <div key={input.role} className="contents">
               {(["file_name", "config_key"] as const).map((key) => (
@@ -425,9 +422,11 @@ export function RecipeFields({
         </div>
         <Divider />
         <div className={group}>
-          <h4 className="col-span-full text-style-heading text-color-foreground">
-            {t("p4.outputs")}
-          </h4>
+          <Title
+            className="col-span-full"
+            title={t("p4.outputs")}
+            description={t("p4.outputsDescription")}
+          />
           {requiredOutputRoles.map((role) => {
             const options = outputFileOptions(
               snapshotOutputs,
@@ -537,7 +536,6 @@ export function RecipeFields({
             );
           })()}
         </div>
-      </CollapsibleSection>
     </div>
   );
 }

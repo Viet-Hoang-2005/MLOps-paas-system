@@ -1,3 +1,4 @@
+import { Pause, Play } from "lucide-react";
 import { useState } from "react";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { ResourceId } from "@/shared/components/data-display/ResourceId";
@@ -69,6 +70,7 @@ export function LiveCtBanner({
             {canActivate && (
               <Button
                 size="md"
+                icon={<Play className="h-4 w-4" />}
                 disabled={busy}
                 onClick={() => setConfirmAction("activate")}
               >
@@ -79,6 +81,7 @@ export function LiveCtBanner({
               <Button
                 size="md"
                 variant="danger"
+                icon={<Pause className="h-4 w-4" />}
                 disabled={busy}
                 onClick={() => setConfirmAction("deactivate")}
               >
@@ -100,7 +103,7 @@ export function LiveCtBanner({
         )}
       </Card>
 
-      {confirmAction && selected && (
+      {confirmAction && (confirmAction === "deactivate" || selected) && (
         <ConfirmDialog
           open
           title={t(
@@ -116,11 +119,11 @@ export function LiveCtBanner({
           description={t(
             confirmAction === "activate"
               ? live.public_endpoint &&
-                selected.document.cutover.mode === "automatic"
+                selected?.document.cutover.mode === "automatic"
                 ? "liveCt.confirmPublicAutomatic"
                 : "liveCt.confirmActivate"
               : "liveCt.confirmDeactivate",
-            { revision: number(selected.revision) },
+            { revision: number(selected?.revision ?? 0) },
           )}
           tone={confirmAction === "deactivate" ? "danger" : "default"}
           loading={busy}
@@ -130,9 +133,9 @@ export function LiveCtBanner({
           onConfirm={() => {
             if (busy) return;
             void (async () => {
-              if (confirmAction === "activate") {
+              if (confirmAction === "activate" && selected) {
                 await onActivate(selected.id);
-              } else {
+              } else if (confirmAction === "deactivate") {
                 await onDeactivate();
               }
               setConfirmAction(null);

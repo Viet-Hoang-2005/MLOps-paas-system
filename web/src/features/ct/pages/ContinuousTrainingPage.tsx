@@ -474,7 +474,13 @@ function CtProject({ projectId }: { projectId: string }) {
         <CtContent query={overview}>
           {(data) =>
             data.configured ? (
-              <Overview projectId={projectId} data={data} />
+              <Overview
+                projectId={projectId}
+                data={data}
+                canActivateLive={Boolean(access?.live_ct)}
+                canAutoCutover={Boolean(access?.automatic_cutover)}
+                canLoadRevisions={Boolean(access?.revisions)}
+              />
             ) : (
               <Placeholder
                 className="flex-1"

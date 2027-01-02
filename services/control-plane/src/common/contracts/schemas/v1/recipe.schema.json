@@ -7,7 +7,7 @@
   "properties": {
     "kind": {"const": "training.recipe"},
     "schema_version": {"const": 1},
-    "title": {"$ref": "common.schema.json#/$defs/title"},
+    "title": {"$ref": "common.schema.json#/$defs/optional_title"},
     "description": {"$ref": "common.schema.json#/$defs/text"},
     "flavor": {"enum": ["sklearn", "pytorch"]},
     "algorithm": {"$ref": "common.schema.json#/$defs/identifier"},
@@ -86,7 +86,7 @@
     }
   },
   "required": [
-    "kind", "schema_version", "title", "flavor", "algorithm", "workspace", "inputs", "outputs", "calibration",
+    "kind", "schema_version", "flavor", "algorithm", "workspace", "inputs", "outputs", "calibration",
     "hyperparameters", "resources"
   ],
   "additionalProperties": false

@@ -22,9 +22,7 @@ export const ctEn = {
     noSnapshots:
       "No completed sklearn or PyTorch Workspace snapshots are available for this project.",
     openTrainingWorkspace: "Open Training Workspace",
-    deploymentMode: "After the Candidate passes",
-    builtInHint:
-      "The built-in recipe supplies the training files, role mappings, and CPU profile. Gate settings are saved on a new policy draft.",
+    createTrainingWorkspace: "Create new Training Workspace",
     saveDraft: "Freeze recipe and save policy draft",
     freezeRecipe: "Freeze recipe",
     noDataset:
@@ -37,15 +35,17 @@ export const ctEn = {
     automation: "Automation",
     baseRevision: "Published policy revision",
     intro:
-      "Choose a recipe, map its files, and configure the Evaluation Gate before starting a Candidate trial.",
-    source: "Recipe source",
-    hgb: "Built-in Bank Marketing (HGB)",
+      "Select a Training Workspace snapshot, map its files, and freeze a recipe before starting a Candidate trial.",
     snapshot: "Training Workspace snapshot",
     setup: "Recipe files",
     setupDescription:
       "Name this recipe, specify its algorithm and framework, and choose how scores are calibrated.",
     inputs: "Training input roles",
+    inputsDescription:
+      "Map each dataset split written by the platform to the CSV file name and config key read by your training script.",
     outputs: "Required outputs",
+    outputsDescription:
+      "Specify the model artifact, schema, calibration, and metrics files produced by your training job.",
     resources: "Training resources",
     resourcesDescription:
       "Select the CPU profile and maximum runtime allowed for each automated candidate training job.",
@@ -94,7 +94,24 @@ export const ctEn = {
     confirmDeleteRecipeTitle: "Delete frozen recipe?",
     confirmDeleteRecipeDescription:
       "This permanently removes this frozen recipe so you can edit and freeze a new one from this snapshot. Recipes referenced by a B4 policy cannot be deleted.",
-    titlePlaceholder: "e.g. Diabetes Logreg policy",
+    recipeTitle: "Recipe name",
+    workspaceFilesDescription:
+      "Select the entrypoint, config, dependencies, and feature schema files inside the chosen Workspace snapshot.",
+    recipeDetails: "Recipe details",
+    sourceCardTitle: "Dataset & Training Workspace snapshot",
+    sourceCardDescription:
+      "Select a dataset snapshot for validation/dry-run and the completed Training Workspace snapshot to build recipes from.",
+    recipeCardTitle: "Training recipe",
+    recipeDraftDescription:
+      "Configure this draft recipe, validate or dry-run it, then freeze it for use in Step 4 policies.",
+    recipeFrozenReadOnly:
+      "Frozen recipes are immutable and shown in read-only mode. Click New recipe to create another variant from this snapshot.",
+    selectRecipe: "Select recipe",
+    newRecipe: "New recipe",
+    newRecipeDraft: "New recipe draft",
+    discardDraft: "Discard draft",
+    titlePlaceholder:
+      "e.g. Diabetes replay",
     algorithmPlaceholder: "e.g. logistic_regression",
     dryRun: "Dry-run recipe",
     dryRunStarted: "Dry-run Training Job started.",
@@ -418,6 +435,8 @@ export const ctEn = {
     empty: "No dataset snapshots yet",
     positive: "{{value}} positive",
     referenced: "Deletion blocked · References ({{value}})",
+    referencedDescription:
+      "This snapshot is currently referenced by policy revisions, replay sessions, or active baselines and cannot be deleted.",
     uploading: "Uploading",
     validating: "Validating",
     failed: "Failed",
@@ -492,8 +511,32 @@ export const ctEn = {
       gate: "Evaluation Gate",
       cutover: "Traffic switch",
     },
+    sectionDescriptions: {
+      general:
+        "Basic metadata, execution mode (Live CT or Replay), and random seed for reproducibility.",
+      bindings:
+        "Pin the Champion model version, ready dataset snapshot, and frozen training recipe used by this policy.",
+      window:
+        "Define how many predictions, how long, and what grace period form each evidence window.",
+      cutover:
+        "Choose whether a Candidate that passes the Evaluation Gate waits for manual approval, stops at Candidate, or switches traffic automatically.",
+      audit:
+        "Configure periodic label verification audits to monitor ground-truth error rates across windows.",
+      thresholds:
+        "Set error-change and model-disagreement thresholds that trigger alerts, label requests, or retraining.",
+      labels:
+        "Allocate labeling budgets across verify, train, and gate pools with automatic or manual quotas.",
+      compute:
+        "Limit maximum candidate training jobs, vCPU-seconds, and wall-clock runtime for this policy.",
+      retrain:
+        "Set minimum labeled rows and positive examples required before starting a candidate retraining job.",
+      gate: "Define minimum improvement and historical safety limits a Candidate must pass before replacing the Champion.",
+    },
     params: {
-      title: { name: "Policy name", hint: "Name shown in this project." },
+      title: {
+        name: "Policy name (optional)",
+        hint: "Leave blank to auto-generate a default name from the policy ID.",
+      },
       description: {
         name: "Description",
         hint: "Optional notes about the policy.",
@@ -698,6 +741,11 @@ export const ctEn = {
     },
   },
   setup: {
+    projectTitle: "Model Project",
+    projectDescription:
+      "Select the Model Project to configure Continuous Training. All following steps will apply to this project.",
+    projectLabel: "Model Project",
+    projectPlaceholder: "Select a Model Project",
     title: "Continuous Training setup",
     description:
       "Verify that your serving Version has the required schema, binary class mapping, calibration, and threshold artifacts.",
@@ -821,6 +869,10 @@ export const ctEn = {
     id: "ID",
     name: "Name",
     searchPlaceholder: "Search by name or ID...",
+    noMatchesTitle: "No matching snapshots found",
+    noMatchesDescription:
+      'No dataset snapshots match "{{query}}". Try a different name or ID.',
+    clearSearch: "Clear search",
     recipeNameUpdated: "Training recipe name updated.",
     revisionNameUpdated: "Policy revision name updated.",
     datasetNameUpdated: "Dataset name updated.",
@@ -1239,17 +1291,6 @@ export const ctEn = {
       history: "History",
       danger: "Danger Zone",
     },
-    goalModes: {
-      title: "Execution mode",
-      description:
-        "Choose whether to test on historical Replay datasets or monitor Live production traffic.",
-      replay: "Dataset Replay",
-      live: "Live Continuous Training",
-      replayHint:
-        "Simulate feedback on historical datasets. Automation/Recipe is optional for record_only replay.",
-      liveHint:
-        "Monitor production predictions and feedback. Complete Automation to enable Live CT.",
-    },
     candidateComputeTitle: "Candidate pipeline consumes compute resources",
     candidateComputeDesc:
       "This Replay scenario runs in candidate_only mode: it executes real Training, Build, and Evaluation Gate jobs, and does not perform automatic Live cutover.",
@@ -1277,6 +1318,7 @@ export const ctEn = {
     nextStepRevisions: "Use in Policy revisions",
     basicSettings: "Essential configuration",
     advancedSettings: "Advanced policy parameters",
+    policyDetails: "Policy details",
     advancedSettingsHint:
       "Audit sampling, harm thresholds, label budgets, retrain/gate rules, and runtime limits.",
     advancedFiles: "Advanced file mappings",

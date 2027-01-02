@@ -7,7 +7,7 @@
   "properties": {
     "kind": {"const": "ct.policy"},
     "schema_version": {"const": 1},
-    "title": {"$ref": "common.schema.json#/$defs/title"},
+    "title": {"$ref": "common.schema.json#/$defs/optional_title"},
     "description": {"$ref": "common.schema.json#/$defs/text"},
     "template": {"enum": ["b4"]},
     "mode": {"enum": ["live", "replay"]},
@@ -132,7 +132,7 @@
     }
   },
   "required": [
-    "kind", "schema_version", "title", "template", "mode", "seed", "bindings", "window", "audit", "thresholds",
+    "kind", "schema_version", "template", "mode", "seed", "bindings", "window", "audit", "thresholds",
     "retrain", "gate", "label_budget", "run_limits", "compute_budget", "cutover"
   ],
   "additionalProperties": false

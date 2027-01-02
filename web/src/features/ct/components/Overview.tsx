@@ -1,9 +1,17 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import { useId } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Pause, Play } from "lucide-react";
+import { useId, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ctWorkspaceApi } from "@/features/ct/api/ctWorkspaceApi";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
 import { useLabelBudgets } from "@/features/ct/hooks/useCtQueries";
+import { ctQueryKeys } from "@/features/ct/queryKeys";
 import type { CtOverview, LabelBudget } from "@/features/ct/types";
+import { getApiErrorMessage } from "@/shared/api/errors";
+import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
+import { Badge } from "@/shared/components/ui/Badge";
+import { toast } from "@/shared/lib/toastStore";
 import { InfoItem } from "@/shared/components/data-display/InfoItem";
 import { Table } from "@/shared/components/data-display/Table";
 import { Callout } from "@/shared/components/feedback/Callout";
@@ -16,6 +24,7 @@ import {
   CardHeader,
   CardSummary,
 } from "@/shared/components/ui/Card";
+import { EditableResourceName } from "@/shared/components/data-display/EditableResourceName";
 import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Divider } from "@/shared/components/ui/Divider";
 import { QualityTimeline } from "./Quality";
@@ -28,12 +37,23 @@ import {
 export function Overview({
   projectId,
   data,
+  canActivateLive = false,
+  canAutoCutover = false,
+  canLoadRevisions = false,
 }: {
   projectId: string;
   data: Extract<CtOverview, { configured: true }>;
+  canActivateLive?: boolean;
+  canAutoCutover?: boolean;
+  canLoadRevisions?: boolean;
 }) {
   const { t, date, number } = useCtFormatters();
   const navigate = useNavigate();
+  const client = useQueryClient();
+  const [liveBusy, setLiveBusy] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<
+    "activate" | "deactivate" | null
+  >(null);
   const {
     episode_key,
     latest_window: window,
@@ -41,6 +61,78 @@ export function Overview({
     latest_run: run,
   } = data;
   const budgets = useLabelBudgets(projectId, episode_key, data.episode_active);
+  const liveQuery = useQuery({
+    queryKey: ctQueryKeys.liveStatus(projectId),
+    queryFn: ({ signal }) => ctWorkspaceApi.liveStatus(projectId, signal),
+    enabled: Boolean(projectId),
+    retry: false,
+    refetchInterval: (query) => (query.state.data?.active ? 5000 : false),
+  });
+  const live = liveQuery.data;
+  const revisionsQuery = useQuery({
+    queryKey: ctQueryKeys.revisions(projectId),
+    queryFn: ({ signal }) => ctWorkspaceApi.revisions(projectId, signal),
+    enabled: Boolean(
+      projectId && live && !live.active && canActivateLive && canLoadRevisions,
+    ),
+    retry: false,
+  });
+  const eligibleRevision = revisionsQuery.data
+    ?.filter(
+      (rev) =>
+        rev.state === "published" &&
+        rev.document.mode === "live" &&
+        rev.baseline === "ready" &&
+        (rev.document.cutover.mode !== "automatic" || canAutoCutover),
+    )
+    .sort((a, b) => b.revision - a.revision)[0];
+  const canActivate = Boolean(
+    live &&
+      canActivateLive &&
+      eligibleRevision &&
+      (!live.active || live.revision_id !== eligibleRevision.id),
+  );
+  const targetRevisionId = live?.revision_id || eligibleRevision?.id;
+  const displayPolicyName =
+    live?.revision_display_name ||
+    eligibleRevision?.display_name ||
+    t("liveCt.title");
+  const isDefaultPolicyName =
+    live?.revision_id && !live.revision_display_name
+      ? true
+      : eligibleRevision
+        ? (eligibleRevision.is_default_name ?? !eligibleRevision.display_name)
+        : false;
+  const displayEpisodeKey = live?.episode_key || episode_key;
+  const shortenedEpisodeKey = displayEpisodeKey
+    ? displayEpisodeKey.replace(
+        /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
+        (uuid) => uuid.slice(0, 8),
+      )
+    : undefined;
+  const handleToggleLive = async (action: "activate" | "deactivate") => {
+    setLiveBusy(true);
+    try {
+      if (action === "activate" && eligibleRevision) {
+        await ctWorkspaceApi.activateLive(projectId, eligibleRevision.id);
+      } else if (action === "deactivate") {
+        await ctWorkspaceApi.deactivateLive(projectId);
+      }
+      await Promise.all([
+        client.invalidateQueries({
+          queryKey: ctQueryKeys.liveStatus(projectId),
+        }),
+        client.invalidateQueries({
+          queryKey: ctQueryKeys.project(projectId),
+        }),
+      ]);
+      setConfirmAction(null);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, t("errors.requestFailed")));
+    } finally {
+      setLiveBusy(false);
+    }
+  };
   const detail = (tab: string, id: string) =>
     `?${new URLSearchParams({ tab, id, episode_key, from: "overview" })}`;
 
@@ -51,15 +143,86 @@ export function Overview({
           <Title
             title={
               <span className="flex flex-wrap items-center gap-inline">
-                <span className="min-w-0 wrap-anywhere">
-                  {data.project_name}
-                </span>
-                <ResourceId value={projectId} variant="badge" />
+                {targetRevisionId && canLoadRevisions ? (
+                  <EditableResourceName
+                    mode="popover"
+                    name={displayPolicyName}
+                    isDefaultName={isDefaultPolicyName}
+                    textClassName="text-style-section-title text-color-foreground"
+                    onSave={async (nextName) => {
+                      await ctWorkspaceApi.renameRevision(
+                        projectId,
+                        targetRevisionId,
+                        nextName,
+                      );
+                      await Promise.all([
+                        client.invalidateQueries({
+                          queryKey: ctQueryKeys.liveStatus(projectId),
+                        }),
+                        client.invalidateQueries({
+                          queryKey: ctQueryKeys.revisions(projectId),
+                        }),
+                      ]);
+                      toast.success(t("fields.revisionNameUpdated"));
+                    }}
+                  />
+                ) : (
+                  <span className="min-w-0 wrap-anywhere">
+                    {displayPolicyName}
+                  </span>
+                )}
+                {displayEpisodeKey && (
+                  <ResourceId
+                    value={displayEpisodeKey}
+                    display={shortenedEpisodeKey}
+                    variant="badge"
+                  />
+                )}
+                {live && (
+                  <Badge variant={live.active ? "success" : "neutral"}>
+                    {t(live.active ? "liveCt.active" : "liveCt.inactive")}
+                  </Badge>
+                )}
               </span>
+            }
+            action={
+              live ? (
+                <div className="flex flex-wrap gap-2">
+                  {canActivate && (
+                    <Button
+                      size="md"
+                      icon={<Play className="h-4 w-4" />}
+                      disabled={liveBusy}
+                      onClick={() => setConfirmAction("activate")}
+                    >
+                      {t("liveCt.activate")}
+                    </Button>
+                  )}
+                  {live.active && (
+                    <Button
+                      size="md"
+                      variant="danger"
+                      icon={<Pause className="h-4 w-4" />}
+                      disabled={liveBusy}
+                      onClick={() => setConfirmAction("deactivate")}
+                    >
+                      {t("liveCt.deactivate")}
+                    </Button>
+                  )}
+                </div>
+              ) : undefined
             }
           />
         </CardHeader>
         <CardContent className="flex flex-col gap-page">
+          {live?.baseline_stale && (
+            <Callout variant="warning" title={t("liveCt.baselineStale")} />
+          )}
+          {live &&
+            !live.active &&
+            live.deactivated_reason === "champion_changed" && (
+              <Callout variant="warning" title={t("liveCt.championChanged")} />
+            )}
         <div className="grid grid-cols-1 gap-section sm:grid-cols-2 lg:grid-cols-3">
           <InfoItem
             label={t("fields.champion")}
@@ -164,6 +327,40 @@ export function Overview({
       {window && (
         <QualityTimeline projectId={projectId} episodeKey={episode_key} />
       )}
+      {live &&
+        confirmAction &&
+        (confirmAction === "deactivate" || eligibleRevision) && (
+          <ConfirmDialog
+            open
+            title={t(
+              confirmAction === "activate"
+                ? "liveCt.activate"
+                : "liveCt.deactivate",
+            )}
+            confirmText={t(
+              confirmAction === "activate"
+                ? "liveCt.activate"
+                : "liveCt.deactivate",
+            )}
+            description={t(
+              confirmAction === "activate"
+                ? live.public_endpoint &&
+                  eligibleRevision?.document.cutover.mode === "automatic"
+                  ? "liveCt.confirmPublicAutomatic"
+                  : "liveCt.confirmActivate"
+                : "liveCt.confirmDeactivate",
+              { revision: number(eligibleRevision?.revision ?? 0) },
+            )}
+            tone={confirmAction === "deactivate" ? "danger" : "default"}
+            loading={liveBusy}
+            onCancel={() => {
+              if (!liveBusy) setConfirmAction(null);
+            }}
+            onConfirm={() => {
+              if (!liveBusy) void handleToggleLive(confirmAction);
+            }}
+          />
+        )}
     </>
   );
 }

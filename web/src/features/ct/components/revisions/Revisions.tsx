@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { get, set } from "react-hook-form";
 import { useSearchParams } from "react-router-dom";
@@ -19,6 +19,7 @@ import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
 import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
+import { Divider } from "@/shared/components/ui/Divider";
 import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import {
   defaultDisplayName,
@@ -48,6 +49,7 @@ import type {
   Issue,
   PolicyDocument,
 } from "@/features/ct/workspaceTypes";
+import { Copy, FileDown } from "lucide-react";
 
 const ESSENTIAL_GROUPS = ["general", "bindings", "window", "cutover"] as const;
 const ADVANCED_GROUPS = [
@@ -441,9 +443,11 @@ export function Revisions({
         className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3"
         aria-label={t("self.sections." + groupKey)}
       >
-        <h3 className="col-span-full text-style-section-title text-color-foreground">
-          {t("self.sections." + groupKey)}
-        </h3>
+        <Title
+          className="col-span-full"
+          title={t("self.sections." + groupKey)}
+          description={t("self.sectionDescriptions." + groupKey)}
+        />
         {paths.map(renderField)}
       </fieldset>
     );
@@ -555,22 +559,25 @@ export function Revisions({
         <Placeholder title={t("self.noRevisions")} />
       ) : (
         <>
-          <div className="grid items-end gap-3 lg:grid-cols-2">
-            <Select
-              size="lg"
-              value={selected.id}
-              options={(selected.version
-                ? revisions
-                : [selected, ...revisions]
-              ).map((r) => ({ label: revisionLabel(r), value: r.id }))}
-              onChange={(id) => {
-                const revision = revisions.find((r) => r.id === id);
-                if (revision) load(revision);
-              }}
-            />
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="min-w-0 flex-1">
+              <Select
+                size="lg"
+                value={selected.id}
+                options={(selected.version
+                  ? revisions
+                  : [selected, ...revisions]
+                ).map((r) => ({ label: revisionLabel(r), value: r.id }))}
+                onChange={(id) => {
+                  const revision = revisions.find((r) => r.id === id);
+                  if (revision) load(revision);
+                }}
+              />
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
               {locked && (
                 <Button
+                  icon={<Copy className="h-4 w-4" />}
                   variant="secondary"
                   onClick={() => draft(selected.document, selected.id)}
                 >
@@ -580,6 +587,7 @@ export function Revisions({
               {!dirty && selected.version > 0 && (
                 <Button
                   variant="secondary"
+                  icon={<FileDown className="h-4 w-4" />}
                   onClick={() => exportPolicy(selected)}
                 >
                   {t("self.export")}
@@ -623,6 +631,7 @@ export function Revisions({
                           isDefaultName={
                             selected.is_default_name ?? !selected.display_name
                           }
+                          textClassName="text-style-section-title text-color-foreground"
                           onSave={async (nextName) => {
                             const updated = await ctWorkspaceApi.renameRevision(
                               projectId,
@@ -736,14 +745,21 @@ export function Revisions({
                 )}
               </div>
             ) : (
-              <div className="flex flex-col gap-page p-section">
-                {ESSENTIAL_GROUPS.map((key) => renderGroup(key))}
+              <div className="p-section">
                 <CollapsibleSection
-                  title={t("ui.advancedSettings")}
-                  defaultOpen={hasAdvancedError}
+                  key={`${selected.id}-${locked ? "locked" : "draft"}`}
+                  title={t("ui.policyDetails")}
+                  defaultOpen={!locked || errors.length > 0 || hasAdvancedError}
                   contentClassName="flex flex-col gap-page"
                 >
-                  {ADVANCED_GROUPS.map((key) => renderGroup(key))}
+                  {[...ESSENTIAL_GROUPS, ...ADVANCED_GROUPS].map(
+                    (key, index) => (
+                      <Fragment key={key}>
+                        {index > 0 && <Divider />}
+                        {renderGroup(key)}
+                      </Fragment>
+                    ),
+                  )}
                 </CollapsibleSection>
               </div>
             )}
@@ -938,7 +954,7 @@ function Baseline({
   return (
     <CtContent query={query}>
       {(baseline) => (
-        <div className="flex flex-col gap-inline rounded-surface border border-border bg-muted p-3">
+        <Card as="section" padding="md" gap="group">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-style-section-title text-color-foreground">
@@ -1027,7 +1043,7 @@ function Baseline({
             </div>
           )}
           {error && <Callout role="alert" variant="danger" title={error} />}
-        </div>
+        </Card>
       )}
     </CtContent>
   );

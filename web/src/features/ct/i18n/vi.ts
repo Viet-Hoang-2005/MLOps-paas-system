@@ -20,9 +20,7 @@ export const ctVi = {
     noSnapshots:
       "Dự án này chưa có bản chụp không gian huấn luyện sklearn hoặc PyTorch đã hoàn tất.",
     openTrainingWorkspace: "Đi tới Không gian huấn luyện",
-    deploymentMode: "Sau khi ứng viên vượt qua đánh giá",
-    builtInHint:
-      "Công thức tích hợp sẵn cung cấp tệp huấn luyện, ánh xạ vai trò và cấu hình CPU. Tiêu chí đánh giá được lưu trong bản nháp chính sách mới.",
+    createTrainingWorkspace: "Tạo Không gian huấn luyện mới",
     saveDraft: "Đóng băng công thức và lưu bản nháp",
     freezeRecipe: "Đóng băng công thức",
     noDataset:
@@ -35,15 +33,17 @@ export const ctVi = {
     automation: "Tự động hóa",
     baseRevision: "Phiên bản chính sách đã phát hành",
     intro:
-      "Chọn công thức, ánh xạ tệp và cấu hình cổng đánh giá trước khi chạy thử mô hình ứng viên.",
-    source: "Nguồn công thức",
-    hgb: "Bank Marketing (HGB) tích hợp sẵn",
+      "Chọn bản chụp không gian huấn luyện, ánh xạ tệp và đóng băng công thức trước khi chạy thử mô hình ứng viên.",
     snapshot: "Bản chụp không gian huấn luyện",
     setup: "Tệp công thức",
     setupDescription:
       "Đặt tên công thức, khai báo thuật toán, framework và cách hiệu chuẩn xác suất đầu ra.",
     inputs: "Vai trò dữ liệu đầu vào",
+    inputsDescription:
+      "Ánh xạ từng tập dữ liệu do nền tảng cung cấp vào tên tệp CSV và khóa cấu hình mà mã huấn luyện của bạn sẽ đọc.",
     outputs: "Tệp đầu ra bắt buộc",
+    outputsDescription:
+      "Khai báo tên tệp mô hình, lược đồ, hiệu chỉnh và chỉ số được sinh ra sau khi tác vụ huấn luyện hoàn tất.",
     resources: "Tài nguyên huấn luyện",
     resourcesDescription:
       "Chọn cấu hình CPU và thời gian chạy tối đa cho mỗi tác vụ huấn luyện Candidate tự động.",
@@ -92,7 +92,23 @@ export const ctVi = {
     confirmDeleteRecipeTitle: "Xóa công thức đã đóng băng?",
     confirmDeleteRecipeDescription:
       "Thao tác này sẽ xóa công thức đã đóng băng để bạn chỉnh sửa và đóng băng lại từ bản chụp này. Công thức đang được chính sách B4 tham chiếu sẽ không thể xóa.",
-    titlePlaceholder: "VD: Diabetes Logreg policy",
+    recipeTitle: "Tên công thức",
+    workspaceFilesDescription:
+      "Chọn tệp chạy chính, cấu hình, thư viện phụ thuộc và lược đồ đặc trưng bên trong bản chụp không gian huấn luyện.",
+    recipeDetails: "Chi tiết công thức",
+    sourceCardTitle: "Bộ dữ liệu & Bản chụp không gian huấn luyện",
+    sourceCardDescription:
+      "Chọn bản chụp dữ liệu để kiểm tra/chạy thử và bản chụp không gian huấn luyện đã hoàn tất làm nguồn công thức.",
+    recipeCardTitle: "Công thức huấn luyện",
+    recipeDraftDescription:
+      "Điền cấu hình cho bản nháp công thức, kiểm tra hoặc chạy thử, sau đó đóng băng để dùng ở Step 4.",
+    recipeFrozenReadOnly:
+      "Công thức đã đóng băng là bất biến và hiển thị ở chế độ chỉ đọc. Nhấn Tạo công thức mới để tạo biến thể khác từ bản chụp này.",
+    selectRecipe: "Chọn công thức",
+    newRecipe: "Tạo công thức mới",
+    newRecipeDraft: "Bản nháp công thức mới",
+    discardDraft: "Hủy bản nháp",
+    titlePlaceholder: "VD: Diabetes replay",
     algorithmPlaceholder: "VD: logistic_regression",
     dryRun: "Chạy thử công thức",
     dryRunStarted: "Đã khởi chạy tác vụ huấn luyện kiểm thử công thức.",
@@ -414,6 +430,8 @@ export const ctVi = {
     empty: "Chưa có bản chụp dữ liệu",
     positive: "{{value}} dương tính",
     referenced: "Không thể xóa · {{value}} tham chiếu",
+    referencedDescription:
+      "Bản chụp dữ liệu này đang được tham chiếu bởi phiên bản chính sách, phiên phát lại (Replay) hoặc đường cơ sở (baseline) nên chưa thể xóa.",
     uploading: "Đang tải lên",
     validating: "Đang kiểm tra",
     failed: "Thất bại",
@@ -489,8 +507,32 @@ export const ctVi = {
       gate: "Cổng đánh giá",
       cutover: "Chuyển lưu lượng",
     },
+    sectionDescriptions: {
+      general:
+        "Thông tin cơ bản, chế độ chạy (Trực tiếp hoặc Replay) và seed ngẫu nhiên để tái lập kết quả.",
+      bindings:
+        "Ghim phiên bản Champion, bản chụp dữ liệu sẵn sàng và công thức huấn luyện đã đóng băng cho chính sách này.",
+      window:
+        "Thiết lập số dòng dự đoán, thời lượng tối đa và thời gian chờ sự kiện muộn cho mỗi cửa sổ bằng chứng.",
+      cutover:
+        "Chọn hành vi sau khi Candidate vượt qua cổng đánh giá: dừng ở ứng viên, chờ duyệt thủ công hoặc tự động chuyển lưu lượng.",
+      audit:
+        "Cấu hình chu kỳ và số lượng mẫu kiểm tra nhãn thực tế để theo dõi độ chính xác qua các cửa sổ.",
+      thresholds:
+        "Thiết lập ngưỡng sai số và mức bất đồng giữa các mô hình để kích hoạt cảnh báo, yêu cầu gán nhãn hoặc huấn luyện lại.",
+      labels:
+        "Phân bổ ngân sách gán nhãn cho các nhóm xác minh (verify), huấn luyện (train) và đánh giá (gate).",
+      compute:
+        "Giới hạn số tác vụ huấn luyện tối đa, tổng vCPU-giây và thời gian chạy tường cho chính sách này.",
+      retrain:
+        "Đặt số lượng dòng đã gán nhãn và số mẫu dương tối thiểu trước khi bắt đầu huấn luyện lại Candidate.",
+      gate: "Thiết lập mức cải thiện tối thiểu và giới hạn an toàn trên dữ liệu lịch sử trước khi Candidate thay thế Champion.",
+    },
     params: {
-      title: { name: "Tên chính sách", hint: "Tên hiển thị trong dự án." },
+      title: {
+        name: "Tên chính sách (tùy chọn)",
+        hint: "Để trống để tự sinh tên mặc định từ mã chính sách.",
+      },
       description: { name: "Mô tả", hint: "Ghi chú tùy chọn về chính sách." },
       mode: {
         name: "Chế độ",
@@ -692,6 +734,11 @@ export const ctVi = {
     },
   },
   setup: {
+    projectTitle: "Dự án mô hình",
+    projectDescription:
+      "Chọn Dự án mô hình cần cấu hình Huấn luyện liên tục. Tất cả các bước tiếp theo sẽ áp dụng cho dự án này.",
+    projectLabel: "Dự án mô hình",
+    projectPlaceholder: "Chọn Dự án mô hình",
     title: "Thiết lập Huấn luyện liên tục (CT)",
     description:
       "Kiểm tra phiên bản đang phục vụ đã có đủ lược đồ đầu vào, ánh xạ nhãn nhị phân, hiệu chuẩn xác suất và ngưỡng quyết định.",
@@ -815,6 +862,10 @@ export const ctVi = {
     id: "Mã định danh",
     name: "Tên",
     searchPlaceholder: "Tìm theo tên hoặc ID...",
+    noMatchesTitle: "Không tìm thấy bản chụp dữ liệu",
+    noMatchesDescription:
+      'Không có bản chụp dữ liệu nào khớp với "{{query}}". Hãy thử tên hoặc ID khác.',
+    clearSearch: "Xóa tìm kiếm",
     recipeNameUpdated: "Đã cập nhật tên công thức huấn luyện.",
     revisionNameUpdated: "Đã cập nhật tên phiên bản chính sách.",
     datasetNameUpdated: "Đã cập nhật tên bộ dữ liệu.",
@@ -1235,17 +1286,6 @@ export const ctVi = {
       history: "Lịch sử",
       danger: "Vùng nguy hiểm",
     },
-    goalModes: {
-      title: "Chế độ thực thi",
-      description:
-        "Chọn kiểm thử trên tập dữ liệu Replay lịch sử hoặc giám sát traffic thực tế (Live CT).",
-      replay: "Mô phỏng Replay",
-      live: "Huấn luyện liên tục trực tiếp (Live CT)",
-      replayHint:
-        "Mô phỏng phản hồi trên tập dữ liệu lịch sử. Bước Tự động hóa / Công thức huấn luyện là tùy chọn với chế độ record_only.",
-      liveHint:
-        "Giám sát dự đoán và phản hồi thực tế. Hoàn tất bước Tự động hóa để bật Live CT.",
-    },
     candidateComputeTitle: "Chế độ candidate_only tiêu thụ tài nguyên compute",
     candidateComputeDesc:
       "Kịch bản Replay này chạy ở chế độ candidate_only: sẽ khởi chạy tác vụ Training, Build và Evaluation Gate thật, và không hỗ trợ tự động chuyển traffic Live.",
@@ -1274,6 +1314,7 @@ export const ctVi = {
     nextStepRevisions: "Dùng trong Chính sách",
     basicSettings: "Cấu hình cơ bản",
     advancedSettings: "Tham số chính sách nâng cao",
+    policyDetails: "Chi tiết chính sách",
     advancedSettingsHint:
       "Lấy mẫu kiểm định, ngưỡng suy giảm, hạn mức nhãn, quy tắc huấn luyện lại / cổng đánh giá (Evaluation Gate) và giới hạn chạy.",
     advancedFiles: "Ánh xạ tên tệp nâng cao",

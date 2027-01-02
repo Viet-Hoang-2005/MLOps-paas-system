@@ -82,9 +82,10 @@ def test_recipe_revision_and_baseline_display_names(monkeypatch):
     assert rename_resp.data["document"]["title"] == "Original Title"
 
     # DN-22: deduplicating get_or_create by (project, checksum) preserves renamed display_name
+    monkeypatch.setattr("apps.ct.recipes.workspace_files", lambda proj, doc: {"train.py": b"print(1)"})
     monkeypatch.setattr("apps.ct.recipes.store", lambda storage, prefix, name, raw: {"uri": f"s3://b/{name}", "sha256": "0" * 64})
     monkeypatch.setattr("apps.ct.recipes.validator.checksum", lambda payload: "a" * 64)
-    deduped = recipes.freeze(project, None)
+    deduped = recipes.freeze(project, {"kind": "training.recipe", "title": "Original Title", "workspace": {"snapshot_id": "snap"}})
     assert deduped.pk == recipe.pk
     assert deduped.display_name == "Công thức Huấn luyện v2"
 

@@ -129,7 +129,7 @@ export default function Header({
                 setSearch("");
                 navigate(routes.newProject);
               }}
-              className="justify-start px-3"
+              className="justify-start rounded-compact px-3 hover:scale-100 hover:bg-muted hover:text-color-foreground active:scale-100 active:bg-muted"
             >
               {t("actions.uploadModel")}
             </Button>
