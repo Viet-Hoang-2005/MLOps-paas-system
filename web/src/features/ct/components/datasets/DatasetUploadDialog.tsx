@@ -31,8 +31,19 @@ import {
 } from "@/features/ct/workspaceTypes";
 
 export type DatasetPreviewSource =
-  | { mode: "upload"; title: string; key: string; file: File }
-  | { mode: "artifact"; title: string; artifact: ReferenceArtifact };
+  | {
+      mode: "upload";
+      title: string;
+      key: string;
+      file: File;
+      snapshotId?: string;
+    }
+  | {
+      mode: "artifact";
+      title: string;
+      artifact: ReferenceArtifact;
+      snapshotId?: string;
+    };
 
 type Selection = Awaited<ReturnType<typeof previewCsv>> & { file: File };
 const grid = "grid gap-4 sm:grid-cols-2 xl:grid-cols-3";
@@ -260,12 +271,14 @@ export function DatasetUploadDialog({
             title: title || data.file.name,
             key: uploadKey,
             file: data.file,
+            snapshotId: upload.id,
           });
         } else if (sourceMode === "artifact" && selectedArtifact) {
           onPreviewChange({
             mode: "artifact",
             title: title || selectedArtifact.file_name,
             artifact: selectedArtifact,
+            snapshotId: upload.id,
           });
         }
       }

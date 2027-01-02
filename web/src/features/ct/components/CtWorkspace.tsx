@@ -337,7 +337,6 @@ export default function CtWorkspace({
               snapshotsLoading={datasets.isPending}
               revisions={rows}
               canComputeBaseline={access.baseline}
-              canLive={access.live_ct}
               canAutoCutover={access.automatic_cutover}
             />
           )}

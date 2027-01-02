@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { get, set } from "react-hook-form";
-import { useSearchParams } from "react-router-dom";
+import { useBlocker, useSearchParams } from "react-router-dom";
 import { useProjectVersions } from "@/features/versions/hooks/useProjectVersions";
 import { projectQueryKeys } from "@/features/projects/queryKeys";
 import { useCtFormatters } from "@/features/ct/hooks/useCtFormatters";
@@ -13,6 +13,7 @@ import { EditableResourceName } from "@/shared/components/data-display/EditableR
 import { InfoItem } from "@/shared/components/data-display/InfoItem";
 import { ConfirmDialog } from "@/shared/components/dialogs/ConfirmDialog";
 import { Callout } from "@/shared/components/feedback/Callout";
+import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Title } from "@/shared/components/layout/Title";
 import { Badge } from "@/shared/components/ui/Badge";
@@ -38,7 +39,6 @@ import {
   versionConflict,
 } from "@/features/ct/api/ctWorkspaceApi";
 import { ImportPolicyDialog } from "./ImportPolicyDialog";
-import { LiveCtBanner } from "./LiveCtBanner";
 import { matrixApi } from "@/features/ct/api/matrixApi";
 import { choices, groups, parsePolicy } from "@/features/ct/lib/policy";
 import { PolicyDiffPanel } from "./PolicyDiffPanel";
@@ -71,7 +71,6 @@ export function Revisions({
   snapshots,
   snapshotsLoading = false,
   canComputeBaseline,
-  canLive,
   canAutoCutover,
   defaultMode,
 }: {
@@ -80,7 +79,6 @@ export function Revisions({
   snapshots: DatasetView[];
   snapshotsLoading?: boolean;
   canComputeBaseline: boolean;
-  canLive?: boolean;
   canAutoCutover?: boolean;
   defaultMode?: "live" | "replay";
 }) {
@@ -144,7 +142,22 @@ export function Revisions({
   }, [client, live, projectId]);
   const doc = parsePolicy(text);
   const locked = selected?.immutable;
-  const dirty = selected && print(selected.document) !== text;
+  const dirty = Boolean(selected && !locked && print(selected.document) !== text);
+  const allowLeaveRef = useRef(false);
+  const blocker = useBlocker(() => dirty && !allowLeaveRef.current);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  useEffect(() => {
+    if (!dirty) allowLeaveRef.current = false;
+  }, [dirty]);
   const prior = revisions.filter((r) => r.id !== selected?.id);
   const from = prior.find((r) => r.id === compare);
   const errors = validation?.errors.length ? validation.errors : issues;
@@ -886,33 +899,21 @@ export function Revisions({
               if (!busy) removeDraft();
             }}
           />
+          <ConfirmDialog
+            open={blocker.state === "blocked"}
+            tone="danger"
+            title={t("fields.unsavedChanges", { ns: "common" })}
+            description={t("ui.discardPolicyChanges")}
+            confirmText={t("self.replayConsole.leave")}
+            onCancel={() => {
+              if (blocker.state === "blocked") blocker.reset();
+            }}
+            onConfirm={() => {
+              allowLeaveRef.current = true;
+              if (blocker.state === "blocked") blocker.proceed();
+            }}
+          />
         </>
-      )}
-
-      {live && (
-        <LiveCtBanner
-          live={live}
-          canActivateLive={canLive ?? false}
-          canAutoCutover={canAutoCutover ?? false}
-          selected={selected}
-          busy={busy}
-          onActivate={async (revisionId) => {
-            await perform(async () => {
-              await ctWorkspaceApi.activateLive(projectId, revisionId);
-              await client.invalidateQueries({
-                queryKey: ctQueryKeys.liveStatus(projectId),
-              });
-            });
-          }}
-          onDeactivate={async () => {
-            await perform(async () => {
-              await ctWorkspaceApi.deactivateLive(projectId);
-              await client.invalidateQueries({
-                queryKey: ctQueryKeys.liveStatus(projectId),
-              });
-            });
-          }}
-        />
       )}
     </fieldset>
   );
@@ -928,8 +929,10 @@ function Baseline({
   canCompute: boolean;
 }) {
   const { t, number, percent } = useCtFormatters();
+  const client = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const previousState = useRef<string | undefined>(undefined);
   const query = useQuery({
     queryKey: ctQueryKeys.baseline(projectId, revision),
     queryFn: ({ signal }) =>
@@ -937,6 +940,17 @@ function Baseline({
     refetchInterval: ({ state }) =>
       state.data?.state === "computing" ? 2000 : false,
   });
+
+  useEffect(() => {
+    const nextState = query.data?.state;
+    if (!nextState) return;
+    if (previousState.current && previousState.current !== nextState) {
+      void client.invalidateQueries({
+        queryKey: ctQueryKeys.revisions(projectId),
+      });
+    }
+    previousState.current = nextState;
+  }, [client, projectId, query.data?.state]);
 
   async function compute() {
     setBusy(true);
@@ -955,50 +969,54 @@ function Baseline({
     <CtContent query={query}>
       {(baseline) => (
         <Card as="section" padding="md" gap="group">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-style-section-title text-color-foreground">
-                {t("self.baseline")}
+          <Title
+            title={
+              <span className="inline-flex flex-wrap items-center gap-2">
+                {baseline.id ? (
+                  <>
+                    <EditableResourceName
+                      name={
+                        baseline.display_name ||
+                        defaultDisplayName("baseline", baseline.id)
+                      }
+                      isDefaultName={
+                        baseline.is_default_name ?? !baseline.display_name
+                      }
+                      textClassName="text-style-section-title text-color-foreground"
+                      onSave={async (nextName) => {
+                        await ctWorkspaceApi.renameBaseline(
+                          projectId,
+                          revision,
+                          baseline.id!,
+                          nextName,
+                        );
+                        await query.refetch();
+                        toast.success(t("fields.baselineNameUpdated"));
+                      }}
+                    />
+                    <ResourceId value={baseline.id} maxLength={8} />
+                  </>
+                ) : (
+                  <span>{t("self.baseline")}</span>
+                )}
+                <Badge
+                  variant={
+                    baseline.state === "ready"
+                      ? "success"
+                      : baseline.state === "failed"
+                        ? "danger"
+                        : "neutral"
+                  }
+                >
+                  {t("self." + baseline.state)}
+                </Badge>
               </span>
-              {baseline.id && (
-                <>
-                  <EditableResourceName
-                    name={
-                      baseline.display_name ||
-                      defaultDisplayName("baseline", baseline.id)
-                    }
-                    isDefaultName={
-                      baseline.is_default_name ?? !baseline.display_name
-                    }
-                    onSave={async (nextName) => {
-                      await ctWorkspaceApi.renameBaseline(
-                        projectId,
-                        revision,
-                        baseline.id!,
-                        nextName,
-                      );
-                      await query.refetch();
-                      toast.success(t("fields.baselineNameUpdated"));
-                    }}
-                  />
-                  <ResourceId value={baseline.id} maxLength={8} />
-                </>
-              )}
-              <Badge
-                variant={
-                  baseline.state === "ready"
-                    ? "success"
-                    : baseline.state === "failed"
-                      ? "danger"
-                      : "neutral"
-                }
-              >
-                {t("self." + baseline.state)}
-              </Badge>
-            </div>
-            {canCompute &&
+            }
+            description={t("ui.baselineDescription")}
+            action={
+              canCompute &&
               baseline.state !== "computing" &&
-              baseline.state !== "ready" && (
+              baseline.state !== "ready" ? (
                 <Button
                   size="md"
                   loading={busy}
@@ -1007,8 +1025,18 @@ function Baseline({
                 >
                   {t("self.computeBaseline")}
                 </Button>
-              )}
-          </div>
+              ) : undefined
+            }
+          />
+          {baseline.state === "computing" && (
+            <div className="border-t border-border py-4">
+              <Loading
+                size="md"
+                text={t("ui.baselineComputingText")}
+                description={t("ui.baselineComputingDescription")}
+              />
+            </div>
+          )}
           {baseline.reason && (
             <p className="wrap-anywhere text-style-body text-color-muted-foreground">
               {baseline.reason}

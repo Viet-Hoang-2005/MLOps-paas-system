@@ -7,6 +7,8 @@ import { Callout } from "@/shared/components/feedback/Callout";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Card } from "@/shared/components/ui/Card";
+import { Select } from "@/shared/components/ui/Select";
+import { defaultDisplayName } from "@/shared/lib/resourceName";
 import type {
   ConfigRevision,
   LiveCtStatus,
@@ -15,6 +17,8 @@ import type {
 export function LiveCtBanner({
   live,
   selected,
+  revisions,
+  onSelectRevision,
   canActivateLive,
   canAutoCutover,
   busy,
@@ -23,6 +27,8 @@ export function LiveCtBanner({
 }: {
   live: LiveCtStatus;
   selected?: ConfigRevision;
+  revisions?: ConfigRevision[];
+  onSelectRevision?: (revisionId: string) => void;
   canActivateLive: boolean;
   canAutoCutover: boolean;
   busy: boolean;
@@ -66,7 +72,21 @@ export function LiveCtBanner({
               />
             )}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {canActivateLive && revisions && revisions.length > 0 && onSelectRevision && (
+              <Select
+                aria-label={t("overview.policy")}
+                size="md"
+                className="w-56"
+                value={selected?.id ?? ""}
+                disabled={live.active || busy}
+                onChange={onSelectRevision}
+                options={revisions.map((rev) => ({
+                  value: rev.id,
+                  label: `#${rev.revision} · ${rev.display_name || defaultDisplayName("config", rev.id)}`,
+                }))}
+              />
+            )}
             {canActivate && (
               <Button
                 size="md"

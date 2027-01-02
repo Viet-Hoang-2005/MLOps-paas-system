@@ -29,14 +29,51 @@ PROFILE_RESOURCES = {"small": (1, 2048), "medium": (2, 4096), "large": (4, 8192)
 MAX_MEDIUM_VCPU = MAX_POOL_VCPU // 2
 
 
+def _cpu_profile_details():
+    if settings.TRAINING_BACKEND == "docker":
+        try:
+            from apps.training.resources.local_capacity import capacity
+
+            rows = capacity().get("cpu_profiles") or []
+            if rows:
+                return [
+                    {"id": row["id"], "vcpu": row["vcpu"], "memory_mb": row["memory_mb"]}
+                    for row in rows
+                    if row.get("id") in PROFILE_RESOURCES
+                ]
+        except Exception:
+            pass
+    return [
+        {"id": name, "vcpu": cpu, "memory_mb": memory}
+        for name, (cpu, memory) in PROFILE_RESOURCES.items()
+    ]
+
+
+def _local_gpu_summary(gpu_enabled):
+    if settings.TRAINING_BACKEND != "docker":
+        return None
+    if not (gpu_enabled and 1 in settings.TRAINING_GPU_COUNTS):
+        return {"status": "disabled", "reason": "gpu_disabled", "devices": []}
+    try:
+        from apps.training.resources.local_gpu import inventory
+
+        return inventory()
+    except Exception:
+        return {"status": "unavailable", "reason": "probe_unavailable", "devices": []}
+
+
 def capabilities():
     runtimes = [value for value in runtime_options() if 60 <= value <= 3600]
     gpu_enabled = bool(settings.TRAINING_GPU_ENABLED)
+    local_gpu = _local_gpu_summary(gpu_enabled)
     return {
+        "backend": settings.TRAINING_BACKEND,
         "supported_flavors": ["sklearn", "pytorch"],
         "cpu_profiles": list(PROFILE_RESOURCES),
+        "cpu_profile_details": _cpu_profile_details(),
         "gpu_enabled": gpu_enabled,
         "gpu_models": list(GPU_MODELS) if (gpu_enabled and settings.TRAINING_BACKEND == "argo") else [],
+        **({"local_gpu": local_gpu} if local_gpu is not None else {}),
         "runtime_options": runtimes,
     }
 

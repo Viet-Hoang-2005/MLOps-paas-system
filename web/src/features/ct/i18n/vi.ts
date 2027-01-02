@@ -81,6 +81,7 @@ export const ctVi = {
       none: "Chỉ dùng CPU",
       gpu: "GPU NVIDIA",
     },
+    localGpuUnavailable: "Không tìm thấy GPU cục bộ",
     gpuModel: "Dòng GPU",
     validateRecipe: "Kiểm tra công thức",
     recipeValid: "Công thức khớp với bản chụp Workspace và lược đồ dữ liệu.",
@@ -146,6 +147,11 @@ export const ctVi = {
       small: "Nhỏ (1 vCPU)",
       medium: "Vừa (2 vCPU)",
       large: "Lớn (4 vCPU)",
+    },
+    profileNames: {
+      small: "Nhỏ",
+      medium: "Trung bình",
+      large: "Lớn",
     },
     report: {
       noLabelArrivals: "Không có nhãn đến trong kịch bản",
@@ -463,7 +469,7 @@ export const ctVi = {
     policyDescription:
       "Soạn thảo, kiểm tra và phát hành chính sách giám sát B4, sau đó tính baseline trước khi chạy Replay hoặc Live CT.",
     import: "Nhập JSON",
-    new: "Tạo bản nháp B4",
+    new: "Tạo bản B4 mới",
     noRevisions: "Chưa có phiên bản cấu hình",
     revision: "Lịch sử cấu hình",
     copy: "Sao chép thành bản nháp",
@@ -1342,6 +1348,13 @@ export const ctVi = {
     confirmDeleteDraftTitle: "Xóa bản nháp B4?",
     confirmDeleteDraftDescription:
       "Thao tác này sẽ xóa vĩnh viễn bản nháp chưa phát hành này. Các phiên bản đã phát hành sẽ không bị ảnh hưởng.",
+    discardPolicyChanges:
+      "Rời trang và bỏ các thay đổi chính sách B4 chưa lưu?",
+    baselineComputingText: "Đang tính đường cơ sở…",
+    baselineComputingDescription:
+      "Hệ thống đang chấm điểm tập dữ liệu tham chiếu bằng mô hình chính. Quá trình này có thể mất vài phút tùy kích thước dữ liệu.",
+    baselineDescription:
+      "Chỉ số đường cơ sở tham chiếu tính từ mô hình chính để B4 phát hiện drift và kiểm tra điều kiện huấn luyện lại.",
     draftStepSave:
       "Bước 1/3: Lưu bản nháp sau khi chỉnh sửa để tiến hành Kiểm tra (Validate).",
     draftStepValidate:

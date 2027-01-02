@@ -1,9 +1,14 @@
-import { lazy, Suspense, useEffect, useRef } from "react";
-import { accessStatus } from "@/features/ct/api/ctWorkspaceApi";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { accessStatus, ctWorkspaceApi } from "@/features/ct/api/ctWorkspaceApi";
+import { ctQueryKeys } from "@/features/ct/queryKeys";
+import { LiveCtBanner } from "@/features/ct/components/revisions/LiveCtBanner";
 import {
   useRecipes,
   useCtConfigurationAccess,
 } from "@/features/ct/hooks/useCtWorkspaceQueries";
+import { getApiErrorMessage } from "@/shared/api/errors";
+import { toast } from "@/shared/lib/toastStore";
 import {
   useNavigate,
   Navigate,
@@ -161,11 +166,46 @@ function CtProject({ projectId }: { projectId: string }) {
   const labelView: "requests" | "inbox" =
     params.get("subview") === "inbox" ? "inbox" : "requests";
   const episode = params.get("episode_key") || undefined;
+  const client = useQueryClient();
+  const [liveBusy, setLiveBusy] = useState(false);
+  const [selectedLiveRevisionId, setSelectedLiveRevisionId] = useState("");
   const overview = useCtOverview(
     projectId,
     episode,
     pillar === "overview" || (pillar === "operations" && !id && labelView !== "inbox"),
   );
+  const canCheckReadyBanner = Boolean(
+    projectId &&
+      tab === "overview" &&
+      overview.data &&
+      !overview.data.configured &&
+      access?.revisions,
+  );
+  const liveStatusQuery = useQuery({
+    queryKey: ctQueryKeys.liveStatus(projectId),
+    queryFn: ({ signal }) => ctWorkspaceApi.liveStatus(projectId, signal),
+    enabled: canCheckReadyBanner,
+    retry: false,
+  });
+  const revisionsQuery = useQuery({
+    queryKey: ctQueryKeys.revisions(projectId),
+    queryFn: ({ signal }) => ctWorkspaceApi.revisions(projectId, signal),
+    enabled: canCheckReadyBanner,
+    retry: false,
+  });
+  const readyLiveRevisions = (revisionsQuery.data ?? [])
+    .filter(
+      (rev) =>
+        rev.state === "published" &&
+        rev.document.mode === "live" &&
+        rev.baseline === "ready" &&
+        (rev.document.cutover.mode !== "automatic" ||
+          Boolean(access?.automatic_cutover)),
+    )
+    .sort((a, b) => b.revision - a.revision);
+  const readyLiveRevision =
+    readyLiveRevisions.find((rev) => rev.id === selectedLiveRevisionId) ??
+    readyLiveRevisions[0];
   const isSelfService =
     tab === "setup" ||
     tab === "datasets" ||
@@ -480,6 +520,59 @@ function CtProject({ projectId }: { projectId: string }) {
                 canActivateLive={Boolean(access?.live_ct)}
                 canAutoCutover={Boolean(access?.automatic_cutover)}
                 canLoadRevisions={Boolean(access?.revisions)}
+              />
+            ) : canCheckReadyBanner &&
+              (revisionsQuery.isPending || liveStatusQuery.isPending) ? (
+              <Loading className="min-h-64" />
+            ) : readyLiveRevision && liveStatusQuery.data ? (
+              <LiveCtBanner
+                live={liveStatusQuery.data}
+                selected={readyLiveRevision}
+                revisions={readyLiveRevisions}
+                onSelectRevision={setSelectedLiveRevisionId}
+                canActivateLive={Boolean(access?.live_ct)}
+                canAutoCutover={Boolean(access?.automatic_cutover)}
+                busy={liveBusy}
+                onActivate={async (revisionId) => {
+                  setLiveBusy(true);
+                  try {
+                    await ctWorkspaceApi.activateLive(projectId, revisionId);
+                    await Promise.all([
+                      client.invalidateQueries({
+                        queryKey: ctQueryKeys.liveStatus(projectId),
+                      }),
+                      client.invalidateQueries({
+                        queryKey: ctQueryKeys.project(projectId),
+                      }),
+                    ]);
+                  } catch (failure) {
+                    toast.error(
+                      getApiErrorMessage(failure, t("errors.requestFailed")),
+                    );
+                  } finally {
+                    setLiveBusy(false);
+                  }
+                }}
+                onDeactivate={async () => {
+                  setLiveBusy(true);
+                  try {
+                    await ctWorkspaceApi.deactivateLive(projectId);
+                    await Promise.all([
+                      client.invalidateQueries({
+                        queryKey: ctQueryKeys.liveStatus(projectId),
+                      }),
+                      client.invalidateQueries({
+                        queryKey: ctQueryKeys.project(projectId),
+                      }),
+                    ]);
+                  } catch (failure) {
+                    toast.error(
+                      getApiErrorMessage(failure, t("errors.requestFailed")),
+                    );
+                  } finally {
+                    setLiveBusy(false);
+                  }
+                }}
               />
             ) : (
               <Placeholder

@@ -18,6 +18,8 @@ import { Callout } from "@/shared/components/feedback/Callout";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
 import { Title } from "@/shared/components/layout/Title";
 import { Button } from "@/shared/components/ui/Button";
+import { Select } from "@/shared/components/ui/Select";
+import { defaultDisplayName } from "@/shared/lib/resourceName";
 import {
   Card,
   CardContent,
@@ -51,6 +53,7 @@ export function Overview({
   const navigate = useNavigate();
   const client = useQueryClient();
   const [liveBusy, setLiveBusy] = useState(false);
+  const [selectedRevisionId, setSelectedRevisionId] = useState("");
   const [confirmAction, setConfirmAction] = useState<
     "activate" | "deactivate" | null
   >(null);
@@ -73,19 +76,25 @@ export function Overview({
     queryKey: ctQueryKeys.revisions(projectId),
     queryFn: ({ signal }) => ctWorkspaceApi.revisions(projectId, signal),
     enabled: Boolean(
-      projectId && live && !live.active && canActivateLive && canLoadRevisions,
+      projectId && live && canActivateLive && canLoadRevisions,
     ),
     retry: false,
   });
-  const eligibleRevision = revisionsQuery.data
-    ?.filter(
+  const eligibleRevisions = (revisionsQuery.data ?? [])
+    .filter(
       (rev) =>
         rev.state === "published" &&
         rev.document.mode === "live" &&
         rev.baseline === "ready" &&
         (rev.document.cutover.mode !== "automatic" || canAutoCutover),
     )
-    .sort((a, b) => b.revision - a.revision)[0];
+    .sort((a, b) => b.revision - a.revision);
+  const eligibleRevision =
+    eligibleRevisions.find((rev) => rev.id === selectedRevisionId) ??
+    (live?.revision_id
+      ? eligibleRevisions.find((rev) => rev.id === live.revision_id)
+      : undefined) ??
+    eligibleRevisions[0];
   const canActivate = Boolean(
     live &&
       canActivateLive &&
@@ -103,7 +112,10 @@ export function Overview({
       : eligibleRevision
         ? (eligibleRevision.is_default_name ?? !eligibleRevision.display_name)
         : false;
-  const displayEpisodeKey = live?.episode_key || episode_key;
+  const isViewingLiveEpisode = Boolean(
+    live?.active && live.episode_key && live.episode_key === episode_key,
+  );
+  const displayEpisodeKey = episode_key || live?.episode_key;
   const shortenedEpisodeKey = displayEpisodeKey
     ? displayEpisodeKey.replace(
         /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
@@ -179,15 +191,29 @@ export function Overview({
                   />
                 )}
                 {live && (
-                  <Badge variant={live.active ? "success" : "neutral"}>
-                    {t(live.active ? "liveCt.active" : "liveCt.inactive")}
+                  <Badge variant={isViewingLiveEpisode ? "success" : "neutral"}>
+                    {t(isViewingLiveEpisode ? "liveCt.active" : "liveCt.inactive")}
                   </Badge>
                 )}
               </span>
             }
             action={
               live ? (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {canActivateLive && eligibleRevisions.length > 0 && (
+                    <Select
+                      aria-label={t("overview.policy")}
+                      size="md"
+                      className="w-56"
+                      value={eligibleRevision?.id ?? ""}
+                      disabled={live.active || liveBusy}
+                      onChange={setSelectedRevisionId}
+                      options={eligibleRevisions.map((rev) => ({
+                        value: rev.id,
+                        label: `#${rev.revision} · ${rev.display_name || defaultDisplayName("config", rev.id)}`,
+                      }))}
+                    />
+                  )}
                   {canActivate && (
                     <Button
                       size="md"

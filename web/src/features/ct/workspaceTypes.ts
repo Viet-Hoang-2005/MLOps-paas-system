@@ -310,11 +310,33 @@ export interface RecipeDocument {
   };
 }
 
+export interface RecipeCpuProfileDetail {
+  id: "small" | "medium" | "large";
+  vcpu: number;
+  memory_mb: number;
+}
+
+export interface RecipeLocalGpuDevice {
+  id: string;
+  name: string;
+  memory_total_mib: number | null;
+  memory_free_mib?: number | null;
+}
+
+export interface RecipeLocalGpu {
+  status: string;
+  reason?: string;
+  devices: RecipeLocalGpuDevice[];
+}
+
 export interface RecipeCapabilities {
+  backend?: "docker" | "argo" | string;
   supported_flavors: ("sklearn" | "pytorch")[];
   cpu_profiles: ("small" | "medium" | "large")[];
+  cpu_profile_details?: RecipeCpuProfileDetail[];
   gpu_enabled: boolean;
   gpu_models: ("t4" | "a10g")[];
+  local_gpu?: RecipeLocalGpu | null;
   runtime_options: number[];
 }
 

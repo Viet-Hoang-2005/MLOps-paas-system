@@ -134,6 +134,22 @@ export function RecipeFields({
     "medium",
     "large",
   ];
+  const cpuProfileDetailMap = new Map(
+    (capabilities?.cpu_profile_details ?? []).map((item) => [item.id, item]),
+  );
+  const localGpuDevices = capabilities?.local_gpu?.devices ?? [];
+  const isLocalBackend =
+    capabilities?.backend === "docker" || Boolean(capabilities?.local_gpu);
+  const primaryLocalGpu = localGpuDevices[0];
+  const localGpuLabel = primaryLocalGpu
+    ? primaryLocalGpu.memory_total_mib
+      ? `${primaryLocalGpu.name} (${primaryLocalGpu.memory_total_mib} MiB)`
+      : primaryLocalGpu.name
+    : null;
+  const gpuOptionLabel = isLocalBackend
+    ? (localGpuLabel ?? t("p4.localGpuUnavailable"))
+    : t("p4.accelerators.gpu");
+  const gpuOptionDisabled = isLocalBackend && !primaryLocalGpu;
   const scoreSources: RecipeDocument["calibration"]["score_source"][] =
     recipe.flavor === "pytorch"
       ? ["raw_logit"]
@@ -236,10 +252,15 @@ export function RecipeFields({
           size="lg"
           label={t("p4.profile")}
           value={recipe.resources.cpu_profile}
-          options={cpuProfiles.map((profile) => ({
-            value: profile,
-            label: t(`p4.profiles.${profile}`),
-          }))}
+          options={cpuProfiles.map((profile) => {
+            const detail = cpuProfileDetailMap.get(profile);
+            return {
+              value: profile,
+              label: detail
+                ? `${t(`p4.profileNames.${profile}`)} · ${detail.vcpu} vCPU / ${detail.memory_mb} MiB`
+                : t(`p4.profiles.${profile}`),
+            };
+          })}
           onChange={(value) =>
             changeRecipe({
               ...recipe,
@@ -284,7 +305,11 @@ export function RecipeFields({
               value={accelType}
               options={[
                 { value: "none", label: t("p4.accelerators.none") },
-                { value: "gpu", label: t("p4.accelerators.gpu") },
+                {
+                  value: "gpu",
+                  label: gpuOptionLabel,
+                  disabled: gpuOptionDisabled,
+                },
               ]}
               onChange={(value) =>
                 changeRecipe({
@@ -307,7 +332,12 @@ export function RecipeFields({
                 value={recipe.resources.accelerator_model ?? ""}
                 options={capabilities.gpu_models.map((gpu) => ({
                   value: gpu,
-                  label: gpu.toUpperCase(),
+                  label:
+                    gpu === "t4"
+                      ? "NVIDIA T4 (16 GB)"
+                      : gpu === "a10g"
+                        ? "NVIDIA A10G (24 GB)"
+                        : gpu.toUpperCase(),
                 }))}
                 onChange={(value) =>
                   changeRecipe({

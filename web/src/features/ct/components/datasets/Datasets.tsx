@@ -158,6 +158,40 @@ export function Datasets({
     (!previewSource &&
       Boolean(snapshotDetail.data) &&
       !snapshotDetail.data?.download_url);
+  const previewInCard = Boolean(
+    previewSource?.snapshotId &&
+      filteredSnapshots.some((item) => item.id === previewSource.snapshotId),
+  );
+  const viewerContent = (
+    <div className="h-125 w-full overflow-hidden">
+      {missingArtifactUrl ? (
+        <Placeholder
+          variant="error"
+          className="h-full justify-center"
+          description={t("self.error")}
+        />
+      ) : hasViewerError ? (
+        <Placeholder
+          variant="error"
+          className="h-full justify-center"
+          description={getApiErrorMessage(viewerError, t("self.error"))}
+          onRetry={() => {
+            if (previewSource) void activePreview.refetch();
+            else if (snapshotDetail.isError) void snapshotDetail.refetch();
+            else void snapshotCsvPreview.refetch();
+          }}
+        />
+      ) : (
+        <DataViewer
+          key={activeKey}
+          title={activeTitle}
+          initialCsvText={activePreview.data ?? ""}
+          loading={viewerLoading}
+          readOnly
+        />
+      )}
+    </div>
+  );
 
   return (
     <Stack gap="group" className="min-w-0 flex-1">
@@ -214,8 +248,9 @@ export function Datasets({
           <Card padding="none">
             <ul className="divide-y divide-border">
               {filteredSnapshots.map((snapshot) => {
-                const isActive =
-                  !previewSource && activeSnapshot?.id === snapshot.id;
+                const isActive = previewSource?.snapshotId
+                  ? previewSource.snapshotId === snapshot.id
+                  : !previewSource && activeSnapshot?.id === snapshot.id;
                 return (
                   <DatasetSnapshotCard
                     key={snapshot.id}
@@ -223,7 +258,7 @@ export function Datasets({
                     snapshot={snapshot}
                     isPreviewActive={isActive}
                     onPreview={() => {
-                      if (isActive) {
+                      if (isActive && !previewSource) {
                         void snapshotDetail.refetch();
                         if (snapshotDetail.data?.download_url) {
                           void snapshotCsvPreview.refetch();
@@ -234,39 +269,7 @@ export function Datasets({
                       setSelectedSnapshotId(snapshot.id);
                     }}
                   >
-                    {isActive && showViewer && (
-                      <div className="h-125 w-full overflow-hidden">
-                        {missingArtifactUrl ? (
-                          <Placeholder
-                            variant="error"
-                            className="h-full justify-center"
-                            description={t("self.error")}
-                          />
-                        ) : hasViewerError ? (
-                          <Placeholder
-                            variant="error"
-                            className="h-full justify-center"
-                            description={getApiErrorMessage(
-                              viewerError,
-                              t("self.error"),
-                            )}
-                            onRetry={() => {
-                              if (snapshotDetail.isError)
-                                void snapshotDetail.refetch();
-                              else void snapshotCsvPreview.refetch();
-                            }}
-                          />
-                        ) : (
-                          <DataViewer
-                            key={activeKey}
-                            title={activeTitle}
-                            initialCsvText={activePreview.data ?? ""}
-                            loading={viewerLoading}
-                            readOnly
-                          />
-                        )}
-                      </div>
-                    )}
+                    {isActive && showViewer && viewerContent}
                   </DatasetSnapshotCard>
                 );
               })}
@@ -275,32 +278,7 @@ export function Datasets({
           )}
         </Stack>
       )}
-      {previewSource && showViewer && (
-        <div className="h-125 w-full overflow-hidden">
-          {missingArtifactUrl ? (
-            <Placeholder
-              variant="error"
-              className="h-full justify-center"
-              description={t("self.error")}
-            />
-          ) : hasViewerError ? (
-            <Placeholder
-              variant="error"
-              className="h-full justify-center"
-              description={getApiErrorMessage(viewerError, t("self.error"))}
-              onRetry={() => void activePreview.refetch()}
-            />
-          ) : (
-            <DataViewer
-              key={activeKey}
-              title={activeTitle}
-              initialCsvText={activePreview.data ?? ""}
-              loading={viewerLoading}
-              readOnly
-            />
-          )}
-        </div>
-      )}
+      {previewSource && showViewer && !previewInCard && viewerContent}
     </Stack>
   );
 }

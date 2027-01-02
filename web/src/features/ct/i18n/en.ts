@@ -83,6 +83,7 @@ export const ctEn = {
       none: "CPU only",
       gpu: "NVIDIA GPU",
     },
+    localGpuUnavailable: "No local GPU detected",
     gpuModel: "GPU model",
     validateRecipe: "Validate recipe",
     recipeValid: "Recipe matches the Workspace snapshot and dataset schema.",
@@ -149,6 +150,11 @@ export const ctEn = {
       small: "Small (1 vCPU)",
       medium: "Medium (2 vCPU)",
       large: "Large (4 vCPU)",
+    },
+    profileNames: {
+      small: "Small",
+      medium: "Medium",
+      large: "Large",
     },
     report: {
       noLabelArrivals: "Label arrivals disabled",
@@ -1346,6 +1352,12 @@ export const ctEn = {
     confirmDeleteDraftTitle: "Delete B4 draft?",
     confirmDeleteDraftDescription:
       "This permanently deletes this unpublished draft revision. Published policies are not affected.",
+    discardPolicyChanges: "Leave and discard your unsaved B4 policy changes?",
+    baselineComputingText: "Computing baseline…",
+    baselineComputingDescription:
+      "Scoring the reference dataset against the Champion model. This may take a few minutes depending on dataset size.",
+    baselineDescription:
+      "Reference baseline metrics computed from the Champion model for B4 drift and retraining checks.",
     draftStepSave:
       "Step 1 of 3: Save your draft changes before running validation.",
     draftStepValidate:

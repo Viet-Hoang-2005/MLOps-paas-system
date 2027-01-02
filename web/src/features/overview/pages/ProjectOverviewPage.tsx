@@ -13,6 +13,7 @@ import { EditMetadataDialog } from "@/features/projects/components/EditMetadataD
 import { ProjectPageSelect } from "@/features/projects/components/ProjectPageSelect";
 import { useProjectActions } from "@/features/projects/hooks/useProjectActions";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import { ResourceId } from "@/shared/components/data-display/ResourceId";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Loading } from "@/shared/components/feedback/Loading";
 import { Placeholder } from "@/shared/components/feedback/Placeholder";
@@ -129,6 +130,7 @@ export default function ProjectOverviewPage() {
               <h2 className="text-style-page-title text-color-foreground">
                 {model.name}
               </h2>
+              <ResourceId value={model.id} maxLength={8} />
               <ModelStatusBadge
                 deletionState={model.deletion_state}
                 lifecycleStatus={model.lifecycle_status}

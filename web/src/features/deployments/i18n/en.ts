@@ -121,6 +121,7 @@ export const deploymentsEn = {
     "viewingHistoricalAttemptDesc": "A different deployment is currently active for this project. Open the active deployment to stop serving.",
     "openActiveDeployment": "Open active deployment",
     "coldStartTitle": "Waiting for compute capacity",
-    "coldStartDesc": "A runtime container or node is being provisioned. Logs will stream automatically once the container starts."
+    "coldStartDesc": "A runtime container or node is being provisioned. Logs will stream automatically once the container starts.",
+    "modelDetails": "Model project details"
   }
 } as const;

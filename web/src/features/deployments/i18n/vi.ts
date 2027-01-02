@@ -121,6 +121,7 @@ export const deploymentsVi = {
     "viewingHistoricalAttemptDesc": "Một lượt triển khai khác hiện đang phục vụ cho dự án này. Hãy mở bản đang hoạt động để dừng phục vụ.",
     "openActiveDeployment": "Mở bản đang hoạt động",
     "coldStartTitle": "Đang chờ cấp phát tài nguyên compute",
-    "coldStartDesc": "Container hoặc node thực thi đang được khởi tạo. Nhật ký sẽ tự động xuất hiện ngay khi container sẵn sàng."
+    "coldStartDesc": "Container hoặc node thực thi đang được khởi tạo. Nhật ký sẽ tự động xuất hiện ngay khi container sẵn sàng.",
+    "modelDetails": "Chi tiết dự án mô hình"
   }
 } as const;

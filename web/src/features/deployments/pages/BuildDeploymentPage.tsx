@@ -38,6 +38,7 @@ import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { Callout } from "@/shared/components/feedback/Callout";
 import { Card } from "@/shared/components/ui/Card";
+import { CollapsibleSection } from "@/shared/components/ui/CollapsibleSection";
 import { Divider } from "@/shared/components/ui/Divider";
 import { Input } from "@/shared/components/ui/Input";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
@@ -500,6 +501,7 @@ function BuildDeploymentContent() {
           value={activeModelKey}
           required
           onChange={handleModelChange}
+          label={t("workflow.selectModels")}
           placeholder={t("workflow.selectModels")}
           options={modelOptions}
           disabled={
@@ -508,7 +510,11 @@ function BuildDeploymentContent() {
         />
 
         {Boolean(activeModelKey && activeProjectId) && (
-          <Card padding="lg" className="flex flex-col gap-relaxed">
+          <CollapsibleSection
+            title={t("workflow.modelDetails")}
+            defaultOpen={false}
+            contentClassName="flex flex-col gap-relaxed p-6"
+          >
             <ModelArtifactFields
               form={modelForm}
               setField={() => {}}
@@ -525,7 +531,7 @@ function BuildDeploymentContent() {
               existingReferenceDataName={existingAssets.reference_data}
               setField={() => {}}
             />
-          </Card>
+          </CollapsibleSection>
         )}
 
         <TerminalViewer
