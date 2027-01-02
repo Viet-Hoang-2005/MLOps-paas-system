@@ -158,7 +158,7 @@ Mở rộng mục **Ánh xạ tên tệp nâng cao** và kiểm tra các giá tr
 | Trường | Mặc định | Giá trị Demo nhanh |
 |---|---:|---:|
 | **Số dòng mỗi cửa sổ** | `500` | **`100`** |
-| **Thời lượng (giây)** | `900` | **`60`** *(mức nhỏ nhất hợp lệ)* |
+| **Thời lượng (giây)** | `900` | **`120`** *(2 phút — đủ rộng để cả lô `350–400` hồ sơ rơi gọn trong 1 cửa sổ)* |
 | **Thời gian chờ (giây)** | `0` | **`0`** |
 
 ### 4.3. Tham số chính sách nâng cao
@@ -176,8 +176,8 @@ Mở rộng mục **Ánh xạ tên tệp nâng cao** và kiểm tra các giá tr
 | | Nhóm huấn luyện (%) | `20` | **`30`** |
 | | Nhóm đánh giá (%) | `20` | **`30`** |
 | | Mục tiêu thu thập (%) | `110` | **`110`** |
-| | Chế độ hạn mức | `Tự động` | **`Tự động`** |
-| **Giới hạn tính toán** | Tác vụ huấn luyện / Giây vCPU / Thời gian chạy | `1 / 7200 / 86400` | **Giữ nguyên** |
+| | Chế độ hạn mức | `Tự động` | **`Thủ công`** *(tổng **456 nhãn**: Xác minh **`256`** / Huấn luyện **`100`** / Kiểm định **`100`** → thanh hiển thị 3 màu **`56% / 22% / 22%`**, trực quan cho chủ đề ngân sách nhãn hạn chế)* |
+| **Giới hạn tính toán** | Tác vụ huấn luyện / Giây vCPU / Thời gian chạy tối đa | `1 / 7200 / 86400` | **`1 / 7200 / 3600`** *(1 giờ — vừa đủ buổi bảo vệ, tránh chế độ tự động phình hạn mức lên hàng chục nghìn nhãn)* |
 | **Điều kiện huấn luyện lại** | Dòng huấn luyện | `200` | **`80`** |
 | | Mẫu dương để huấn luyện | `20` | **`8`** |
 | **Cổng đánh giá (Gate)** | Chỉ số chính | `Độ chính xác trung bình` | **Giữ nguyên** |
@@ -204,27 +204,31 @@ Thực hiện tuần tự theo thanh nút ở cuối trang:
 
 ### 5.1. Bật phiên Live CT trên MLOps PaaS
 
-Tại trang **Huấn luyện liên tục** của `Diabetes-Logreg`, bấm **Bắt đầu phiên Live CT** (Start Live CT). Hệ thống sẽ tạo một `episode_key` và bắt đầu ghi nhận các yêu cầu dự đoán + nhãn phản hồi.
+Tại trang **Huấn luyện liên tục → Tổng quan** của `Diabetes-Logreg`, chọn đúng phiên bản chính sách vừa tính đường cơ sở ở ô chọn bên trái rồi bấm **Kích hoạt CT Live**. Hệ thống sẽ tạo một `episode_key`, hiển thị thanh ngân sách nhãn `456` nhãn (`56% / 22% / 22%`) và bắt đầu ghi nhận các yêu cầu dự đoán + nhãn phản hồi.
 
 ### 5.2. Kết nối trên Web demo (`Diabetes-demo`)
 
 1. Mở trang **Cấu hình** (`/settings`) của Web demo:
-   - Dán **Model Endpoint URL** của `Diabetes-Logreg` (lấy từ tab **Overview** của dự án trên MLOps PaaS).
+   - Đặt **Control Plane URL** (`http://127.0.0.1:8000`) và **Serving Gateway URL** (`http://localhost:5002` ở Docker local).
+   - Chọn dự án `Diabetes-logreg` (hoặc dán trực tiếp **Model Endpoint URL** từ tab **Tổng quan dự án** trên MLOps PaaS).
    - Nhập **API Key** nếu endpoint đang ở chế độ `Private`.
-   - Đặt **Số giây tương ứng 30 ngày mô phỏng (`FOLLOWUP_SECONDS`)** = **`15`** đến **`30`** giây.
+   - Đặt **Số giây tương ứng 30 ngày mô phỏng (`FOLLOWUP_SECONDS`)** = **`60`** giây *(hoặc `30` giây nếu muốn rút ngắn thêm)*.
    - Bấm **Kiểm tra kết nối** → **Lưu cấu hình**.
 2. Mở trang **Phát lại dữ liệu** (`/replay`) của Web demo:
    - Tải lên tệp `diabetic_data.csv`.
-   - Số lượng hồ sơ: **`400`**–**`500`**.
-   - Bật **Mô phỏng suy giảm khái niệm (`--drill`)** *(đảo nhãn nhóm `had_inpatient_days = 0 & num_medications >= 16` để tạo concept drift rõ rệt)*.
-   - Bật **Tự động đồng bộ nhãn**.
+   - **Số hồ sơ gửi:** **`350`**–**`400`**.
+   - **Độ trễ nhãn đến hạn (giây):** **`60`** *(khớp với `FOLLOWUP_SECONDS`)*.
+   - **Số luồng song song:** **`4`**.
+   - **Căn lề cửa sổ UTC (giây):** **`120`** *(khớp với `Thời lượng = 120s` để cả lô rơi gọn vào cùng 1 cửa sổ, không bị cắt đôi)*.
+   - Bật ✅ **Mô phỏng suy giảm khái niệm (`--drill`)** *(đảo nhãn nhóm `had_inpatient_days = 0 & num_medications >= 16` để tạo concept drift rõ rệt)*.
+   - Bật ✅ **Tự động chờ nhãn đến hạn và đồng bộ lên Inbox sau khi gửi xong**.
    - Bấm **Bắt đầu phát lại**.
 
 ### 5.3. Quan sát vòng đời CT hoàn chỉnh
 
 Theo dõi đồng thời trên trang **Giám sát mô hình** (`/monitor`) của Web demo và tab **Huấn luyện liên tục** trên MLOps PaaS:
 
-1. **Cửa sổ & Xác minh (`Verify`):** Sau mỗi 60 giây hoặc đủ 100 ca, cửa sổ đóng lại và hệ thống kiểm tra suy giảm từ nhãn phản hồi.
+1. **Cửa sổ & Xác minh (`Verify`):** Sau khi hết chu kỳ `120` giây với ít nhất `100` ca, cửa sổ đóng lại và hệ thống kiểm tra suy giảm từ nhãn phản hồi.
 2. **Xác nhận suy giảm (`Confirm Harm`):** Nhờ `--drill`, độ suy giảm vượt ngưỡng `0.05` → CT chuyển sang giai đoạn thu thập nhãn cho **Huấn luyện lại** (`80` dòng) và **Cổng đánh giá** (`80` dòng).
 3. **Huấn luyện lại & Đóng gói (`Retrain` → `Build` → `Staging`):** Khi đủ nhãn, hệ thống tự tạo Training Job mới từ công thức `Diabetes policy`, build image ứng viên và triển khai staging.
 4. **Cổng đánh giá (`Candidate Gate`):** So sánh ứng viên mới với Champion `v1` trên cả tập đánh giá mới và tập kiểm tra lịch sử.
@@ -238,4 +242,5 @@ Theo dõi đồng thời trên trang **Giám sát mô hình** (`/monitor`) của
 
 - **Lỗi `label_mapping` khi bấm Kiểm tra ở Bước 4:** Kiểm tra lại ở Bước 2 xem **Giá trị nhãn dương / âm** có gõ đúng chính xác `Readmission within 30 Days` và `No Readmission within 30 Days` (phân biệt chữ hoa/thường và khoảng trắng) không. Nếu sai, xóa bản chụp dữ liệu cũ và tạo lại.
 - **Không xóa được công thức đã đóng băng ở Bước 3:** Nếu đã lỡ tạo bản nháp chính sách B4 ở Bước 4 gắn với công thức đó, hãy xóa bản nháp ở Bước 4 trước rồi quay lại Bước 3 để xóa công thức.
-- **Cửa sổ không hợp lệ / chưa kích hoạt Retrain:** Đảm bảo phiên **Live CT** đã được bật trước khi chạy `/replay` và chức năng **Tự động đồng bộ nhãn** trên Web demo đang bật (hoặc bấm đồng bộ nhãn thủ công tại `/monitor`).
+- **Tính đường cơ sở thất bại với lý do `scoring_unavailable`:** Kiểm tra file `.env` ở local đã đặt `SCORING_SERVICE_TOKEN` chưa, sau đó chạy `docker compose up -d --force-recreate control-plane celery-worker model-server` để nạp lại biến môi trường.
+- **Cửa sổ không hợp lệ (`empty_window`) / chưa kích hoạt Retrain:** Các cửa sổ đóng lại khi chưa có ca dự đoán nào sẽ mang trạng thái `Không hợp lệ` (bình thường). Đảm bảo phiên **CT Live** đã được bật trước khi chạy `/replay`, `Căn lề cửa sổ UTC = 120`, và chức năng **Tự động đồng bộ nhãn** trên Web demo đang bật (hoặc bấm **Đồng bộ nhãn đã có ngay** tại `/replay` / `/monitor`).
